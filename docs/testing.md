@@ -48,9 +48,15 @@ Work on the next stage starts only after the gate is recorded in `docs/decisions
 
 ### Running gate 2
 
-1. Before the first player, open the app and hold the title "Smashwell" for 3 seconds. The list should show player 1 with 0 replays and no warning. If you have played yourself, tap **Next player** and **Start player 2** first.
+Build the game on the computer that built the version already on the phone. Another computer signs it with a different key, and Android then refuses the update:
+
+`flutter build apk --release`
+
+Install it with `adb install -r build/app/outputs/flutter-apk/app-release.apk`, which keeps the saved counts. Turn the media volume up, and turn off "Remove animations" in the phone's accessibility settings, because it stops the shake.
+
+1. Before the first player, open the app and hold the title "Smashwell" for 3 seconds. The list should show player 1 with 0 replays and no warning. If anyone has played on this phone before, even one run, tap **Next player** and **Start player 2** first.
 2. Hand over the phone on the screen with the Play button. Do not suggest playing again.
-3. When the player stops, take the phone back at game over. Wait a second, then hold the title "Game over" for 3 seconds.
+3. When the player stops, take the phone back at game over. Wait a second, then hold the title "Game over" for 3 seconds. If the player left the app, open it and hold the title "Smashwell" instead. A run cannot be left with Back, so wait for it to end.
 4. Write down the player's line. 1 or more replays means they chose to play again, unless someone asked them to. If "reopened" or "broken" is above 0, decide from what you saw. "Broken" counts runs that ended because something failed, and Play again after one is not a replay.
 5. Tap **Next player**, then **Start player N**.
 6. Do not uninstall the app or clear its data before all counts are written down. If the list shows a warning, write the counts down before going on.

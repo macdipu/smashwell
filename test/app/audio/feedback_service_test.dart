@@ -239,8 +239,9 @@ void main() {
     };
     final made = {
       for (final file in Directory('assets/audio').listSync())
-        if (Sfx.values.any((sfx) => file.path.contains('/sfx_${sfx.id}_')))
-          file.uri.pathSegments.last,
+        if (file.uri.pathSegments.last case final name
+            when Sfx.values.any((sfx) => name.startsWith('sfx_${sfx.id}_')))
+          name,
     };
     expect(wanted, made);
     expect(shippedFiles.keys, unorderedEquals(Sfx.values));

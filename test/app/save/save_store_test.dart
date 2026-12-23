@@ -214,13 +214,33 @@ void main() {
     expect(SaveStore.open(folder).countsLost, isTrue);
   });
 
-  void setMode(FileSystemEntity entity, String mode) =>
-      expect(Process.runSync('chmod', [mode, entity.path]).exitCode, 0);
+  // chmod does not stop reading on Windows. There, everyone is denied instead,
+  // and a folder passes that on to its files.
+  void setReadable(FileSystemEntity entity, {required bool readable}) {
+    final folder = entity is Directory;
+    const everyone = '*S-1-1-0';
+    final result = Platform.isWindows
+        ? Process.runSync('icacls', [
+            entity.path,
+            if (readable) ...[
+              '/remove:d',
+              everyone,
+            ] else ...[
+              '/deny',
+              '$everyone:${folder ? '(OI)(CI)' : ''}(R)',
+            ],
+          ])
+        : Process.runSync('chmod', [
+            if (!readable) '000' else if (folder) '700' else '600',
+            entity.path,
+          ]);
+    expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+  }
 
   test('a good file that cannot be read is left alone, with a warning', () {
     SaveStore.open(folder).addReplay();
     final before = file.readAsBytesSync();
-    setMode(file, '000');
+    setReadable(file, readable: false);
 
     final save = SaveStore.open(folder);
     expect(save.unreadable, isTrue);
@@ -229,7 +249,7 @@ void main() {
     expect(save.notSaved, isTrue);
     expect(save.startNextPlayer(), isFalse);
 
-    setMode(file, '600');
+    setReadable(file, readable: true);
     expect(file.readAsBytesSync(), before);
     expect(damagedCopy.existsSync(), isFalse);
     expect(SaveStore.open(folder).players, [counts(replays: 1)]);
@@ -237,13 +257,13 @@ void main() {
 
   test('a folder that cannot be read is not a new start', () {
     SaveStore.open(folder).addReplay();
-    setMode(folder, '000');
-    addTearDown(() => setMode(folder, '700'));
+    setReadable(folder, readable: false);
+    addTearDown(() => setReadable(folder, readable: true));
     final save = SaveStore.open(folder);
     expect(save.unreadable, isTrue);
     save.addReplay();
 
-    setMode(folder, '700');
+    setReadable(folder, readable: true);
     expect(SaveStore.open(folder).players, [counts(replays: 1)]);
   });
 
