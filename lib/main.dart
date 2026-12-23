@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:new_game/app/app.dart';
+import 'package:smashwell/app/app.dart';
+import 'package:smashwell/app/orientation.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await lockPortrait();
   runApp(const App());
 }

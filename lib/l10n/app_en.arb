@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appTitle": "Smashwell",
+  "@appTitle": {
+    "description": "Name of the game, shown on screen and in the app switcher."
+  },
+  "placeholderMessage": "Coming soon",
+  "@placeholderMessage": {
+    "description": "Shown under the title until the Home screen exists."
+  }
+}

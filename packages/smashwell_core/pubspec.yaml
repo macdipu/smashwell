@@ -1,0 +1,11 @@
+name: smashwell_core
+description: Smashwell game rules in plain Dart. No Flutter, Flame or flame_3d.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dev_dependencies:
+  test: 1.32.0
+  very_good_analysis: 11.1.0

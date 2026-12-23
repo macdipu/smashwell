@@ -4,6 +4,8 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    # Generated from app_en.arb.
+    - lib/l10n/app_localizations*.dart
     - build/**
     - packages/**
     - android/**

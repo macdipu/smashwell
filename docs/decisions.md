@@ -21,6 +21,9 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Material widgets and their translations come from `material_ui`, not `flutter/material.dart` | Flutter's own Material localization classes are deprecated. The generated delegate list still uses them, so `app.dart` lists its own |
+| 2026-12-23 | Generated `app_localizations*.dart` files are committed but not analyzed | The app compiles from a fresh checkout, and the generator emits deprecated references we cannot edit |
+| 2026-12-23 | The Android manifest declares `appCategory="game"` | Android 16 ignores portrait locks on large screens, except for games. Not yet tested on a tablet |
 | 2026-12-22 | Agents make all assets with Blender scripts | Owner's choice |
 | 2026-12-22 | 12 worlds, 48 rooms, then endless | Owner asked for more levels |
 | 2026-12-22 | Gems give 3, 6 and 12 balls | With 2, 4 and 8, an average player ran out in world 1 |

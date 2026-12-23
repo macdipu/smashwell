@@ -6,8 +6,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 1: engine test
 
-- [ ] **T001 Project setup** · app-ui · needs none · architecture
+- [x] **T001 Project setup** · app-ui · needs none · architecture
   - Accept: the Flutter app runs in portrait, versions are pinned, folders match `AGENTS.md`, `tools/check.sh` runs format, analyze and all tests.
+  - Result: `check.sh` passes (3 core, 3 app tests); debug APK runs in portrait on an Android 16 emulator. Not run on a real phone.
 - [ ] **T002 Style file and manifest** · art-director · needs T001 · style, assets
   - Accept: `style.json` holds every value in `docs/style.md`, `manifest.json` lists all assets with a seed, and both load without errors.
 - [ ] **T003 First Blender assets** · glass-maker, modeller · needs T002 · assets, style

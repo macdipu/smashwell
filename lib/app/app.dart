@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:new_game/features/game/view/game_page.dart';
+import 'package:smashwell/app/placeholder_screen.dart';
+import 'package:smashwell/l10n/app_localizations.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -7,15 +8,17 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'New Game',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6B3FA0),
-          brightness: Brightness.dark,
-        ),
-      ),
-      home: const GamePage(),
+      // The generated delegate list uses Flutter's old Material classes, so
+      // take the Material ones from material_ui instead.
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      theme: ThemeData(brightness: Brightness.dark),
+      home: const PlaceholderScreen(),
     );
   }
 }
