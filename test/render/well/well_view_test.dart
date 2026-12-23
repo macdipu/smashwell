@@ -388,6 +388,151 @@ void main() {
     expect(next.state.step, 1);
   });
 
+  group('after an error a new sim starts cleanly:', () {
+    /// Steps, draws and passes on events, like any run.
+    Future<void> expectPlays(WidgetTester tester) async {
+      var events = 0;
+      var frame = 0;
+      final next = FakeSim((state) {
+        state
+          ..previousCameraDepth = state.cameraDepth
+          ..cameraDepth = state.step * 0.1;
+        return const [PowerUpUsed(kind: PowerUpKind.rain)];
+      });
+      await show(
+        tester,
+        next,
+        onEvents: (_) => events++,
+        onFrame: (_) => frame++,
+      );
+      expect(renderer.paused, isFalse);
+      await frames(tester, 20);
+      expect(tester.takeException(), isNull);
+      expect(find.text('well'), findsOneWidget);
+      expect(next.state.step, inInclusiveRange(18, 20));
+      expect(events, next.state.step);
+      expect(frame, greaterThan(18));
+      expect(renderer.camera, greaterThan(1.5));
+    }
+
+    /// The broken run stays as it is, also after a trip to another app.
+    Future<void> expectStopped(WidgetTester tester, GameSim sim) async {
+      final step = sim.state.step;
+      expect(renderer.paused, isTrue);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester, 5);
+      expect(tester.takeException(), isNull);
+      expect(sim.state.step, step);
+      expect(renderer.paused, isTrue);
+    }
+
+    testWidgets('onEvents threw', (tester) async {
+      final sim = FakeSim(
+        (state) => state.step == 5
+            ? const [PowerUpUsed(kind: PowerUpKind.rain)]
+            : const [],
+      );
+      await show(tester, sim, onEvents: (_) => throw StateError('app'));
+      await frames(tester, 10);
+      expect(tester.takeException(), isStateError);
+      expect(sim.state.step, 5);
+      await expectStopped(tester, sim);
+      await expectPlays(tester);
+    });
+
+    testWidgets('a pane without a model came into the run', (tester) async {
+      final sim = FakeSim((state) {
+        if (state.step == 5) {
+          state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
+        }
+        return const [];
+      });
+      await show(tester, sim);
+      await frames(tester, 10);
+      expect(tester.takeException(), isStateError);
+      expect(sim.state.step, 5);
+      await expectStopped(tester, sim);
+      await expectPlays(tester);
+    });
+
+    testWidgets('the first run could not be drawn at all', (tester) async {
+      final sim = FakeSim();
+      sim.state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
+      await show(tester, sim);
+      expect(tester.takeException(), isStateError);
+      await expectStopped(tester, sim);
+      await expectPlays(tester);
+    });
+
+    testWidgets('a later run could not be drawn at all', (tester) async {
+      await show(tester, FakeSim());
+      await frames(tester, 5);
+      final sim = FakeSim();
+      sim.state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
+      await show(tester, sim);
+      expect(tester.takeException(), isStateError);
+      await expectStopped(tester, sim);
+      await expectPlays(tester);
+    });
+
+    testWidgets('loading failed', (tester) async {
+      renderer.fails = true;
+      await show(tester, FakeSim());
+      expect(tester.takeException(), isStateError);
+      renderer.fails = false;
+      await expectPlays(tester);
+    });
+  });
+
+  // Each state, and the ones on the way back from it.
+  for (final (state, way) in [
+    (AppLifecycleState.inactive, <AppLifecycleState>[]),
+    (AppLifecycleState.hidden, [AppLifecycleState.inactive]),
+    (
+      AppLifecycleState.paused,
+      [AppLifecycleState.hidden, AppLifecycleState.inactive],
+    ),
+    (AppLifecycleState.detached, <AppLifecycleState>[]),
+  ]) {
+    testWidgets('a view opened while the app is ${state.name} waits', (
+      tester,
+    ) async {
+      final binding = tester.binding;
+      addTearDown(
+        () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+      );
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final sim = FakeSim();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(),
+          child: Builder(
+            builder: (context) {
+              // Changed only now, because a hidden app builds nothing.
+              binding.handleAppLifecycleStateChanged(state);
+              return WellView(sim: sim, onEvents: (_) {}, renderer: renderer);
+            },
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      expect(renderer.cleared, 1, reason: 'loaded');
+      expect(renderer.paused, isTrue);
+      await frames(tester, 5);
+      expect(sim.state.step, 0);
+      way.forEach(binding.handleAppLifecycleStateChanged);
+      expect(renderer.paused, isTrue);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester, 5);
+      expect(renderer.paused, isFalse);
+      expect(sim.state.step, greaterThan(2));
+    });
+  }
+
   testWidgets('does not shake when animations are turned off', (tester) async {
     const crash = Crashed(
       paneId: 1,

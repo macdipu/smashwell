@@ -15,7 +15,8 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///
 /// Give it a new [sim] to start a new run. The run waits while the models load,
 /// while the app has no focus, and inside a [TickerMode] that is off.
-/// Time spent waiting is not caught up. It shakes at a crash unless
+/// Time spent waiting is not caught up. After an error the run stays still, but
+/// a new [sim] still starts. It shakes at a crash unless
 /// [MediaQueryData.disableAnimations] is on.
 class WellView extends StatefulWidget {
   const WellView({
@@ -56,6 +57,10 @@ class _WellViewState extends State<WellView>
   bool _unfocused = false;
   bool _tickerMode = true;
 
+  /// Whether this run met an error. It stays still until there is a new sim.
+  bool _broken = false;
+  bool _loadFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -75,6 +80,7 @@ class _WellViewState extends State<WellView>
       state != null && state != AppLifecycleState.resumed;
 
   Future<void> _load() async {
+    _loadFailed = false;
     try {
       final balance = Balance.parse(
         await rootBundle.loadString('assets/config/balance.json'),
@@ -84,21 +90,45 @@ class _WellViewState extends State<WellView>
       if (!mounted) return;
       setState(() {
         _scene = WellScene(_renderer, models, balance)
-          ..reducedMotion = MediaQuery.disableAnimationsOf(context)
-          ..draw(widget.sim.state, 0);
+          ..reducedMotion = MediaQuery.disableAnimationsOf(context);
       });
-      _update();
-    } catch (error, stack) {
+      _begin();
+    } on Object catch (error, stack) {
+      _loadFailed = true;
+      _report(error, stack, 'while loading the well');
+    }
+  }
+
+  /// Starts the current sim, whatever happened to the one before.
+  void _begin() {
+    final scene = _scene;
+    if (scene == null) {
+      if (_loadFailed) unawaited(_load());
+      return;
+    }
+    _clock.reset();
+    _lastTick = null;
+    _broken = false;
+    try {
+      scene
+        ..restart()
+        ..draw(widget.sim.state, 0);
+    } on Object catch (error, stack) {
+      _broken = true;
+      _report(error, stack, 'while starting a run');
+    }
+    _update();
+  }
+
+  static void _report(Object error, StackTrace stack, String when) =>
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
           stack: stack,
           library: 'smashwell render',
-          context: ErrorDescription('while loading the well'),
+          context: ErrorDescription(when),
         ),
       );
-    }
-  }
 
   @override
   void didChangeDependencies() {
@@ -111,12 +141,7 @@ class _WellViewState extends State<WellView>
   @override
   void didUpdateWidget(WellView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.sim, widget.sim)) return;
-    _clock.reset();
-    _lastTick = null;
-    _scene
-      ?..restart()
-      ..draw(widget.sim.state, 0);
+    if (!identical(oldWidget.sim, widget.sim)) _begin();
   }
 
   @override
@@ -128,7 +153,7 @@ class _WellViewState extends State<WellView>
 
   /// Runs or stops, whichever fits now.
   void _update() {
-    final run = _scene != null && !_unfocused && _tickerMode;
+    final run = _scene != null && !_broken && !_unfocused && _tickerMode;
     // Flame's own loop ignores TickerMode, so it must be stopped as well.
     if (_scene != null) _renderer.paused = !run;
     if (run == _ticker.isActive) return;
@@ -141,6 +166,18 @@ class _WellViewState extends State<WellView>
   }
 
   void _onTick(Duration elapsed) {
+    try {
+      _playFrame(elapsed);
+    } on Object {
+      // Flutter plans no more ticks after an error, but still calls the ticker
+      // active. Stopped properly, it can start again for the next run.
+      _broken = true;
+      _update();
+      rethrow;
+    }
+  }
+
+  void _playFrame(Duration elapsed) {
     final steps = _clock.advance(elapsed - (_lastTick ?? elapsed));
     _lastTick = elapsed;
     final sim = widget.sim;

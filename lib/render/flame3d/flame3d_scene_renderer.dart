@@ -7,7 +7,8 @@ import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
-import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
+import 'package:flutter/widgets.dart'
+    show Builder, MediaQuery, Widget, visibleForTesting;
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -148,6 +149,9 @@ class Flame3dSceneRenderer implements SceneRenderer {
     }
     return slots;
   }
+
+  @visibleForTesting
+  Iterable<DrawUnit> get units => _batch.units;
 
   @override
   void clear() => _batch.clearUnits();

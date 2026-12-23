@@ -7,6 +7,7 @@ import 'dart:ui' show Color;
 import 'package:flame_3d/core.dart' show Vector3;
 import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
@@ -415,6 +416,31 @@ void main() {
       ..restart()
       ..draw(state, 1);
     expect(reported, hasLength(6));
+  });
+
+  test('broken panes behind too many whole ones are still drawn', () {
+    final before = FlutterError.onError;
+    FlutterError.onError = (_) {};
+    addTearDown(() => FlutterError.onError = before);
+    final state = FakeState();
+    for (var i = 0; i < 18; i++) {
+      state.panes.add(FakePane(id: i, depth: 1.0 + i));
+    }
+    state.panes.add(FakePane(id: 50, depth: 30)..released.add(0));
+    scene.draw(state, 1);
+    expect(renderer.showing(models.pane(PaneType.flat)), hasLength(16));
+    expect(renderer.inPlace, hasLength(21));
+  });
+
+  test('all sets of a model share one joined shape, in every view', () {
+    final again = _Renderer();
+    WellScene(again, models, balance);
+    final merged = [
+      for (final r in [renderer, again]) ...r.units.whereType<MergedUnit>(),
+    ];
+    // 3 sets each of 4 flat patterns and 1 thick one, twice.
+    expect(merged, hasLength(2 * 3 * 5));
+    expect(merged.map((unit) => unit.surface).toSet(), hasLength(4));
   });
 
   group('balls', () {

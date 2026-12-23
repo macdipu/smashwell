@@ -179,6 +179,9 @@ class SceneBatch extends Object3D {
     _seeThrough.add(_Entry(unit));
   }
 
+  /// Every unit once.
+  Iterable<DrawUnit> get units => _seeThrough.map((entry) => entry.unit);
+
   void clearUnits() {
     _solid.clear();
     _seeThrough.clear();
