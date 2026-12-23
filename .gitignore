@@ -60,3 +60,4 @@ coverage/
 packages/smashwell_core/coverage/
 .claude/settings.local.json
 /android/build/
+.claude/worktrees/

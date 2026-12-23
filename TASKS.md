@@ -4,6 +4,25 @@ Take the first unchecked task whose dependencies are checked. Tick it when its a
 
 Format: **ID title** · agent · needs · specs, then the acceptance line.
 
+`[ ]` is open, `[~]` is running and `[x]` is done. A letter marks part of a task: "needs T024" means every T024 part.
+
+## Working in parallel
+
+- Start every open task whose needs are met, at most 3 at once on this computer. Run one Gradle build at a time.
+- Each parallel agent works in its own git worktree and changes only the files it owns.
+- Tasks in `packages/smashwell_core` run one at a time, because they change the same simulation.
+- Agents never edit `TASKS.md`, `docs/decisions.md`, `manifest.json` status or `pubspec.yaml` in a worktree, except T004a, which may try config edits. They report the change, and the main session applies it.
+- The main session brings in one worktree at a time, runs `tools/check.sh`, gets the review, then ticks and commits.
+- Gates still hold: no task from the next stage starts early.
+
+| Stage | Runs together first | Then |
+| --- | --- | --- |
+| 1 | T003a, T003b, T004a | T003c, T003d, T004b, T005 |
+| 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b, T017b |
+| 3 | T020, T024a to c, T025, T026a, T027a, T028a | T021. Then T022 beside T023. Then T026b, T027b, T028b |
+| 4 | T030, T033a to c, T034a to c, T039a to c, T041a | T031, T032, T034d, T035a. Then T035b, T036, T037, T038, T040, T041b, T042, T043 |
+| 5 | T050, T051, T052a | T052b, T053 |
+
 ## Stage 1: engine test
 
 - [x] **T001 Project setup** · app-ui · needs none · architecture
@@ -12,10 +31,18 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T002 Style file and manifest** · art-director · needs T001 · style, assets
   - Accept: `style.json` holds every value in `docs/style.md`, `manifest.json` lists all assets with a seed, and both load without errors.
   - Result: 214 assets with unique seeds; both files load in Blender 4.5.10 and the 11 loader tests pass. Colours not yet checked in a render.
-- [ ] **T003 First Blender assets** · glass-maker, modeller · needs T002 · assets, style
-  - Accept: a flat pane, one broken pane with its JSON, an amber gem and a ball pass the size and shape limits, and preview images exist.
-- [ ] **T004 flame_3d proof** · renderer · needs T003 · architecture
-  - Accept: `docs/decisions.md` answers all four unknowns in `docs/architecture.md`, each with evidence.
+- [~] **T003a Gem, ball and shared asset tools** · modeller · needs T002 · assets, style
+  - Accept: an amber gem and a ball pass `check.py` and have preview images. Owns `tools/assets/` except the shard files.
+- [~] **T003b Glass shard cutting** · glass-maker · needs T002 · assets, style, gameplay
+  - Accept: all 4 flat patterns pass the shard limits in `test_shards.py`. Owns `lib/shards.py` and its test.
+- [ ] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
+  - Accept: a flat pane and one broken pane with its JSON pass `check.py` and have preview images.
+- [ ] **T003d First asset review** · asset-checker · needs T003c · assets, style
+  - Accept: all four assets are passed, or replaced by a listed fallback.
+- [~] **T004a flame_3d proof without assets** · renderer · needs T001 · architecture
+  - Accept: all four unknowns have an answer from the source or a run, with evidence. Owns `lib/render/` and Android config.
+- [ ] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
+  - Accept: the pane, gem and ball draw correctly, and `docs/decisions.md` answers all four unknowns with evidence.
 - [ ] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
   - Accept: one shaft, 10 panes and 60 flying shards repeat for 5 minutes, with the performance display and text export, in a release-mode APK.
 - [ ] **GATE 1** · owner · needs T005 · testing
@@ -23,21 +50,27 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 ## Stage 2: fun test
 
 - [ ] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
-  - Accept: `core` has no Flutter import, the generator matches stored outputs, `balance.json` loads with checks.
+  - Accept: `core` has no Flutter import, the generator matches stored outputs, `balance.json` loads with checks. `GameSim`, `GameState` and every event type exist, with a scripted fake that plays a fixed 30-second run for T014a, T016a and T017a.
 - [ ] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
   - Accept: swept tests catch a 30 m/s ball on a thin pane, and the throw limit holds.
 - [ ] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
   - Accept: tests cover release radius, unsupported shards and the camera's gap.
 - [ ] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
   - Accept: every event row and every edge case row except power-ups, Feather and continue has a test.
-- [ ] **T014 Render the simulation** · renderer · needs T013 · architecture
+- [ ] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
+  - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.
+- [ ] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
 - [ ] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
-- [ ] **T016 Sound, vibration and shake** · app-ui · needs T014, T015 · audio, ui
-  - Accept: feedback plays within 50 ms of the event, measured in a log.
-- [ ] **T017 Test build** · app-ui · needs T016 · testing, ui
-  - Accept: one room, a simple game over with Play again, and a counter of replays saved on the device.
+- [ ] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
+  - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
+- [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
+  - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
+- [ ] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
+  - Accept: a simple game over with Play again works on the scripted fake, and the replay count survives a restart. Owns `lib/app/screens/` and `lib/app/save/`.
+- [ ] **T017b Test build** · app-ui · needs T016b, T017a · testing, ui
+  - Accept: a build with one room, game over, Play again and the saved replay counter.
 - [ ] **GATE 2** · owner · needs T017 · testing
 
 ## Stage 3: first two worlds
@@ -50,16 +83,26 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
-- [ ] **T024 Assets for worlds 1 and 2** · modeller, glass-maker · needs GATE 2 · assets, style
-  - Accept: all approved by asset-checker or replaced by a listed fallback.
+- [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
+  - Accept: 8 walls, 6 props and 2 textures approved or replaced by a listed fallback. Settle the light-wall question in `docs/decisions.md` first.
+- [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
+  - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
+- [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
+  - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
 - [ ] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
-- [ ] **T026 World loading and change** · renderer · needs T022, T024 · architecture
+- [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
+  - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
+- [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
   - Accept: world 1 to 2 shows no loading screen.
-- [ ] **T027 Screens and saving** · app-ui · needs T023 · ui
-  - Accept: Home, Playing, Paused, Game over and Settings work, and best depth survives a restart.
-- [ ] **T028 Local analytics** · app-ui · needs T027 · release
-  - Accept: every event except `continue_offer` is written to a local file.
+- [ ] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
+  - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
+- [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
+  - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
+- [ ] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
+  - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
+- [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
+  - Accept: every event except `continue_offer` is written to a local file during a run.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content
@@ -70,11 +113,23 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: all power-up edge cases have tests.
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
-- [ ] **T033 Glass and mechanical assets** · glass-maker, modeller · needs GATE 3 · assets
-  - Accept: all 8 pane types with 4 breaks each, plus door, button, rods and power-ups, are approved.
-- [ ] **T034 Wall and prop kits, worlds 3 to 12** · modeller · needs GATE 3 · assets, style
-  - Accept: 40 walls, 30 props and 10 textures approved, and a side-by-side image shows 12 distinct worlds.
-- [ ] **T035 Draw new obstacles** · renderer · needs T032, T033 · architecture, levels
+- [ ] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
+  - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
+- [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
+  - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
+- [ ] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
+  - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
+- [ ] **T034a Wall and prop kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
+  - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
+- [ ] **T034b Wall and prop kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
+  - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
+- [ ] **T034c Wall and prop kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
+  - Accept: 16 walls, 12 props and 4 textures approved or replaced by a listed fallback.
+- [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c · assets, style
+  - Accept: a side-by-side image shows 12 distinct worlds.
+- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
+  - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
+- [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
 - [ ] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
@@ -82,11 +137,17 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: same as T022.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
-- [ ] **T039 Remaining sound and music** · sound-maker · needs GATE 3 · audio
-  - Accept: 30 effects and 13 loops pass the checks.
+- [ ] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
+  - Accept: all 30 effects pass the checks.
+- [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
+  - Accept: 5 loops pass the checks.
+- [ ] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
+  - Accept: 6 loops pass the checks, and all 13 have matching loudness.
 - [ ] **T040 Beat timing** · renderer · needs T035, T039 · audio
   - Accept: moving panes stay within 50 ms of the beat for 5 minutes.
-- [ ] **T041 World select and icons** · app-ui, modeller · needs T034 · ui, assets
+- [ ] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
+  - Accept: 20 icons approved or replaced by a listed fallback.
+- [ ] **T041b World select** · app-ui · needs T034, T041a · ui, assets
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
 - [ ] **T042 Full asset rebuild** · packager · needs T033, T034, T039, T041 · assets
   - Accept: `build_all.sh` works from a clean checkout, the total is 45 MB or less, and the report lists fallbacks.
@@ -100,8 +161,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: works with test ads, and the game is unchanged when `adsEnabled` is false.
 - [ ] **T051 Analytics and crash reporting** · app-ui · needs GATE 4 and answer Q5 · release
   - Accept: offline events arrive later, and a test crash is received.
-- [ ] **T052 Store files** · modeller, packager · needs GATE 4 · release, style
-  - Accept: icon, feature graphic, 6 captured screenshots and listing text are ready.
+- [ ] **T052a Store images** · modeller · needs GATE 4 · release, style
+  - Accept: icon and feature graphic are approved.
+- [ ] **T052b Screenshots and listing** · packager · needs T052a · release, style
+  - Accept: 6 captured screenshots and the listing text are ready.
 - [ ] **T053 Release build** · app-ui · needs T050, T051, T052 · release
   - Accept: the unsigned release bundle builds, is under 60 MB to download, and every agent item in the checklist is ticked.
 - [ ] **GATE 5** · owner · needs T053 · testing
