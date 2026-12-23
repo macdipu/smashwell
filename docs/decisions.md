@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Every ball counts as a hit on thick glass, also two balls of one throw, or one ball that bounces and falls back. A ball that only cracks glass bounces. After the first break, what remains breaks at the first hit | The spec says only that the second hit breaks it. Judge thick glass when it first appears (T030), because `docs/levels.md` budgets two throws for it |
+| 2026-12-23 | The hit point is where the ball touches the glass. If it clips an edge, that is the point on the edge | The spec does not say |
+| 2026-12-23 | Break patterns are chosen evenly from the shard files of that pane type, and glass that touches a circle within 1 nanometre counts as touching | Adding a pattern later changes how existing seeds look. The allowance stops rounding from deciding an exact touch |
+| 2026-12-23 | A pane type without a shard file is refused when the run is created | Thick glass has none until T033a, so the T014b room uses flat panes only |
 | 2026-12-23 | A replay is a tap on Play again. Leaving and coming back through Play is counted separately as reopened | Only the first proves a choice to play again. The second can also mean that the owner forgot to tap Next player |
 | 2026-12-23 | Play again needs 0.8 s since the run ended and 0.4 s since the last touch began or ended | Players are often still tapping when a run ends, and that must not count as a replay |
 | 2026-12-23 | The start screen has a Play button until Home exists (T027a) | Without it, a player's first run would start from Play again and be counted |
