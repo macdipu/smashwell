@@ -40,6 +40,15 @@ build/previews/    preview images, not committed
 assets/models/ assets/textures/ assets/ui/ assets/audio/   approved files
 ```
 
+Scripts read both JSON files through `tools/assets/lib/asset_config.py`, which stops with the file and field name on a bad value. Status is `planned`, `built`, `rejected`, `approved` or `fallback`. Check both files after every edit:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/lib/asset_config.py
+```
+
+Run `tools/assets/lib/test_asset_config.py` the same way after changing the loader, `style.json` or `docs/style.md`.
+
 ## Steps for one asset
 
 1. Read `style.json` and the asset's entry in `manifest.json`.

@@ -1,0 +1,90 @@
+{
+  "about": "Made from docs/style.md. Edit both together. Values under 'choices' are not in the specs: the art director chose them. Check with tools/assets/lib/asset_config.py.",
+  "look": {
+    "rules": [
+      "Simple solid shapes with small bevels. No detailed textures, faces, logos or writing.",
+      "One main colour, one dark colour and one accent per world.",
+      "Glass is pale and see-through with bright edges. It must be the clearest thing on screen.",
+      "Walls are darker and duller than glass and gems.",
+      "Fog matches the dark colour and starts beyond 30 m."
+    ],
+    "endlessWorlds": "Endless rooms reuse a random world's look."
+  },
+  "fog": { "colourFrom": "dark", "startBeyondM": 30 },
+  "worlds": {
+    "w01": { "main": "#A9D3EE", "dark": "#35566E", "accent": "#FFD9A0", "wallShape": "Smooth rounded blocks", "props": ["Small clouds", "rings", "pebbles"], "mood": "Calm morning", "gemsNeedingRim": [] },
+    "w02": { "main": "#7FB069", "dark": "#23402B", "accent": "#F2E8B6", "wallShape": "Uneven stone blocks", "props": ["Leaves", "vines", "mushrooms"], "mood": "Quiet garden", "gemsNeedingRim": ["jade"] },
+    "w03": { "main": "#8A5A3C", "dark": "#1F1626", "accent": "#FFB347", "wallShape": "Wooden beams", "props": ["Lanterns", "ropes", "brackets"], "mood": "Warm dark", "gemsNeedingRim": [] },
+    "w04": { "main": "#3FA7A3", "dark": "#0F3D4C", "accent": "#F6F1D1", "wallShape": "Round pipes", "props": ["Bubbles", "valves", "shells"], "mood": "Under water", "gemsNeedingRim": ["jade"] },
+    "w05": { "main": "#C8402F", "dark": "#1C0F12", "accent": "#FFC14D", "wallShape": "Cracked rock", "props": ["Coals", "chains", "vents"], "mood": "Heat", "gemsNeedingRim": [] },
+    "w06": { "main": "#7C5CD6", "dark": "#170F35", "accent": "#F7E27C", "wallShape": "Thin floating frames", "props": ["Stars", "rings", "crystals"], "mood": "Open space", "gemsNeedingRim": [] },
+    "w07": { "main": "#DCEFF8", "dark": "#46718A", "accent": "#7FE3FF", "wallShape": "Sharp ice blocks", "props": ["Icicles", "snowflakes", "frozen bubbles"], "mood": "Cold and still", "gemsNeedingRim": [] },
+    "w08": { "main": "#B98B4B", "dark": "#33251A", "accent": "#E8E3D5", "wallShape": "Metal plates with rivets", "props": ["Gears", "pendulums", "springs"], "mood": "Busy machine", "gemsNeedingRim": [] },
+    "w09": { "main": "#C3CAD3", "dark": "#2D3340", "accent": "#E68AB8", "wallShape": "Tall flat mirrors", "props": ["Frames", "spheres", "prisms"], "mood": "Strange and clean", "gemsNeedingRim": [] },
+    "w10": { "main": "#5D6B7A", "dark": "#14181F", "accent": "#F4F06B", "wallShape": "Twisted panels", "props": ["Clouds", "bolts", "torn flags"], "mood": "Danger", "gemsNeedingRim": [] },
+    "w11": { "main": "#F07C9B", "dark": "#16204A", "accent": "#66F2D5", "wallShape": "Branching coral", "props": ["Coral fans", "sea stars", "glowing dots"], "mood": "Night glow", "gemsNeedingRim": ["star"] },
+    "w12": { "main": "#F1D9A0", "dark": "#6B4A1E", "accent": "#FFFFFF", "wallShape": "Ribs around a core", "props": ["Rings", "sparks", "petals"], "mood": "Grand finish", "gemsNeedingRim": ["amber"] }
+  },
+  "glass": {
+    "glass": { "colour": "#E6F7FF", "opacity": 0.25, "edgeColour": "#FFFFFF", "thicknessM": 0.05 },
+    "thick": { "colour": "#BFE0F2", "opacity": 0.4, "thicknessM": 0.15 },
+    "frosted": { "colour": "#F2F8FB", "opacity": 0.85, "thicknessM": 0.05 }
+  },
+  "gems": {
+    "amber": { "colour": "#FFB000", "shape": "Four-sided pyramid", "sides": 4 },
+    "jade": { "colour": "#00B37A", "shape": "Eight-sided diamond", "sides": 8 },
+    "star": { "colour": "#FF5FA2", "shape": "Five-pointed 3D star", "points": 5 }
+  },
+  "gemGlow": "soft",
+  "gemRim": {
+    "colour": "#FFFFFF",
+    "closeBelowDistance": 0.15,
+    "measure": "Straight-line distance between the gem colour and the world's main colour in OKLab. 0 is identical, black to white is 1."
+  },
+  "items": {
+    "ball": { "colour": "#D9DDE2", "material": "metal", "shape": "Sphere" },
+    "feather": { "colour": "#9AD8FF", "shape": "Leaf" },
+    "burst": { "colour": "#FF7043", "shape": "spiked ball" },
+    "rain": { "colour": "#8C7BFF", "shape": "drop" }
+  },
+  "appIcon": {
+    "description": "A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft. No text. It must read clearly at 48 px.",
+    "readableAtPx": 48
+  },
+  "notAllowed": "Copied layouts, characters, logos or colour schemes from another game, and any image or model from the internet.",
+  "sharedSizes": {
+    "about": "Copies of game balance values. The owner is assets/config/balance.json, or the JSON block in docs/gameplay.md until that file exists. The loader fails if a copy differs.",
+    "shaftRadiusM": { "value": 3.0, "balanceKey": "physics.shaftRadius" },
+    "ballRadiusM": { "value": 0.15, "balanceKey": "physics.ballRadius" },
+    "cameraRadiusM": { "value": 0.6, "balanceKey": "physics.cameraRadius" },
+    "breakRadiusM": { "value": 0.9, "balanceKey": "physics.breakRadius" },
+    "verticalFovDegrees": { "value": 75, "balanceKey": "physics.verticalFovDegrees" }
+  },
+  "imageSizes": {
+    "about": "From docs/assets.md.",
+    "wallTexturePx": 512,
+    "storeIconWidthPx": 512,
+    "storeIconHeightPx": 512,
+    "storeFeatureWidthPx": 1024,
+    "storeFeatureHeightPx": 500
+  },
+  "choices": {
+    "about": "Not in the specs. Chosen by the art director, free to tune.",
+    "wallSectionHeightM": 6.0,
+    "wallSectionHeightReason": "Every room depth in docs/levels.md, endless rooms included, is a whole number of 6 m sections.",
+    "wallThicknessM": 0.5,
+    "bevelWidthM": 0.03,
+    "propMaxSizeM": 1.0,
+    "gemRadiusM": 0.45,
+    "powerUpRadiusM": 0.45,
+    "doorThicknessM": 0.2,
+    "buttonRadiusM": 0.6,
+    "rodRadiusM": 0.12,
+    "rodLengthM": 2.5,
+    "gemGlowStrength": 0.3,
+    "ballRoughness": 0.25,
+    "uiIconPx": 192,
+    "uiIconColour": "#FFFFFF",
+    "appIconShaftColour": "#16204A"
+  }
+}

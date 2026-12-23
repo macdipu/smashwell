@@ -9,8 +9,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T001 Project setup** · app-ui · needs none · architecture
   - Accept: the Flutter app runs in portrait, versions are pinned, folders match `AGENTS.md`, `tools/check.sh` runs format, analyze and all tests.
   - Result: `check.sh` passes (3 core, 3 app tests); debug APK runs in portrait on an Android 16 emulator. Not run on a real phone.
-- [ ] **T002 Style file and manifest** · art-director · needs T001 · style, assets
+- [x] **T002 Style file and manifest** · art-director · needs T001 · style, assets
   - Accept: `style.json` holds every value in `docs/style.md`, `manifest.json` lists all assets with a seed, and both load without errors.
+  - Result: 214 assets with unique seeds; both files load in Blender 4.5.10 and the 11 loader tests pass. Colours not yet checked in a render.
 - [ ] **T003 First Blender assets** · glass-maker, modeller · needs T002 · assets, style
   - Accept: a flat pane, one broken pane with its JSON, an amber gem and a ball pass the size and shape limits, and preview images exist.
 - [ ] **T004 flame_3d proof** · renderer · needs T003 · architecture

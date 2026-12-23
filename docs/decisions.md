@@ -21,6 +21,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Open, settle before T024: light walls in w01, w07, w09 and w12 hide glass. Proposed fix: mix the wall colour 40% towards dark, judged in a preview | Plain glass is only 0.006 to 0.033 in OKLab distance from those main colours, and glass must be the clearest thing on screen |
+| 2026-12-23 | Open, settle by T014: the renderer must turn the gem rim on per world | Each gem has one model, but only some worlds need the rim |
+| 2026-12-23 | A gem gets a white rim when its OKLab distance from the world's main colour is under 0.15: jade in w02 and w04, star in w11, amber in w12 | The style rule gave no number. The loader recalculates the list |
+| 2026-12-23 | Wall sections are 6 m high | Every room depth is a whole number of 6 m sections |
+| 2026-12-23 | Sizes missing from the specs are under `choices` in `style.json`. Sizes shared with the game are copies checked against the balance values | Scripts need them now, and a mismatch must fail loudly |
+| 2026-12-23 | The 13th music loop is `music_w00`, for Endless | `docs/levels.md` lists w00, and no menu music is specified |
+| 2026-12-23 | The 20 menu icons are those in `manifest.json`, with no separate "off" icons | `docs/assets.md` gives only the count |
+| 2026-12-23 | Broken gems are named `gem_<type>_break` | Matches the broken pane names |
 | 2026-12-23 | Material widgets and their translations come from `material_ui`, not `flutter/material.dart` | Flutter's own Material localization classes are deprecated. The generated delegate list still uses them, so `app.dart` lists its own |
 | 2026-12-23 | Generated `app_localizations*.dart` files are committed but not analyzed | The app compiles from a fresh checkout, and the generator emits deprecated references we cannot edit |
 | 2026-12-23 | The Android manifest declares `appCategory="game"` | Android 16 ignores portrait locks on large screens, except for games. Not yet tested on a tablet |

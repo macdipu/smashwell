@@ -42,7 +42,7 @@ Endless rooms reuse a random world's look.
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
 
-Gems glow softly. If a gem is close to the world's main colour, give it a white rim.
+Gems glow softly. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
 
 ## App icon
 
