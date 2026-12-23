@@ -1,0 +1,238 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:smashwell_core/smashwell_core.dart';
+import 'package:test/test.dart';
+
+import 'support/balance_file.dart';
+
+Matcher _refuses(String field, [String? problem]) => throwsA(
+  isA<BalanceException>()
+      .having((e) => e.field, 'field', field)
+      .having((e) => e.problem, 'problem', contains(problem ?? ''))
+      .having((e) => '$e', 'text', contains(field)),
+);
+
+/// Every path in the file, such as `powerUps.rain.seconds`.
+Iterable<String> _paths(Map<String, dynamic> json, [String prefix = '']) =>
+    json.entries.expand(
+      (entry) => [
+        '$prefix${entry.key}',
+        if (entry.value case final Map<String, dynamic> group)
+          ..._paths(group, '$prefix${entry.key}.'),
+      ],
+    );
+
+/// A copy of the file with [path] changed by [edit].
+Map<String, dynamic> _edited(
+  String path,
+  void Function(Map<String, dynamic> group, String key) edit,
+) {
+  final json = balanceJson();
+  final keys = path.split('.');
+  var group = json;
+  for (final key in keys.take(keys.length - 1)) {
+    group = group[key] as Map<String, dynamic>;
+  }
+  edit(group, keys.last);
+  return json;
+}
+
+Map<String, dynamic> _with(String path, Object? value) =>
+    _edited(path, (group, key) => group[key] = value);
+
+void _expectContains(Object? actual, Object? spec, String path) {
+  if (spec is Map<String, dynamic>) {
+    for (final entry in spec.entries) {
+      _expectContains(
+        (actual! as Map<String, dynamic>)[entry.key],
+        entry.value,
+        '$path.${entry.key}',
+      );
+    }
+  } else {
+    expect(actual, spec, reason: path);
+  }
+}
+
+void main() {
+  final paths = _paths(balanceJson()).toList();
+
+  test('balance.json holds every value listed in the specs', () {
+    final spec = File('../../docs/gameplay.md').readAsStringSync();
+    final block = RegExp(r'```json\n([\s\S]*?)```').firstMatch(spec)!.group(1)!;
+    _expectContains(balanceJson(), jsonDecode(block), 'balance');
+
+    final balance = Balance.parse(balanceText());
+    expect(spec, contains('keeps 60% of its speed'));
+    expect(balance.physics.ballSpeedKept, 0.6);
+    expect(spec, contains('circle 0.25 m around the aimed line'));
+    expect(balance.physics.extraBallSpread, 0.25);
+    expect(spec, contains('the second breaks it. The Heart pane needs four'));
+    expect(balance.thickPaneHits, 2);
+    expect(balance.heartPaneHits, 4);
+    expect(
+      File('../../docs/ui.md').readAsStringSync(),
+      contains('pulses at 5 or fewer'),
+    );
+    expect(balance.lowBalls, 5);
+  });
+
+  test('room depth and speed match the world table', () {
+    final balance = Balance.parse(balanceText());
+    final rows = RegExp(
+      r'^\| w(\d\d) \|[^|]*\|[^|]*\| (\d+) \| ([\d.]+) \|',
+      multiLine: true,
+    ).allMatches(File('../../docs/levels.md').readAsStringSync()).toList();
+    expect(rows, hasLength(worldCount));
+    for (final row in rows) {
+      final world = int.parse(row.group(1)!);
+      expect(balance.roomDepth(world), double.parse(row.group(2)!));
+      expect(
+        balance.worldSpeed(world),
+        closeTo(double.parse(row.group(3)!), 1e-9),
+      );
+    }
+    expect(() => balance.roomDepth(0), throwsRangeError);
+    expect(() => balance.roomDepth(worldCount + 1), throwsRangeError);
+  });
+
+  test('every value reaches its own field', () {
+    final balance = Balance.fromJson(balanceJson());
+    expect(balance.startBalls, 30);
+    expect(balance.crashCost, 8);
+    expect(balance.crashGraceSeconds, 1);
+    expect(
+      [for (final kind in GemKind.values) balance.gemBalls(kind)],
+      [3, 6, 12],
+    );
+    expect(balance.streakLevels, [8, 16, 24]);
+    expect(balance.maxThrowsPerSecond, 8);
+    expect(balance.continueBalls, 15);
+    expect(balance.continueWaitSeconds, 3);
+    expect(balance.continueClearSeconds, 3);
+    expect(balance.roomSeconds, 30);
+    expect(balance.endlessStartSpeed, 9.6);
+    expect(balance.endlessSpeedStep, 0.2);
+    expect(balance.endlessMaxSpeed, 12);
+    expect(
+      [for (final kind in PowerUpKind.values) balance.powerUpSeconds(kind)],
+      [5, 6, 5],
+    );
+    expect(balance.featherSpeedFactor, 0.5);
+    expect(balance.burstRadius, 1.5);
+    final physics = balance.physics;
+    expect(physics.shaftRadius, 3);
+    expect(physics.ballRadius, 0.15);
+    expect(physics.ballSpeedRelativeToCamera, 30);
+    expect(physics.ballGravity, 4);
+    expect(physics.ballBounce, 0.4);
+    expect(physics.ballLifeSeconds, 3);
+    expect(physics.cameraRadius, 0.6);
+    expect(physics.breakRadius, 0.9);
+    expect(physics.verticalFovDegrees, 75);
+  });
+
+  test('streak of 8, 16 and 24 gives 2, 3 and 4 balls per throw', () {
+    final balance = Balance.parse(balanceText());
+    expect(
+      [
+        for (final streak in [0, 7, 8, 15, 16, 23, 24, 99])
+          balance.streakLevel(streak),
+      ],
+      [0, 0, 1, 1, 2, 2, 3, 3],
+    );
+  });
+
+  group('a missing field is refused by name:', () {
+    for (final path in paths) {
+      test(path, () {
+        final json = _edited(path, (group, key) => group.remove(key));
+        expect(() => Balance.fromJson(json), _refuses(path, 'missing'));
+      });
+    }
+  });
+
+  group('a mistyped field is refused by name:', () {
+    for (final path in paths) {
+      test(path, () {
+        for (final wrong in ['3', true, null]) {
+          expect(
+            () => Balance.fromJson(_with(path, wrong)),
+            _refuses(path, 'must be'),
+          );
+        }
+      });
+    }
+  });
+
+  test('an unknown field is refused by name, at any depth', () {
+    for (final path in ['extra', 'gems.ruby', 'physics.x', 'powerUps.rain.y']) {
+      expect(() => Balance.fromJson(_with(path, 1)), _refuses(path, 'unknown'));
+    }
+  });
+
+  group('a value out of range is refused by name:', () {
+    for (final path in paths.where(_isNumber)) {
+      test('$path below 0', () {
+        expect(() => Balance.fromJson(_with(path, -1)), _refuses(path));
+      });
+    }
+
+    const wrong = <String, List<Object>>{
+      'startBalls': [0, 30.5],
+      'maxThrowsPerSecond': [0, 61],
+      'roomSeconds': [0],
+      'endlessMaxSpeed': [9.5],
+      'powerUps.feather.speedFactor': [0, 1.1],
+      'physics.ballBounce': [1.1],
+      'physics.ballSpeedKept': [0, 1.1],
+      'physics.ballRadius': [0, 3.0],
+      'physics.cameraRadius': [0, 3.0],
+      'physics.breakRadius': [0, 3.1],
+      'physics.extraBallSpread': [3.0],
+      'physics.verticalFovDegrees': [0, 180],
+      'physics.shaftRadius': [double.nan, double.infinity],
+    };
+    for (final MapEntry(key: path, value: values) in wrong.entries) {
+      for (final value in values) {
+        test('$path of $value', () {
+          expect(() => Balance.fromJson(_with(path, value)), _refuses(path));
+        });
+      }
+    }
+  });
+
+  test('a bad list entry is refused by its position', () {
+    void refused(String list, List<Object> value, String field) =>
+        expect(() => Balance.fromJson(_with(list, value)), _refuses(field));
+    refused('streakLevels', [], 'streakLevels');
+    refused('streakLevels', [0, 16, 24], 'streakLevels[0]');
+    refused('streakLevels', [8, 8, 24], 'streakLevels[1]');
+    refused('streakLevels', [8, 16, 24.5], 'streakLevels[2]');
+    refused('worldRoomDepths', [120], 'worldRoomDepths');
+    refused('worldRoomDepths', [
+      ...List.filled(11, 120),
+      0,
+    ], 'worldRoomDepths[11]');
+  });
+
+  test('text that is not a JSON object is refused', () {
+    for (final text in ['', '{', '[]', '3']) {
+      expect(() => Balance.parse(text), throwsA(isA<BalanceException>()));
+    }
+  });
+
+  test('loaded lists cannot be changed', () {
+    final balance = Balance.parse(balanceText());
+    expect(() => balance.streakLevels.add(1), throwsUnsupportedError);
+  });
+}
+
+bool _isNumber(String path) {
+  Object? value = balanceJson();
+  for (final key in path.split('.')) {
+    value = (value! as Map<String, dynamic>)[key];
+  }
+  return value is num;
+}

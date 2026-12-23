@@ -1,0 +1,36 @@
+{
+  "startBalls": 30,
+  "lowBalls": 5,
+  "crashCost": 8,
+  "crashGraceSeconds": 1.0,
+  "gems": { "amber": 3, "jade": 6, "star": 12 },
+  "streakLevels": [8, 16, 24],
+  "paneHits": { "thick": 2, "heart": 4 },
+  "maxThrowsPerSecond": 8,
+  "continueBalls": 15,
+  "continueWaitSeconds": 3.0,
+  "continueClearSeconds": 3.0,
+  "roomSeconds": 30,
+  "worldRoomDepths": [120, 138, 156, 174, 192, 210, 222, 234, 246, 258, 270, 282],
+  "endlessStartSpeed": 9.6,
+  "endlessSpeedStep": 0.2,
+  "endlessMaxSpeed": 12.0,
+  "powerUps": {
+    "feather": { "seconds": 5, "speedFactor": 0.5 },
+    "burst": { "seconds": 6, "radius": 1.5 },
+    "rain": { "seconds": 5 }
+  },
+  "physics": {
+    "shaftRadius": 3.0,
+    "ballRadius": 0.15,
+    "ballSpeedRelativeToCamera": 30.0,
+    "ballGravity": 4.0,
+    "ballBounce": 0.4,
+    "ballSpeedKept": 0.6,
+    "ballLifeSeconds": 3.0,
+    "extraBallSpread": 0.25,
+    "cameraRadius": 0.6,
+    "breakRadius": 0.9,
+    "verticalFovDegrees": 75
+  }
+}

@@ -3,3 +3,20 @@
 /// This package is plain Dart. It must never depend on Flutter, Flame or
 /// flame_3d, so the engine can be replaced.
 library;
+
+export 'src/balance/balance.dart';
+export 'src/random/seeded_random.dart';
+export 'src/sim/aim.dart';
+export 'src/sim/fixed_step.dart';
+export 'src/sim/game_event.dart';
+export 'src/sim/game_sim.dart';
+export 'src/sim/game_state.dart'
+    show
+        BallState,
+        GameState,
+        GemState,
+        PaneState,
+        PowerUpState,
+        RunPhase,
+        maxLiveBalls;
+export 'src/sim/kinds.dart';
