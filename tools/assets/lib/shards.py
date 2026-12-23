@@ -1,0 +1,574 @@
+"""Cuts a round glass pane into convex shards. Pure Python: no bpy, no numpy.
+
+    style, manifest = asset_config.load()
+    pane = shards.pane_settings(style)
+    pieces = shards.cut_pane(pane, seed=5001, pattern=1)
+    vertices, faces = shards.shard_prism(pieces[0], pane)
+    text = shards.to_json_text(shards.to_data(pieces, pane, "glass_flat_break_01", "flat", 1, 5001))
+
+The same seed and pattern always give the same shards. The seed drives trial layouts, and the
+first one with no `problems()`, no tiny edges and a bevel on every shard is used.
+
+Patterns (each has its own look, and the seed varies it):
+    1 web      straight spokes crossed by two rings
+    2 burst    long daggers meeting at one point, between shorter wedges
+    3 mosaic   uneven Voronoi cells
+    4 slabs    long cracks running side by side, with cross cracks
+
+Coordinates in this module (Blender)
+    Metres. The pane is centred on the origin and lies flat in the X-Y plane, with Z up.
+    Outlines run counter-clockwise seen from above (+Z, the side the player falls from).
+    Mesh Z runs from -thickness/2 to +thickness/2. Shard mesh points are relative to the shard's
+    own centre, so place the object at (centre x, centre y, 0) and it spins about its centre.
+    The pane edge is a regular polygon with RIM_SIDES corners on the pane radius. The whole
+    pane and all four patterns share it, so swapping one for the other does not move the edge.
+
+Coordinates in the JSON (game)
+    Points are [x, z] in metres on the pane's plane, measured from the pane's centre, before the
+    game rotates the pattern. They match a GLB exported with +Y up: x = Blender x and
+    z = -Blender y. Outlines are reordered so that the sum of (x1 * z2 - x2 * z1) over the edges
+    is positive. Level files use x and z from -1 to 1 instead, so multiply those by `radius`.
+
+JSON format, version 1
+    {
+      "version": 1,
+      "name": "glass_flat_break_01",   asset name, same as the GLB file
+      "type": "flat",                  pane type
+      "pattern": 1,                    1 to 4
+      "seed": 5001,                    manifest seed
+      "radius": 3.0,                   pane radius, metres
+      "thickness": 0.05,               pane thickness, metres
+      "shards": [
+        {
+          "id": 0,                     equals its place in the list; 0 is nearest the middle
+          "centre": [x, z],            area centre of the outline, and the GLB object's origin
+          "outline": [[x, z], ...],    3 or more corners of a convex polygon, not closed
+          "neighbours": [1, 4],        ids sharing an edge, ascending; a shared corner is not enough
+          "touchesRim": false          true if an edge lies on the pane's outer edge
+        }
+      ]
+    }
+    The GLB object for shard 7 is named by `object_name(7)`: "shard_07".
+"""
+
+import json
+import math
+import random
+from collections import namedtuple
+
+VERSION = 1
+PATTERNS = {1: "web", 2: "burst", 3: "mosaic", 4: "slabs"}
+
+# Limits from docs/assets.md and .claude/agents/glass-maker.md.
+MIN_SHARDS, MAX_SHARDS = 12, 24
+MAX_SHARD_TRIANGLES = 40
+MAX_PANE_TRIANGLES = 200
+MIN_FILL = 0.98
+MIN_WIDTH_M = 0.08
+
+# Shape choices, not limits.
+RIM_SIDES = 24         # Fills 98.9% of the true circle. More sides leave rim shards no bevel.
+MIN_EDGE_M = 0.06     # Shorter edges look like chips and make thin triangles.
+MIN_CONTACT_M = 0.06  # Shorter shared edges would make "neighbour" hard to see or test.
+MAX_PLAIN_SHARDS = 0   # Shards with 8 or more corners cannot afford a bevel.
+MIN_GROWTH = 1.4      # How much bigger outer shards are than inner ones, on average.
+MAX_TRIES = 20000
+
+DIGITS = 5            # Points are rounded to 0.01 mm, so the mesh and JSON hold equal numbers.
+CENTRE_SLACK_M = 2e-5  # A centre may differ from the exact area centre by its rounding only.
+NEAR = 1e-4           # Points this close to a line count as on it. Must exceed the rounding.
+
+Pane = namedtuple("Pane", "radius thickness bevel")
+Shard = namedtuple("Shard", "id centre outline neighbours touches_rim")
+
+
+class ShardError(Exception):
+    """The settings cannot be used, or no acceptable layout was found."""
+
+
+def pane_settings(style, glass="glass"):
+    """Sizes of a round pane. `glass` is a key of style.json's glass: glass, thick or frosted."""
+    thickness = style["glass"][glass]["thicknessM"]
+    return Pane(float(style["sharedSizes"]["shaftRadiusM"]["value"]), thickness,
+                min(style["choices"]["bevelWidthM"], thickness / 2))
+
+
+def _check_pane(pane):
+    for field, value in pane._asdict().items():
+        if not (math.isfinite(value) and value > 0):
+            raise ShardError(f"pane {field}: {value!r} is not a finite number above 0")
+    if pane.bevel >= pane.thickness:
+        raise ShardError("pane bevel must be smaller than the thickness")
+
+
+# --- 2D geometry -----------------------------------------------------------
+
+def area(outline):
+    """Signed area. Counter-clockwise is positive."""
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in _edges(outline)) / 2
+
+
+def centroid(outline):
+    x = y = 0.0
+    for a, b in _edges(outline):
+        cross = a[0] * b[1] - b[0] * a[1]
+        x += (a[0] + b[0]) * cross
+        y += (a[1] + b[1]) * cross
+    return x / (6 * area(outline)), y / (6 * area(outline))
+
+
+def width(outline):
+    """Narrowest distance between two parallel lines that hold a convex outline."""
+    return min(max(_side(a, b, p) for p in outline) for a, b in _edges(outline))
+
+
+def is_convex(outline):
+    """True for a counter-clockwise convex outline that goes round once."""
+    corners = len(outline)
+    turns = [_side(outline[i - 2], outline[i - 1], outline[i]) for i in range(corners)]
+    inside = all(_side(a, b, p) > -NEAR for a, b in _edges(outline) for p in outline)
+    return corners >= 3 and min(turns) > 0 and inside
+
+
+def rim_outline(pane):
+    return [_round((pane.radius * math.cos(a), pane.radius * math.sin(a)))
+            for a in (math.tau * i / RIM_SIDES for i in range(RIM_SIDES))]
+
+
+def overlap_area(a, b):
+    """Area shared by two convex outlines."""
+    for p, q in _edges(b):
+        a = _split(a, p, q)[0]
+        if len(a) < 3:
+            return 0.0
+    return area(a)
+
+
+def distance_to(outline, point):
+    """Distance from a point to a convex outline. 0 if the point is inside."""
+    if all(_side(a, b, point) >= 0 for a, b in _edges(outline)):
+        return 0.0
+    return min(_distance_to_edge(a, b, point) for a, b in _edges(outline))
+
+
+def _edges(outline):
+    return zip(outline, outline[1:] + outline[:1])
+
+
+def _side(a, b, p):
+    """Distance of p from the line a-b. Positive on the left."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    return (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / math.hypot(dx, dy)
+
+
+def _distance_to_edge(a, b, p):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)
+    t = max(0.0, min(1.0, t))
+    return math.dist(p, (a[0] + t * dx, a[1] + t * dy))
+
+
+def _split(outline, a, b):
+    """Cuts a convex outline along the line a-b. Returns (left part, right part)."""
+    left, right = [], []
+    sides = [_side(a, b, p) for p in outline]
+    for i, (p, d) in enumerate(zip(outline, sides)):
+        q, e = outline[(i + 1) % len(outline)], sides[(i + 1) % len(outline)]
+        if d >= 0:
+            left.append(p)
+        if d <= 0:
+            right.append(p)
+        if d * e < 0:
+            t = d / (d - e)
+            cut = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+            left.append(cut)
+            right.append(cut)
+    return left, right
+
+
+def _round(point):
+    return round(point[0], DIGITS) + 0.0, round(point[1], DIGITS) + 0.0  # + 0.0 removes -0.0
+
+
+def _tidy(outline):
+    """Rounds the points, then drops repeated ones and ones along a straight edge."""
+    points = [_round(p) for p in outline]
+    i = 0
+    while i < len(points) and len(points) > 2:
+        a, p, b = points[i - 1], points[i], points[(i + 1) % len(points)]
+        if math.dist(a, p) <= NEAR or math.dist(a, b) <= NEAR or abs(_side(a, b, p)) <= NEAR:
+            # One at a time: two close corners would each look straight because of the other.
+            del points[i]
+            i = max(0, i - 1)
+        else:
+            i += 1
+    return points
+
+
+def _contact(first, second, same_way=False):
+    """Length of edge that two outlines share. Neighbours run opposite ways along it.
+
+    The longer edge of each pair is the ruler, so the answer is the same both ways round. A short
+    ruler would also magnify the rounding of its own ends.
+    """
+    shared = []
+    for one in _edges(first):
+        for other in _edges(second):
+            (a, b), (c, d) = sorted((one, other), key=lambda e: (-math.dist(*e), e))
+            if max(abs(_side(a, b, c)), abs(_side(a, b, d))) > NEAR:
+                continue
+            length = math.dist(a, b)
+            s, t = (((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / length
+                    for p in (c, d))
+            if (t > s) == same_way:
+                shared.append(max(0.0, min(length, max(s, t)) - max(0.0, min(s, t))))
+    return math.fsum(shared)  # fsum does not depend on the order.
+
+
+# --- Patterns --------------------------------------------------------------
+# Each returns outlines that tile the rim outline. Lengths are shares of the pane radius.
+
+def _polar(pane, share, angle):
+    return pane.radius * share * math.cos(angle), pane.radius * share * math.sin(angle)
+
+
+def _spokes(rng, count, jitter):
+    turn = rng.random()
+    return [math.tau * (i + turn + rng.uniform(-jitter, jitter)) / count for i in range(count)]
+
+
+def _wedge(pane, rim, start, end, middle=(0.0, 0.0)):
+    piece = _split(rim, middle, _polar(pane, 2, start))[0]
+    return _split(piece, middle, _polar(pane, 2, end))[1]
+
+
+def _web(rng, pane, rim):
+    spokes = _spokes(rng, 7, 0.17)
+    inner = [rng.uniform(0.15, 0.21) for _ in spokes]
+    outer = [rng.uniform(0.40, 0.52) for _ in spokes]
+    pieces = [[_polar(pane, r, a) for r, a in zip(inner, spokes)]]
+    for i, start in enumerate(spokes):
+        j = (i + 1) % len(spokes)
+        wedge = _wedge(pane, rim, start, spokes[j])
+        beyond, _ = _split(wedge, _polar(pane, inner[j], spokes[j]), _polar(pane, inner[i], start))
+        far, near = _split(beyond, _polar(pane, outer[j], spokes[j]), _polar(pane, outer[i], start))
+        gap = (spokes[j] - start) % math.tau
+        half = start + gap * rng.uniform(0.38, 0.62)
+        pieces += [near, *_split(far, (0.0, 0.0), _polar(pane, 1, half))]
+    return pieces
+
+
+def _burst(rng, pane, rim):
+    spokes = _spokes(rng, 12, 0.2)
+    middle = _polar(pane, rng.uniform(0.0, 0.03), rng.uniform(0, math.tau))
+    pieces = []
+    for i, start in enumerate(spokes):
+        end = spokes[(i + 1) % len(spokes)]
+        wedge = _wedge(pane, rim, start, end, middle)
+        if i % 2:
+            cut = [_polar(pane, rng.uniform(0.34, 0.56), a) for a in (start, end)]
+            pieces += _split(wedge, *cut)
+        else:
+            pieces.append(wedge)
+    return pieces
+
+
+def _mosaic(rng, pane, rim):
+    # The smallest cells gather a little to one side, so this never looks like a ringed web.
+    hub = _polar(pane, 0.22, rng.uniform(0, math.tau))
+    points = []
+    for _ in range(400):
+        point = _polar(pane, 0.9 * rng.random() ** 0.6, rng.uniform(0, math.tau))
+        space = 0.17 * pane.radius + 0.2 * math.dist(point, hub)
+        if len(points) < 23 and all(math.dist(point, p) > space for p in points):
+            points.append(point)
+    pieces = []
+    for p in points:
+        piece = rim
+        for q in points:
+            if q is not p and piece:
+                mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                piece, _ = _split(piece, mid, (mid[0] + p[1] - q[1], mid[1] + q[0] - p[0]))
+        pieces.append(piece)
+    return pieces
+
+
+def _slabs(rng, pane, rim):
+    turn = rng.uniform(0, math.tau)
+
+    def cut(piece, along, across, angle):
+        """Cuts through a point given along and across the slabs. Angle 0 runs along them."""
+        x, y = _polar(pane, along, turn), _polar(pane, across, turn + math.pi / 2)
+        start = (x[0] + y[0], x[1] + y[1])
+        step = _polar(pane, 1, turn + angle)
+        return _split(piece, start, (start[0] + step[0], start[1] + step[1]))
+
+    # Each row: the slab's far edge, its middle, and where cross cracks cut it.
+    rows = [(-0.52, -0.72, (-0.05,)), (-0.20, -0.36, (-0.42, 0.30)),
+            (0.00, -0.10, (-0.52, -0.08, 0.36)), (0.20, 0.10, (-0.36, 0.06, 0.52)),
+            (0.52, 0.36, (-0.30, 0.38)), (None, 0.72, (0.08,))]
+    pieces, rest = [], rim
+    for edge, middle, crossings in rows:
+        slab = rest
+        if edge is not None:
+            rest, slab = cut(rest, 0, edge + rng.uniform(-0.03, 0.03), rng.uniform(-0.07, 0.07))
+        for place in crossings:
+            piece, slab = cut(slab, place + rng.uniform(-0.05, 0.05), middle,
+                              math.pi / 2 + rng.uniform(-0.35, 0.35))
+            pieces.append(piece)
+        pieces.append(slab)
+    return pieces
+
+
+_MAKERS = {1: _web, 2: _burst, 3: _mosaic, 4: _slabs}
+
+
+# --- Cutting and checking --------------------------------------------------
+
+def make_shards(outlines, pane):
+    """Turns outlines into numbered shards with centres, neighbours and rim contact."""
+    outlines = sorted((_tidy(o) for o in outlines), key=lambda o: math.hypot(*centroid(o)))
+    rim = rim_outline(pane)
+    return [Shard(i, _round(centroid(o)), o,
+                  [j for j, other in enumerate(outlines) if j != i and _contact(o, other) > NEAR],
+                  _contact(o, rim, same_way=True) > NEAR)
+            for i, o in enumerate(outlines)]
+
+
+def cut_pane(pane, seed, pattern):
+    """Returns the shards of one pattern as a list of Shard."""
+    if pattern not in _MAKERS:
+        raise ShardError(f"pattern {pattern!r} is not one of {sorted(_MAKERS)}")
+    _check_pane(pane)
+    rng = random.Random(seed)
+    rim = rim_outline(pane)
+    found = []
+    for _ in range(MAX_TRIES):
+        outlines = _MAKERS[pattern](rng, pane, rim)
+        if any(_has_chip(_tidy(o)) for o in outlines):
+            found = [f"an edge under {MIN_EDGE_M} m"]
+            continue  # Checked first because it is quick and the most common.
+        shards = make_shards(outlines, pane)
+        found = problems(shards, pane) or _untidy(shards, pane)
+        if not found:
+            return shards
+    raise ShardError(f"pattern {pattern}, seed {seed}: no good layout in {MAX_TRIES} tries. "
+                     f"Last problems: {found}")
+
+
+def _has_chip(outline):
+    return len(outline) < 3 or min(math.dist(a, b) for a, b in _edges(outline)) < MIN_EDGE_M
+
+
+def _untidy(shards, pane):
+    """Looks, not rules: near-touching corners, missing bevels, sizes that do not grow."""
+    found = []
+    for s in shards:
+        if any(_contact(s.outline, shards[n].outline) < MIN_CONTACT_M for n in s.neighbours):
+            found.append(f"shard {s.id}: shares under {MIN_CONTACT_M} m with a neighbour")
+    plain = [s.id for s in shards if not has_bevel(s, pane)]
+    if len(plain) > MAX_PLAIN_SHARDS:
+        found.append(f"no room for a bevel on {plain}")
+    if size_growth(shards, pane) < MIN_GROWTH:
+        found.append("shards near the middle are not clearly smaller")
+    return found
+
+
+def size_growth(shards, pane):
+    """Mean area of shards centred in the outer half of the radius, over that of the rest."""
+    groups = [], []
+    for s in shards:
+        groups[math.hypot(*s.centre) > pane.radius / 2].append(area(s.outline))
+    inner, outer = (sum(g) / len(g) if g else 0.0 for g in groups)
+    return outer / inner if inner else 0.0
+
+
+def fill(shards, pane):
+    """Share of the true circle that the shards cover. Overlaps count once."""
+    covered = sum(abs(area(s.outline)) for s in shards)
+    twice = sum(overlap_area(a.outline, b.outline)
+                for i, a in enumerate(shards) for b in shards[:i])
+    return (covered - twice) / (math.pi * pane.radius ** 2)
+
+
+def _is_point(value):
+    return (isinstance(value, (tuple, list)) and len(value) == 2
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in value))
+
+
+def _malformed(shard):
+    """Faults that would make the geometry checks fail to run."""
+    outline = shard.outline
+    if len(outline) < 3 or not all(_is_point(p) for p in outline):
+        return f"shard {shard.id}: outline needs 3 or more points of two finite numbers"
+    if min(math.dist(a, b) for a, b in _edges(outline)) <= NEAR:
+        return f"shard {shard.id}: repeated corner"
+    if not _is_point(shard.centre):
+        return f"shard {shard.id}: centre is not two finite numbers"
+    return None
+
+
+def problems(shards, pane):
+    """Every broken rule as text. An empty list means the shards are good.
+
+    Malformed shards are reported first and alone, because nothing else can be measured then.
+    """
+    found = []
+    if not MIN_SHARDS <= len(shards) <= MAX_SHARDS:
+        found.append(f"{len(shards)} shards, needs {MIN_SHARDS} to {MAX_SHARDS}")
+    if any(type(s.id) is not int or s.id != i for i, s in enumerate(shards)):
+        return found + ["ids must count up from 0 as whole numbers"]
+    malformed = [fault for fault in map(_malformed, shards) if fault]
+    if malformed:
+        return found + malformed
+    rim = rim_outline(pane)
+    for s in shards:
+        if not is_convex(s.outline):
+            found.append(f"shard {s.id}: not convex and counter-clockwise")
+        else:
+            if width(s.outline) < MIN_WIDTH_M:
+                found.append(f"shard {s.id}: {width(s.outline):.3f} m wide, needs {MIN_WIDTH_M}")
+            if math.dist(s.centre, centroid(s.outline)) > CENTRE_SLACK_M:
+                found.append(f"shard {s.id}: centre is {s.centre}, "
+                             f"but the area centre is {_round(centroid(s.outline))}")
+            triangles = triangle_count(shard_prism(s, pane)[1])
+            if triangles > MAX_SHARD_TRIANGLES:
+                found.append(f"shard {s.id}: {triangles} triangles, limit {MAX_SHARD_TRIANGLES}")
+        if max(math.hypot(*p) for p in s.outline) > pane.radius + NEAR:
+            found.append(f"shard {s.id}: outside the pane")
+        touching = [o.id for o in shards
+                    if o is not s and _contact(s.outline, o.outline) > NEAR]
+        if s.neighbours != touching:
+            found.append(f"shard {s.id}: neighbours are {s.neighbours}, edges say {touching}")
+        for o in shards:
+            if o.id in s.neighbours and s.id not in o.neighbours:
+                found.append(f"shard {s.id}: lists {o.id} as a neighbour, "
+                             f"but {o.id} does not list {s.id}")
+        if s.touches_rim is not (_contact(s.outline, rim, same_way=True) > NEAR):
+            found.append(f"shard {s.id}: touches_rim is wrong")
+    if any("not convex" in p for p in found):
+        return found  # The checks below need convex outlines.
+    for i, a in enumerate(shards):
+        for b in shards[:i]:
+            if overlap_area(a.outline, b.outline) > NEAR:
+                found.append(f"shards {b.id} and {a.id} overlap")
+    if fill(shards, pane) < MIN_FILL:
+        found.append(f"fills {fill(shards, pane):.1%}, needs {MIN_FILL:.0%}")
+    loose = [s.id for s in shards if s.id not in _held(shards, {s.id for s in shards})]
+    if loose:
+        found.append(f"no path to the rim: {loose}")
+    return found
+
+
+# --- Breaking --------------------------------------------------------------
+
+def _held(shards, standing):
+    """Ids in `standing` that reach the rim through neighbours in `standing`."""
+    held = {i for i in standing if shards[i].touches_rim}
+    queue = list(held)
+    while queue:
+        for n in shards[queue.pop()].neighbours:
+            if n in standing and n not in held:
+                held.add(n)
+                queue.append(n)
+    return held
+
+
+def released_by(shards, hit, break_radius):
+    """Ids that fall after a hit: those touching the filled circle, then the unsupported."""
+    standing = {s.id for s in shards if distance_to(s.outline, hit) > break_radius}
+    return sorted({s.id for s in shards} - _held(shards, standing))
+
+
+def gap_radius(shards, released):
+    """Radius of the clear circle at the pane's centre once `released` have gone."""
+    return min((distance_to(s.outline, (0.0, 0.0)) for s in shards if s.id not in released),
+               default=math.inf)
+
+
+# --- Meshes ----------------------------------------------------------------
+
+def _inset(outline, amount):
+    """Moves every edge inwards. Returns None if an edge would vanish."""
+    moved = []
+    for i, p in enumerate(outline):
+        a, b = outline[i - 1], outline[(i + 1) % len(outline)]
+        ax, ay = (p[0] - a[0]) / math.dist(a, p), (p[1] - a[1]) / math.dist(a, p)
+        bx, by = (b[0] - p[0]) / math.dist(p, b), (b[1] - p[1]) / math.dist(p, b)
+        reach = amount / (1 + ax * bx + ay * by)
+        moved.append((p[0] - (ay + by) * reach, p[1] + (ax + bx) * reach))
+    for (a, b), (c, d) in zip(_edges(outline), _edges(moved)):
+        if (b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) <= NEAR:
+            return None
+    return moved
+
+
+def _prism(outline, thickness, bevel, max_triangles):
+    """Closed solid, bevelled along its top edge if that fits. Faces point outwards."""
+    corners, top_z = len(outline), thickness / 2
+    top = _inset(outline, bevel) if 6 * corners - 4 <= max_triangles else None
+    levels = [(outline, -top_z), (outline, top_z)]
+    if top:
+        levels = [(outline, -top_z), (outline, top_z - bevel), (top, top_z)]
+    vertices = [(x, y, z) for points, z in levels for x, y in points]
+    last = (len(levels) - 1) * corners
+    faces = [tuple(reversed(range(corners))), tuple(range(last, last + corners))]
+    for low in range(0, last, corners):
+        for i in range(corners):
+            j = (i + 1) % corners
+            faces.append((low + i, low + j, low + corners + j, low + corners + i))
+    return vertices, faces
+
+
+def shard_prism(shard, pane):
+    """(vertices, faces) for one shard, relative to its centre. Faces are flat polygons."""
+    _check_pane(pane)
+    local = [(x - shard.centre[0], y - shard.centre[1]) for x, y in shard.outline]
+    return _prism(local, pane.thickness, pane.bevel, MAX_SHARD_TRIANGLES)
+
+
+def whole_pane_prism(pane):
+    """(vertices, faces) for the unbroken pane, centred on the origin."""
+    _check_pane(pane)
+    return _prism(rim_outline(pane), pane.thickness, pane.bevel, MAX_PANE_TRIANGLES)
+
+
+def triangle_count(faces):
+    return sum(len(f) - 2 for f in faces)
+
+
+def has_bevel(shard, pane):
+    return len(shard_prism(shard, pane)[0]) == 3 * len(shard.outline)
+
+
+# --- JSON ------------------------------------------------------------------
+
+def object_name(shard_id):
+    return f"shard_{shard_id:02d}"
+
+
+def _to_game(point):
+    return [point[0], -point[1] + 0.0]
+
+
+def to_data(shards, pane, name, pane_type, pattern, seed):
+    """The shard file as plain data, in game coordinates. See the module notes."""
+    return {
+        "version": VERSION, "name": name, "type": pane_type, "pattern": pattern, "seed": seed,
+        "radius": pane.radius, "thickness": pane.thickness,
+        "shards": [{"id": s.id, "centre": _to_game(s.centre),
+                    "outline": [_to_game(p) for p in reversed(s.outline)],
+                    "neighbours": list(s.neighbours), "touchesRim": s.touches_rim}
+                   for s in shards],
+    }
+
+
+def to_json_text(data):
+    """JSON with one shard per line. The same data always gives the same text."""
+    head = {k: v for k, v in data.items() if k != "shards"}
+    try:
+        lines = ",\n".join("  " + json.dumps(s, allow_nan=False) for s in data["shards"])
+        start = json.dumps(head, allow_nan=False)[:-1]
+    except ValueError as error:
+        raise ShardError(f"NaN or infinity cannot be written: {error}") from None
+    return start + ', "shards": [\n' + lines + "\n]}\n"

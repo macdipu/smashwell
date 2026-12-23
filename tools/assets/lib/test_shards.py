@@ -1,0 +1,503 @@
+"""Tests for shards.py, run on the four flat panes with their manifest seeds.
+
+    blender --background --factory-startup --python-exit-code 1 \
+        --python tools/assets/lib/test_shards.py
+
+Checks on the real shards work from the JSON data where they can, with their own geometry, so a
+mistake in shards.py cannot hide itself. `Broken` feeds bad input to show the checks can fail.
+"""
+
+import json
+import math
+import random
+import sys
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import asset_config  # noqa: E402
+import shards  # noqa: E402
+
+STYLE, MANIFEST = asset_config.load()
+PANE = shards.pane_settings(STYLE)
+BREAK = STYLE["sharedSizes"]["breakRadiusM"]["value"]
+CAMERA = STYLE["sharedSizes"]["cameraRadiusM"]["value"]
+SEEDS = {p: next(a["seed"] for a in MANIFEST["assets"] if a["name"] == f"glass_flat_break_{p:02d}")
+         for p in shards.PATTERNS}
+CUT = {p: shards.cut_pane(PANE, seed, p) for p, seed in SEEDS.items()}
+
+
+def data_for(pieces, pattern=1):
+    return shards.to_data(pieces, PANE, f"glass_flat_break_{pattern:02d}", "flat", pattern,
+                          SEEDS[pattern])
+
+
+# What the game will read.
+FILES = {p: json.loads(shards.to_json_text(data_for(CUT[p], p))) for p in CUT}
+
+
+# --- Geometry written again, separately from shards.py ---------------------
+
+def edges(points):
+    return [(points[i], points[(i + 1) % len(points)]) for i in range(len(points))]
+
+
+def turn(a, b, c):
+    return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+
+
+def contains(outline, p):
+    return all(turn(a, b, p) >= 0 for a, b in edges(outline))
+
+
+def nearest(outline, p, step=0.002):
+    """Distance from p to the outline, by walking along its edges."""
+    if contains(outline, p):
+        return 0.0
+    best = math.inf
+    for a, b in edges(outline):
+        count = int(math.dist(a, b) / step) + 1
+        for i in range(count + 1):
+            t = i / count
+            best = min(best, math.dist(p, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)))
+    return best
+
+
+def narrowest(outline):
+    """Smallest width over 720 directions."""
+    spans = []
+    for i in range(720):
+        c, s = math.cos(math.pi * i / 720), math.sin(math.pi * i / 720)
+        along = [x * c + y * s for x, y in outline]
+        spans.append(max(along) - min(along))
+    return min(spans)
+
+
+def disc(radius, step):
+    count = int(radius / step)
+    grid = [i * step for i in range(-count, count + 1)]
+    return [(x, y) for x in grid for y in grid if math.hypot(x, y) <= radius]
+
+
+def balance_point(outline):
+    """Area centre, from triangles that fan out of the first corner."""
+    x = y = total = 0.0
+    first = outline[0]
+    for b, c in zip(outline[1:], outline[2:]):
+        size = turn(first, b, c)
+        x += size * (first[0] + b[0] + c[0]) / 3
+        y += size * (first[1] + b[1] + c[1]) / 3
+        total += size
+    return x / total, y / total
+
+
+def reaches_rim(pieces, standing):
+    """Ids with a path to the rim, found by spreading until nothing changes."""
+    held = {i for i in standing if pieces[i]["touchesRim"]}
+    while True:
+        more = {n for i in held for n in pieces[i]["neighbours"] if n in standing} - held
+        if not more:
+            return held
+        held |= more
+
+
+def camera_blockers(pieces, released):
+    """Ids of remaining shards that cover part of the camera circle."""
+    points = disc(CAMERA, 0.02) + [(CAMERA * math.cos(a), CAMERA * math.sin(a))
+                                   for a in (math.tau * i / 720 for i in range(720))]
+    return {s["id"] for s in pieces if s["id"] not in released
+            and any(contains(s["outline"], p) for p in points)}
+
+
+# --- How different two patterns look ---------------------------------------
+
+def look(data):
+    """Shares of crack length: running outwards, running around, and in one shared direction.
+
+    None of them changes when the game rotates the pattern.
+    """
+    cracks = []
+    for s in data["shards"]:
+        for a, b in edges(s["outline"]):
+            if min(math.hypot(*a), math.hypot(*b)) < 0.98 * PANE.radius:  # Not the pane's edge.
+                middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+                way = math.atan2(b[1] - a[1], b[0] - a[0])
+                off = abs((way - math.atan2(middle[1], middle[0]) + math.pi / 2) % math.pi
+                          - math.pi / 2)
+                cracks.append((math.dist(a, b), way, math.degrees(off)))
+    total = sum(c[0] for c in cracks)
+
+    def together(angle):
+        return sum(n for n, way, _ in cracks
+                   if abs((way - angle + math.pi / 2) % math.pi - math.pi / 2) < math.radians(8))
+    return (sum(n for n, _, off in cracks if off < 15) / total,
+            sum(n for n, _, off in cracks if off > 65) / total,
+            max(together(math.radians(d)) for d in range(180)) / total)
+
+
+def look_distance(a, b):
+    return max(abs(x - y) for x, y in zip(look(a), look(b)))
+
+
+CLEARLY_DIFFERENT = 0.15
+
+
+# --- Tests -----------------------------------------------------------------
+
+class RealPatterns(unittest.TestCase):
+    def each(self):
+        for pattern, data in FILES.items():
+            with self.subTest(pattern=shards.PATTERNS[pattern]):
+                yield pattern, data["shards"]
+
+    def test_no_problems_reported(self):
+        for pattern, _ in self.each():
+            self.assertEqual(shards.problems(CUT[pattern], PANE), [])
+
+    def test_count_and_ids(self):
+        for _, pieces in self.each():
+            self.assertTrue(12 <= len(pieces) <= 24, len(pieces))
+            self.assertEqual([s["id"] for s in pieces], list(range(len(pieces))))
+
+    def test_convex(self):
+        for _, pieces in self.each():
+            for s in pieces:
+                o = s["outline"]
+                corners = [turn(o[i - 2], o[i - 1], o[i]) for i in range(len(o))]
+                self.assertGreater(min(corners), 0, s["id"])
+                self.assertTrue(contains(o, s["centre"]))
+
+    def test_centre_is_the_area_centre(self):
+        for _, pieces in self.each():
+            for s in pieces:
+                self.assertLess(math.dist(s["centre"], balance_point(s["outline"])), 2e-5, s["id"])
+
+    def test_fill_and_overlap(self):
+        """Every point of the pane is in exactly one shard, counted on a 4 cm grid."""
+        step = 0.04
+        shift = (0.0013, 0.0007)  # Keeps grid points off the cracks.
+        points = [(x + shift[0], y + shift[1]) for x, y in disc(PANE.radius, step)]
+        for _, pieces in self.each():
+            hits = Counter(sum(contains(s["outline"], p) for s in pieces) for p in points)
+            self.assertEqual(set(hits) - {0, 1}, set(), "overlap")
+            self.assertGreaterEqual(hits[1] / len(points), 0.98)
+            total = sum(turn((0, 0), a, b) / 2 for s in pieces for a, b in edges(s["outline"]))
+            self.assertGreaterEqual(total / (math.pi * PANE.radius ** 2), 0.98)
+
+    def test_no_slivers(self):
+        for _, pieces in self.each():
+            for s in pieces:
+                self.assertGreaterEqual(narrowest(s["outline"]), 0.08, s["id"])
+
+    def test_smaller_near_the_middle(self):
+        for pattern, _ in self.each():
+            self.assertGreater(shards.size_growth(CUT[pattern], PANE), 1.4)
+
+    def test_neighbours_and_rim(self):
+        for _, pieces in self.each():
+            for s in pieces:
+                self.assertNotIn(s["id"], s["neighbours"])
+                self.assertEqual(s["neighbours"], sorted(set(s["neighbours"])))
+                for n in s["neighbours"]:
+                    self.assertIn(s["id"], pieces[n]["neighbours"])
+                edge = PANE.radius * math.cos(math.pi / shards.RIM_SIDES) - 1e-3
+                on_rim = sum(math.hypot(*p) > edge for p in s["outline"])
+                self.assertEqual(s["touchesRim"], on_rim >= 2, s["id"])
+            everyone = {s["id"] for s in pieces}
+            self.assertEqual(reaches_rim(pieces, everyone), everyone)
+
+    def test_neighbours_match_a_probe(self):
+        """Steps 1 mm across every edge and looks which shard is there."""
+        for _, pieces in self.each():
+            for s in pieces:
+                found = set()
+                for a, b in edges(s["outline"]):
+                    length = math.dist(a, b)
+                    out = ((b[1] - a[1]) / length * 0.001, (a[0] - b[0]) / length * 0.001)
+                    for i in range(1, 100):
+                        p = (a[0] + (b[0] - a[0]) * i / 100 + out[0],
+                             a[1] + (b[1] - a[1]) * i / 100 + out[1])
+                        found |= {o["id"] for o in pieces if contains(o["outline"], p)}
+                self.assertEqual(sorted(found - {s["id"]}), s["neighbours"], s["id"])
+
+    def test_centre_hit_clears_the_camera(self):
+        for pattern, pieces in self.each():
+            touching = {s["id"] for s in pieces if nearest(s["outline"], (0, 0)) <= BREAK}
+            standing = {s["id"] for s in pieces} - touching
+            expected = touching | (standing - reaches_rim(pieces, standing))
+            released = shards.released_by(CUT[pattern], (0.0, 0.0), BREAK)
+            self.assertEqual(released, sorted(expected))
+            self.assertEqual(camera_blockers(pieces, released), set())
+            self.assertGreaterEqual(shards.gap_radius(CUT[pattern], released), CAMERA)
+            self.assertLess(len(released), len(pieces), "some glass should stay on the rim")
+
+    def test_patterns_look_different(self):
+        for a in FILES:
+            for b in range(1, a):
+                self.assertGreater(look_distance(FILES[a], FILES[b]), CLEARLY_DIFFERENT,
+                                   f"{shards.PATTERNS[a]} and {shards.PATTERNS[b]}")
+
+    def test_same_seed_same_text(self):
+        for pattern, seed in SEEDS.items():
+            random.seed(pattern)  # The global generator must not matter.
+            again = shards.cut_pane(PANE, seed, pattern)
+            self.assertEqual(shards.to_json_text(data_for(again, pattern)),
+                             shards.to_json_text(data_for(CUT[pattern], pattern)))
+        other = shards.cut_pane(PANE, SEEDS[1] + 1, 1)
+        self.assertNotEqual(other, CUT[1])
+
+
+class Json(unittest.TestCase):
+    def test_fields_and_axes(self):
+        for pattern, data in FILES.items():
+            self.assertEqual(list(data), ["version", "name", "type", "pattern", "seed",
+                                          "radius", "thickness", "shards"])
+            self.assertEqual((data["radius"], data["thickness"]), (PANE.radius, PANE.thickness))
+            for s, piece in zip(data["shards"], CUT[pattern]):
+                self.assertEqual(list(s), ["id", "centre", "outline", "neighbours", "touchesRim"])
+                self.assertEqual(s["centre"], [piece.centre[0], -piece.centre[1]])
+                self.assertEqual({tuple(p) for p in s["outline"]},
+                                 {(x, -y) for x, y in piece.outline})
+
+
+    def test_refuses_nan_and_infinity(self):
+        for bad in (math.nan, math.inf, -math.inf):
+            for piece in (CUT[1][0]._replace(centre=(bad, 0.0)),
+                          CUT[1][0]._replace(outline=[(0.0, bad), *CUT[1][0].outline[1:]])):
+                with self.assertRaisesRegex(shards.ShardError, "NaN or infinity"):
+                    shards.to_json_text(data_for([piece]))
+            with self.assertRaisesRegex(shards.ShardError, "NaN or infinity"):
+                shards.to_json_text({**data_for(CUT[1]), "radius": bad})
+
+
+class Meshes(unittest.TestCase):
+    def check_solid(self, vertices, faces, limit):
+        """Closed, facing outwards, and within the triangle limit."""
+        self.assertLessEqual(sum(len(f) - 2 for f in faces), limit)
+        self.assertEqual({i for f in faces for i in f}, set(range(len(vertices))))
+        used = Counter(edge for f in faces for edge in edges(f))
+        self.assertEqual(set(used.values()), {1}, "an edge is used twice the same way")
+        self.assertEqual({(b, a) for a, b in used}, set(used), "a hole")
+        for face in faces:
+            a, b, c = (vertices[i] for i in face[:3])
+            u, v = [b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)]
+            normal = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
+                      u[0] * v[1] - u[1] * v[0])
+            size = math.hypot(*normal)
+            self.assertGreater(size, 0)
+            heights = [sum(n * (p[i] - a[i]) for i, n in enumerate(normal)) / size
+                       for p in vertices]
+            self.assertLess(max(heights), 1e-4, "a face points inwards or is not flat")
+            self.assertLess(min(heights), -1e-3)
+
+    def test_shards(self):
+        for pieces in CUT.values():
+            for s in pieces:
+                vertices, faces = shards.shard_prism(s, PANE)
+                self.check_solid(vertices, faces, 40)
+                self.assertTrue(shards.has_bevel(s, PANE))
+                base = vertices[:len(s.outline)]
+                for (x, y, z), corner in zip(base, s.outline):
+                    self.assertAlmostEqual(x + s.centre[0], corner[0])
+                    self.assertAlmostEqual(y + s.centre[1], corner[1])
+                    self.assertAlmostEqual(z, -PANE.thickness / 2)
+
+    def test_whole_pane(self):
+        for glass in STYLE["glass"]:
+            pane = shards.pane_settings(STYLE, glass)
+            vertices, faces = shards.whole_pane_prism(pane)
+            self.check_solid(vertices, faces, 200)
+            self.assertAlmostEqual(max(v[2] for v in vertices), pane.thickness / 2)
+
+    def test_no_bevel_when_it_does_not_fit(self):
+        for corners, bevelled, triangles in ((7, True, 38), (8, False, 28), (11, False, 40)):
+            ring = [(math.cos(math.tau * i / corners), math.sin(math.tau * i / corners))
+                    for i in range(corners)]
+            s = shards.Shard(0, (0.0, 0.0), ring, [], True)
+            vertices, faces = shards.shard_prism(s, PANE)
+            self.assertEqual(shards.has_bevel(s, PANE), bevelled)
+            self.assertEqual(shards.triangle_count(faces), triangles)
+            self.check_solid(vertices, faces, 40)
+
+    def test_broken_solids_are_caught(self):
+        vertices, faces = shards.shard_prism(CUT[1][0], PANE)
+        for bad in (faces[1:], [tuple(reversed(f)) for f in faces],
+                    [tuple(reversed(faces[0])), *faces[1:]]):
+            with self.assertRaises(AssertionError):
+                self.check_solid(vertices, bad, 40)
+        with self.assertRaises(AssertionError):
+            self.check_solid(vertices, faces, shards.triangle_count(faces) - 1)
+
+
+class Broken(unittest.TestCase):
+    """Bad shards must be reported."""
+
+    def expect(self, pieces, text):
+        self.assertIn(text, " | ".join(shards.problems(pieces, PANE)))
+
+    def change(self, index, **fields):
+        pieces = list(CUT[1])
+        pieces[index] = pieces[index]._replace(**fields)
+        return pieces
+
+    def outlines(self):
+        return [s.outline for s in CUT[1]]
+
+    def test_missing_shard(self):
+        self.expect(shards.make_shards(self.outlines()[:-1], PANE), "fills")
+
+    def test_too_few_and_too_many(self):
+        self.expect(shards.make_shards(self.outlines()[:11], PANE), "11 shards")
+        self.expect(shards.make_shards(self.outlines() + self.outlines()[:3], PANE), "25 shards")
+
+    def test_overlap(self):
+        self.expect(shards.make_shards(self.outlines() + self.outlines()[:1], PANE), "overlap")
+
+    def test_sliver(self):
+        for wide, bad in ((0.079, True), (0.081, False)):
+            strip = [(0.0, 0.0), (1.0, 0.0), (1.0, wide), (0.0, wide)]
+            found = " ".join(shards.problems(self.change(0, outline=strip), PANE))
+            self.assertEqual("m wide" in found, bad)
+            self.assertEqual(narrowest(strip) < 0.08, bad)
+
+    def test_not_convex_or_clockwise(self):
+        dent = [(0.0, 0.0), (1.0, 0.0), (0.3, 0.3), (0.0, 1.0)]
+        self.expect(self.change(0, outline=dent), "shard 0: not convex")
+        self.expect(self.change(0, outline=CUT[1][0].outline[::-1]), "shard 0: not convex")
+
+    def test_outside(self):
+        far = [(x + 1.0, y) for x, y in CUT[1][-1].outline]
+        self.expect(self.change(-1, outline=far), "outside the pane")
+
+    def test_too_many_triangles(self):
+        ring = [(math.cos(math.tau * i / 12), math.sin(math.tau * i / 12)) for i in range(12)]
+        self.expect(self.change(0, outline=ring), "44 triangles")
+
+    def test_neighbours_and_rim(self):
+        self.expect(self.change(0, neighbours=CUT[1][0].neighbours[1:]), "shard 0: neighbours")
+        self.expect(self.change(0, touches_rim=True), "shard 0: touches_rim")
+
+    def test_no_path_to_rim(self):
+        self.expect([s._replace(touches_rim=False) for s in CUT[1]], "no path to the rim")
+        alone = [s._replace(neighbours=[n for n in s.neighbours if n and s.id]) for s in CUT[1]]
+        self.expect(alone, "no path to the rim: [0]")
+
+    def test_wrong_centre(self):
+        x, y = CUT[1][3].centre
+        for centre in ((x + 0.05, y), (x, y - 0.001), (2.0, 2.0)):
+            self.expect(self.change(3, centre=centre), "shard 3: centre is")
+        for bad in (math.nan, math.inf, -math.inf):
+            self.expect(self.change(3, centre=(bad, y)), "shard 3: centre is not two finite")
+            self.expect(self.change(3, centre=(x, bad)), "shard 3: centre is not two finite")
+        self.expect(self.change(3, centre=None), "shard 3: centre is not two finite")
+        for pattern, pieces in CUT.items():
+            shifted = [s._replace(centre=(s.centre[0] + 0.02, s.centre[1])) for s in pieces]
+            corner_mean = [s._replace(centre=tuple(sum(v) / len(v) for v in zip(*s.outline)))
+                           for s in pieces]
+            with self.subTest(pattern=pattern):
+                self.expect(shifted, "centre is")
+                self.expect(corner_mean, "centre is")
+
+    def test_one_sided_neighbours(self):
+        """Caught even if the edge measure itself is one-sided."""
+        real, first = shards._contact, CUT[1][0].outline
+
+        def one_sided(a, b, same_way=False):
+            return 0.0 if a is first else real(a, b, same_way)
+        pieces = self.change(0, neighbours=[])
+        with mock.patch.object(shards, "_contact", one_sided):
+            self.expect(pieces, "shard 1: lists 0 as a neighbour, but 0 does not list 1")
+
+    def test_neighbours_stay_symmetric_when_corners_move(self):
+        """Corners moved by up to 0.05 mm, about the most a tidy file could be off by."""
+        rng = random.Random(3)
+        for pattern, pieces in CUT.items():
+            for reach in (1e-5, 2e-5, 5e-5):
+                for _ in range(20):
+                    moved = {p: tuple(round(v + rng.uniform(-reach, reach), 5) for v in p)
+                             for s in pieces for p in s.outline}
+                    layout = shards.make_shards([[moved[p] for p in s.outline] for s in pieces],
+                                                PANE)
+                    one_way = [(s.id, n) for s in layout for n in s.neighbours
+                               if s.id not in layout[n].neighbours]
+                    self.assertEqual(one_way, [], (shards.PATTERNS[pattern], reach))
+
+    def test_contact_is_the_same_both_ways(self):
+        """A short edge that leans slightly against a long one."""
+        long = [(0.0, 0.0), (3.0, 0.0), (3.0, 1.0), (0.0, 1.0)]
+        for lean in (0.0, 1e-5, 6e-5, 9e-5, 1.2e-4, 2e-4):
+            short = [(1.0, 0.0), (1.0, -1.0), (1.06, -1.0), (1.06, -lean)]
+            both = shards._contact(long, short), shards._contact(short, long)
+            self.assertEqual(both[0], both[1], lean)
+            self.assertEqual(both[0] > 0, lean <= shards.NEAR, lean)
+
+    def test_malformed_shards_are_reported_not_raised(self):
+        o = CUT[1][0].outline
+        self.expect(self.change(0, outline=[]), "shard 0: outline needs 3 or more")
+        self.expect(self.change(0, outline=o[:2]), "shard 0: outline needs 3 or more")
+        self.expect(self.change(0, outline=[o[0], *o]), "shard 0: repeated corner")
+        self.expect(self.change(0, outline=[*o, o[0]]), "shard 0: repeated corner")
+        self.expect(self.change(0, outline=[o[0], o[1], o[0], *o[1:]]), "shard 0: not convex")
+        self.expect(self.change(0, outline=[(math.nan, 0.0), *o[1:]]), "shard 0: outline needs")
+        self.expect(self.change(1, id=1.0), "ids must count up from 0")
+        self.expect(self.change(1, id=True), "ids must count up from 0")
+        self.expect(self.change(-1, touches_rim=1), "touches_rim")
+        self.expect(self.change(0, neighbours=[-1, 99]), "shard 0: neighbours are")
+        self.expect([], "0 shards")
+
+    def test_small_hit_leaves_the_camera_blocked(self):
+        for pattern, pieces in CUT.items():
+            released = shards.released_by(pieces, (0.0, 0.0), 0.05)
+            blocked = camera_blockers(FILES[pattern]["shards"], released)
+            if pattern != 2:  # In the burst, every inner shard meets at the middle.
+                self.assertTrue(blocked, pattern)
+                self.assertLess(shards.gap_radius(pieces, released), CAMERA)
+        self.assertEqual(camera_blockers(FILES[2]["shards"], []), set(range(12)))
+
+    def test_unsupported_shards_fall(self):
+        """Three squares in a row, with only the last one held by the rim."""
+        def square(x, y):
+            return [(x, y), (x + 1.0, y), (x + 1.0, y + 1.0), (x, y + 1.0)]
+        row = [shards.Shard(0, (0.5, 0.5), square(0.0, 0.0), [1], False),
+               shards.Shard(1, (1.5, 0.5), square(1.0, 0.0), [0, 2], False),
+               shards.Shard(2, (2.5, 0.5), square(2.0, 0.0), [1], True)]
+        self.assertEqual(shards.released_by(row, (1.5, 0.5), 0.1), [0, 1])
+        self.assertEqual(shards.released_by(row, (2.5, 0.5), 0.1), [0, 1, 2])
+        self.assertEqual(shards.released_by(row, (0.5, 0.5), 0.1), [0])
+
+    def test_alike_patterns_are_caught(self):
+        """The same style with another seed, and the same shards rotated, count as alike."""
+        for pattern in (1, 2, 4):
+            other = data_for(shards.cut_pane(PANE, SEEDS[pattern] + 100, pattern))
+            self.assertLess(look_distance(FILES[pattern], other), CLEARLY_DIFFERENT, pattern)
+        c, s = math.cos(1.0), math.sin(1.0)
+        for data in FILES.values():
+            turned = {"shards": [{"outline": [(x * c - y * s, x * s + y * c)
+                                              for x, y in piece["outline"]]}
+                                 for piece in data["shards"]]}
+            self.assertLess(look_distance(data, turned), 0.05)
+
+    def test_bad_settings(self):
+        with self.assertRaisesRegex(shards.ShardError, "pattern 5"):
+            shards.cut_pane(PANE, 1, 5)
+        for field in PANE._fields:
+            for bad in (math.nan, math.inf, -math.inf, 0.0, -0.01):
+                pane = PANE._replace(**{field: bad})
+                for use in (lambda: shards.whole_pane_prism(pane),
+                            lambda: shards.shard_prism(CUT[1][0], pane),
+                            lambda: shards.cut_pane(pane, 1, 1)):
+                    with self.assertRaisesRegex(shards.ShardError, f"pane {field}"):
+                        use()
+        with self.assertRaisesRegex(shards.ShardError, "bevel must be smaller"):
+            shards.whole_pane_prism(PANE._replace(bevel=PANE.thickness))
+
+
+if __name__ == "__main__":
+    if "--looks" in sys.argv:
+        for number, file in FILES.items():
+            print(shards.PATTERNS[number], [round(v, 2) for v in look(file)],
+                  [round(look_distance(file, other), 2) for other in FILES.values()])
+    result = unittest.main(argv=["test_shards"], exit=False).result
+    sys.exit(not result.wasSuccessful())

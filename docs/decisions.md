@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Pane edges have 24 sides, the same for whole and broken panes | Fills 98.9% of the circle and leaves room for a bevel on every shard within 40 triangles |
+| 2026-12-23 | Glass is bevelled on the top edge only, by the smaller of `bevelWidthM` and half the thickness | A 0.03 m bevel on both edges does not fit 0.05 m glass or 40 triangles |
+| 2026-12-23 | Pattern numbers mean the same style for every pane type: 1 web, 2 burst, 3 mosaic, 4 slabs | Keeps the four clearly different |
+| 2026-12-23 | Shard JSON uses game x and z in metres from the pane centre, with z = -Blender y | Matches a +Y up GLB, so the rules do no conversion. Confirm in T004b |
+| 2026-12-23 | A hit releases every shard touching the filled 0.9 m circle, edge included. Neighbours share an edge, not only a corner | The spec did not say. A hit over 0.3 m off centre may leave glass in the camera's path, so judge at gate 2 if that feels fair |
 | 2026-12-23 | Models are GLB without compression, under 65,535 vertices per mesh, with one object per shard and its origin at its centre | flame_3d fails on Draco files and wraps larger indices silently |
 | 2026-12-23 | Glass, gems and walls use our own shader in `shaders/` | flame_3d's lit material always draws solid. A fade of 0.5 looks like about 75%, because both faces of a shape are drawn |
 | 2026-12-23 | Colours in the game come from the style data, not the GLB | The loader ignores alpha mode and rounds dark colours |

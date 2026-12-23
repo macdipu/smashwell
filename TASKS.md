@@ -34,9 +34,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T003a Gem, ball and shared asset tools** · modeller · needs T002 · assets, style
   - Accept: an amber gem and a ball pass `check.py` and have preview images. Owns `tools/assets/` except the shard files.
   - Result: gem 28 triangles, ball 300; both pass `check.py` and have 5 previews each. 59 check tests pass. Not yet loaded in flame_3d; `asset-checker` reviews the look in T003d.
-- [~] **T003b Glass shard cutting** · glass-maker · needs T002 · assets, style, gameplay
+- [x] **T003b Glass shard cutting** · glass-maker · needs T002 · assets, style, gameplay
   - Accept: all 4 flat patterns pass the shard limits in `test_shards.py`. Owns `lib/shards.py` and its test.
-- [ ] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
+  - Result: 18 to 22 shards per pattern, 98.86% fill, and a centre hit clears the camera path in all 4. 36 tests pass. No GLB made yet.
+- [~] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
   - Accept: a flat pane and one broken pane with its JSON pass `check.py` and have preview images.
 - [ ] **T003d First asset review** · asset-checker · needs T003c · assets, style
   - Accept: all four assets are passed, or replaced by a listed fallback.
