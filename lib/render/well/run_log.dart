@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/foundation.dart';
@@ -234,11 +235,15 @@ class RunLog {
     final sum = _log.summary(_start, last);
     final late = _lastFrame - (_lastTimed ?? _lastFrame);
     final firstSecond = _log.averageFps(_start, _start + _second);
+    // The rest of the sounds may still be loading then.
+    final earlyEnd = math.min(last, _start + 10 * _second);
+    final early = _log.lowestFps(_start, earlyEnd);
     String ms(double value) => '${value.toStringAsFixed(1)} ms';
     return '$result | ${_buildMode()} build, '
         'average ${sum.averageFps.toStringAsFixed(1)} fps, '
         'lowest ${sum.lowestFps ?? '-'}, '
         'first second ${firstSecond.round()}, '
+        'lowest in the first 10 s ${early ?? '-'}, '
         'slowest frame ${ms(sum.worstMs)}, '
         '1% over ${ms(sum.onePercentWorstMs)}, '
         '${sum.framesOver22Ms} of ${sum.frames} frames over 22 ms, '

@@ -30,6 +30,16 @@ If `aud` cannot make a sound well, calculate the samples in the same Blender Pyt
 4. The delay is the 95th percentile from point 2, plus the latency, plus one period. An `F` in a track's type means the fast path is used.
 5. This leaves out the speaker, Bluetooth and the vibration motor. A slow-motion video with sound shows the whole delay.
 
+For vibration, only point 2 applies.
+
+The shake of a crash has its own line, which needs no setting: `adb logcat -d -s flutter | grep "shake drawn"`. It runs from the start of the simulation step to the end of drawing the first picture that shows the shake. To add the way to the screen:
+
+1. While a run plays, find the game's layer with `adb shell dumpsys SurfaceFlinger --list | grep SurfaceView`. Take the name that contains `(BLAST)`, up to and including the `#` and its number.
+2. Still in the run, run `adb shell "dumpsys SurfaceFlinger --latency '<name>'"`. Each row is one of the last pictures, in nanoseconds: handed over, shown, and finished by the GPU.
+3. The delay is the 95th percentile of the log lines, plus the 95th percentile of the second column minus the first. This leaves out how fast the screen itself lights up.
+
+To see whether loading sounds slows the game, close the app, open it and tap Play at once. With the setting above, `adb logcat -d -v time -s flutter SmashwellSound` shows when the copies at other pitches were loaded ("copies: true"). Compare "lowest in the first 10 s" of that run with the same number after Play again, when nothing loads.
+
 ## Music (13 loops)
 
 Music must use Android's game audio type, not media. Otherwise the game takes its own music for another app's.

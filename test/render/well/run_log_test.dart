@@ -76,6 +76,18 @@ void main() {
     expect(log.line('ended'), contains('first second 14'));
   });
 
+  test('the lowest of the first 10 seconds is apart from the rest', () {
+    play(100, 1000);
+    time(100, 200);
+    time(200, 201, gap: 100000);
+    time(201, 900);
+    time(900, 910, gap: 100000);
+    time(910, 1000);
+    final line = log.line('ended');
+    expect(line, contains('lowest in the first 10 s 54,'));
+    expect(line, contains('lowest 10,'));
+  });
+
   test('frames outside the run and pauses do not count', () {
     play(100, 200);
     log.paused();
