@@ -13,20 +13,20 @@ uniform SurfaceLook {
 } look;
 
 // Returns premultiplied colour, because flame_3d blends
-// `src * 1 + dst * (1 - src alpha)`.
-vec4 surfaceColor(vec3 position, vec3 raw_normal, float fade) {
+// `src * 1 + dst * (1 - src alpha)`. Edges are plain edge_color, unlit and
+// solid. tools/assets/preview.py copies this formula, so change both together.
+vec4 surfaceColor(
+  vec3 position, vec3 raw_normal, float fade, float glass_edge) {
   vec3 to_camera = look.camera.xyz - position;
   float distance_m = length(to_camera);
   vec3 view_dir = to_camera / max(distance_m, 0.0001);
 
   // Both faces of glass are drawn, so turn the normal towards the camera.
   vec3 normal = normalize(raw_normal);
-  float facing = dot(normal, view_dir);
-  normal = facing < 0.0 ? -normal : normal;
-  facing = abs(facing);
+  normal = dot(normal, view_dir) < 0.0 ? -normal : normal;
 
   float light = 0.55 + 0.45 * max(dot(normal, look.light.xyz), 0.0);
-  float edge = pow(1.0 - clamp(facing, 0.0, 1.0), 3.0) * look.edge_color.a;
+  float edge = glass_edge * look.edge_color.a;
 
   vec3 rgb = mix(look.color.rgb * light, look.edge_color.rgb, edge);
   float alpha = mix(look.color.a, 1.0, edge) * fade;

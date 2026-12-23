@@ -46,9 +46,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T004a flame_3d proof without assets** · renderer · needs T001 · architecture
   - Accept: all four unknowns have an answer from the source or a run, with evidence. Owns `lib/render/` and Android config.
   - Result: GLB loads, glass works with our own shader, and Flutter GPU runs in a release APK on an Android 11 emulator. 12 GPU tests pass on the PC. Later fixes not yet run on Android; no phone used.
-- [~] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
+- [x] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
   - Accept: the pane, gem and ball draw correctly, and `docs/decisions.md` answers all four unknowns with evidence.
-- [ ] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
+  - Result: all four assets draw correctly on the PC (20 GPU tests) and in a release APK on an Android 11 emulator. Three unknowns are answered. Mesh count at 60 fps needs the gate 1 phone. The camera code moved after the last APK, so T005 confirms it on Android.
+- [~] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
   - Accept: one shaft, 10 panes and 60 flying shards repeat for 5 minutes, with the performance display and text export, in a release-mode APK.
 - [ ] **GATE 1** · owner · needs T005 · testing
 

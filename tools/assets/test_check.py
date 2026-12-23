@@ -169,6 +169,55 @@ def thin_top(x, y, z):
     return (x * 0.5, y, z * 0.5) if y > PANE.thickness / 2 - 1e-6 else (x, y, z)
 
 
+def shrunk_top(share):
+    """Makes the top face smaller, which takes about half as much of the volume away."""
+    def change(x, y, z):
+        return (x * share, y, z * share) if y > PANE.thickness / 2 - 1e-6 else (x, y, z)
+    return change
+
+
+HEIGHTS = {"top": PANE.thickness / 2, "middle": PANE.thickness / 2 - PANE.bevel,
+           "bottom": -PANE.thickness / 2}
+
+
+def pulled_in(shape, level, step, distance):
+    """Moves every step-th corner at one height towards the middle, or only the first if None."""
+    points, triangles = shape
+    corners = sorted({p for p in points if abs(p[1] - HEIGHTS[level]) < 1e-6},
+                     key=lambda p: math.atan2(p[2], p[0]))
+    chosen = set(corners[::step] if step else corners[:1])
+
+    def move(p):
+        share = 1 - distance / math.hypot(p[0], p[2])
+        return (p[0] * share, p[1], p[2] * share) if p in chosen else p
+    return [move(p) for p in points], triangles
+
+
+def split_top(shape):
+    """Adds a corner in the middle of one top triangle. The solid stays the same."""
+    points, triangles = list(shape[0]), list(shape[1])
+    a, b, c = next(t for t in triangles
+                   if all(abs(points[i][1] - HEIGHTS["top"]) < 1e-6 for i in t))
+    points.append(tuple(sum(points[i][axis] for i in (a, b, c)) / 3 for axis in range(3)))
+    triangles.remove((a, b, c))
+    new = len(points) - 1
+    return points, triangles + [(a, b, new), (b, c, new), (c, a, new)]
+
+
+def without_corner(shape, level):
+    """Joins one corner at a height to the next, and drops the triangles that vanish."""
+    points, triangles = shape
+    corners = sorted({p for p in points if abs(p[1] - HEIGHTS[level]) < 1e-6},
+                     key=lambda p: math.atan2(p[2], p[0]))
+    points = [corners[1] if p == corners[0] else p for p in points]
+    return points, [t for t in triangles if len({points[i] for i in t}) == 3]
+
+
+def upside_down(points, triangles):
+    """Turns glass over in place: the same outline, with the bevel at the bottom."""
+    return [(x, -y, z) for x, y, z in points], [t[::-1] for t in triangles]
+
+
 def add_second_material(data):
     primitives = data["meshes"][0]["primitives"]
     primitives.append({**primitives[0], "material": 1})
@@ -204,7 +253,8 @@ def rule_cases(name):
                   ("edge is not the 24-sided", {"shape": changed(name, lambda x, y, z: (
                       x * math.cos(turn) - z * math.sin(turn), y,
                       x * math.sin(turn) + z * math.cos(turn)))}),
-                  ("glass volume is", {"shape": changed(name, thin_top)})]
+                  ("glass volume is", {"shape": changed(name, thin_top)}),
+                  ("bottom edge is cut back", {"shape": upside_down(points, triangles)})]
     else:
         cases += [("not a sphere", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}),
                   ("do not point away from the centre", sideways),
@@ -410,6 +460,65 @@ class BrokenModels(CheckTest):
             broken = material("gem_amber_whole")
             broken["pbrMetallicRoughness"]["roughnessFactor"] = value
             self.assertProblem("material roughness is", materials=[broken])
+
+
+class WholePane(CheckTest):
+    name = "glass_flat_whole"
+
+    def test_upside_down(self):
+        self.assertProblem("bottom edge is cut back by 0.0250 m", name=self.name,
+                           shape=upside_down(*GOOD_SHAPES[self.name]))
+        self.assertProblem("bottom edge is cut back", name=self.name,
+                           shape=changed(self.name, lambda x, y, z: (x, -y, -z)))
+
+    def test_bevel_size(self):
+        for size in (0.005, 0.02, 0.024, 0.026, 0.04):
+            points, faces = shards.whole_pane_prism(PANE._replace(bevel=size))
+            with self.subTest(size=size):
+                self.assertProblem(f"top edge bevel is {size:.4f} m wide and {size:.4f} m high",
+                                   name=self.name, shape=to_model(points, faces))
+
+    def test_no_bevel(self):
+        shape = to_model(*shards.prism(shards.rim_outline(PANE), PANE.thickness, PANE.bevel, 0))
+        self.assertProblem("top edge bevel is 0.0000 m wide and 0.0000 m high", name=self.name,
+                           shape=shape)
+
+    def test_bevel_wrong_in_one_direction(self):
+        """The right width with the wrong height, and the other way round."""
+        middle = PANE.thickness / 2 - PANE.bevel
+
+        def lower(x, y, z):
+            return (x, y - 0.005, z) if abs(y - middle) < 1e-6 else (x, y, z)
+        self.assertProblem("0.0250 m wide and 0.0300 m high", name=self.name,
+                           shape=changed(self.name, lower))
+        share = 1 - 0.005 / PANE.radius
+        self.assertProblem("m wide and 0.0250 m high", name=self.name,
+                           shape=changed(self.name, shrunk_top(share)))
+
+    def test_uneven_bevel(self):
+        for level in HEIGHTS:
+            for step in (None, 2):
+                # Outwards only at the top: elsewhere it is a new outline, which other rules see.
+                for distance in (0.0005, 0.001, 0.005, 0.02) + (-0.001,) * (level == "top"):
+                    with self.subTest(level=level, step=step, distance=distance):
+                        self.assertProblem(
+                            f"{level} corners are out of place", name=self.name,
+                            shape=pulled_in(GOOD_SHAPES[self.name], level, step, distance))
+
+    def test_extra_top_corner(self):
+        self.assertProblem("1 top corners are out of place", name=self.name,
+                           shape=split_top(GOOD_SHAPES[self.name]))
+
+    def test_missing_corner(self):
+        for level in HEIGHTS:
+            with self.subTest(level=level):
+                self.assertProblem(f"1 {level} corners are out of place", name=self.name,
+                                   shape=without_corner(GOOD_SHAPES[self.name], level))
+
+    def test_small_loss_of_glass(self):
+        """Between 1% and 3% is missing."""
+        self.assertProblem("glass volume is", name=self.name,
+                           shape=changed(self.name, shrunk_top(0.96)))
 
 
 class EveryRule(CheckTest):
@@ -625,6 +734,117 @@ class BrokenPanes(CheckTest):
         self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
         return problems
 
+    @staticmethod
+    def flip(*numbers):
+        def apply(meshes):
+            for number in numbers:
+                meshes[number][:] = upside_down(*meshes[number])
+        return apply
+
+    def test_upside_down(self):
+        """One shard, or all of them, in every pattern."""
+        for name in BROKEN_NAMES:
+            count = len(CUTS[name])
+            for numbers in ((0,), (count - 1,), range(count)):
+                problems = self.pane_problems(name, shapes=self.flip(*numbers))
+                found = [p for p in problems if "bottom edge is cut back" in p]
+                self.assertEqual(len(found), len(numbers), problems)
+
+    def test_shard_bevel_size(self):
+        def rebuild(bevel, limit=shards.MAX_SHARD_TRIANGLES):
+            def apply(meshes):
+                s = CUTS[self.name][3]
+                local = [(x - s.centre[0], y - s.centre[1]) for x, y in s.outline]
+                meshes[3][:] = to_model(*shards.prism(local, PANE.thickness, bevel, limit))
+            return apply
+        self.assertEqual(self.pane_problems(shapes=rebuild(PANE.bevel)), [])
+        for size in (0.005, 0.024, 0.026):
+            self.assertPaneProblem(f"shard_03: top edge bevel is {size:.4f} m wide",
+                                   shapes=rebuild(size))
+        self.assertPaneProblem("shard_03: top edge bevel is 0.0000 m wide",
+                               shapes=rebuild(PANE.bevel, limit=0))
+
+    def test_uneven_shard_bevel(self):
+        for level in HEIGHTS:
+            for step in (None, 2):
+                # Outwards only at the top: elsewhere it is a new outline, which other rules see.
+                for distance in (0.0005, 0.001, 0.005, 0.02) + (-0.001,) * (level == "top"):
+                    def pull(meshes):
+                        meshes[3][:] = pulled_in(meshes[3], level, step, distance)
+                    with self.subTest(level=level, step=step, distance=distance):
+                        count = len(CUTS[self.name][3].outline[::step] if step else [0])
+                        self.assertPaneProblem(
+                            f"shard_03: {count} {level} corners are out of place", shapes=pull)
+
+    def test_missing_shard_corner(self):
+        for level in HEIGHTS:
+            def join(meshes):
+                meshes[3][:] = without_corner(meshes[3], level)
+            with self.subTest(level=level):
+                self.assertPaneProblem(f"shard_03: 1 {level} corners are out of place",
+                                       shapes=join)
+
+    def test_shard_with_too_many_corners_has_no_bevel(self):
+        """Eight corners cannot afford one within 40 triangles. Seven can."""
+        def bevel_problems(corners, limit):
+            ring = [(math.cos(math.tau * i / corners), math.sin(math.tau * i / corners))
+                    for i in range(corners)]
+            shape = to_model(*shards.prism(ring, PANE.thickness, PANE.bevel, limit))
+            return self.run_one(check.bevel_on_top, self.name, [shape])
+        for corners in (8, 11):
+            self.assertEqual(bevel_problems(corners, 40), [])
+            self.assertIn("0.0250 m wide and 0.0250 m high, expected 0.0000 m",
+                          " ".join(bevel_problems(corners, 200)))
+        self.assertEqual(bevel_problems(7, 40), [])
+        self.assertIn("expected 0.0250 m", " ".join(bevel_problems(7, 0)))
+
+    def test_small_loss_of_glass(self):
+        def shrink(meshes):
+            meshes[3][0] = [shrunk_top(0.96)(*p) for p in meshes[3][0]]
+        self.assertPaneProblem("shard_03: glass volume is", shapes=shrink)
+
+    def test_origin_not_halfway_through_the_glass(self):
+        """The glass stays in place, so the shard would only be seen to wobble as it spins."""
+        def lift(meshes):
+            meshes[3][0] = [(x, y + 0.001, z) for x, y, z in meshes[3][0]]
+
+        def lower(nodes):
+            nodes[3]["translation"][1] -= 0.001
+        self.assertPaneProblem("shard_03: glass runs from -0.0240 to 0.0260 m", shapes=lift,
+                               nodes=lower)
+
+    def test_loose_json_types(self):
+        """A strict reader in Dart would stop on these, or read them in its own way."""
+        def shard(key, change):
+            return lambda data: data["shards"][0].update({key: change(data["shards"][0][key])})
+
+        def top(key, value):
+            return lambda data: data.update({key: value})
+        for label, change in {
+                "neighbour 1.0": shard("neighbours", lambda ids: [float(i) for i in ids]),
+                "neighbour true": shard("neighbours", lambda ids: [True, *ids[1:]]),
+                "id 0.0": shard("id", float), "id false": shard("id", bool),
+                "touchesRim 0": shard("touchesRim", int),
+                "whole number centre": shard("centre", lambda c: [0, c[1]]),
+                "true in outline": shard("outline", lambda o: [[True, o[0][1]], *o[1:]]),
+                "version true": top("version", True), "version 1.0": top("version", 1.0),
+                "pattern 1.0": top("pattern", 1.0), "pattern true": top("pattern", True),
+                "seed 5001.0": top("seed", 5001.0), "radius 3": top("radius", 3)}.items():
+            with self.subTest(label):
+                problems = self.pane_problems(data=change)
+                self.assertTrue(any(p.startswith("shard file: ") for p in problems), problems)
+
+    def test_repeated_key(self):
+        self.assertEqual(self.pane_problems(), [])
+        path = self.folder / f"{self.name}.json"
+        good = path.read_text(encoding="utf-8")
+        for first in ('"seed": 5001', '"touchesRim": false'):
+            self.assertIn(first, good)
+            path.write_text(good.replace(first, f"{first}, {first}", 1), encoding="utf-8")
+            problems = check.check_asset(self.name, self.folder, STYLE, MANIFEST)[0]
+            self.assertTrue(any("shard file: " in p and "repeated" in p for p in problems),
+                            problems)
+
     def cases(self):
         """One broken model for every rule: (expected problem, arguments of pane_problems())."""
         last = len(CUTS[self.name]) - 1
@@ -674,6 +894,7 @@ class BrokenPanes(CheckTest):
              {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}),
             ("y size is", {"shapes": every(lambda x, y, z: (x, y * 0.9, z))}),
             (f"shard_{last:02d}: glass volume is", {"shapes": one(thin_top)}),
+            (f"shard_{last:02d}: bottom edge is cut back", {"shapes": self.flip(last)}),
             ("shard objects fill 9", {"nodes": keep(last)}),
             ("shard file: shard 0: neighbours are",
              {"data": lambda data: data["shards"][0]["neighbours"].pop()}),

@@ -59,13 +59,21 @@ def read(path):
 
 
 def strict_json(text):
-    """Reads JSON, but refuses NaN and infinity, which Python would accept."""
+    """Reads JSON, but refuses NaN, infinity and repeated keys, which Python would accept."""
     def number(value):
         result = float(value)
         if not math.isfinite(result):
             raise GlbError(f"{value} is not a finite number")
         return result
-    return json.loads(text, parse_float=number, parse_constant=number)
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise GlbError(f"key {key!r} is repeated")
+            result[key] = value
+        return result
+    return json.loads(text, parse_float=number, parse_constant=number, object_pairs_hook=unique)
 
 
 def _item(items, index, what):

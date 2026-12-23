@@ -48,6 +48,8 @@ JSON format, version 1
         }
       ]
     }
+    Measurements are never written as whole numbers: 3.0, or 1e-05 for a very small one. Ids
+    and counts always are.
     The GLB object for shard 7 is named by `object_name(7)`: "shard_07".
 """
 
@@ -566,20 +568,29 @@ def to_data(shards, pane, name, pane_type, pattern, seed):
 def from_data(data):
     """Turns a shard file back into shards, in Blender coordinates. The opposite of to_data.
 
-    It stops on a missing or unknown field. Use problems() to check the values.
+    It stops on a missing or unknown field and on a value of the wrong type. Types are strict,
+    so any reader can rely on them: a measurement is never a whole number like 3 (3.0 and 1e-05
+    are fine), counts and ids always are, and true is not 1. Use problems() to check the values.
     """
+    def typed(value, kind, where):
+        if type(value) is not kind:
+            raise ShardError(f"{where} is {value!r}, expected {kind.__name__}")
+
     def fields(item, wanted, where):
         if not isinstance(item, dict) or set(item) != set(wanted):
             found = sorted(item) if isinstance(item, dict) else item
             raise ShardError(f"{where} must have the fields {sorted(wanted)}, found {found}")
 
     def to_blender(point, where):
-        if not _is_point(point):
-            raise ShardError(f"{where}: {point!r} is not a point")
+        if not _is_point(point) or any(type(v) is not float for v in point):
+            raise ShardError(f"{where}: {point!r} is not a point of two numbers like 3.0")
         return point[0], -point[1] + 0.0
 
     fields(data, ("version", "name", "type", "pattern", "seed", "radius", "thickness", "shards"),
            "the shard file")
+    for key, kind in (("version", int), ("name", str), ("type", str), ("pattern", int),
+                      ("seed", int), ("radius", float), ("thickness", float)):
+        typed(data[key], kind, key)
     if data["version"] != VERSION:
         raise ShardError(f"version is {data['version']!r}, expected {VERSION}")
     if not isinstance(data["shards"], list):
@@ -590,6 +601,10 @@ def from_data(data):
         fields(s, ("id", "centre", "outline", "neighbours", "touchesRim"), where)
         if not isinstance(s["outline"], list) or not isinstance(s["neighbours"], list):
             raise ShardError(f"{where}: outline and neighbours must be lists")
+        typed(s["id"], int, f"{where}: id")
+        typed(s["touchesRim"], bool, f"{where}: touchesRim")
+        for n in s["neighbours"]:
+            typed(n, int, f"{where}: neighbour")
         result.append(Shard(s["id"], to_blender(s["centre"], where),
                             [to_blender(p, where) for p in reversed(s["outline"])],
                             s["neighbours"], s["touchesRim"]))

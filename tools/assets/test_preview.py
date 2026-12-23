@@ -1,0 +1,141 @@
+"""Tests for the glass in preview.py: its pixels, and that it still matches the game's shader.
+
+    blender --background --factory-startup --python-exit-code 1 \
+        --python tools/assets/test_preview.py
+"""
+
+import math
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from mathutils import Euler, Vector
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "lib")]
+import asset_config  # noqa: E402
+import blender_tools as tools  # noqa: E402
+import preview  # noqa: E402
+import shards  # noqa: E402
+
+GLASS = asset_config.load()[0]["glass"]["glass"]
+PIXELS = 600
+VIEW_M = 1.2  # The picture shows this many metres, so the 25 mm bevel is 12 pixels wide.
+HALF_M = 0.5  # The test glass is 1 m square and 0.05 m thick.
+
+
+def rgb(colour):
+    return [int(colour[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def by_hand(normal, layers=2):
+    """A flat face over the grey background, worked out apart from preview.py.
+
+    `normal` is already turned to the camera. Glass has two layers, its near and far face.
+    """
+    sun = [v / math.sqrt(0.3 ** 2 + 0.3 ** 2 + 0.9 ** 2) for v in (0.3, -0.3, 0.9)]
+    light = 0.55 + 0.45 * max(sum(a * b for a, b in zip(normal, sun)), 0)
+    seen = rgb(preview.BACKGROUND)
+    for _ in range(layers):
+        seen = [back * (1 - GLASS["opacity"]) + own * light * GLASS["opacity"]
+                for back, own in zip(seen, rgb(GLASS["colour"]))]
+    return seen
+
+
+class Pixels(unittest.TestCase):
+    def look(self, turn=(0, 0, 0), below=False):
+        """Draws a square of glass from straight above or below. Returns colour(x, y) in metres."""
+        tools.clear_scene()
+        preview.set_up_render(8, True)
+        preview.set_up_light(0, (0, 0, -1))
+        square = [(-HALF_M, -HALF_M), (HALF_M, -HALF_M), (HALF_M, HALF_M), (-HALF_M, HALF_M)]
+        obj = tools.mesh_object("glass", *shards.prism(square, 0.05, 0.025, 40))
+        obj.rotation_euler = [math.radians(v) for v in turn]
+        tools.set_material(obj, preview.game_glass("glass", GLASS["colour"], GLASS["opacity"],
+                                                   GLASS["edgeColour"]))
+        camera = preview.add_camera()
+        camera.data.type, camera.data.ortho_scale = "ORTHO", VIEW_M
+        camera.location = (0, 0, -5 if below else 5)
+        camera.rotation_euler = (math.pi if below else 0, 0, 0)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name).resolve() / "glass.png"
+        preview.render(path, (PIXELS, PIXELS))
+
+        def colour(x, y):
+            return preview.pixel(path, *(math.floor((v / VIEW_M + 0.5) * PIXELS) for v in (x, y)))
+        return colour
+
+    def assertColour(self, found, wanted):
+        self.assertTrue(all(abs(a - b) <= 1 for a, b in zip(found, wanted)), (found, wanted))
+
+    def test_flat_face(self):
+        self.assertColour(self.look()(0, 0), by_hand((0, 0, 1)))
+
+    def test_flat_face_from_below(self):
+        """The normal turns to the camera, away from the light."""
+        found = self.look(below=True)(0, 0)
+        self.assertColour(found, by_hand((0, 0, -1)))
+        self.assertNotEqual(found, self.look()(0, 0))
+
+    def test_bevel_is_plain_white(self):
+        colour = self.look()
+        for x, y in ((0.4875, 0), (-0.4875, 0), (0, 0.4875), (0, -0.4875)):
+            self.assertColour(colour(x, y), rgb(GLASS["edgeColour"]))
+        self.assertColour(colour(0.46, 0), by_hand((0, 0, 1)))  # Just inside the bevel.
+        self.assertColour(colour(0.55, 0), rgb(preview.BACKGROUND))
+
+    def test_tilted_shard(self):
+        """The flat faces stay glass and the sides stay white, whichever way it is turned."""
+        for turn in ((40, 0, 0), (0, -35, 0), (25, 30, 70)):
+            with self.subTest(turn=turn):
+                rotation = Euler([math.radians(v) for v in turn]).to_matrix()
+                normal = rotation @ Vector((0, 0, 1))
+                self.assertLess(normal.z, 0.9)
+                colour = self.look(turn)
+                self.assertColour(colour(0, 0), by_hand(normal))
+                # The middle of the lower half of whichever sides face the camera.
+                for side in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if (rotation @ Vector((*side, 0))).z > 0.4:
+                        place = rotation @ Vector((side[0] * HALF_M, side[1] * HALF_M, -0.0125))
+                        self.assertColour(colour(place.x, place.y), rgb(GLASS["edgeColour"]))
+
+
+class SameAsTheGame(unittest.TestCase):
+    """If one of these fails, the shader has changed: change game_glass and this test too."""
+
+    def shader(self, name):
+        text = (asset_config.REPO / "shaders" / "smashwell" / name).read_text(encoding="utf-8")
+        return " ".join(re.sub(r"//.*", "", text).split())
+
+    def test_numbers(self):
+        surface, inputs = self.shader("surface_color.glsl"), self.shader("vertex_inputs.glsl")
+        light = re.search(r"float light = ([\d.]+) \+ ([\d.]+) \* max", surface)
+        self.assertEqual([float(v) for v in light.groups()],
+                         [preview.LIGHT_LEAST, preview.LIGHT_SHARE])
+        edge = re.search(r"abs\(vertexNormal\.y\) < ([\d.]+) \? 1\.0 : 0\.0", inputs)
+        self.assertIsNotNone(edge, "vertex_inputs.glsl has no edge rule like the preview's")
+        self.assertEqual(float(edge[1]), preview.EDGE_BELOW)
+        batch = asset_config.REPO / "lib" / "render" / "flame3d" / "scene_batch.dart"
+        towards = re.search(r"lightDirection = Vector3\(([^)]*)\)\.\.normalize\(\)",
+                            batch.read_text(encoding="utf-8"))
+        x, y, z = (float(v) for v in towards[1].split(","))
+        self.assertEqual((x, -z, y), preview.GAME_LIGHT)  # y up to Blender's Z up.
+
+    def test_formula(self):
+        surface = self.shader("surface_color.glsl")
+        for line in ("normal = dot(normal, view_dir) < 0.0 ? -normal : normal;",
+                     "* max(dot(normal, look.light.xyz), 0.0);",
+                     "float edge = glass_edge * look.edge_color.a;",
+                     "vec3 rgb = mix(look.color.rgb * light, look.edge_color.rgb, edge);",
+                     "float alpha = mix(look.color.a, 1.0, edge) * fade;",
+                     "return vec4(rgb * alpha, alpha);"):
+            with self.subTest(line):
+                self.assertTrue(line in surface, "surface_color.glsl has no such line")
+
+
+if __name__ == "__main__":
+    result = unittest.TextTestRunner(verbosity=1).run(
+        unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]))
+    sys.exit(not result.wasSuccessful())

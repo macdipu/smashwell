@@ -11,8 +11,10 @@ brightest lit face of a dull asset matches the square. See-through assets look p
 because the grey background shows through.
 
 A see-through asset is drawn the way the game draws it: `game_glass` copies the formula in
-shaders/smashwell/surface_color.glsl, with white edges at full strength and both faces
-showing. Change it here if the shader changes. The GLB itself has one plain material.
+shaders/smashwell/ (surface_color.glsl and glassEdge in vertex_inputs.glsl), with both faces
+showing and the bevels and sides in solid white. Fog is left out, because it starts beyond the
+asset. Change both together; test_preview.py compares them. The GLB itself has one plain
+material.
 
 The shaft view looks straight down, as the game does. Its walls are unlit, so they show the
 world's main colour exactly, with thin dark rings to judge glass against. A see-through
@@ -43,7 +45,10 @@ SHAFT_DEPTH_M = 60.0
 RING_EVERY_M = 1.5
 SMALL_ASSET_OFFSET_M = 1.2  # Small assets sit beside the centre line, as gems do.
 MARKER_BEHIND_M = 4.0
+# The game's glass, used by game_glass.
 GAME_LIGHT = (0.3, -0.3, 0.9)  # lightDirection in lib/render/flame3d/scene_batch.dart, Z up.
+LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45
+EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
 
 
 def set_up_render(samples, see_through):
@@ -123,9 +128,11 @@ def unlit(name, colour):
 def game_glass(name, colour, opacity, edge_colour):
     """The game's own glass, only for looking at. Needs the Raw view, which blends as games do.
 
-        light = 0.55 + 0.45 * max(normal . light, 0)
-        edge = (1 - |normal . view|) ^ 3
+        light = 0.55 + 0.45 * max(normal . light, 0), with the normal turned to the camera
+        edge = 1 if |model normal . up| < 0.99, otherwise 0
         colour = mix(colour * light, edge colour, edge), opacity = mix(opacity, 1, edge)
+
+    The model normal is the one before the object turns, so a shard keeps its edges as it spins.
     """
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -155,13 +162,14 @@ def game_glass(name, colour, opacity, edge_colour):
             links.new(second, node.inputs[1])
         return node.outputs["Value"]
 
-    shape = nodes.new("ShaderNodeNewGeometry")  # Its normal is already turned to the camera.
-    normal = shape.outputs["Normal"]
+    # This normal is already turned to the camera.
+    normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
     light = calculate("MULTIPLY_ADD", calculate(
-        "MAXIMUM", dot(normal, tuple(Vector(GAME_LIGHT).normalized())), 0.0), 0.45, 0.55)
-    facing = calculate("MINIMUM", calculate("ABSOLUTE", dot(normal, shape.outputs["Incoming"])),
-                       1.0)
-    edge = calculate("POWER", calculate("SUBTRACT", 1.0, facing), 3.0)
+        "MAXIMUM", dot(normal, tuple(Vector(GAME_LIGHT).normalized())), 0.0),
+        LIGHT_SHARE, LIGHT_LEAST)
+    model_normal = nodes.new("ShaderNodeTexCoord").outputs["Normal"]
+    edge = calculate("LESS_THAN", calculate("ABSOLUTE", dot(model_normal, (0.0, 0.0, 1.0))),
+                     EDGE_BELOW)
 
     lit = nodes.new("ShaderNodeVectorMath")
     lit.operation = "SCALE"
@@ -349,8 +357,9 @@ def main():
                         help="metres from the camera to the asset in the shaft view")
     parser.add_argument("--shaft-only", action="store_true", help="skip the 4 angles")
     parser.add_argument("--samples", type=int, default=SAMPLES)
-    parser.add_argument("--dir", type=Path, default=asset_config.REPO / "build" / "assets")
-    parser.add_argument("--out", type=Path, default=asset_config.REPO / "build" / "previews")
+    parser.add_argument("--dir", type=tools.folder, default=asset_config.REPO / "build" / "assets")
+    parser.add_argument("--out", type=tools.folder,
+                        default=asset_config.REPO / "build" / "previews")
     args = parser.parse_args(tools.script_args())
     if not 0 < args.distance < SHAFT_DEPTH_M - MARKER_BEHIND_M:
         parser.error("--distance must be between 0 and 56")
@@ -370,4 +379,5 @@ def main():
         shaft_view(name, source, args.out, style, values, world, args.distance, args.samples)
 
 
-main()
+if __name__ == "__main__":
+    main()

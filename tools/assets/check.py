@@ -38,6 +38,7 @@ ROUND_NORMAL_DEGREES = 2.0  # Smooth normals are averages, so they differ a litt
 BALL_SIZE_TOLERANCE = 0.03  # Flat faces cut up to 2.4% off the width of a 300-triangle ball.
 BALL_VOLUME_SHARE = 0.955  # Our 300-triangle ball has 0.960 of a true sphere's volume.
 OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded differently.
+BEVEL_TOLERANCE_M = 0.0002
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
 
@@ -339,15 +340,85 @@ def pane_outline(asset):
     return problems
 
 
+def triangle_limit(outline):
+    return (shards.MAX_PANE_TRIANGLES if len(outline) == shards.RIM_SIDES
+            else shards.MAX_SHARD_TRIANGLES)
+
+
+def inset_corners(outline, amount):
+    """Where the corners go when every side of an anticlockwise outline moves in by `amount`."""
+    corners = []
+    for before, here, after in zip(outline[-1:] + outline[:-1], outline, outline[1:] + outline[:1]):
+        (ax, ay), (bx, by) = (((other[0] - here[0]) / math.dist(here, other),
+                               (other[1] - here[1]) / math.dist(here, other))
+                              for other in (before, after))
+        step = amount / abs(ax * by - ay * bx)
+        corners.append((here[0] + step * (ax + bx), here[1] + step * (ay + by)))
+    return corners
+
+
+def out_of_place(found, wanted):
+    """How many corners have no partner, looking from the model and from the wanted shape."""
+    def alone(some, others):
+        return sum(all(math.dist(a, b) > BEVEL_TOLERANCE_M for b in others) for a in some)
+    return max(alone(set(found), wanted), alone(wanted, found))
+
+
+def bevel_on_top(asset):
+    """The bevel is on the top edge only, and has the right width and height all the way round.
+
+    Every point must be a corner of the bottom face, of the edge under the bevel, or of the
+    top face, and none may be missing. That is exact, because the bevel is too small a share
+    of the glass for glass_volume to notice. The sizes are measured too, to explain a mistake.
+    A shard with too many corners to afford a bevel must have none.
+    """
+    pane = shards.pane_settings(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        outline = footprint(part)
+        want = pane.bevel if 6 * len(outline) - 4 <= triangle_limit(outline) else 0.0
+        points = [((p[0] + part.position[0], -(p[2] + part.position[2])), p[1])
+                  for p in part.points]
+        low, high = min(y for _, y in points), max(y for _, y in points)
+        bottom, top = ([place for place, y in points if abs(y - level) <= BEVEL_TOLERANCE_M]
+                       for level in (low, high))
+        middle = [place for place, y in points
+                  if min(y - low, high - y) > BEVEL_TOLERANCE_M]
+        for label, found, wanted in (("bottom", bottom, outline),
+                                     ("middle", middle, outline if want else []),
+                                     ("top", top, inset_corners(outline, want))):
+            count = out_of_place(found, wanted)
+            if count:
+                problems.append(f"{part.name}: {count} {label} corners are out of place")
+
+        def cut_back(face):
+            """For each side of the outline, how far inside it the nearest point of a face is."""
+            return [min(((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
+                        / math.dist(a, b) for p in face)
+                    for a, b in zip(outline, outline[1:] + outline[:1])]
+
+        if max(cut_back(bottom)) > BEVEL_TOLERANCE_M:
+            problems.append(f"{part.name}: bottom edge is cut back by "
+                            f"{max(cut_back(bottom)):.4f} m, but only the top edge may have "
+                            "a bevel")
+        widths = cut_back(top)
+        heights = [high - max(y for place, y in points
+                              if math.dist(place, corner) <= OUTLINE_TOLERANCE_M)
+                   for corner in outline]
+        wide, tall = (max(values, key=lambda v: abs(v - want)) for values in (widths, heights))
+        if max(abs(wide - want), abs(tall - want)) > BEVEL_TOLERANCE_M:
+            problems.append(f"{part.name}: top edge bevel is {abs(wide):.4f} m wide and "
+                            f"{abs(tall):.4f} m high, expected {want:.4f} m both ways")
+    return problems
+
+
 def glass_volume(asset):
     """Each object fills its own outline to the full thickness, less the bevel."""
     pane = shards.pane_settings(asset.style)
     problems = []
     for part in asset.model.parts:
         outline = footprint(part)
-        limit = (shards.MAX_PANE_TRIANGLES if len(outline) == shards.RIM_SIDES
-                 else shards.MAX_SHARD_TRIANGLES)
-        points, faces = shards.prism(outline, pane.thickness, pane.bevel, limit)
+        points, faces = shards.prism(outline, pane.thickness, pane.bevel, triangle_limit(outline))
         want, _ = geometry.volume_and_centre(
             points, [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
         found, _ = geometry.volume_and_centre(part.points, part.triangles)
@@ -394,10 +465,10 @@ def shard_fill(asset):
 
 def shard_file(asset):
     """The JSON belongs to this asset and follows every rule in shards.problems()."""
-    data = asset.shards()
     try:
+        data = asset.shards()
         pieces = shards.from_data(data)
-    except shards.ShardError as error:
+    except (shards.ShardError, glb.GlbError) as error:
         return [f"shard file: {error}"]
     pane = shards.pane_settings(asset.style)
     args = asset.entry["args"]
@@ -437,10 +508,10 @@ def shards_match(asset):
 COMMON = [solid, moved(), centred, one_material, style_material]
 
 WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), *COMMON, flat_normals,
-              box(pane_size), pane_outline, glass_volume]
+              box(pane_size), pane_outline, bevel_on_top, glass_volume]
 BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
                moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
-               box(pane_size), glass_volume, shard_fill, shard_file, shards_match]
+               box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
 
 RULES = {
     "glass_flat_whole": WHOLE_PANE,

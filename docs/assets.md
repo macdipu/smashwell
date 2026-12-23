@@ -74,7 +74,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview.py -- gem_amber_whole item_ball_01 --world w01
 ```
 
-`check.py` fails an asset it has no rules for, so add its rules with its script. It also refuses textures, vertex colours and material extensions unless the rules name them. Run `tools/assets/test_check.py` after changing `check.py`, and `tools/assets/lib/test_blender_tools.py` after changing the shared Blender steps. `preview.py` shows the asset 10 m below the camera; change this with `--distance`. It draws see-through assets with the formula in `shaders/smashwell/surface_color.glsl`, so change both together.
+`check.py` fails an asset it has no rules for, so add its rules with its script. It also refuses textures, vertex colours and material extensions unless the rules name them. Run `tools/assets/test_check.py` after changing `check.py`, and `tools/assets/lib/test_blender_tools.py` after changing the shared Blender steps. `preview.py` shows the asset 10 m below the camera; change this with `--distance`. It draws see-through assets with the game's formula from `shaders/smashwell/`: solid white bevels and sides, and pale flat faces. Change both together. `tools/assets/test_preview.py` checks that they match, so run it after changing either.
 
 A broken pane passes only if its GLB and JSON agree: the same shards, centres and outlines, with z = -Blender y. Each shard's origin is the area centre of its outline, halfway through the glass.
 

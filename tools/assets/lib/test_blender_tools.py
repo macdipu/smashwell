@@ -5,13 +5,16 @@
 """
 
 import math
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import blender_tools as tools  # noqa: E402
+import preview  # noqa: E402
 
 POINTS = [(1, 0, 0), (0, 1, 0), (-1, -1, 0), (0, 0, 1)]
 FACES = [(2, 1, 0), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
@@ -72,6 +75,42 @@ class BadShapes(unittest.TestCase):
             path = Path(folder) / "shape.glb"
             tools.export_glb([self.obj], path)
             self.assertTrue(path.exists())
+
+
+class PreviewFolder(unittest.TestCase):
+    def test_relative_folders_start_at_the_current_folder(self):
+        """Blender would save a relative path at the root of the drive.
+
+        So the render step is guarded here: it runs only for a full path inside the test's own
+        folder. If the path is ever wrong again, the test fails before anything is saved.
+        """
+        render, saved, start = preview.render, [], os.getcwd()
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder).resolve()
+
+            def guarded(path, size):
+                self.assertTrue(path.is_absolute() and path.is_relative_to(folder),
+                                f"{path} would be saved outside {folder}")
+                render(path, size)
+                saved.append(path)
+            Path(folder, "models").mkdir()
+            tools.clear_scene()
+            obj = tools.mesh_object("gem", [(1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1)],
+                                    [(0, 1, 3), (0, 2, 1), (0, 3, 2), (1, 2, 3)])
+            tools.set_material(obj, tools.material("gem", "#FFB000"))
+            tools.export_glb([obj], folder / "models" / "gem_amber_whole.glb")
+            arguments = ["blender", "--", "gem_amber_whole", "--shaft-only", "--samples", "1",
+                         "--dir", "models", "--out", "previews"]
+            try:
+                os.chdir(folder)
+                with mock.patch.object(preview, "render", guarded), \
+                        mock.patch.object(sys, "argv", arguments):
+                    preview.main()
+            finally:
+                os.chdir(start)
+            wanted = folder / "previews" / "gem_amber_whole_5_shaft_w01.png"
+            self.assertEqual(saved, [wanted])
+            self.assertTrue(wanted.is_file())
 
 
 if __name__ == "__main__":

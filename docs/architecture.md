@@ -74,19 +74,23 @@ Load the next world's assets during room 3 of the current world. Free the previo
 
 Known from its [package page](https://pub.dev/packages/flame_3d): it is experimental, needs Flutter 3.47 or newer, uses Flutter GPU and Impeller, was tested on Android, and advises against production use. During development, run with `flutter run --enable-flutter-gpu`.
 
-**Not known, so prove it in task T004 before building on it:**
+**Proved in T004 with flame_3d 0.3.2:**
 
-- Whether it can load GLB files exported by Blender
-- Whether it can draw see-through glass, and in what order
-- How to enable Flutter GPU in an Android release build
-- How many separate meshes it can draw at 60 fps on a cheap phone
+- **GLB files load.** Export them uncompressed, under 65,535 vertices per mesh, with one object per shard. Draco files fail. GLB colours and alpha mode are not used: colours come from the style data.
+- **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near, back faces before front faces.
+- **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies this formula, so change both together.
+- **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
+- **Draw calls:** flame_3d has no instancing. A see-through part costs two calls and a solid part one. `SceneBatch` can join up to 32 parts that share a look.
+- **There is no anti-aliasing setting,** so edges are jagged.
+
+**Still not known:** how many meshes a cheap phone draws at 60 fps. Only gate 1 can answer this.
 
 Fallbacks:
 
 | Problem | Fallback |
 | --- | --- |
-| GLB does not load | Export our own mesh file (points, normals, UVs, triangles) and build meshes from it |
-| No see-through materials | Solid pale glass with bright edges and wide gaps between shards |
-| Too slow | Fewer shards and lower render size, then ask the owner about Unity or Godot |
+| GLB does not load (not needed, see T004) | Export our own mesh file (points, normals, UVs, triangles) and build meshes from it |
+| No see-through materials (not needed, see T004) | Solid pale glass with bright edges and wide gaps between shards |
+| Too slow | Join shards with `SceneBatch`, fewer shards and lower render size, then ask the owner about Unity or Godot |
 
 All flame_3d code stays in `lib/render/`, behind an interface called `SceneRenderer`.

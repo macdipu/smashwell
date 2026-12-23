@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/flame3d/well_camera.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -25,10 +26,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
   final SceneBatch _batch = SceneBatch();
   final Map<String, LoadedModel> _models = {};
 
-  late final CameraComponent3D _camera = CameraComponent3D(
-    // Looks straight down the well. Up on screen is away from the player.
-    up: Vector3(0, 0, -1),
-  );
+  late final WellCamera _camera = WellCamera(_space);
 
   late final _WellGame _game = _WellGame(
     world: World3D(children: [_batch]),
@@ -117,13 +115,8 @@ class Flame3dSceneRenderer implements SceneRenderer {
   void clear() => _batch.clearUnits();
 
   @override
-  void placeCamera({required double depth, double fieldOfView = 60}) {
-    final y = _space.yFromDepth(depth);
-    _camera
-      ..fovY = fieldOfView
-      ..position.setValues(0, y, 0)
-      ..target.setValues(0, y - 1, 0);
-  }
+  void placeCamera({required double depth, double fieldOfView = 60}) =>
+      _camera.placeAt(depth: depth, fieldOfView: fieldOfView);
 
   @override
   void setFog({

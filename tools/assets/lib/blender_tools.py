@@ -39,6 +39,11 @@ def script_args():
     return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
+def folder(text):
+    """A full path for a folder argument. Blender saves relative ones at the root of the drive."""
+    return Path(text).resolve()
+
+
 def start(script, add_args):
     """Reads the arguments and settings, checks the Blender version and empties the scene.
 
@@ -49,7 +54,7 @@ def start(script, add_args):
     parser = argparse.ArgumentParser(prog=script)
     add_args(parser)
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--out", type=Path, default=asset_config.REPO / "build" / "assets")
+    parser.add_argument("--out", type=folder, default=asset_config.REPO / "build" / "assets")
     args = parser.parse_args(script_args())
 
     try:

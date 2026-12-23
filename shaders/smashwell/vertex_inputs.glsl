@@ -17,4 +17,11 @@ float usedVertexAlpha() {
     2.0 + abs(vertexTexCoord.x) + vertexJoints.x + vertexWeights.x);
 }
 
+// 1 on the bevels and sides of glass, 0 on its flat top and bottom. This uses
+// the normal from the model file, so a shard keeps its edges while it tumbles.
+// Panes lie flat in their files, with y up.
+float glassEdge() {
+  return abs(vertexNormal.y) < 0.99 ? 1.0 : 0.0;
+}
+
 #endif

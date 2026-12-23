@@ -74,7 +74,9 @@ class SceneLook {
 
   final Color edgeColor;
 
-  /// How strongly surfaces seen from the side take [edgeColor], from 0 to 1.
+  /// How strongly bevels and sides take [edgeColor], from 0 to 1. Only for
+  /// glass, which lies flat in its file. Leave it at 0 for gems and the ball,
+  /// or nearly all of their faces turn white.
   final double edgeStrength;
 
   bool get isSeeThrough => color.a < 1;

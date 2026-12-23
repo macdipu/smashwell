@@ -35,6 +35,14 @@ Agents use the default until the owner answers.
 | 2026-12-23 | Shader bundles are committed and rebuilt with `tools/build_shaders.sh` after a shader change or Flutter upgrade. `check.sh` fails if they are out of date, and it needs a computer that can run Flutter GPU | The engine rejects bundles made for another bundle format |
 | 2026-12-23 | Open, judge at gate 1: jagged edges | flame_3d 0.3.2 has no anti-aliasing setting |
 | 2026-12-23 | Shaft previews show the asset 10 m below the camera | No game camera distance is specified. 10 m is 2.5 s of falling in world 1 (rule R1) |
+| 2026-12-23 | T004, GLB loading: Blender GLB files load directly, so we need no mesh format of our own | `test/render/real_models_test.dart` checks sizes and all 22 shards, and a release APK drew them on an Android 11 emulator |
+| 2026-12-23 | T004, see-through glass: our own shader and draw order | GPU pixel tests, and the same colours on the emulator: red at fade 0.5 over green gave 183, 61, 0, drawn separately and batched |
+| 2026-12-23 | T004, Android release: the `EnableFlutterGPU` manifest key works in release builds on API 29 or newer | The release APK ran with Impeller on OpenGL ES on the emulator. The API limit is read from the engine source. Vulkan on Android is not tested |
+| 2026-12-23 | T004, open until gate 1: how many meshes a cheap phone draws at 60 fps | Only shared-emulator figures exist. A 22-shard pane with gem and ball costs 46 draw calls |
+| 2026-12-23 | Glass edges come from the shape, not the viewing angle. This settles the open row below | Edges are now white from above and on tumbling shards. A coloured gem rim will need its own shader term by T014 |
+| 2026-12-23 | Shard axes are confirmed: JSON x and z equal GLB x and z | Model and pixel tests fail if z is mirrored |
+| 2026-12-23 | Shard JSON types are strict: measurements are never written as whole numbers, ids and counts always are, and no key repeats | The Dart reader can rely on them, and `check.py` refuses anything else |
+| 2026-12-23 | Open, judge at gate 1: smooth the jagged edges with 4x multisampling in our own GPU backend, or with a smoothing pass over the finished image | Multisampling looks better, but some OpenGL ES devices lack it. Neither is built |
 | 2026-12-23 | Shards have their origin at the area centre of their outline, halfway through the glass. This replaces "centre of volume" for shards below | The JSON and GLB must agree, and the bevel moves the centre of volume by up to 7 mm |
 | 2026-12-23 | Open, settle in T004b: glass edges come from the shape, not the viewing angle | Seen from above, the current shader gives the bevel only about 2.5% white. `asset-checker` preferred the trial with edges by shape |
 | 2026-12-23 | `preview.py` draws see-through assets with the game's shader formula, so change both together | Blender's own glass would show a look the game does not have |
