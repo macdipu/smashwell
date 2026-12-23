@@ -16,7 +16,7 @@ Agents use the default until the owner answers.
 | Q6 | All 12 worlds at launch, or 6 first and 6 in an update? | All 12, built in order |
 | Q7 | Is there a target release date? | None |
 | Q8 | Has the name Smashwell been cleared? | No. Do not publish |
-| Q9 | Should the minimum be Android 10 (API 29)? Release builds cannot run flame_3d below it | `minSdk` stays at 24, so do not release. The gate 1 phone needs Android 10 or newer |
+| Q9 | Should the minimum be Android 10 (API 29)? Release builds cannot run flame_3d below it | Answered 2026-12-23: yes |
 
 ## Log
 
@@ -35,6 +35,7 @@ Agents use the default until the owner answers.
 | 2026-12-23 | Shader bundles are committed and rebuilt with `tools/build_shaders.sh` after a shader change or Flutter upgrade. `check.sh` fails if they are out of date, and it needs a computer that can run Flutter GPU | The engine rejects bundles made for another bundle format |
 | 2026-12-23 | Open, judge at gate 1: jagged edges | flame_3d 0.3.2 has no anti-aliasing setting |
 | 2026-12-23 | Shaft previews show the asset 10 m below the camera | No game camera distance is specified. 10 m is 2.5 s of falling in world 1 (rule R1) |
+| 2026-12-23 | The minimum is Android 10 (API 29) | Owner's choice (Q9). Release builds cannot run flame_3d below it |
 | 2026-12-23 | T004, GLB loading: Blender GLB files load directly, so we need no mesh format of our own | `test/render/real_models_test.dart` checks sizes and all 22 shards, and a release APK drew them on an Android 11 emulator |
 | 2026-12-23 | T004, see-through glass: our own shader and draw order | GPU pixel tests, and the same colours on the emulator: red at fade 0.5 over green gave 183, 61, 0, drawn separately and batched |
 | 2026-12-23 | T004, Android release: the `EnableFlutterGPU` manifest key works in release builds on API 29 or newer | The release APK ran with Impeller on OpenGL ES on the emulator. The API limit is read from the engine source. Vulkan on Android is not tested |
