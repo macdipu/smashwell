@@ -52,11 +52,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
   - Accept: one shaft, 10 panes and 60 flying shards repeat for 5 minutes, with the performance display and text export, in a release-mode APK.
   - Result: the 5-minute run finished in a release APK on an Android 17 emulator: average 60.0 fps, lowest 58, always 60 live shards. The moved camera code works there. Reviewed twice; `check.sh` passes with Flutter 3.50.1. Not run on a real phone.
-- [ ] **GATE 1** · owner · needs T005 · testing
+- [x] **GATE 1** · owner · needs T005 · testing
+  - Result: passed on a Xiaomi 2201117TG, unplugged: average 59.8 fps, lowest 56 over 5 minutes. The owner accepted the look.
 
 ## Stage 2: fun test
 
-- [ ] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
+- [~] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
   - Accept: `core` has no Flutter import, the generator matches stored outputs, `balance.json` loads with checks. `GameSim`, `GameState` and every event type exist, with a scripted fake that plays a fixed 30-second run for T014a, T016a and T017a.
 - [ ] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
   - Accept: swept tests catch a 30 m/s ball on a thin pane, and the throw limit holds.

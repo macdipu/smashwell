@@ -8,7 +8,7 @@ Agents use the default until the owner answers.
 
 | # | Question | Default until answered |
 | --- | --- | --- |
-| Q1 | Which phone is the lowest-spec test device? | None. Gate 1 cannot pass without it |
+| Q1 | Which phone is the lowest-spec test device? | Answered 2026-12-23: Xiaomi 2201117TG (Snapdragon 680, Android 13) |
 | Q2 | Are rewarded ads allowed in version 1? | Built, but turned off |
 | Q3 | English only, or English and Bengali? | English, with all text in the translation file |
 | Q4 | If script-made sound fails the fun test, are licensed sounds allowed? | No |
@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | No edge smoothing for now. This settles the two open rows about jagged edges below | Owner's choice at gate 1, after seeing it on the phone |
+| 2026-12-23 | T004, mesh count: the lowest-spec phone holds 60 fps with about 200 draw calls and 51,000 triangles. This settles the open row below | Gate 1 result. UI takes 9.1 ms and raster 10.9 ms of 16.7 ms, so measure again when game rules, textures and close glass are added |
 | 2026-12-23 | Build and check with Flutter 3.50.1 | The committed shader bundles were made with it. The shader step of `check.sh` fails with 3.50.0 |
 | 2026-12-23 | The gate 1 test is a separate app entry point, `lib/main_engine_test.dart`, and shows the performance display in a release build | Gate 1 needs release speed. The normal app has none of its Dart code, but does contain its small Android helper and two test models (about 81 KB). Remove them when the engine test is no longer needed |
 | 2026-12-23 | Lowest fps means the fewest frames finished in any 1-second window | The gate gives a limit of 45 but no way to measure it |
@@ -78,4 +80,4 @@ Agents use the default until the owner answers.
 
 | Gate | Date | Device or players | Measured result | Passed |
 | --- | --- | --- | --- | --- |
-| 1 | 2026-12-23 | Xiaomi 2201117TG, Snapdragon 680 (SM6225), Android 13, 60 Hz, unplugged, APK `82b3fbf`, look w03 | Valid 5-minute run: average 59.8 fps, lowest 56 in any second, slowest frame 36.0 ms, 34 of 17,937 frames over 22 ms, UI 9.1 ms, raster 10.9 ms, 163 MB, no heat warning, no errors. Blender models load | Not yet: the owner must confirm that this is the cheapest phone and that the glass looks right |
+| 1 | 2026-12-23 | Xiaomi 2201117TG, Snapdragon 680 (SM6225), Android 13, 60 Hz, unplugged, APK `82b3fbf`, look w03 | Valid 5-minute run: average 59.8 fps, lowest 56 in any second, slowest frame 36.0 ms, 34 of 17,937 frames over 22 ms, UI 9.1 ms, raster 10.9 ms, 163 MB, no heat warning, no errors. Blender models load | Yes. The owner confirmed on 2026-12-23 that this is the cheapest phone and that the glass looks right. An average of 59.8 is accepted as 60 fps on a 60 Hz display |
