@@ -31,10 +31,11 @@ void main() {
     Balance? rules,
     Iterable<PanePlacement> panes = const [],
     Iterable<GemPlacement> gems = const [],
+    ShardLayout? glass,
   }) => WellGameSim(
     rules ?? balance,
     seed: 1,
-    glass: [cross()],
+    glass: [glass ?? cross()],
     panes: panes,
     gems: gems,
   );
@@ -180,7 +181,37 @@ void main() {
       expect(sim.state.cameraDepth, greaterThan(6));
     });
 
-    test('happens when glass is left within 0.6 m, and drops only that', () {
+    for (final (cameraRadius, edge, crashes) in [
+      (0.6, 0.599, true),
+      (0.6, 0.601, false),
+      // The size comes from the balance.
+      (0.4, 0.399, true),
+      (0.4, 0.401, false),
+      (0.8, 0.799, true),
+      (0.8, 0.801, false),
+    ]) {
+      test('glass left from $edge m on ${crashes ? 'is' : 'is not'} a crash '
+          'for a camera of $cameraRadius m', () {
+        final sim = runWith(
+          rules: balanceWith(physics: {'cameraRadius': cameraRadius}),
+          panes: [_pane(6)],
+          glass: layout([
+            shardJson(0, box(-1, -1, edge, 1), neighbours: [1]),
+            shardJson(
+              1,
+              box(edge, -1, 2, 1),
+              neighbours: [0],
+              touchesRim: true,
+            ),
+          ]),
+        );
+        inside(sim).livePanes.single.release(0);
+        expect(stepTo(sim, 90).whereType<Crashed>().length, crashes ? 1 : 0);
+        expect(sim.state.ballCount, crashes ? 22 : 30);
+      });
+    }
+
+    test('drops only the glass that is left', () {
       final sim = runWith(panes: [_pane(6)]);
       // The middle piece stays.
       inside(sim).livePanes.single
@@ -422,6 +453,19 @@ void main() {
       );
       expect((events[1] as Crashed).ballsLost, 7);
       expect(sim.state.phase, RunPhase.playing);
+    });
+
+    test('a missed gem comes before a crash at the same depth', () {
+      final sim = runWith(panes: [_pane(6)], gems: [_gem(6, x: 1.5)]);
+      inside(sim)
+        ..streak = 9
+        ..streakLevel = 1;
+      final events = stepTo(sim, 90);
+      expect(events, hasLength(4));
+      expect(events[0], isA<GemMissed>());
+      expect(events[1], const StreakLevelChanged(level: 0, ballsPerThrow: 1));
+      expect(events[2], isA<Crashed>());
+      expect(events[3], isA<PaneBroken>());
     });
 
     test('a gem hit as the camera reaches it is not missed', () {
