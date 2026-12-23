@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
@@ -76,6 +77,9 @@ class WellScene {
   /// Turns off the shake.
   bool reducedMotion = false;
 
+  /// What there was too much of in this run.
+  final Set<String> _tooMany = {};
+
   int get liveShards => _shards.live;
 
   /// Forgets everything about the last run.
@@ -88,6 +92,7 @@ class WellScene {
     _newBalls.fillRange(0, maxLiveBalls, false);
     _shards.clear();
     _remains.clear();
+    _tooMany.clear();
   }
 
   /// Call after every single step. What an event names may be gone from the
@@ -202,6 +207,9 @@ class WellScene {
     final panes = state.panes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
+      // Throws if the pane could not be drawn broken, so that a missing model
+      // is noticed as soon as the pane is there and not only when it breaks.
+      _models.brokenPane(pane.type, pane.pattern);
       if (!_inView(pane.depth, camera)) continue;
       final hits = switch (pane.type) {
         PaneType.flat => 1,
@@ -217,6 +225,8 @@ class WellScene {
           ..visible = true
           ..moveTo(x: 0, depth: pane.depth, z: 0)
           ..turnTo(x: 0, y: -pane.angle, z: 0);
+      } else {
+        _reportTooMany('whole panes', _panes.length);
       }
     }
     _remains.end();
@@ -226,9 +236,13 @@ class WellScene {
   void _drawGems(GameState state, double camera, double now) {
     var used = 0;
     final gems = state.gems;
-    for (var i = 0; i < gems.length && used < _gems.length; i++) {
+    for (var i = 0; i < gems.length; i++) {
       final gem = gems[i];
       if (gem.isBroken || !_inView(gem.depth, camera)) continue;
+      if (used == _gems.length) {
+        _reportTooMany('gems', used);
+        break;
+      }
       _gems[used++]
         ..show(_models.gem(gem.kind), _look!.gems[gem.kind.index])
         ..visible = true
@@ -245,9 +259,13 @@ class WellScene {
   void _drawPowerUps(GameState state, double camera, double now) {
     var used = 0;
     final items = state.powerUps;
-    for (var i = 0; i < items.length && used < _powerUps.length; i++) {
+    for (var i = 0; i < items.length; i++) {
       final item = items[i];
       if (item.isCollected || !_inView(item.depth, camera)) continue;
+      if (used == _powerUps.length) {
+        _reportTooMany('power-ups', used);
+        break;
+      }
       _powerUps[used++]
         ..show(_models.powerUp(item.kind), ItemLooks.powerUps[item.kind.index])
         ..visible = true
@@ -276,6 +294,19 @@ class WellScene {
           z: _mix(ball.previousZ, ball.z, part),
         );
     }
+  }
+
+  /// The player could hit something that is not drawn, so this must be known.
+  void _reportTooMany(String what, int most) {
+    if (!_tooMany.add(what)) return;
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: StateError(
+          'More than $most $what are in view. The farthest are not drawn.',
+        ),
+        library: 'smashwell render',
+      ),
+    );
   }
 
   static bool _inView(double depth, double camera) =>

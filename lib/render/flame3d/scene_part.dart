@@ -49,6 +49,10 @@ class LoadedModel implements SceneModel {
 
   final List<ModelShape> shapes;
 
+  /// All shapes as one surface, once it was needed. Every batch that holds the
+  /// model once can use the same one.
+  Surface? joined;
+
   @override
   List<String> get partNames => [for (final shape in shapes) shape.name];
 

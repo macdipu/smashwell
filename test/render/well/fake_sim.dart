@@ -26,6 +26,7 @@ class FakePane implements PaneState {
     this.type = PaneType.flat,
     this.angle = 0,
     this.hitsLeft = 1,
+    this.pattern = 1,
   });
 
   final Set<int> released = {};
@@ -37,7 +38,7 @@ class FakePane implements PaneState {
   @override
   final double depth;
   @override
-  int get pattern => 1;
+  final int pattern;
   @override
   final double angle;
   @override
@@ -69,6 +70,23 @@ class FakeGem implements GemState {
   final double depth;
   @override
   final double z;
+}
+
+class FakePowerUp implements PowerUpState {
+  FakePowerUp({required this.id, required this.depth, required this.kind});
+
+  @override
+  final int id;
+  @override
+  final PowerUpKind kind;
+  @override
+  bool isCollected = false;
+  @override
+  double get x => 0;
+  @override
+  final double depth;
+  @override
+  double get z => 0;
 }
 
 /// A state that a test sets by hand.
@@ -112,7 +130,7 @@ class FakeState implements GameState {
   @override
   final List<FakeGem> gems = [];
   @override
-  final List<PowerUpState> powerUps = [];
+  final List<FakePowerUp> powerUps = [];
 }
 
 /// Counts its steps. [onStep] says what happens in each.

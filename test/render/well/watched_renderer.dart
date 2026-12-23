@@ -7,6 +7,7 @@ import 'package:smashwell/render/scene_renderer.dart';
 class WatchedRenderer extends Flame3dSceneRenderer {
   final List<SlotPart> slots = [];
   final List<PlacedPart> batched = [];
+  final Map<PlacedPart, SceneLook> batchedLooks = {};
 
   double cameraDepth = 0;
   double tiltX = 0;
@@ -27,6 +28,9 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   }) {
     final added = super.addBatched(model, look, copies: copies);
     batched.addAll(added.cast());
+    for (final part in added) {
+      batchedLooks[part as PlacedPart] = look;
+    }
     return added;
   }
 

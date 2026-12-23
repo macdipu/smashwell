@@ -81,8 +81,9 @@ class SlotUnit extends SingleUnit {
 
 /// Up to [SceneMaterial.maxParts] parts merged into one surface.
 class MergedUnit extends DrawUnit {
-  MergedUnit(this.parts, this.look)
-    : surface = _merge(parts),
+  /// Give [surface] if [merge] was already called for the same shapes.
+  MergedUnit(this.parts, this.look, {Surface? surface})
+    : surface = surface ?? merge(parts),
       assert(parts.length <= SceneMaterial.maxParts, 'too many parts');
 
   final List<PlacedPart> parts;
@@ -112,7 +113,7 @@ class MergedUnit extends DrawUnit {
     if (partCount > 0) center.scale(1 / partCount);
   }
 
-  static Surface _merge(List<PlacedPart> parts) {
+  static Surface merge(List<PlacedPart> parts) {
     final vertices = <Vertex>[];
     final indices = <int>[];
     for (final (number, part) in parts.indexed) {

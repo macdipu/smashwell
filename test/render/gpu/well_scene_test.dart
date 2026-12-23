@@ -7,9 +7,11 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flame_3d/graphics.dart' show GpuBackend;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -401,6 +403,16 @@ void main() {
     stage.scene.restart();
     stage.sim = at(3000);
     expect(_Change(top, await stage.draw()).count, 0);
+  });
+
+  gpuTest('two views at once start the GPU only once', () async {
+    final renderers = [Flame3dSceneRenderer(), Flame3dSceneRenderer()];
+    final starting = [for (final r in renderers) r.initialize()];
+    final backend = GpuBackend.instance;
+    await Future.wait(starting);
+    expect(GpuBackend.instance, same(backend));
+    await Flame3dSceneRenderer().initialize();
+    expect(GpuBackend.instance, same(backend));
   });
 
   stageTest('stays inside the limits for the whole run', (stage) async {

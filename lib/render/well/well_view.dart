@@ -14,7 +14,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// Plays [sim] at 60 steps a second and draws it.
 ///
 /// Give it a new [sim] to start a new run. The run waits while the models load,
-/// while the app is in the background, and inside a [TickerMode] that is off.
+/// while the app has no focus, and inside a [TickerMode] that is off.
 /// Time spent waiting is not caught up. It shakes at a crash unless
 /// [MediaQueryData.disableAnimations] is on.
 class WellView extends StatefulWidget {
@@ -53,29 +53,26 @@ class _WellViewState extends State<WellView>
 
   WellScene? _scene;
   Duration? _lastTick;
-  bool _inBackground = false;
+  bool _unfocused = false;
   bool _tickerMode = true;
 
   @override
   void initState() {
     super.initState();
-    _inBackground = _isBackground(WidgetsBinding.instance.lifecycleState);
+    _unfocused = _isUnfocused(WidgetsBinding.instance.lifecycleState);
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
-        _inBackground = _isBackground(state);
+        _unfocused = _isUnfocused(state);
         _update();
       },
     );
     unawaited(_load());
   }
 
-  /// An inactive app is still on the screen, so it keeps playing.
-  static bool _isBackground(AppLifecycleState? state) => switch (state) {
-    null || AppLifecycleState.resumed || AppLifecycleState.inactive => false,
-    AppLifecycleState.hidden ||
-    AppLifecycleState.paused ||
-    AppLifecycleState.detached => true,
-  };
+  /// An inactive app may still be on the screen, but does not get touches.
+  /// The state is null until the system sends the first one.
+  static bool _isUnfocused(AppLifecycleState? state) =>
+      state != null && state != AppLifecycleState.resumed;
 
   Future<void> _load() async {
     try {
@@ -131,7 +128,7 @@ class _WellViewState extends State<WellView>
 
   /// Runs or stops, whichever fits now.
   void _update() {
-    final run = _scene != null && !_inBackground && _tickerMode;
+    final run = _scene != null && !_unfocused && _tickerMode;
     // Flame's own loop ignores TickerMode, so it must be stopped as well.
     if (_scene != null) _renderer.paused = !run;
     if (run == _ticker.isActive) return;

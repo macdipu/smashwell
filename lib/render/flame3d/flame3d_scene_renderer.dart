@@ -36,8 +36,20 @@ class Flame3dSceneRenderer implements SceneRenderer {
     camera: _camera,
   );
 
+  /// The one start of flame_3d's backend, shared by every renderer.
+  static Future<void>? _started;
+
+  /// Every call to flame_3d's own function puts a new global backend in place,
+  /// without shaders until it is done. A second view would break the first.
   @override
-  Future<void> initialize() => GpuBackend.initialize();
+  Future<void> initialize() async {
+    try {
+      await (_started ??= GpuBackend.initialize());
+    } on Object {
+      _started = null;
+      rethrow;
+    }
+  }
 
   @override
   Widget buildView() {
@@ -102,6 +114,11 @@ class Flame3dSceneRenderer implements SceneRenderer {
     int copies = 1,
   }) {
     final parts = _place(model, copies);
+    if (copies == 1 && parts.length <= SceneMaterial.maxParts) {
+      final joined = (model as LoadedModel).joined ??= MergedUnit.merge(parts);
+      _batch.addUnit(MergedUnit(parts, look, surface: joined));
+      return parts;
+    }
     for (var i = 0; i < parts.length; i += SceneMaterial.maxParts) {
       final end = i + SceneMaterial.maxParts;
       _batch.addUnit(

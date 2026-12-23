@@ -98,6 +98,7 @@ void main() {
     void Function(List<GameEvent>)? onEvents,
     bool ticking = true,
     bool still = false,
+    void Function(int liveShards)? onFrame,
   }) async {
     await tester.pumpWidget(
       MediaQuery(
@@ -107,6 +108,7 @@ void main() {
           child: WellView(
             sim: sim,
             onEvents: onEvents ?? (_) {},
+            onFrame: onFrame,
             renderer: renderer,
           ),
         ),
@@ -200,6 +202,31 @@ void main() {
     expect(renderer.tilt, greaterThan(0));
   });
 
+  testWidgets('a lost focus pauses the run without a jump', (tester) async {
+    final sim = FakeSim((state) {
+      state
+        ..previousCameraDepth = state.cameraDepth
+        ..cameraDepth = state.step * 0.1;
+      return const [];
+    });
+    await show(tester, sim);
+    await frames(tester, 5);
+    await tester.pump(const Duration(milliseconds: 9));
+    final before = sim.state.step;
+    final camera = renderer.camera;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(renderer.paused, isTrue);
+    await tester.pump(const Duration(seconds: 10));
+    expect(sim.state.step, before);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(renderer.paused, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    expect(sim.state.step, before, reason: 'the first frame only starts');
+    expect(renderer.camera, camera);
+    await frames(tester, 1);
+    expect(sim.state.step, before + 1);
+  });
+
   testWidgets('stops in the background and goes on without a jump', (
     tester,
   ) async {
@@ -209,20 +236,18 @@ void main() {
     final binding = tester.binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     final before = sim.state.step;
-    await frames(tester, 2);
-    expect(sim.state.step, before + 2, reason: 'still on the screen');
     binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     expect(renderer.paused, isTrue);
     await tester.pump(const Duration(seconds: 10));
-    expect(sim.state.step, before + 2);
+    expect(sim.state.step, before);
     binding
       ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(renderer.paused, isFalse);
     await tester.pump(const Duration(seconds: 1));
-    expect(sim.state.step, before + 2, reason: 'the first frame only starts');
+    expect(sim.state.step, before, reason: 'the first frame only starts');
     await frames(tester, 1);
-    expect(sim.state.step, before + 3);
+    expect(sim.state.step, before + 1);
   });
 
   testWidgets('waits while its TickerMode is off', (tester) async {
@@ -322,6 +347,47 @@ void main() {
     expect(renderer.cleared, 1);
   });
 
+  testWidgets('a new sim leaves no shards and no started step behind', (
+    tester,
+  ) async {
+    final balance = Balance.parse(
+      File('assets/config/balance.json').readAsStringSync(),
+    );
+    int? shards;
+    final first = ScriptedGameSim(balance);
+    await show(tester, first, onFrame: (live) => shards = live);
+    while (first.state.step < 200) {
+      await frames(tester, 1);
+    }
+    expect(shards, greaterThan(0));
+    // Stop most of the way to the next step.
+    while (first.state.step < 210) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    await tester.pump(const Duration(milliseconds: 14));
+    final next = FakeSim();
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(),
+        child: TickerMode(
+          enabled: true,
+          child: WellView(
+            sim: next,
+            onEvents: (_) {},
+            onFrame: (live) => shards = live,
+            renderer: renderer,
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(shards, 0);
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(next.state.step, 0);
+    await tester.pump(const Duration(milliseconds: 7));
+    expect(next.state.step, 1);
+  });
+
   testWidgets('does not shake when animations are turned off', (tester) async {
     const crash = Crashed(
       paneId: 1,
@@ -337,6 +403,17 @@ void main() {
     await show(tester, FakeSim(crashes));
     await frames(tester, 20);
     expect(renderer.tilt, greaterThan(0));
+  });
+
+  testWidgets('reports a run with a pane it cannot draw, at the start', (
+    tester,
+  ) async {
+    final sim = FakeSim();
+    sim.state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
+    await show(tester, sim);
+    expect(tester.takeException(), isStateError);
+    await frames(tester, 5);
+    expect(sim.state.step, 0);
   });
 
   testWidgets('reports a failed start and does not play', (tester) async {

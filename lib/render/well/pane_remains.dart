@@ -50,12 +50,16 @@ class _Remains {
 class PaneRemains {
   PaneRemains(this._renderer, this._models) {
     for (final type in PaneType.values) {
-      for (var i = 0; i < _setsAtStart; i++) {
-        _add(type, 1);
+      for (final pattern in _models.patterns(type)) {
+        for (var i = 0; i < _setsAtStart; i++) {
+          _add(type, pattern);
+        }
       }
     }
   }
 
+  /// How many panes of one type and pattern can be broken at once before
+  /// another set is needed in the middle of a run.
   static const _setsAtStart = 3;
 
   final SceneRenderer _renderer;
@@ -112,7 +116,8 @@ class PaneRemains {
       }
     }
     // Rarely more are needed. Adding one is better than losing glass that the
-    // player can crash into.
+    // player can crash into, and it is cheap, because sets of the same model
+    // share their shape.
     return (free ?? _add(pane.type, pane.pattern))..take(pane);
   }
 }

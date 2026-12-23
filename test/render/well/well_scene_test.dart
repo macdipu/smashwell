@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:flame_3d/core.dart' show Vector3;
+import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
@@ -135,6 +136,80 @@ void main() {
       scene.draw(state, 1);
       expect(renderer.showing(models.pane(PaneType.thick)), isEmpty);
       expect(renderer.inPlace, hasLength(22));
+      for (final part in renderer.inPlace) {
+        expect(renderer.batchedLooks[part], ItemLooks.thickGlass);
+      }
+      state.panes.add(FakePane(id: 2, depth: 12)..released.add(0));
+      scene.draw(state, 1);
+      final flat = renderer.inPlace.where((p) => placeOf(p).y == 12);
+      expect(flat, hasLength(21));
+      expect(flat.map((p) => renderer.batchedLooks[p]).toSet(), {
+        ItemLooks.flatGlass,
+      });
+    });
+
+    test('a pattern without a model fails as soon as its pane appears', () {
+      for (final type in PaneType.values) {
+        for (final pattern in [0, 9]) {
+          // Whole, and still hidden by the fog.
+          final state = FakeState()
+            ..panes.add(
+              FakePane(
+                id: 1,
+                depth: 100,
+                type: type,
+                pattern: pattern,
+                hitsLeft: 2,
+              ),
+            );
+          expect(
+            () => scene.draw(state, 0),
+            throwsA(
+              isStateError.having(
+                (e) => e.message,
+                'message',
+                allOf(contains('pattern $pattern'), contains(type.name)),
+              ),
+            ),
+          );
+        }
+      }
+    });
+
+    test('every listed pattern has its own model, like its shard file', () {
+      final seen = <Object>{};
+      for (final pattern in WellModels.flatPatterns) {
+        final name = 'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
+        final json = jsonDecode(
+          File('assets/models/$name.json').readAsStringSync(),
+        ) as Map<String, dynamic>;
+        final model = models.brokenPane(PaneType.flat, pattern);
+        expect(model.partNames, hasLength((json['shards'] as List).length));
+        expect(json['pattern'], pattern);
+        expect(seen.add(model), isTrue);
+      }
+    });
+
+    test('sets for every pattern exist before the first frame', () {
+      final built = renderer.batched.length;
+      final state = FakeState();
+      for (final type in PaneType.values) {
+        for (final pattern in WellModels.flatPatterns) {
+          for (var i = 0; i < 3; i++) {
+            state.panes.add(
+              FakePane(
+                id: state.panes.length,
+                depth: 5.0 + state.panes.length,
+                type: type,
+                pattern: pattern,
+              )..released.add(0),
+            );
+          }
+        }
+      }
+      scene.draw(state, 1);
+      expect(renderer.inPlace, isNotEmpty);
+      expect(renderer.batched, hasLength(built));
     });
 
     test('released shards start exactly where they were', () {
@@ -233,6 +308,110 @@ void main() {
       expect(flying(), isEmpty);
       expect(FlyingShards.lifeSeconds, 1.5);
     });
+  });
+
+  test('a shard right in front of the camera is hidden, then fades in', () {
+    final sim = FakeSim((state) {
+      if (state.step > 1) return const [];
+      state.panes.single.released.add(0);
+      return const [
+        PaneBroken(
+          paneId: 1,
+          type: PaneType.flat,
+          cause: BreakCause.ball,
+          releasedShards: [0],
+          x: 0,
+          depth: 9,
+          z: 0,
+        ),
+      ];
+    });
+    sim.state.panes.add(FakePane(id: 1, depth: 9));
+    step(sim);
+    void cameraAt(double depth) {
+      sim.state
+        ..cameraDepth = depth
+        ..previousCameraDepth = depth;
+      scene.draw(sim.state, 1);
+    }
+
+    cameraAt(8.93);
+    expect(flying(), isEmpty);
+    cameraAt(9.5);
+    expect(flying(), isEmpty, reason: 'behind the camera');
+    cameraAt(8.77);
+    expect(flying().single.fade, closeTo(0.5, 0.01));
+    cameraAt(8);
+    expect(flying().single.fade, 1);
+  });
+
+  group('power-ups', () {
+    test('have the colour of their kind', () {
+      final state = FakeState();
+      for (final kind in PowerUpKind.values) {
+        state.powerUps.add(
+          FakePowerUp(id: kind.index, depth: 5.0 + kind.index, kind: kind),
+        );
+      }
+      scene.draw(state, 1);
+      for (final kind in PowerUpKind.values) {
+        final slot = renderer
+            .showing(models.powerUp(kind))
+            .singleWhere((s) => placeOf(s).y == 5 + kind.index);
+        expect(slot.look, ItemLooks.powerUps[kind.index]);
+      }
+    });
+
+    test('are hidden once collected', () {
+      final state = FakeState()
+        ..powerUps.addAll([
+          FakePowerUp(id: 1, depth: 5, kind: PowerUpKind.feather),
+          FakePowerUp(id: 2, depth: 8, kind: PowerUpKind.feather),
+        ]);
+      scene.draw(state, 1);
+      final ring = models.powerUp(PowerUpKind.feather);
+      expect(renderer.showing(ring), hasLength(2));
+      state.powerUps.first.isCollected = true;
+      scene.draw(state, 1);
+      expect(placeOf(renderer.showing(ring).single).y, 8);
+    });
+  });
+
+  test('says once per run when there is too much to draw', () {
+    final reported = <String>[];
+    final before = FlutterError.onError;
+    FlutterError.onError = (details) =>
+        reported.add(details.exceptionAsString());
+    addTearDown(() => FlutterError.onError = before);
+    final state = FakeState();
+    for (var i = 0; i < 16; i++) {
+      state.panes.add(FakePane(id: i, depth: 1.0 + i));
+    }
+    for (var i = 0; i < 20; i++) {
+      state.gems.add(FakeGem(id: 100 + i, depth: 1.0 + i));
+    }
+    for (var i = 0; i < 4; i++) {
+      state.powerUps.add(
+        FakePowerUp(id: 200 + i, depth: 1.0 + i, kind: PowerUpKind.rain),
+      );
+    }
+    scene.draw(state, 1);
+    expect(reported, isEmpty, reason: 'exactly full');
+    state.panes.add(FakePane(id: 50, depth: 30));
+    state.gems.add(FakeGem(id: 150, depth: 30));
+    state.powerUps.add(FakePowerUp(id: 250, depth: 30, kind: PowerUpKind.rain));
+    scene
+      ..draw(state, 1)
+      ..draw(state, 1);
+    expect(reported, [
+      contains('16 whole panes'),
+      contains('20 gems'),
+      contains('4 power-ups'),
+    ]);
+    scene
+      ..restart()
+      ..draw(state, 1);
+    expect(reported, hasLength(6));
   });
 
   group('balls', () {
