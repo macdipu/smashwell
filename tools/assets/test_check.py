@@ -15,8 +15,11 @@ import struct
 import sys
 import tempfile
 import unittest
+from functools import cache
 from unittest import mock
 from pathlib import Path
+
+import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "lib")]
 import asset_config  # noqa: E402
@@ -24,6 +27,7 @@ import check  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
+import sounds  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
 GEM_RADIUS = STYLE["choices"]["gemRadiusM"]
@@ -1164,6 +1168,208 @@ class Files(CheckTest):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(check.main([*names, "--dir", str(self.folder)]), code)
         self.assertIn("FAIL item_ball_01: item_ball_01.glb is missing", output.getvalue())
+
+
+# --- Sounds ----------------------------------------------------------------------
+
+def tones(parts, seconds):
+    """Fading sines. parts: (Hz, level, seconds to fade by 60 dB, start in seconds).
+
+    Each starts at its own point in the wave, so their peaks do not all meet at the start.
+    """
+    result = np.zeros(round((seconds + 0.01) * sounds.RATE))
+    for i, (hz, level, fade, at) in enumerate(parts):
+        start = round(at * sounds.RATE)
+        times = np.arange(round(seconds * sounds.RATE) - start) / sounds.RATE
+        result[start:start + len(times)] += (
+            level * np.sin(2 * np.pi * hz * times + 2.4 * i) * np.minimum(1, times / 0.0005)
+            * 10 ** (-3 * times / fade))
+    return result
+
+
+# (register in Hz, fade in seconds, start of a second hit) for six clearly different breaks.
+TEST_BREAKS = [(2200, 0.2, 0.1), (3200, 0.6, 0.3), (4600, 0.2, 0.5),
+               (6000, 0.6, 0.7), (7800, 0.2, 0.2), (3700, 0.3, 0.9)]
+
+
+@cache
+def good_sound(name):
+    event, number = sounds.event_and_number(name)
+    if event == "throw":
+        return tones([([600, 1400][number - 1], 1, 0.06, 0)], 0.1)
+    if event == "gem":
+        return tones([(sounds.note_hz(sounds.CHIME_NOTES[number - 1]), 1, 1, 0)], 1.2)
+    if event == "break":
+        hz, fade, second = TEST_BREAKS[number - 1]
+        return tones([(hz * ratio, 1, fade, at) for ratio in (1, 1.13, 1.31)
+                      for at in (0, second)], second + 0.4)
+    knock, glass_hz, fade = [(400, 3000, 0.8), (700, 6000, 3)][number - 1]
+    return tones([(90, 0.7, 3, 0), (knock, 0.8, 3, 0), (glass_hz, 0.6, fade, 0),
+                  (glass_hz * 1.3, 0.6, fade, 0.3)], 1.0)
+
+
+def scaled(samples, lufs):
+    return samples * 10 ** ((lufs - sounds.loudness(samples)) / 20)
+
+
+class Sounds(CheckTest):
+    NAMES = [name for name in check.RULES if name.startswith("sfx_")]
+
+    def problems(self, name="sfx_gem_01", change=None, lufs=None, others=True, **options):
+        """Checks one sound after change(samples). lufs=None sets the right loudness first."""
+        event = sounds.event_and_number(name)[0]
+        want = sounds.LOUDNESS[event]
+        for other in self.NAMES if others else []:
+            path = self.folder / f"{other}.ogg"
+            if other.startswith(f"sfx_{event}_") and other != name and not path.exists():
+                sounds.write(path, scaled(good_sound(other), want))
+        samples = scaled(good_sound(name), want)
+        if change:
+            samples = change(samples)
+        if lufs is not None:
+            samples = scaled(samples, lufs)
+        sounds.write(self.folder / f"{name}.ogg", samples, **options)
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def test_good_sounds_pass(self):
+        self.assertEqual(len(self.NAMES), 18)
+        for name in self.NAMES:
+            with self.subTest(name):
+                self.assertEqual(self.problems(name), [])
+
+    def assertOnly(self, text, **options):
+        """Exactly this one problem, so no other rule hides a rule that has stopped working."""
+        found = self.problems(**options)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(text, found[0])
+
+    def test_format(self):
+        self.assertOnly("has 44100 samples a second", rate=44100)
+        self.assertOnly("has 2 channels", channels=2)
+
+    def test_not_a_sound(self):
+        self.problems()
+        path = self.folder / "sfx_gem_01.ogg"
+        good = path.read_bytes()
+        wrong_byte = good[:-9] + bytes([good[-9] ^ 1]) + good[-8:]
+        flac = good.replace(b"\x01vorbis", b"\x01speex ", 1)
+        for data, text in ((b"", "it is empty"), (b"RIFF" * 20, "no page at byte 0"),
+                           (good[:-5], "cut off"), (good[:len(good) // 2], "cut off"),
+                           (wrong_byte, "wrong checksum"), (flac, "wrong checksum")):
+            path.write_bytes(data)
+            found = check.check_asset("sfx_gem_01", self.folder, STYLE, MANIFEST)[0]
+            self.assertEqual(len(found), 1)
+            self.assertIn(text, found[0])
+
+    def test_not_vorbis(self):
+        page = bytearray(b"OggS" + bytes(22) + b"\x01\x10" + b"OpusHead" + bytes(8))
+        struct.pack_into("<I", page, 22, sounds.page_checksum(bytes(page)))
+        (self.folder / "sfx_gem_01.ogg").write_bytes(page)
+        self.assertEqual(check.check_asset("sfx_gem_01", self.folder, STYLE, MANIFEST)[0],
+                         ["is not Ogg Vorbis"])
+
+    def test_length(self):
+        self.assertOnly("must be under 1.5 s", change=lambda s: np.append(s, np.zeros(15000)))
+        self.assertOnly("needs at least 0.03 s", name="sfx_throw_01", lufs=-30,
+                        change=lambda s: np.append(s[:700] * np.linspace(1, 0, 700) ** 2,
+                                                   np.zeros(650)))
+
+    def test_file_size(self):
+        with mock.patch.object(check, "SOUND_BYTES", 2000):
+            self.assertOnly("the limit is 2000")
+
+    def test_peak(self):
+        def spike(samples):
+            """One loud cycle, too short to change the loudness much."""
+            samples = samples.copy()
+            samples[4800:4824] += 0.95 * np.sin(np.linspace(0, 2 * np.pi, 24))
+            return samples
+        self.assertOnly("dBFS, the limit is -1.0", change=spike)
+
+    def test_clipped(self):
+        self.assertOnly("looks clipped", lufs=-18,
+                        change=lambda s: np.clip(s, -0.1 * s.max(), 0.1 * s.max()))
+
+    def test_loudness(self):
+        for off, good in ((-2.5, False), (-1.5, True), (1.5, True), (2.5, False)):
+            with self.subTest(off=off):
+                if good:
+                    self.assertEqual(self.problems(lufs=-18 + off), [])
+                else:
+                    self.assertOnly("LUFS, expected -18.0 within 2.0 dB", lufs=-18 + off)
+
+    def test_leading_silence(self):
+        self.assertOnly("starts after 8.", change=lambda s: np.append(np.zeros(400), s))
+
+    def test_slow_start(self):
+        self.assertOnly("starts after", lufs=-18, change=lambda s: s * np.minimum(
+            1, np.arange(len(s)) / 9600) ** 2)
+
+    def test_click_at_start(self):
+        """A chime that starts in the middle of a wave."""
+        self.assertOnly("clicks at the start", change=lambda s: s[23:])
+
+    def test_click_at_end(self):
+        self.assertOnly("is cut off at the end", change=lambda s: s[:24000])
+
+    def test_chime_pitch(self):
+        for cents, good in ((-30, False), (-5, True), (5, True), (30, False)):
+            hz = sounds.note_hz(sounds.CHIME_NOTES[0]) * 2 ** (cents / 1200)
+            found = self.problems(change=lambda s: tones([(hz, 1, 1, 0)], 1.2), lufs=-18)
+            with self.subTest(cents=cents):
+                self.assertEqual(found == [], good, found)
+                self.assertTrue(good or "note is" in found[0])
+
+    def test_chimes_swapped(self):
+        self.assertOnly("(+200 cents)", change=lambda s: good_sound("sfx_gem_02"), lufs=-18)
+
+    def test_chimes_are_a_rising_pentatonic_scale(self):
+        self.assertEqual([note % 12 for note in sounds.CHIME_NOTES], [0, 2, 4, 7, 9, 0, 2, 4])
+        self.assertEqual(sounds.CHIME_NOTES, sorted(set(sounds.CHIME_NOTES)))
+
+    def test_same_sound_twice(self):
+        """A copy, a quieter copy and a copy played 6% faster are not a new sound."""
+        def faster(samples):
+            return np.interp(np.arange(0, len(samples) - 1, 1.06), np.arange(len(samples)), samples)
+        for event in ("throw", "break", "crash"):
+            source = good_sound(f"sfx_{event}_01")
+            for label, copied, off in (("copy", source, 0), ("quieter", source, -1.5),
+                                       ("faster", faster(source), 0)):
+                with self.subTest(event, label=label):
+                    self.assertOnly(f"is too much like sfx_{event}_01", name=f"sfx_{event}_02",
+                                    change=lambda s: copied, lufs=sounds.LOUDNESS[event] + off)
+
+    def test_nothing_to_compare_with(self):
+        self.assertOnly("sfx_throw_02.ogg is missing", name="sfx_throw_01", others=False)
+
+    def test_dull_break(self):
+        self.assertOnly("bright glass is too weak", name="sfx_break_01", lufs=-20,
+                        change=lambda s: tones([(900, 1, 0.3, 0), (1200, 1, 0.3, 0)], 0.6))
+
+    def test_crash_parts(self):
+        low, knock, glass = (90, 0.6, 2, 0), (400, 0.8, 2, 0), (3000, 0.7, 2, 0)
+        for text, parts in (("low thud is too weak", [knock, glass]),
+                            ("glass is too weak", [low, knock]),
+                            ("thud is too weak on a small speaker", [low, glass])):
+            with self.subTest(text):
+                self.assertOnly(text, name="sfx_crash_01", lufs=-14,
+                                change=lambda s: tones(parts, 1.0))
+
+    def test_too_low_for_a_phone(self):
+        self.assertOnly("on a small speaker, the limit is 3.0", name="sfx_throw_01", lufs=-30,
+                        change=lambda s: tones([(160, 1, 0.08, 0)], 0.1))
+
+    def test_same_samples_give_the_same_bytes(self):
+        files = []
+        for _ in range(2):
+            self.problems()
+            files.append((self.folder / "sfx_gem_01.ogg").read_bytes())
+        self.assertEqual(files[0], files[1])
+
+    def test_loudness_of_a_known_tone(self):
+        """BS.1770 says that a full 997 Hz sine in one channel is -3.01 LUFS."""
+        times = np.arange(sounds.RATE) / sounds.RATE
+        self.assertAlmostEqual(sounds.loudness(np.sin(2 * np.pi * 997 * times)), -3.01, delta=0.05)
 
 
 if __name__ == "__main__":
