@@ -84,17 +84,18 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: the whole scripted run is checked step by step, and 220 app and 12 Kotlin tests pass. On an emulator, a call, other apps' audio, quick pauses and overlapping loads all behaved. Reviewed twice. Not run on a real phone, and nobody has listened yet.
 - [~] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
+  - Code is merged and reviewed. Only the measurement on the phone is open. Later tasks may start.
   - Measure on the lowest-spec phone as in `docs/audio.md`, "Measuring the delay". Also check the frame rate while pitch copies load in the first seconds.
 - [x] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
   - Accept: a simple game over with Play again works on the scripted fake, and the replay count survives a restart. Owns `lib/app/screens/` and `lib/app/save/`.
   - Result: Play again works on the scripted run, and the count survived a force-stop on an Android 17 emulator. Tapping straight through the end of a run counts nothing. Reviewed twice. The last small fix was tested on the PC only, and nothing has run on a real phone.
-- [~] **T018a Light, metal and glow** · renderer · needs T014b · style, architecture
+- [x] **T018a Light, metal and glow** · renderer · needs T014b · style, architecture
   - Accept: balls, glass, gems and distance meet the quality bar in `docs/style.md`, shown in before and after pictures, with no more draw calls than before. Owns `shaders/`, `lib/render/flame3d/` and `tools/assets/preview.py`.
-  - Measure the frame rate on the lowest-spec phone before gate 2.
+  - Result: chrome balls, glowing gems, glass that catches light and walls that fade with depth, at the same 71 draw calls and 21,108 triangles at most. Reviewed. The glints are in T018c. Not run on a phone: measure the frame rate in the normal app at T017b, because the engine test draws only part of the new look.
 - [x] **T018b Look of the screens** · app-ui · needs T017a · ui, style
   - Accept: the start screen, counters and game over follow "Look of the screens" in `docs/ui.md`, fit at 130% font size, and keep every tap guard and replay count rule.
   - Result: start, counters, game over and the replay counts share one cut-glass style. Every tap guard and count rule is unchanged, and nothing overflows full screen from 320x480 up, at 100%, 130% and 200% font size. Reviewed. In split screen under about 330 dp high, the depth can go behind Play again. Not run on a phone.
-- [ ] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
+- [~] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.

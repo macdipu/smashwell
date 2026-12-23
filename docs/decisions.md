@@ -22,6 +22,15 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | One shader draws every surface, and `SceneLook.finish` picks matte, wall, glass, metal or gem | The choice is the same for a whole draw call, so there are no extra draw calls, passes or textures |
+| 2026-12-24 | Walls darken from the camera on. Fog for glass, gems and balls still runs from 34 to 64 m, and gems take the square of it | The well looks deep, the clear 30 m of rule R1 stay, and gems can be seen from further away |
+| 2026-12-24 | The ball mirrors the main colour of its world, not the accent | It ties the ball to the walls around it |
+| 2026-12-24 | The reflection stripe on glass adds 0.1 of light per face and no opacity | As opacity it hid what was behind it. One pane now lets 55% through there |
+| 2026-12-24 | Open, measure on the lowest-spec phone in the normal app: raster time with the new shader. If it is too slow, drop the stripe first | Raster took 10.9 ms of 16.7 ms before, and glass now costs more |
+| 2026-12-24 | The start screen waits at most 1 s for the first sounds | A run without sound is better than no run |
+| 2026-12-24 | After a normal end the last sounds play out, also over game over and the next run. A run that breaks down or is left goes quiet at once | The last crash was cut off while still loud |
+| 2026-12-24 | The shake starts at its full sideways tilt in the first picture after the crash, and its delay is measured to the picture on the screen | It must be seen within 50 ms |
+| 2026-12-24 | An error in the sounds is reported, and the run goes on | It must not cost a run or a replay count |
 | 2026-12-24 | All screens share one cut-glass shape, in `lib/app/screens/screen_style.dart`. They use the colours of world 1 for now | "Look of the screens" in `docs/ui.md` asks for one style, and T027 can use it again |
 | 2026-12-24 | The ball count is a drawn ball and a number, without the word. A screen reader still says "12 balls" | It can be read at a glance |
 | 2026-12-24 | Only a change of the ball count moves, up to 6 px for 0.16 s. The depth does not | The depth changes several times a second and would jitter |
