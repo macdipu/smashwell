@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Sound effects are 48 kHz mono Ogg Vorbis. Loudness targets: throw -30, break -20, gem -18, crash -14 LUFS. The other limits are in `tools/assets/lib/sounds.py` and `check.py` | The spec gives only the peak, the length and a 2 dB range. The owner judges the balance by listening |
+| 2026-12-23 | Gem chimes and streak chords are played without pitch variation | 6% is about one semitone, which would put them out of tune and blur the rising steps |
 | 2026-12-23 | The white gem rim is a slightly larger copy of the gem behind it, 0.06 m wide, turned on per world by the renderer. This settles both rows about the rim below | It costs one draw call per rimmed gem, and each gem keeps one model |
 | 2026-12-23 | In the game, fog runs from 34 to 64 m, and balls within 0.75 m of the camera are hidden | The specs give only where fog starts. A ball that close would fill the screen |
 | 2026-12-23 | The run stands still whenever the app is not in front, also under a notification shade, and then continues at once | `docs/product.md` F10. The pause screen comes with T027b |

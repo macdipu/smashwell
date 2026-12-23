@@ -74,9 +74,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: the scripted run draws in 3D with smooth motion at 60, 90, 120 and 144 Hz in tests, with all four flat patterns. On an Android 17 emulator it averaged about 57 fps and fell to 9 in the first second, cause unknown. Reviewed twice. Patterns 2 to 4 and the pausing are tested on the PC only, and nothing has run on a real phone.
 - [ ] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
-- [~] **T015 First sounds** · sound-maker · needs T002 · audio, assets
+- [x] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
-- [ ] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
+  - Result: 18 sounds pass the audio checks and `asset-checker`, and rebuild byte for byte. Nobody has listened to them yet: the owner does that before gate 2.
+- [~] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
   - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
 - [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
@@ -153,6 +154,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
 - [ ] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
+  - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
 - [ ] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
