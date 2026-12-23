@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Everything the game draws is drawn once behind the start screen | Building the graphics program at the first draw froze the first run for about 0.6 s on the emulator |
+| 2026-12-23 | Open until measured on the phone: a rare 1 s stall on the emulator | One was traced to the emulator's own display service, but our drawing is not ruled out |
+| 2026-12-23 | In the gesture areas at the screen edges a tap throws on lift, elsewhere on finger down | A back swipe must not cost a ball |
+| 2026-12-23 | On a repeat, the gem with the closest neighbours goes first | No long empty stretch appears: at most 19 m without a gem or pane |
+| 2026-12-23 | After the run ends, the well stays on screen for a short moment before game over | Otherwise a crash that ends the run is never seen |
+| 2026-12-23 | A replay that follows a broken run is not counted, and broken runs are counted on their own | A failed load would otherwise look like a player who chose to play again |
 | 2026-12-23 | Sounds play through our own small Android SoundPool code, not a package | `soundpool` and `oboe` are discontinued. The others add 20 to 30 packages, and we need our own rules for priority and audio focus |
 | 2026-12-23 | Three fixed pitches, 0.94, 1.0 and 1.06, are made while loading. The first file of each sound loads first, then the rest, then the pitch copies | Changing pitch while playing loses Android's fast path. The first sounds are ready in under 1 s on the emulator |
 | 2026-12-23 | At most one sound of each kind and one vibration, the strongest, per step. Cracks and breaks within 40 ms are joined. Throws in different steps are not | Many hits at once would only be loud. One throw is one sound |

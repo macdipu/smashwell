@@ -82,6 +82,10 @@ The room checker rejects a room that breaks any of these.
 
 At 12 m/s, R1 needs 30 m of clear view. Fog must start further away than that.
 
+## The gate 2 room
+
+`assets/levels/w01_room.json` is one whole hand-made room, not a segment file. It has `id`, `world`, `repeat` and a list of `segments` in the format above. `repeat` holds `fewerGems`, the gems taken away on each repeat, and `leastGems`, the fewest left. The segment loader (T020) must not read it as a segment. Repeats have fewer gems than the budget, so they break R7 on purpose.
+
 ## Building a room
 
 1. Seed = run seed combined with the world and room number.

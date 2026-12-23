@@ -95,6 +95,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 - [ ] **T020 Level loader and checker** · game-core · needs GATE 2 · levels
   - Accept: a bad file fails with its name and field, and R1 to R7 each have a passing and a failing test.
+  - `assets/levels/w01_room.json` is the gate 2 room, not a segment file. See `docs/levels.md`.
 - [ ] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021 · levels

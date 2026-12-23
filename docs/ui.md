@@ -30,6 +30,8 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 - Portrait only. Text and buttons stay inside the safe area.
 - Touch targets are at least 48 dp. A tap on a button never throws a ball.
+- A tap throws when the finger goes down. In Android's gesture areas at the screen edges it throws when the finger lifts, and not at all after 0.5 s or a swipe, so a back swipe costs no ball.
+- A new ball is hidden for its first 0.75 m and fully visible at 2.5 m, about 0.08 s after the tap, so it does not flash in front of the camera. The ball count changes at once.
 - The ball count turns red and pulses at 5 or fewer.
 - Gem types differ by shape as well as colour.
 - Text contrast is at least 4.5:1. Put a soft dark shade behind the counters.
