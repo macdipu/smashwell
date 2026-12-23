@@ -222,6 +222,8 @@ ButtonStyle _style(
   backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
   overlayColor: const WidgetStatePropertyAll(Colors.transparent),
   splashFactory: NoSplash.splashFactory,
+  // The fill changes at once, so the label must too, or it cannot be read.
+  animationDuration: Duration.zero,
   textStyle: WidgetStatePropertyAll(boldText(context, fontSize)),
   foregroundColor: WidgetStateProperty.resolveWith(
     (states) =>
