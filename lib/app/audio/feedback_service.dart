@@ -225,11 +225,13 @@ class FeedbackService {
     _updateHeartbeat();
   }
 
-  /// Call when a run leaves the screen, also one that broke down and never
-  /// sent [RunEnded]. Ends every sound, and the heartbeat until balls are low
-  /// again.
-  void leaveRun() {
+  /// Call when a run leaves the screen. Ends the heartbeat until balls are low
+  /// again. If the run [ended] by the rules, its last sounds play out. If it
+  /// broke down or was left, they end at once.
+  void leaveRun({required bool ended}) {
     _ballsLow = false;
+    _updateHeartbeat();
+    if (ended) return;
     _player.stop();
     // Awake again, so that the first sound of the next run is not late.
     _update();

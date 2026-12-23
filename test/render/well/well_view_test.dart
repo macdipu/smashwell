@@ -475,6 +475,26 @@ void main() {
     expect(lines.last, contains('shake drawn 21.0 ms after its step began'));
   });
 
+  testWidgets('each step of a slow frame has its own start time', (
+    tester,
+  ) async {
+    final inStep = <int>[];
+    final began = <int>[];
+    final sim = FakeSim((state) {
+      inStep.add(Timeline.now);
+      while (Timeline.now < inStep.last + 1000) {}
+      return const [PowerUpUsed(kind: PowerUpKind.rain)];
+    });
+    await show(tester, sim, onStepBegan: began.add);
+    await frames(tester, 3);
+    inStep.clear();
+    began.clear();
+    await tester.pump(_frame * 2);
+    expect(began, hasLength(2));
+    expect(began[0], lessThanOrEqualTo(inStep[0]));
+    expect(began[1], inInclusiveRange(inStep[0] + 1000, inStep[1]));
+  });
+
   testWidgets('warms up before the first picture', (tester) async {
     await show(tester, FakeSim());
     expect(renderer.warmUps, 1);

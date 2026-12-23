@@ -589,16 +589,14 @@ void main() {
     expect(beats(), 10);
   });
 
-  testWidgets('leaving a run ends its sounds and the heartbeat', (
-    tester,
-  ) async {
+  testWidgets('leaving a run before its end stops all sounds', (tester) async {
     final rig = await ready(files: _allFiles);
     int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
     // The run breaks down, so it never sends RunEnded.
     rig.send([_throw], balls: 3);
     expect(beats(), 1);
     final stops = rig.player.stops;
-    rig.service.leaveRun();
+    rig.service.leaveRun(ended: false);
     expect(rig.player.stops, stops + 1);
     expect(rig.player.started, isTrue, reason: 'awake for the next run');
     tester.binding
@@ -609,6 +607,19 @@ void main() {
     // The next run can be low on balls too.
     rig.send([_throw], balls: 3);
     expect(beats(), 2);
+    rig.service.dispose();
+  });
+
+  testWidgets('after a run ended, its last sounds play out', (tester) async {
+    final rig = await ready(files: _allFiles);
+    rig.send([_throw], balls: 3);
+    final stops = rig.player.stops;
+    final played = rig.player.played.length;
+    rig.service.leaveRun(ended: true);
+    await tester.pump(const Duration(seconds: 3));
+    expect(rig.player.stops, stops);
+    expect(rig.player.started, isTrue);
+    expect(rig.player.played, hasLength(played), reason: 'no heartbeat');
     rig.service.dispose();
   });
 

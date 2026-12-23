@@ -14,6 +14,9 @@ class FakePlayer implements SoundPlayer {
   final from = <StepTime>[];
   bool started = false;
 
+  /// Makes [play] and [stop] throw.
+  bool fails = false;
+
   /// Each load waits here, if set.
   Completer<void>? loading;
   final loads = <List<SoundClip>>[];
@@ -35,12 +38,14 @@ class FakePlayer implements SoundPlayer {
 
   @override
   void stop() {
+    if (fails) throw StateError('stop');
     started = false;
     stops++;
   }
 
   @override
   void play(SoundClip clip, {required int priority, required StepTime from}) {
+    if (fails) throw StateError('play');
     played.add((clip: clip, priority: priority));
     this.from.add(from);
   }
