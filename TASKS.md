@@ -82,7 +82,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
   - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
   - Result: the whole scripted run is checked step by step, and 220 app and 12 Kotlin tests pass. On an emulator, a call, other apps' audio, quick pauses and overlapping loads all behaved. Reviewed twice. Not run on a real phone, and nobody has listened yet.
-- [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
+- [~] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
   - Measure on the lowest-spec phone as in `docs/audio.md`, "Measuring the delay". Also check the frame rate while pitch copies load in the first seconds.
 - [x] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
