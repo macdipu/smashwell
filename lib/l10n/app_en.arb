@@ -4,8 +4,58 @@
   "@appTitle": {
     "description": "Name of the game, shown on screen and in the app switcher."
   },
-  "placeholderMessage": "Coming soon",
-  "@placeholderMessage": {
-    "description": "Shown under the title until the Home screen exists."
+  "play": "Play",
+  "@play": {
+    "description": "Button that starts the first run."
+  },
+  "gameOver": "Game over",
+  "@gameOver": {
+    "description": "Title shown when a run has ended."
+  },
+  "playAgain": "Play again",
+  "@playAgain": {
+    "description": "Button on the game over screen that starts a new run."
+  },
+  "depthMetres": "{depth} m",
+  "@depthMetres": {
+    "description": "Depth reached in the well, in whole metres. It is the score.",
+    "placeholders": {
+      "depth": { "type": "int" }
+    }
+  },
+  "ballsLeft": "{count, plural, =1{1 ball} other{{count} balls}}",
+  "@ballsLeft": {
+    "description": "Balls the player has left, while playing.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "replayCountsTitle": "Replays",
+  "@replayCountsTitle": {
+    "description": "Title of the hidden list for the person running the fun test."
+  },
+  "playerReplays": "Player {player}: {count, plural, =1{1 replay} other{{count} replays}}",
+  "@playerReplays": {
+    "description": "How often one test player chose Play again.",
+    "placeholders": {
+      "player": { "type": "int" },
+      "count": { "type": "int" }
+    }
+  },
+  "nextPlayer": "Next player",
+  "@nextPlayer": {
+    "description": "Button in the hidden list. Starts a new count for the next test player."
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Button that closes the hidden list."
+  },
+  "countsLost": "The save file was damaged. Earlier counts are lost.",
+  "@countsLost": {
+    "description": "Warning in the hidden list."
+  },
+  "countNotSaved": "The last change could not be saved. Write these counts down.",
+  "@countNotSaved": {
+    "description": "Warning in the hidden list, for example when the phone is full."
   }
 }

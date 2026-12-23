@@ -100,11 +100,71 @@ abstract class AppLocalizations {
   /// **'Smashwell'**
   String get appTitle;
 
-  /// Shown under the title until the Home screen exists.
+  /// Button that starts the first run.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get placeholderMessage;
+  /// **'Play'**
+  String get play;
+
+  /// Title shown when a run has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Game over'**
+  String get gameOver;
+
+  /// Button on the game over screen that starts a new run.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get playAgain;
+
+  /// Depth reached in the well, in whole metres. It is the score.
+  ///
+  /// In en, this message translates to:
+  /// **'{depth} m'**
+  String depthMetres(int depth);
+
+  /// Balls the player has left, while playing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ball} other{{count} balls}}'**
+  String ballsLeft(int count);
+
+  /// Title of the hidden list for the person running the fun test.
+  ///
+  /// In en, this message translates to:
+  /// **'Replays'**
+  String get replayCountsTitle;
+
+  /// How often one test player chose Play again.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {player}: {count, plural, =1{1 replay} other{{count} replays}}'**
+  String playerReplays(int player, int count);
+
+  /// Button in the hidden list. Starts a new count for the next test player.
+  ///
+  /// In en, this message translates to:
+  /// **'Next player'**
+  String get nextPlayer;
+
+  /// Button that closes the hidden list.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// Warning in the hidden list.
+  ///
+  /// In en, this message translates to:
+  /// **'The save file was damaged. Earlier counts are lost.'**
+  String get countsLost;
+
+  /// Warning in the hidden list, for example when the phone is full.
+  ///
+  /// In en, this message translates to:
+  /// **'The last change could not be saved. Write these counts down.'**
+  String get countNotSaved;
 }
 
 class _AppLocalizationsDelegate

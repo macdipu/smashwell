@@ -17,6 +17,7 @@ dependencies:
     sdk: flutter
   intl: 0.20.3
   material_ui: 1.12.0
+  path_provider_android: 2.2.23
   smashwell_core:
     path: packages/smashwell_core
 
