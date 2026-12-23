@@ -18,7 +18,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 | Stage | Runs together first | Then |
 | --- | --- | --- |
 | 1 | T003a, T003b, T004a | T003c, T003d, T004b, T005 |
-| 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T017b |
+| 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T018c, T017b |
 | 3 | T020, T024a to c, T025, T026a, T027a, T028a | T021. Then T022 beside T023. Then T026b, T027b, T028b |
 | 4 | T030, T033a to c, T034a to c, T039a to c, T041a | T031, T032, T034d, T035a. Then T035b, T036, T037, T038, T040, T041b, T042, T043 |
 | 5 | T050, T051, T052a | T052b, T053 |
@@ -91,8 +91,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T018a Light, metal and glow** · renderer · needs T014b · style, architecture
   - Accept: balls, glass, gems and distance meet the quality bar in `docs/style.md`, shown in before and after pictures, with no more draw calls than before. Owns `shaders/`, `lib/render/flame3d/` and `tools/assets/preview.py`.
   - Measure the frame rate on the lowest-spec phone before gate 2.
-- [~] **T018b Look of the screens** · app-ui · needs T017a · ui, style
+- [x] **T018b Look of the screens** · app-ui · needs T017a · ui, style
   - Accept: the start screen, counters and game over follow "Look of the screens" in `docs/ui.md`, fit at 130% font size, and keep every tap guard and replay count rule.
+  - Result: start, counters, game over and the replay counts share one cut-glass style. Every tap guard and count rule is unchanged, and nothing overflows full screen from 320x480 up, at 100%, 130% and 200% font size. Reviewed. In split screen under about 330 dp high, the depth can go behind Play again. Not run on a phone.
+- [ ] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
+  - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
 - [ ] **GATE 2** · owner · needs T017 · testing

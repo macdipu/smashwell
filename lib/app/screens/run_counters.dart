@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -9,32 +10,41 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// The ball count and the depth, at the top while playing. Touches go through.
 ///
 /// It reads the state in every frame, but builds again only when a number
-/// changes. The count turns red and pulses at [lowBalls] or fewer.
+/// changes. The count turns red and pulses at [lowBalls] or fewer. It drops
+/// into place after a gain and rises into place after a loss.
 class RunCounters extends StatefulWidget {
   const RunCounters({required this.state, required this.lowBalls, super.key});
 
   final GameState state;
   final int lowBalls;
 
-  /// Dark enough that the text can be read on white glass.
-  static const shade = Color(0xC7000000);
-  static const textColor = Color(0xFFFFFFFF);
-  static const lowColor = Color(0xFFFF7B72);
-
   static const _pulseSeconds = 0.8;
   static const _pulseSize = 0.12;
+
+  /// How long the count is out of its place after a change, and how far.
+  static const _nudgeSeconds = 0.16;
+  static const _nudge = 6.0;
 
   @override
   State<RunCounters> createState() => _RunCountersState();
 }
 
+/// How the count is drawn in one frame.
+typedef _Motion = ({double scale, double shift});
+
 class _RunCountersState extends State<RunCounters>
     with SingleTickerProviderStateMixin {
+  static const _Motion _rest = (scale: 1, shift: 0);
+
   late final Ticker _ticker;
-  final ValueNotifier<double> _scale = ValueNotifier(1);
+  final ValueNotifier<_Motion> _motion = ValueNotifier(_rest);
   late int _balls = widget.state.ballCount;
   late int _metres = wholeMetres(widget.state.cameraDepth);
   bool _still = false;
+
+  /// When the ball count last changed, and where the count was put then.
+  Duration? _changedAt;
+  double _nudgeFrom = 0;
 
   bool get _low => _balls <= widget.lowBalls;
 
@@ -53,34 +63,46 @@ class _RunCountersState extends State<RunCounters>
   @override
   void dispose() {
     _ticker.dispose();
-    _scale.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   void _onFrame(Duration time) {
     final balls = widget.state.ballCount;
     final metres = wholeMetres(widget.state.cameraDepth);
+    if (balls != _balls) {
+      _changedAt = time;
+      _nudgeFrom = balls > _balls ? -RunCounters._nudge : RunCounters._nudge;
+    }
     if (balls != _balls || metres != _metres) {
       setState(() {
         _balls = balls;
         _metres = metres;
       });
     }
-    final turn =
-        time.inMicroseconds /
-        Duration.microsecondsPerSecond /
-        RunCounters._pulseSeconds;
-    _scale.value = _low && !_still
-        ? 1 + RunCounters._pulseSize * math.sin(turn * math.pi).abs()
-        : 1;
+    _motion.value = _still ? _rest : _motionAt(time);
+  }
+
+  _Motion _motionAt(Duration time) {
+    double seconds(Duration time) =>
+        time.inMicroseconds / Duration.microsecondsPerSecond;
+    final changedAt = _changedAt;
+    final left = changedAt == null
+        ? 0.0
+        : 1 - seconds(time - changedAt) / RunCounters._nudgeSeconds;
+    final turn = seconds(time) / RunCounters._pulseSeconds;
+    return (
+      scale: _low
+          ? 1 + RunCounters._pulseSize * math.sin(turn * math.pi).abs()
+          : 1,
+      shift: left > 0 ? _nudgeFrom * left * left : 0,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
-    // Digits of equal width, so the text does not jump about.
-    const digits = [FontFeature.tabularFigures()];
+    final color = _low ? ScreenColors.low : ScreenColors.text;
     return IgnorePointer(
       child: SafeArea(
         child: Align(
@@ -88,45 +110,47 @@ class _RunCountersState extends State<RunCounters>
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: RepaintBoundary(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: RunCounters.shade,
-                  borderRadius: BorderRadius.all(Radius.circular(20)),
-                  boxShadow: [
-                    BoxShadow(color: Color(0x66000000), blurRadius: 12),
-                  ],
-                ),
+              child: GlassPanel(
+                edgeColor: color,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 6,
+                    horizontal: 18,
+                    vertical: 8,
                   ),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ValueListenableBuilder(
-                          valueListenable: _scale,
-                          builder: (context, scale, child) =>
-                              Transform.scale(scale: scale, child: child),
-                          child: Text(
-                            l10n.ballsLeft(_balls),
-                            style: text.headlineLarge?.copyWith(
-                              color: _low
-                                  ? RunCounters.lowColor
-                                  : RunCounters.textColor,
-                              fontWeight: FontWeight.bold,
-                              fontFeatures: digits,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CustomPaint(
+                              size: Size.square(30),
+                              painter: _BallPainter(),
                             ),
-                          ),
+                            const SizedBox(width: 10),
+                            ValueListenableBuilder(
+                              valueListenable: _motion,
+                              builder: (context, motion, child) =>
+                                  Transform.translate(
+                                    offset: Offset(0, motion.shift),
+                                    child: Transform.scale(
+                                      scale: motion.scale,
+                                      child: child,
+                                    ),
+                                  ),
+                              child: Text(
+                                l10n.ballCount(_balls),
+                                semanticsLabel: l10n.ballsLeft(_balls),
+                                style: boldText(context, 44, color: color),
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
                           l10n.depthMetres(_metres),
-                          style: text.titleLarge?.copyWith(
-                            color: RunCounters.textColor,
-                            fontFeatures: digits,
-                          ),
+                          style: boldText(context, 18),
                         ),
                       ],
                     ),
@@ -139,4 +163,15 @@ class _RunCountersState extends State<RunCounters>
       ),
     );
   }
+}
+
+class _BallPainter extends CustomPainter {
+  const _BallPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintBall(canvas, size.center(Offset.zero), size.shortestSide / 2);
+
+  @override
+  bool shouldRepaint(_BallPainter oldDelegate) => false;
 }

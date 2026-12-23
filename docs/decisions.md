@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | All screens share one cut-glass shape, in `lib/app/screens/screen_style.dart`. They use the colours of world 1 for now | "Look of the screens" in `docs/ui.md` asks for one style, and T027 can use it again |
+| 2026-12-24 | The ball count is a drawn ball and a number, without the word. A screen reader still says "12 balls" | It can be read at a glance |
+| 2026-12-24 | Only a change of the ball count moves, up to 6 px for 0.16 s. The depth does not | The depth changes several times a second and would jitter |
+| 2026-12-24 | The counter panel is 87% dark and not blurred. Dialogs are not see-through | Text needs 4.5:1 on white glass, and blur over the 3D view is too slow |
+| 2026-12-24 | The start and game over backgrounds are painted in code and stand still | They need no images and cost nothing per frame. The moving well belongs to Home (T027a) |
+| 2026-12-24 | Open, check on the phone at T017b: the frame rate with the new counters | Not measured |
 | 2026-12-24 | The look is improved before gate 2 (T018), to the quality bar in `docs/style.md` | The owner asked for a richer look and showed pictures of another game. Only general qualities are taken from them, not its art, colours or layout |
 | 2026-12-23 | Measured on the Xiaomi 2201117TG while charging, build 3c6befd: 58.4 to 59.1 fps on average over four runs, lowest 53, first second 58 to 59, memory 152 MB. The longest run was 118 s, with one 107 ms frame | The first-second stall of the emulator did not appear in four cold starts |
 | 2026-12-23 | Open, tune before gate 2: a scripted tap at the centre about every 2.5 s, without aiming, lasted 118 s and 5 rooms with only 2 crashes | One hit opens the centre of a pane, so aiming matters too little. Judge by playing first |
