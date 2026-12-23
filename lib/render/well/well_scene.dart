@@ -297,7 +297,7 @@ class WellScene {
       slot.visible = ball.active && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
-        ..show(_models.ball, ItemLooks.ball)
+        ..show(_models.ball, _look!.ball)
         ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),

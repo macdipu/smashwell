@@ -37,12 +37,18 @@ abstract final class ItemLooks {
 /// The colours of one world.
 class WorldLook {
   WorldLook._(int main, int dark, [this.gemNeedingRim])
-    : wall = SceneLook(color: Color(main)),
+    : wall = SceneLook(color: Color(main), finish: SceneFinish.wall),
+      ball = SceneLook(
+        color: ItemLooks.ball.color,
+        finish: SceneFinish.metal,
+        mirrorColor: Color(main),
+      ),
       dark = Color(dark),
       gems = [
         for (final kind in GemKind.values)
           SceneLook(
             color: ItemLooks.gemColors[kind.index],
+            finish: SceneFinish.gem,
             rimWidth: kind == gemNeedingRim ? _rimWidth : 0,
           ),
       ];
@@ -51,6 +57,9 @@ class WorldLook {
   static const _rimWidth = 0.06;
 
   final SceneLook wall;
+
+  /// [ItemLooks.ball], mirroring this world's walls.
+  final SceneLook ball;
 
   /// Also the colour of the fog.
   final Color dark;

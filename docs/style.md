@@ -8,7 +8,7 @@ This is the art director's file. Every asset script reads its colours and shapes
 - One main colour, one dark colour and one accent per world.
 - Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
 - Walls are darker and duller than glass and gems.
-- Fog matches the dark colour and starts beyond 30 m.
+- Fog matches the dark colour and starts beyond 30 m for glass, gems and balls. Walls turn towards the dark colour from the camera on, so that things stand out in front of them.
 
 ## Quality bar
 
@@ -45,7 +45,7 @@ Endless rooms reuse a random world's look.
 
 | Item | Colour | Shape |
 | --- | --- | --- |
-| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
+| Glass | #E6F7FF at 25% opacity seen straight on, more at flat angles, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
 | Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
 | Amber gem | #FFB000 | Four-sided pyramid |
@@ -54,7 +54,7 @@ Endless rooms reuse a random world's look.
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
 
-Gems glow softly. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
+Gems glow softly from the middle, and fog hides them later than other things. The ball mirrors the main colour of its world. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
 
 ## App icon
 

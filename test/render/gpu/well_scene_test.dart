@@ -1,6 +1,7 @@
 // Draws the scripted run through the app's own view and reads the pixels back.
 //
-// To look at the pictures as well, add --dart-define=PICTURES=<folder>.
+// To look at the pictures as well, add --dart-define=PICTURES=<folder>. With
+// it, one more test draws the run in a light and in a dark world.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -213,6 +214,55 @@ double _whiteEdges(
   return found / seen;
 }
 
+/// The same state in another world, for its colours. The script knows only
+/// world 1.
+class _InWorld implements GameState {
+  _InWorld(this.world, this._state);
+
+  final GameState _state;
+
+  @override
+  final int world;
+  @override
+  int get step => _state.step;
+  @override
+  RunPhase get phase => _state.phase;
+  @override
+  double get cameraDepth => _state.cameraDepth;
+  @override
+  double get previousCameraDepth => _state.previousCameraDepth;
+  @override
+  double get fallSpeed => _state.fallSpeed;
+  @override
+  int get ballCount => _state.ballCount;
+  @override
+  int get streak => _state.streak;
+  @override
+  int get streakLevel => _state.streakLevel;
+  @override
+  int get ballsPerThrow => _state.ballsPerThrow;
+  @override
+  int get room => _state.room;
+  @override
+  double get roomStartDepth => _state.roomStartDepth;
+  @override
+  double get roomEndDepth => _state.roomEndDepth;
+  @override
+  PowerUpKind? get heldPowerUp => _state.heldPowerUp;
+  @override
+  PowerUpKind? get activePowerUp => _state.activePowerUp;
+  @override
+  int get activePowerUpStepsLeft => _state.activePowerUpStepsLeft;
+  @override
+  List<BallState> get balls => _state.balls;
+  @override
+  List<PaneState> get panes => _state.panes;
+  @override
+  List<GemState> get gems => _state.gems;
+  @override
+  List<PowerUpState> get powerUps => _state.powerUps;
+}
+
 void main() {
   if (!setUpGpuTests('scripted run')) return;
 
@@ -226,13 +276,55 @@ void main() {
   stageTest('the shaft is in the colours of world 1', (stage) async {
     stage.playTo(60);
     final image = await stage.draw('start');
-    final main = WorldLook.of(world: 1, room: 1).wall.color;
+    final look = WorldLook.of(world: 1, room: 1);
+    final (main, dark) = (look.wall.color, look.dark);
     for (final (x, y) in [(180, 40), (180, 740), (8, 390), (351, 390)]) {
       final p = pixel(image, x, y, _width);
-      // Light only scales it, by 55% to 100%.
-      expect(p[0] / 255 / main.r, inInclusiveRange(0.5, 1.02), reason: '$p');
-      expect(p[1] / p[0], closeTo(main.g / main.r, 0.05), reason: '$p');
-      expect(p[2] / p[0], closeTo(main.b / main.r, 0.05), reason: '$p');
+      // Between the two colours of the world, by the same share in each part.
+      // That share is the light, from 0.42, times how near the wall is. The
+      // sides of the screen show it 9 m down, where that is 0.74.
+      double share(int part, double from, double to) =>
+          (p[part] / 255 - from) / (to - from);
+      final red = share(0, dark.r, main.r);
+      expect(red, inInclusiveRange(0.29, 1), reason: '$p');
+      expect(share(1, dark.g, main.g), closeTo(red, 0.02), reason: '$p');
+      expect(share(2, dark.b, main.b), closeTo(red, 0.02), reason: '$p');
+    }
+  });
+
+  stageTest('an empty shaft darkens smoothly to the dark colour', (
+    stage,
+  ) async {
+    for (final world in [1, 3]) {
+      stage.sim = FakeSim()..state.world = world;
+      final image = await stage.draw('empty_w0$world');
+      final dark = WorldLook.of(world: world, room: 1).dark;
+
+      /// How far a ring of the picture is from the dark colour, from 0 to 3.
+      double brightness(int radius) {
+        var sum = 0.0;
+        for (var i = 0; i < 360; i++) {
+          final angle = i * math.pi / 180;
+          final p = pixel(
+            image,
+            (_width / 2 + radius * math.cos(angle)).round(),
+            (_height / 2 + radius * math.sin(angle)).round(),
+            _width,
+          );
+          sum += (p[0] + p[1] + p[2]) / 255 - dark.r - dark.g - dark.b;
+        }
+        return sum / 360;
+      }
+
+      // The wall is 9, 15, 25 and 38 m down at these distances.
+      final rings = [
+        for (final r in [170, 100, 60, 40]) brightness(r),
+      ];
+      for (var i = 1; i < rings.length; i++) {
+        expect(rings[i], lessThan(rings[i - 1] * 0.85), reason: '$rings');
+      }
+      expect(rings.last, greaterThan(0), reason: '$rings');
+      expect(brightness(5), closeTo(0, 0.02));
     }
   });
 
@@ -257,7 +349,9 @@ void main() {
       _width,
     );
     expect(amber[0], greaterThan(130));
-    expect(amber[2], lessThan(40));
+    expect(amber[1], inInclusiveRange(amber[2] + 40, amber[0]));
+    // The light at its heart adds at most 0.4 of white.
+    expect(amber[2], inInclusiveRange(40, 105));
 
     // Its ball is on the way.
     stage.playTo(130);
@@ -472,6 +566,46 @@ void main() {
     stage.sim = at(3000);
     expect(_Change(top, await stage.draw()).count, 0);
   });
+
+  if (_pictures != '') {
+    stageTest('pictures of the run in worlds 1 and 3', (stage) async {
+      for (final world in [1, 3]) {
+        stage.scene.restart();
+        stage.sim = ScriptedGameSim(stage.balance);
+        for (final step in [60, 130, 215, 340, 425, 655, 685, 1000, 1326]) {
+          stage.playTo(step);
+          stage.scene.draw(_InWorld(world, stage.sim.state), 1);
+          await stage.picture('run_w0${world}_$step');
+        }
+        // Close enough to see how each thing catches the light.
+        final near = FakeSim();
+        near.state
+          ..world = world
+          ..panes.add(FakePane(id: 1, depth: 11, pattern: 2)..released.add(0))
+          ..gems.addAll([
+            FakeGem(id: 1, depth: 4, x: -0.8, z: -1.4),
+            FakeGem(id: 2, depth: 4, x: 0.8, z: -1.4, kind: GemKind.jade),
+            FakeGem(id: 3, depth: 4, z: -2.2, kind: GemKind.star),
+            FakeGem(id: 4, depth: 24, x: -1.5),
+            FakeGem(id: 5, depth: 45, x: 1.5, kind: GemKind.jade),
+            FakeGem(id: 6, depth: 54, x: -1.5, z: 1.5),
+          ]);
+        for (final (i, x, depth) in [(0, -0.4, 2.6), (1, 0.4, 3.5)]) {
+          near.state.balls[i]
+            ..active = true
+            ..x = x
+            ..previousX = x
+            ..z = 0.9
+            ..previousZ = 0.9
+            ..depth = depth
+            ..previousDepth = depth;
+        }
+        stage.scene.restart();
+        stage.sim = near;
+        await stage.draw('near_w0$world');
+      }
+    });
+  }
 
   stageTest('stays inside the limits for the whole run', (stage) async {
     var calls = 0;

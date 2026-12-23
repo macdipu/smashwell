@@ -100,18 +100,46 @@ abstract interface class SceneSlot implements ScenePart {
   void show(SceneModel model, SceneLook look, {int part = 0});
 }
 
+/// What a surface is made of, which decides how it catches the light.
+enum SceneFinish {
+  /// Dull, in its own colour. The fog reaches it late.
+  matte,
+
+  /// Dull, and darker with depth from the camera on. Never see-through.
+  wall,
+
+  /// Brighter and less clear at flat angles, with the reflection of a window.
+  glass,
+
+  /// Polished. Mirrors a bright sky and [SceneLook.mirrorColor].
+  metal,
+
+  /// Lit from inside, and seen from further away than the rest. Not for parts
+  /// that are batched.
+  gem,
+}
+
 /// Colour of a surface. Colours come from the style file, not the GLB, because
 /// flame_3d rounds GLB colours to 8 bits before gamma, which spoils dark ones.
 class SceneLook {
   const SceneLook({
     required this.color,
+    SceneFinish? finish,
+    this.mirrorColor = const Color(0xFF808080),
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
     this.rimWidth = 0,
-  });
+  }) : finish =
+           finish ?? (edgeStrength > 0 ? SceneFinish.glass : SceneFinish.matte);
 
   /// See-through if its alpha is under 1.
   final Color color;
+
+  /// Glass if it has bright edges, otherwise matte, unless it was given.
+  final SceneFinish finish;
+
+  /// The walls around a metal thing. Only for [SceneFinish.metal].
+  final Color mirrorColor;
 
   final Color edgeColor;
 

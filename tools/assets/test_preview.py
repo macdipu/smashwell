@@ -32,14 +32,22 @@ def rgb(colour):
 def by_hand(normal, layers=2):
     """A flat face over the grey background, worked out apart from preview.py.
 
-    `normal` is already turned to the camera. Glass has two layers, its near and far face.
+    `normal` is already turned to the camera, which is straight above or below. Glass has two
+    layers, its near and far face.
     """
     sun = [v / math.sqrt(0.3 ** 2 + 0.3 ** 2 + 0.9 ** 2) for v in (0.3, -0.3, 0.9)]
     light = 0.55 + 0.45 * max(sum(a * b for a, b in zip(normal, sun)), 0)
+    facing = abs(normal[2])
+    # In the game's axes, z is Blender's -y.
+    mirrored = 2 * facing * (0.8 * normal[0] - 0.6 * normal[1])
+    stripe = max(1 - abs(mirrored - 0.24) * 14, 0)
+    shine = (1 - facing) * (0.25 + 0.6 * (1 - facing))
+    opacity = GLASS["opacity"] + (1 - GLASS["opacity"]) * shine
     seen = rgb(preview.BACKGROUND)
     for _ in range(layers):
-        seen = [back * (1 - GLASS["opacity"]) + own * light * GLASS["opacity"]
-                for back, own in zip(seen, rgb(GLASS["colour"]))]
+        seen = [back * (1 - opacity) + (own * light * (1 - shine) + edge * shine) * opacity
+                + edge * 0.1 * stripe
+                for back, own, edge in zip(seen, rgb(GLASS["colour"]), rgb(GLASS["edgeColour"]))]
     return seen
 
 
@@ -79,6 +87,24 @@ class Pixels(unittest.TestCase):
         self.assertColour(found, by_hand((0, 0, -1)))
         self.assertNotEqual(found, self.look()(0, 0))
 
+    def test_stripe(self):
+        """A pane that leans a few degrees mirrors the bright stripe, and one leaning back not."""
+        colours = {}
+        for turn in (8.5, -8.5):
+            normal = Euler((0, math.radians(turn), 0)).to_matrix() @ Vector((0, 0, 1))
+            colours[turn] = self.look((0, turn, 0))(0, 0)
+            self.assertColour(colours[turn], by_hand(normal))
+        self.assertGreater(colours[8.5][0], colours[-8.5][0] + 25)  # About 43 of 255.
+
+    def test_flat_angles_are_brighter(self):
+        """The dark background shows less through a pane that is seen from the side.
+
+        It leans towards the light, so that the light alone does not make it darker.
+        """
+        flat, steep = by_hand((0, 0, 1)), self.look((0, 60, 0))(0, 0)
+        self.assertColour(steep, by_hand((math.sin(math.radians(60)), 0, 0.5)))
+        self.assertGreater(steep[0], flat[0] + 15)
+
     def test_bevel_is_plain_white(self):
         colour = self.look()
         for x, y in ((0.4875, 0), (-0.4875, 0), (0, 0.4875), (0, -0.4875)):
@@ -111,9 +137,21 @@ class SameAsTheGame(unittest.TestCase):
 
     def test_numbers(self):
         surface, inputs = self.shader("surface_color.glsl"), self.shader("vertex_inputs.glsl")
+        surface = surface.split("vec3 view_dir")[1]  # The part before it is only for walls.
         light = re.search(r"float light = ([\d.]+) \+ ([\d.]+) \* max", surface)
         self.assertEqual([float(v) for v in light.groups()],
                          [preview.LIGHT_LEAST, preview.LIGHT_SHARE])
+        shine = re.search(r"slant \* \(([\d.]+) \+ ([\d.]+) \* slant\);", surface)
+        self.assertEqual([float(v) for v in shine.groups()],
+                         [preview.SLANT_LEAST, preview.SLANT_SHARE])
+        gleam = re.search(r"gleam = ([\d.]+) \* stripe \* \(1\.0 - edge\) \* \(1\.0 - fog\);",
+                          surface)
+        self.assertEqual(float(gleam[1]), preview.STRIPE_STRENGTH)
+        stripe = re.search(r"mirrored\.xz, vec2\(([\d.]+), ([\d.]+)\)\) - ([\d.]+)\) "
+                           r"\* ([\d.]+), 0\.0\)", surface)
+        x, z, at, sharpness = (float(v) for v in stripe.groups())
+        self.assertEqual((x, -z, 0.0), preview.STRIPE_TOWARDS)
+        self.assertEqual((at, sharpness), (preview.STRIPE_AT, preview.STRIPE_SHARPNESS))
         edge = re.search(r"abs\(vertexNormal\.y\) < ([\d.]+) \? 1\.0 : 0\.0", inputs)
         self.assertIsNotNone(edge, "vertex_inputs.glsl has no edge rule like the preview's")
         self.assertEqual(float(edge[1]), preview.EDGE_BELOW)
@@ -127,10 +165,16 @@ class SameAsTheGame(unittest.TestCase):
         surface = self.shader("surface_color.glsl")
         for line in ("normal = dot(normal, view_dir) < 0.0 ? -normal : normal;",
                      "* max(dot(normal, look.light.xyz), 0.0);",
-                     "float edge = max(glass_edge * look.edge_color.a, rim);",
-                     "vec3 rgb = mix(look.color.rgb * light, look.edge_color.rgb, edge);",
-                     "float alpha = mix(look.color.a, 1.0, edge) * fade;",
-                     "return vec4(rgb * alpha, alpha);"):
+                     "float facing = dot(normal, view_dir);",
+                     "vec3 rgb = look.color.rgb * light; float alpha = look.color.a;",
+                     "float slant = 1.0 - facing; "
+                     "vec3 mirrored = 2.0 * facing * normal - view_dir;",
+                     "float edge = glass_edge * look.edge_color.a; "
+                     "float bright = max(edge, shine);",
+                     "rgb = mix(rgb, look.edge_color.rgb, bright); "
+                     "alpha = mix(alpha, 1.0, bright);",
+                     "alpha *= fade; "
+                     "return vec4(rgb * alpha + look.edge_color.rgb * (gleam * fade), alpha);"):
             with self.subTest(line):
                 self.assertTrue(line in surface, "surface_color.glsl has no such line")
 
