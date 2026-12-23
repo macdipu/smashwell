@@ -32,7 +32,7 @@ def pyramid(name, sides, radius, bevel):
 
 def amber_whole(job):
     """Bevels shorten the corners, so start larger until the gem reaches its full radius."""
-    radius, bevel = job.style["choices"]["gemRadiusM"], job.style["choices"]["bevelWidthM"]
+    radius, bevel = job.style["sharedSizes"]["gemRadiusM"]["value"], job.style["choices"]["bevelWidthM"]
     size = radius
     for _ in range(4):
         obj = pyramid(job.name, job.style["gems"]["amber"]["sides"], size, bevel)

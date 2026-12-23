@@ -22,6 +22,16 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | The gem radius is `physics.gemRadius` in `balance.json`. `style.json` keeps a checked copy under `sharedSizes` | The rules and the models must use the same size |
+| 2026-12-23 | In the gate 2 build the one room repeats until the balls run out. Each repeat falls at the next world's speed, up to world 12, and keeps the look of world 1 | Nothing ends a run at 120 m, and an empty shaft would distort the replay count |
+| 2026-12-23 | Open, tune before gate 2: runs may last too long for a good player | A simple computer player with instant reactions still often lasted 40 rooms with the speed-up. Real players will do worse, so judge by playing first. Fewer gems per repeat is the simplest change |
+| 2026-12-23 | A room's look and its fall speed are given separately, and a room lasts a whole number of steps | Endless can speed up while its look stays. The speed can be off by under 0.1% |
+| 2026-12-23 | A gem is missed when the camera reaches the depth of its middle. A hit in that same step still counts | The spec says only that it leaves the top of the screen |
+| 2026-12-23 | A ball that breaks a gem keeps 60% of its speed, as through glass | The spec says that a ball can hit something else |
+| 2026-12-23 | Glass met in the second after a crash shatters at no cost and sends only `PaneBroken` with cause `crash`. The app then plays a normal break | No second crash counts in that second, but the pane must not break in silence |
+| 2026-12-23 | In one step, a throw comes before a crash, and a missed gem before a crash | A last-moment tap still counts |
+| 2026-12-23 | The run ends in the step where the count is 0 and the last ball has gone. A crash takes only the balls that are left | Follows the edge case table |
+| 2026-12-23 | Measured for the open question on off-centre hits: one hit clears the camera's path always at up to 0.3 m off centre, 95% of the time at 0.5 m and 51% at 0.8 m | 400 simulated throws each. Judge at gate 2 if it feels fair |
 | 2026-12-23 | Sound effects are 48 kHz mono Ogg Vorbis. Loudness targets: throw -30, break -20, gem -18, crash -14 LUFS. The other limits are in `tools/assets/lib/sounds.py` and `check.py` | The spec gives only the peak, the length and a 2 dB range. The owner judges the balance by listening |
 | 2026-12-23 | Gem chimes and streak chords are played without pitch variation | 6% is about one semitone, which would put them out of tune and blur the rising steps |
 | 2026-12-23 | The white gem rim is a slightly larger copy of the gem behind it, 0.06 m wide, turned on per world by the renderer. This settles both rows about the rim below | It costs one draw call per rimmed gem, and each gem keeps one model |

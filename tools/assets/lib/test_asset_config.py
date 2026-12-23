@@ -115,7 +115,7 @@ class BrokenCopies(unittest.TestCase):
         self.style("worlds.w13", {}, "style.json: worlds.w13: unknown key")
         self.style("worlds.w03", None, "style.json: worlds.w03: missing")
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
-        self.style("choices.gemRadiusM", None, "style.json: choices.gemRadiusM: missing")
+        self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
         self.style("fog.startBeyondM", True, "style.json: fog.startBeyondM")
 
     def test_stale_rim_list(self):

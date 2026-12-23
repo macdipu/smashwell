@@ -92,6 +92,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
     "extraBallSpread": 0.25,
     "cameraRadius": 0.6,
     "breakRadius": 0.9,
+    "gemRadius": 0.45,
     "verticalFovDegrees": 75
   }
 }

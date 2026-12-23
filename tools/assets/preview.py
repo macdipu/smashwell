@@ -332,7 +332,7 @@ def shaft_view(name, source, out, style, values, world, distance, samples):
         obj.location += Vector((beside, 0, -distance))
     if values["opacity"] < 1:
         amber = style["gems"]["amber"]["colour"]
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=style["choices"]["gemRadiusM"],
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=style["sharedSizes"]["gemRadiusM"]["value"],
                                              location=(-1, 0.5, -distance - MARKER_BEHIND_M))
         tools.set_material(bpy.context.object, unlit("marker", asset_config.linear(amber)))
 

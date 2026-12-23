@@ -278,13 +278,13 @@ def check_style(style, file="style.json"):
                 f.positive(path)
     for path in ("sharedSizes.shaftRadiusM", "sharedSizes.ballRadiusM",
                  "sharedSizes.cameraRadiusM", "sharedSizes.breakRadiusM",
-                 "sharedSizes.verticalFovDegrees"):
+                 "sharedSizes.gemRadiusM", "sharedSizes.verticalFovDegrees"):
         f.get(path, dict)
     for path in ("imageSizes.wallTexturePx", "imageSizes.storeIconWidthPx",
                  "imageSizes.storeIconHeightPx", "imageSizes.storeFeatureWidthPx",
                  "imageSizes.storeFeatureHeightPx", "choices.wallSectionHeightM",
                  "choices.wallThicknessM", "choices.bevelWidthM", "choices.propMaxSizeM",
-                 "choices.gemRadiusM", "choices.powerUpRadiusM", "choices.doorThicknessM",
+                 "choices.powerUpRadiusM", "choices.doorThicknessM",
                  "choices.buttonRadiusM", "choices.rodRadiusM", "choices.rodLengthM",
                  "choices.gemGlowStrength", "choices.ballRoughness", "choices.uiIconPx"):
         f.positive(path)
