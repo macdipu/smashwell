@@ -1,0 +1,283 @@
+import 'dart:math' as math;
+import 'dart:ui' show Canvas;
+
+import 'package:flame_3d/components.dart';
+import 'package:flame_3d/core.dart';
+import 'package:flame_3d/graphics.dart';
+import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/flame3d/scene_material.dart';
+import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/scene_renderer.dart';
+
+/// Everything sent to the GPU in one or two draw calls.
+sealed class DrawUnit {
+  DrawUnit(this.look);
+
+  final SceneLook look;
+
+  /// The middle of the parts counted by the last [measure].
+  final Vector3 center = Vector3.zero();
+
+  /// How many parts the last [measure] counted.
+  int partCount = 0;
+
+  Surface get surface;
+  double get radius;
+
+  /// Counts the parts that belong in the solid or the see-through pass.
+  void measure({required bool seeThrough});
+
+  /// Whether [part] is drawn in this pass. A solid part that is fading out is
+  /// see-through for as long as it fades.
+  bool draws(PlacedPart part, {required bool seeThrough}) {
+    if (!part.visible) return false;
+    final opacity = look.color.a * part.fade;
+    return opacity > 0 && (opacity < 1) == seeThrough;
+  }
+}
+
+/// A unit's place in one pass. Kept between frames.
+class _Entry {
+  _Entry(this.unit);
+
+  final DrawUnit unit;
+  double distance = 0;
+}
+
+class SingleUnit extends DrawUnit {
+  SingleUnit(this.part, super.look);
+
+  final PlacedPart part;
+
+  @override
+  Surface get surface => part.shape.surface;
+
+  @override
+  double get radius => part.shape.radius;
+
+  @override
+  void measure({required bool seeThrough}) {
+    partCount = draws(part, seeThrough: seeThrough) ? 1 : 0;
+    if (partCount > 0) part.writeCenter(center);
+  }
+}
+
+/// Up to [SceneMaterial.maxParts] parts merged into one surface.
+class MergedUnit extends DrawUnit {
+  MergedUnit(this.parts, super.look)
+    : surface = _merge(parts),
+      assert(parts.length <= SceneMaterial.maxParts, 'too many parts');
+
+  final List<PlacedPart> parts;
+
+  @override
+  final Surface surface;
+
+  final Vector3 _partCenter = Vector3.zero();
+
+  // Merged parts can spread out, so they are never skipped as off screen.
+  @override
+  double get radius => double.infinity;
+
+  @override
+  void measure({required bool seeThrough}) {
+    center.setZero();
+    partCount = 0;
+    for (final part in parts) {
+      if (!draws(part, seeThrough: seeThrough)) continue;
+      part.writeCenter(_partCenter);
+      center.add(_partCenter);
+      partCount++;
+    }
+    if (partCount > 0) center.scale(1 / partCount);
+  }
+
+  static Surface _merge(List<PlacedPart> parts) {
+    final vertices = <Vertex>[];
+    final indices = <int>[];
+    for (final (number, part) in parts.indexed) {
+      final surface = part.shape.surface;
+      final first = vertices.length;
+      final positions = surface.positions;
+      for (var i = 0; i < positions.length; i += 3) {
+        vertices.add(
+          Vertex(
+            position: Vector3(positions[i], positions[i + 1], positions[i + 2]),
+            texCoord: Vector2.zero(),
+            joints: Vector4(number.toDouble(), 0, 0, 0),
+          ),
+        );
+      }
+      for (final index in surface.indices) {
+        indices.add(first + index);
+      }
+    }
+    if (vertices.length > 65535) {
+      throw StateError('A merged batch may hold at most 65,535 vertices');
+    }
+    // Surface keeps no public normals, so it works them out again here. Flat
+    // faces come out the same, because Blender splits their vertices.
+    return Surface(vertices: vertices, indices: indices);
+  }
+}
+
+/// Draws all units itself, in a safe order. flame_3d would mix solid and
+/// see-through objects in one far-to-near list, and depth writing cannot be
+/// changed for a single object, so walls behind glass could vanish.
+class SceneBatch extends Object3D {
+  // Units with a solid look are in both lists, because a fading part moves to
+  // the see-through pass.
+  final List<_Entry> _solid = [];
+  final List<_Entry> _seeThrough = [];
+  final SceneStats stats = SceneStats();
+
+  // Made on first use, because shaders must be loaded first.
+  late final SceneMaterial _single = SceneMaterial.single();
+  late final SceneMaterial _merged = SceneMaterial.batched();
+
+  final Matrix4 _viewProjection = Matrix4.zero();
+  final Vector4 _fade = Vector4.zero();
+  static final Matrix4 _hidden = Matrix4.zero();
+
+  final Vector4 fogColor = Vector4.zero();
+  double fogStart = double.maxFinite;
+  double fogEnd = double.maxFinite;
+  final Vector3 lightDirection = Vector3(0.3, 0.9, 0.3)..normalize();
+
+  void addUnit(DrawUnit unit) {
+    if (!unit.look.isSeeThrough) _solid.add(_Entry(unit));
+    _seeThrough.add(_Entry(unit));
+  }
+
+  void clearUnits() {
+    _solid.clear();
+    _seeThrough.clear();
+  }
+
+  // Skips the check on this object's own box: units are checked one by one.
+  @override
+  void renderTree(Canvas canvas) {
+    world.context.submitDraw(this, worldTransformMatrix);
+  }
+
+  @override
+  void draw(covariant RenderContext3D context) {
+    stats
+      ..drawCalls = 0
+      ..parts = 0
+      ..triangles = 0;
+    _viewProjection
+      ..setFrom(context.projection)
+      ..multiply(context.view);
+    _prepare(_single, context);
+    _prepare(_merged, context);
+    _single.vertexShader.setMatrix4(
+      'SceneInfo.view_projection',
+      _viewProjection,
+    );
+    _merged.vertexShader.setMatrix4(
+      'BatchInfo.view_projection',
+      _viewProjection,
+    );
+
+    // Near to far, so hidden pixels are skipped.
+    _measure(_solid, context.cameraPosition, seeThrough: false);
+    _solid.sort((a, b) => a.distance.compareTo(b.distance));
+    for (final entry in _solid) {
+      _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: false);
+    }
+    // Far to near, and the far side of each shape before its near side.
+    _measure(_seeThrough, context.cameraPosition, seeThrough: true);
+    _seeThrough.sort((a, b) => b.distance.compareTo(a.distance));
+    for (final entry in _seeThrough) {
+      _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
+      _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: true);
+    }
+  }
+
+  void _prepare(SceneMaterial material, RenderContext3D context) {
+    // Reading `resource` loads the shader, which must come before uniforms.
+    material.resource;
+    final camera = context.cameraPosition;
+    material
+      ..fogColor.setFrom(fogColor)
+      ..camera.setValues(camera.x, camera.y, camera.z, fogStart)
+      ..light.setValues(
+        lightDirection.x,
+        lightDirection.y,
+        lightDirection.z,
+        fogEnd,
+      );
+  }
+
+  void _measure(
+    List<_Entry> entries,
+    Vector3 camera, {
+    required bool seeThrough,
+  }) {
+    for (final entry in entries) {
+      final unit = entry.unit..measure(seeThrough: seeThrough);
+      entry.distance = unit.center.distanceToSquared(camera);
+    }
+  }
+
+  /// Uses what [_measure] just worked out for the same pass.
+  void _drawUnit(
+    RenderContext3D context,
+    DrawUnit unit,
+    CullMode cull, {
+    required bool seeThrough,
+  }) {
+    if (unit.partCount == 0 || _isOffScreen(unit)) return;
+
+    final SceneMaterial material;
+    switch (unit) {
+      case SingleUnit(:final part):
+        material = _single;
+        material.vertexShader.setMatrix4('SceneInfo.model', part.matrix);
+        material.color.setColor(unit.look.color, unit.look.color.a * part.fade);
+      case MergedUnit(parts: final list):
+        material = _merged;
+        for (var i = 0; i < SceneMaterial.maxParts; i++) {
+          // Parts of the other pass shrink to nothing here.
+          final part =
+              i < list.length && unit.draws(list[i], seeThrough: seeThrough)
+              ? list[i]
+              : null;
+          _fade.x = part?.fade ?? 0;
+          material.vertexShader
+            ..setMatrix4('BatchInfo.models[$i]', part?.matrix ?? _hidden)
+            ..setVector4('BatchInfo.fades[$i]', _fade);
+        }
+        material.color.setColor(unit.look.color, unit.look.color.a);
+    }
+    material
+      ..edgeColor.setColor(unit.look.edgeColor, unit.look.edgeStrength)
+      ..cullMode = cull;
+
+    context.device.clearBindings();
+    context.applyMaterial(material);
+    context.device.bindGeometry(unit.surface);
+    stats
+      ..drawCalls += 1
+      ..triangles += unit.surface.indexCount ~/ 3;
+    if (cull == CullMode.backFace) stats.parts += unit.partCount;
+  }
+
+  bool _isOffScreen(DrawUnit unit) {
+    if (unit.radius == double.infinity) return false;
+    // Clip-space test against the sides of the view and the camera itself.
+    final m = _viewProjection.storage;
+    final c = unit.center;
+    final x = m[0] * c.x + m[4] * c.y + m[8] * c.z + m[12];
+    final y = m[1] * c.x + m[5] * c.y + m[9] * c.z + m[13];
+    final w = m[3] * c.x + m[7] * c.y + m[11] * c.z + m[15];
+    // How far the edge of a ball of this radius can reach in clip space.
+    final slackX = unit.radius * (1 + _length(m[0], m[4], m[8]));
+    final slackY = unit.radius * (1 + _length(m[1], m[5], m[9]));
+    return w < -unit.radius || x.abs() > w + slackX || y.abs() > w + slackY;
+  }
+
+  static double _length(double x, double y, double z) =>
+      math.sqrt(x * x + y * y + z * z);
+}

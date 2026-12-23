@@ -15,6 +15,9 @@ flutter pub get --enforce-lockfile
 echo "== format =="
 "${dart[@]}" format --output=none --set-exit-if-changed lib test "$core/lib" "$core/test"
 
+echo "== shaders =="
+bash tools/build_shaders.sh --check
+
 echo "== analyze app =="
 flutter analyze --no-pub
 
@@ -26,5 +29,10 @@ echo "== core tests =="
 
 echo "== app tests =="
 flutter test --no-pub
+
+# These read back real pixels. Plain `flutter test` skips them.
+echo "== GPU tests =="
+flutter test --no-pub --enable-impeller --enable-flutter-gpu \
+  --dart-define=GPU_TESTS=true test/render/gpu
 
 echo "All checks passed."

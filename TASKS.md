@@ -40,8 +40,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: a flat pane and one broken pane with its JSON pass `check.py` and have preview images.
 - [ ] **T003d First asset review** · asset-checker · needs T003c · assets, style
   - Accept: all four assets are passed, or replaced by a listed fallback.
-- [~] **T004a flame_3d proof without assets** · renderer · needs T001 · architecture
+- [x] **T004a flame_3d proof without assets** · renderer · needs T001 · architecture
   - Accept: all four unknowns have an answer from the source or a run, with evidence. Owns `lib/render/` and Android config.
+  - Result: GLB loads, glass works with our own shader, and Flutter GPU runs in a release APK on an Android 11 emulator. 12 GPU tests pass on the PC. Later fixes not yet run on Android; no phone used.
 - [ ] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
   - Accept: the pane, gem and ball draw correctly, and `docs/decisions.md` answers all four unknowns with evidence.
 - [ ] **T005 Engine test scene** · renderer · needs T004 · architecture, testing

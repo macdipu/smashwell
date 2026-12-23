@@ -28,3 +28,7 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  assets:
+    - assets/shaders/
+    # T004a spike only. Remove with tool_spikes/ after T004b.
+    - tool_spikes/fixtures/

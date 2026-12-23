@@ -16,11 +16,19 @@ Agents use the default until the owner answers.
 | Q6 | All 12 worlds at launch, or 6 first and 6 in an update? | All 12, built in order |
 | Q7 | Is there a target release date? | None |
 | Q8 | Has the name Smashwell been cleared? | No. Do not publish |
+| Q9 | Should the minimum be Android 10 (API 29)? Release builds cannot run flame_3d below it | `minSdk` stays at 24, so do not release. The gate 1 phone needs Android 10 or newer |
 
 ## Log
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Models are GLB without compression, under 65,535 vertices per mesh, with one object per shard and its origin at its centre | flame_3d fails on Draco files and wraps larger indices silently |
+| 2026-12-23 | Glass, gems and walls use our own shader in `shaders/` | flame_3d's lit material always draws solid. A fade of 0.5 looks like about 75%, because both faces of a shape are drawn |
+| 2026-12-23 | Colours in the game come from the style data, not the GLB | The loader ignores alpha mode and rounds dark colours |
+| 2026-12-23 | The renderer orders its own draws: solids first, then see-through parts far to near | flame_3d mixes them and sets depth writing once per pass |
+| 2026-12-23 | Shards are drawn separately. Batches of 32 are the fallback if a phone is too slow | Overlapping shards in one batch can hide each other. On a shared emulator, 60 separate glass parts ran at 58 fps and 1,920 batched ones at 45 fps. These are not phone results |
+| 2026-12-23 | Shader bundles are committed and rebuilt with `tools/build_shaders.sh` after a shader change or Flutter upgrade. `check.sh` fails if they are out of date, and it needs a computer that can run Flutter GPU | The engine rejects bundles made for another bundle format |
+| 2026-12-23 | Open, judge at gate 1: jagged edges | flame_3d 0.3.2 has no anti-aliasing setting |
 | 2026-12-23 | Shaft previews show the asset 10 m below the camera | No game camera distance is specified. 10 m is 2.5 s of falling in world 1 (rule R1) |
 | 2026-12-23 | Gems and shards have their centre point at the centre of volume, and the amber pyramid points up at the camera | They spin evenly, and the specs give no direction |
 | 2026-12-23 | The ball is a rounded cube of 300 triangles | It stays under 320 with a more even outline than a sphere with poles. `check.py` rejects a plain UV sphere, so a fallback ball needs the same kind of shape |
