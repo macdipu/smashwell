@@ -42,11 +42,11 @@ PaneBroken _break([BreakCause cause = BreakCause.ball]) => PaneBroken(
   z: 0,
 );
 
-GemBroken _gem(int streak, {int ballsLeft = 20}) => GemBroken(
+GemBroken _gem(int streak) => GemBroken(
   gemId: 1,
   kind: GemKind.amber,
   ballsGained: 3,
-  ballsLeft: ballsLeft,
+  ballsLeft: 20,
   streak: streak,
   x: 0,
   depth: 10,
@@ -76,16 +76,28 @@ class _Rig {
   Duration time = Duration.zero;
 
   /// Sends [events] long after the ones before, and returns the new sounds.
-  List<String> send(List<GameEvent> events, {int afterMs = 1000}) {
+  List<String> send(
+    List<GameEvent> events, {
+    int afterMs = 1000,
+    int balls = 20,
+    RunPhase phase = RunPhase.playing,
+  }) {
     time += Duration(milliseconds: afterMs);
     final before = player.played.length;
-    service.onEvents(events);
+    service.onEvents(events, FakeState(ballCount: balls, phase: phase));
     return player.files.sublist(before);
   }
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  /// Lets the loading of the other pitches finish. Works in every test zone.
+  Future<void> settle() async {
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.value();
+    }
+  }
 
   Future<_Rig> ready({
     Map<Sfx, int> files = shippedFiles,
@@ -94,6 +106,7 @@ void main() {
   }) async {
     final rig = _Rig(files: files, missing: missing, seed: seed);
     await rig.service.preload();
+    await settle();
     return rig;
   }
 
@@ -113,7 +126,7 @@ void main() {
         rig.player.played.length,
         rig.vibrator.felt.length,
       );
-      rig.service.onEvents(events);
+      rig.service.onEvents(events, sim.state);
       final names = [
         for (final file in rig.player.files.skip(sounds))
           file
@@ -294,6 +307,14 @@ void main() {
     expect(rig.send([_gem(2)], afterMs: 17), hasLength(1));
   });
 
+  test('every throw is one sound, also right after another', () async {
+    final rig = await ready();
+    expect(rig.send([_throw]), hasLength(1));
+    expect(rig.send([_throw], afterMs: 17), hasLength(1));
+    // Late steps are played in one frame.
+    expect(rig.send([_throw], afterMs: 0), hasLength(1));
+  });
+
   test('a crash plays no normal break, and matters most', () async {
     final rig = await ready(files: _allFiles);
     expect(
@@ -369,6 +390,114 @@ void main() {
     expect(rig.vibrator.felt, hasLength(101));
   });
 
+  test('sound starts once each kind has one file', () async {
+    final rig = _Rig()..player.loading = Completer();
+    final ready = rig.service.preload();
+    expect(
+      rig.player.loads.single,
+      unorderedEquals(<SoundClip>[
+        (file: 'sfx_throw_01', pitch: 1),
+        (file: 'sfx_break_01', pitch: 1),
+        (file: 'sfx_gem_01', pitch: 1),
+        (file: 'sfx_crash_01', pitch: 1),
+      ]),
+    );
+
+    final first = rig.player.loading!;
+    rig.player.loading = Completer();
+    first.complete();
+    await ready;
+    expect(rig.player.started, isTrue);
+    expect(rig.send([_throw, _break(), _gem(1)]), hasLength(3));
+
+    // The other files come before the other pitches.
+    expect(rig.player.loads.last, hasLength(14));
+    expect(rig.player.loads.last.map((clip) => clip.pitch).toSet(), {1.0});
+    rig.player.loading!.complete();
+    await settle();
+    expect(rig.player.loads.last, hasLength(20));
+    expect(rig.player.loaded, hasLength(38));
+    for (var i = 0; i < 100; i++) {
+      rig.send([_break()]);
+    }
+    expect({for (final s in rig.player.played) s.clip.pitch}, hasLength(3));
+  });
+
+  test('disposed while loading the rest, it loads no more', () async {
+    final rig = _Rig()..player.loading = Completer();
+    final ready = rig.service.preload();
+    final first = rig.player.loading!;
+    rig.player.loading = Completer();
+    first.complete();
+    await ready;
+    rig.service.dispose();
+    rig.player.loading!.complete();
+    await settle();
+    expect(rig.player.loads, hasLength(2));
+    expect(rig.player.started, isFalse);
+  });
+
+  test('disposed while loading, it never starts', () async {
+    final rig = _Rig()..player.loading = Completer();
+    final ready = rig.service.preload();
+    rig.service.dispose();
+    rig.player.loading!.complete();
+    await ready;
+    await settle();
+    expect(rig.player.started, isFalse);
+    expect(rig.player.loads, hasLength(1));
+  });
+
+  testWidgets('after dispose nothing plays, vibrates or starts', (
+    tester,
+  ) async {
+    final rig = await ready(files: _allFiles);
+    rig.send([_throw], balls: 3);
+    final stops = rig.player.stops;
+    rig.service.dispose();
+    expect(rig.player.stops, stops + 1);
+    expect(rig.player.started, isFalse);
+
+    final (played, felt) = (rig.player.played.length, rig.vibrator.felt.length);
+    rig.time += const Duration(seconds: 5);
+    await tester.pump(const Duration(seconds: 5));
+    rig
+      ..send([_throw, _break()], balls: 3)
+      ..service.soundOn = true
+      ..service.paused = false
+      ..time += const Duration(seconds: 5);
+    await tester.pump(const Duration(seconds: 5));
+    expect(rig.player.started, isFalse);
+    expect(rig.player.played, hasLength(played));
+    expect(rig.vibrator.felt, hasLength(felt));
+  });
+
+  testWidgets('made behind another app, it waits', (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    final rig = await ready();
+    expect(rig.player.started, isFalse);
+    expect(rig.send([_break()]), isEmpty);
+    expect(rig.vibrator.felt, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(rig.player.started, isTrue);
+  });
+
+  test('every vibration has a strength that Android takes', () {
+    for (final vibration in Vibration.values) {
+      expect(vibration.strength, inInclusiveRange(1, 255));
+      expect(vibration.milliseconds, greaterThan(0));
+    }
+  });
+
+  test('the time of the step goes along for the log', () async {
+    final rig = await ready();
+    rig.service.onEvents([_break()], FakeState(), stepBegan: 1234);
+    expect(rig.player.from.single, (
+      step: 7,
+      at: const Duration(microseconds: 1234),
+    ));
+  });
+
   test('before loading there is vibration but no sound', () {
     final rig = _Rig();
     expect(rig.send([_break()]), isEmpty);
@@ -395,6 +524,9 @@ void main() {
 
     state(AppLifecycleState.inactive);
     expect(rig.player.started, isFalse);
+    final felt = rig.vibrator.felt.length;
+    rig.send([_break()]);
+    expect(rig.vibrator.felt, hasLength(felt));
     state(AppLifecycleState.resumed);
   });
 
@@ -408,15 +540,13 @@ void main() {
       }
     }
 
-    const low = BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 5);
-
-    rig.send([const BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 6)]);
+    rig.send([_throw], balls: 6);
     await wait(3);
     expect(beats(), 0);
 
     rig
-      ..send([low])
-      ..send([low]);
+      ..send([_throw], balls: 5)
+      ..send([_throw], balls: 4);
     expect(beats(), 1);
     await wait(3);
     expect(beats(), 4);
@@ -428,37 +558,62 @@ void main() {
     await wait(1);
     expect(beats(), 6);
 
-    rig.send([_gem(1, ballsLeft: 8)]);
-    await wait(3);
-    expect(beats(), 6);
-
-    rig.send([low]);
-    expect(beats(), 7);
-    rig.send([const RunEnded(depth: 1, world: 1, room: 1, steps: 9)]);
-    await wait(3);
-    expect(beats(), 7);
-
-    rig.send([low]);
+    // Entering a world changes nothing while balls are low.
+    rig.send([
+      const WorldEntered(world: 2),
+      const RoomEntered(world: 2, room: 1),
+    ], balls: 4);
+    await wait(2);
     expect(beats(), 8);
-    // A run that was left and started again begins with this.
-    rig.send([const WorldEntered(world: 1)]);
+
+    rig.send([_gem(1)], balls: 7);
     await wait(3);
     expect(beats(), 8);
+
+    rig.send([_crash, _break(BreakCause.crash)], balls: 5);
+    expect(beats(), 9);
+    rig.send(
+      [const RunEnded(depth: 1, world: 1, room: 1, steps: 9)],
+      balls: 0,
+      phase: RunPhase.ended,
+    );
+    await wait(3);
+    expect(beats(), 9);
+
+    rig.send([_throw], balls: 5);
+    expect(beats(), 10);
+    // A run that was left, and the first step of the next one.
+    rig.send([const WorldEntered(world: 1)], balls: 30);
+    await wait(3);
+    expect(beats(), 10);
   });
 
-  test('no timer runs without a heartbeat file', () async {
-    final rig = await ready();
-    var timers = 0;
+  /// Every repeating timer that [work] starts.
+  List<Timer> timersOf(void Function() work) {
+    final timers = <Timer>[];
     runZoned(
-      () =>
-          rig.send([const BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 1)]),
+      work,
       zoneSpecification: ZoneSpecification(
         createPeriodicTimer: (self, parent, zone, period, callback) {
-          timers++;
-          return parent.createPeriodicTimer(zone, period, callback);
+          final timer = parent.createPeriodicTimer(zone, period, callback);
+          timers.add(timer);
+          return timer;
         },
       ),
     );
-    expect(timers, 0);
+    return timers;
+  }
+
+  test('no timer runs without a heartbeat file', () async {
+    final rig = await ready();
+    expect(timersOf(() => rig.send([_throw], balls: 1)), isEmpty);
+  });
+
+  test('dispose ends the heartbeat timer', () async {
+    final rig = await ready(files: _allFiles);
+    final timer = timersOf(() => rig.send([_throw], balls: 1)).single;
+    expect(timer.isActive, isTrue);
+    rig.service.dispose();
+    expect(timer.isActive, isFalse);
   });
 }

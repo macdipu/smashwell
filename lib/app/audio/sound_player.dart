@@ -1,9 +1,14 @@
 /// One sound file at one pitch. A pitch of 1 is the file as it is.
 typedef SoundClip = ({String file, double pitch});
 
+/// When a simulation step began: its number in the run, and the time on the
+/// clock of `Timeline.now`. Only for logs that measure the delay.
+typedef StepTime = ({int step, Duration at});
+
 /// Plays short sounds from `assets/audio/`.
 abstract interface class SoundPlayer {
-  /// Gets [clips] ready and returns those that can be played. Never throws.
+  /// Gets more [clips] ready and returns those of them that can be played.
+  /// Never throws.
   Future<Set<SoundClip>> load(List<SoundClip> clips);
 
   /// Keeps the sound output awake, so that the next sound is not late.
@@ -15,7 +20,7 @@ abstract interface class SoundPlayer {
   /// Plays a loaded clip at once. At most 8 play at the same time: a new one
   /// ends the oldest of the lowest [priority], or is not played if all the
   /// others matter more.
-  void play(SoundClip clip, {required int priority});
+  void play(SoundClip clip, {required int priority, required StepTime from});
 }
 
 /// From weak to strong. The numbers are only felt, so they are not balance
@@ -36,5 +41,5 @@ enum Vibration {
 abstract interface class Vibrator {
   /// Replaces a vibration that is still running. Does nothing on a phone that
   /// cannot vibrate.
-  void vibrate(Vibration vibration);
+  void vibrate(Vibration vibration, {required StepTime from});
 }

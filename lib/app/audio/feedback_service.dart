@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -51,7 +52,7 @@ class FeedbackService {
     Random? random,
     Duration Function()? now,
   }) : _random = random ?? Random(),
-       _now = now ?? _stopwatch() {
+       _now = now ?? (() => Duration(microseconds: Timeline.now)) {
     _inFront = switch (WidgetsBinding.instance.lifecycleState) {
       null || AppLifecycleState.resumed => true,
       _ => false,
@@ -64,18 +65,13 @@ class FeedbackService {
     );
   }
 
-  static Duration Function() _stopwatch() {
-    final watch = Stopwatch()..start();
-    return () => watch.elapsed;
-  }
-
-  /// Each pitch is a loaded copy of the file, so more of them make the start
-  /// slower.
+  /// Each pitch but 1 is a copy of the file that takes time to make.
   static const _pitches = [0.94, 1.0, 1.06];
 
-  /// Balls of one throw hit within a few steps of each other. Hits closer
-  /// than this are heard as one.
+  /// Balls of one throw hit within a few steps of each other. Hits on glass
+  /// closer than this are heard as one.
   static const _joinedHits = Duration(milliseconds: 40);
+  static const Set<Sfx> _joined = {Sfx.crack, Sfx.breakGlass};
   static const _heartbeat = Duration(seconds: 1);
 
   final SoundPlayer _player;
@@ -88,17 +84,19 @@ class FeedbackService {
   final Duration Function() _now;
   late final AppLifecycleListener _lifecycle;
 
-  Set<SoundClip> _loaded = const {};
+  final Set<SoundClip> _loaded = {};
   final Map<Sfx, Duration> _playedAt = {};
   final Map<Sfx, int> _lastNumber = {};
   Vibration? _vibration;
   Duration _vibrationEnd = Duration.zero;
+  StepTime _step = (step: 0, at: Duration.zero);
   Timer? _heartbeatTimer;
   bool _ballsLow = false;
 
   bool _inFront = true;
   bool _soundOn = true;
   bool _paused = false;
+  bool _disposed = false;
 
   bool vibrationOn = true;
 
@@ -115,28 +113,62 @@ class FeedbackService {
     _update();
   }
 
-  bool get _audible => _soundOn && _inFront && !_paused;
+  bool get _active => _inFront && !_paused && !_disposed;
+  bool get _audible => _active && _soundOn;
 
-  /// Loads every sound. Wait for this before the first run. It never throws:
-  /// a file that does not load is only silent.
+  /// Loads the first file of each sound. Wait for this before the first run.
+  /// It never throws: a file that does not load is only silent.
+  ///
+  /// The other files follow in the background, and then the other pitches.
+  /// All of them together take a few times as long.
   Future<void> preload() async {
-    final wanted = [
+    await _load([
       for (final MapEntry(key: sfx, value: count) in _files.entries)
-        for (var number = 1; number <= count; number++)
-          for (final pitch in sfx.tuned ? const [1.0] : _pitches)
-            (file: sfx.file(number), pitch: pitch),
-    ];
-    _loaded = await _player.load(wanted);
-    if (_loaded.length < wanted.length) {
-      debugPrint(
-        'Sounds not loaded: ${wanted.toSet().difference(_loaded).join(', ')}',
-      );
-    }
+        if (count > 0) (file: sfx.file(1), pitch: 1),
+    ]);
+    if (_disposed) return;
     _update();
+    unawaited(_loadRest());
   }
 
-  /// Call right after the step that made [events].
-  void onEvents(List<GameEvent> events) {
+  Future<void> _loadRest() async {
+    await _load([
+      for (final MapEntry(key: sfx, value: count) in _files.entries)
+        for (var number = 2; number <= count; number++)
+          (file: sfx.file(number), pitch: 1),
+    ]);
+    if (_disposed) return;
+    _update();
+    await _load([
+      for (final MapEntry(key: sfx, value: count) in _files.entries)
+        if (!sfx.tuned)
+          for (var number = 1; number <= count; number++)
+            if (_loaded.contains((file: sfx.file(number), pitch: 1.0)))
+              for (final pitch in _pitches)
+                if (pitch != 1) (file: sfx.file(number), pitch: pitch),
+    ]);
+  }
+
+  Future<void> _load(List<SoundClip> clips) async {
+    if (clips.isEmpty) return;
+    final loaded = await _player.load(clips);
+    _loaded.addAll(loaded);
+    if (loaded.length < clips.length && !_disposed) {
+      debugPrint(
+        'Sounds not loaded: ${clips.toSet().difference(loaded).join(', ')}',
+      );
+    }
+  }
+
+  /// Call right after the step that made [events], with the [state] after it.
+  ///
+  /// [stepBegan] is `Timeline.now` from just before the step. The log measures
+  /// the delay from it, or from this call without it.
+  void onEvents(List<GameEvent> events, GameState state, {int? stepBegan}) {
+    _step = (
+      step: state.step,
+      at: stepBegan == null ? _now() : Duration(microseconds: stepBegan),
+    );
     // One sound of each kind for a step, however many things were hit. The
     // value is the file number, or null to choose one.
     final sounds = <Sfx, int?>{};
@@ -147,9 +179,8 @@ class FeedbackService {
 
     for (final event in events) {
       switch (event) {
-        case BallThrown(:final ballsLeft):
+        case BallThrown():
           sounds[Sfx.throwBall] = null;
-          _ballsLow = ballsLeft <= _lowBalls;
         case PaneCracked():
           sounds[Sfx.crack] = null;
           feel(Vibration.light);
@@ -161,30 +192,26 @@ class FeedbackService {
           }
           sounds[Sfx.breakGlass] = null;
           feel(Vibration.light);
-        case GemBroken(:final streak, :final ballsLeft):
+        case GemBroken(:final streak):
           sounds[Sfx.gem] = min(streak, _files[Sfx.gem] ?? 0);
           feel(Vibration.light);
-          _ballsLow = ballsLeft <= _lowBalls;
         case StreakLevelChanged(:final level):
           if (level == 0) break;
           sounds[Sfx.streak] = level;
           feel(Vibration.medium);
-        case Crashed(:final ballsLeft):
+        case Crashed():
           sounds[Sfx.crash] = null;
           feel(Vibration.strong);
-          _ballsLow = ballsLeft <= _lowBalls;
         case PowerUpUsed(:final kind):
           // The files are in the order of the enum.
           sounds[Sfx.power] = kind.index + 1;
           feel(Vibration.medium);
-        case WorldEntered():
-        case RunEnded():
-          // The next throw, gem or crash starts the heartbeat again.
-          _ballsLow = false;
         case GemMissed():
         case PowerUpCollected():
         case PowerUpEnded():
         case RoomEntered():
+        case WorldEntered():
+        case RunEnded():
           break;
       }
     }
@@ -194,13 +221,14 @@ class FeedbackService {
       if (sounds.containsKey(sfx)) _play(sfx, sounds[sfx]);
     }
     if (vibration case final felt?) _vibrate(felt);
+    _ballsLow = state.phase == RunPhase.playing && state.ballCount <= _lowBalls;
     _updateHeartbeat();
   }
 
   void _play(Sfx sfx, [int? number]) {
     if (!_audible) return;
     final now = _now();
-    if (!sfx.tuned) {
+    if (_joined.contains(sfx)) {
       final last = _playedAt[sfx];
       if (last != null && now - last < _joinedHits) return;
     }
@@ -213,7 +241,11 @@ class FeedbackService {
     ];
     if (clips.isEmpty) return;
     _playedAt[sfx] = now;
-    _player.play(clips[_random.nextInt(clips.length)], priority: sfx.index);
+    _player.play(
+      clips[_random.nextInt(clips.length)],
+      priority: sfx.index,
+      from: _step,
+    );
   }
 
   /// A file that loaded, and not the last one unless it is the only one. 0 if
@@ -229,14 +261,14 @@ class FeedbackService {
   }
 
   void _vibrate(Vibration next) {
-    if (!vibrationOn || !_inFront || _paused) return;
+    if (!vibrationOn || !_active) return;
     final now = _now();
     // A new vibration ends the one before it, so a weaker one must not.
     final running = now < _vibrationEnd ? _vibration : null;
     if (running != null && running.index >= next.index) return;
     _vibration = next;
     _vibrationEnd = now + Duration(milliseconds: next.milliseconds);
-    _vibrator.vibrate(next);
+    _vibrator.vibrate(next, from: _step);
   }
 
   void _update() {
@@ -256,13 +288,17 @@ class FeedbackService {
       _heartbeatTimer = null;
     } else if (_heartbeatTimer == null) {
       _play(Sfx.low);
-      _heartbeatTimer = Timer.periodic(_heartbeat, (_) => _play(Sfx.low));
+      _heartbeatTimer = Timer.periodic(_heartbeat, (_) {
+        _step = (step: _step.step, at: _now());
+        _play(Sfx.low);
+      });
     }
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _lifecycle.dispose();
-    _heartbeatTimer?.cancel();
-    _player.stop();
+    _update();
   }
 }

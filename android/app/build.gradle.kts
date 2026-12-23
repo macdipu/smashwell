@@ -38,6 +38,11 @@ android {
     }
 }
 
+dependencies {
+    // Runs with ./gradlew :app:testDebugUnitTest in android/.
+    testImplementation("junit:junit:4.13.2")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
