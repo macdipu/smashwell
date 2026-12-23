@@ -19,7 +19,7 @@ class GameOverScreen extends StatefulWidget {
 
   /// A run often ends while the player is tapping fast, and such a tap is not
   /// a choice to play again. So nothing here reacts for [tapGuard], nor until
-  /// the whole screen has not been touched for [quietTime].
+  /// [quietTime] after a finger last came down or lifted anywhere.
   static const tapGuard = Duration(milliseconds: 800);
   static const quietTime = Duration(milliseconds: 400);
 
@@ -52,8 +52,9 @@ class _GameOverScreenState extends State<GameOverScreen> {
   }
 
   void _onTouch(PointerEvent event) {
+    // Not moves: a finger resting on the edge is never quite still, and would
+    // keep Play again closed.
     if (event is! PointerDownEvent &&
-        event is! PointerMoveEvent &&
         event is! PointerUpEvent &&
         event is! PointerCancelEvent) {
       return;

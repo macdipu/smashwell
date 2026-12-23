@@ -36,17 +36,22 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final save = widget.save;
+    final players = [
+      for (final (index, player) in save.players.indexed)
+        Text(l10n.playerCounts(index + 1, player.replays, player.reopened)),
+    ];
     return AlertDialog(
       scrollable: true,
       title: Text(l10n.replayCountsTitle),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // First, so a small screen shows it without scrolling.
+          players.last,
           if (save.countsLost) Text(l10n.countsLost),
           if (save.unreadable) Text(l10n.saveUnreadable),
           if (save.notSaved) Text(l10n.countNotSaved),
-          for (final (index, player) in save.players.indexed.toList().reversed)
-            Text(l10n.playerCounts(index + 1, player.replays, player.reopened)),
+          ...players.reversed.skip(1),
         ],
       ),
       actions: [

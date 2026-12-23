@@ -245,7 +245,18 @@ void main() {
     await app.playAgain();
     await app.reachGameOver();
     await app.openReplayCounts(l10n.gameOver);
-    expect(find.text(l10n.playerCounts(1, 1, 0)), findsOneWidget);
+    // The current player is in view without scrolling, above the warnings.
+    final current = find.text(l10n.playerCounts(1, 1, 0));
+    expect(
+      tester
+          .getRect(find.byType(Scrollable).last)
+          .contains(tester.getRect(current).bottomRight),
+      isTrue,
+    );
+    expect(
+      tester.getRect(current).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text(l10n.countsLost)).top),
+    );
     expect(find.text(l10n.countsLost), findsOneWidget);
     expect(find.text(l10n.countNotSaved), findsOneWidget);
     expect(tester.takeException(), isNull);

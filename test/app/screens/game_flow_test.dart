@@ -204,6 +204,45 @@ void main() {
     expect(app.savedReplays, [1]);
   });
 
+  testWidgets(
+    'a resting finger that moves a little does not block Play again',
+    (tester) async {
+      final app = TestApp(tester);
+      await app.launch();
+      await app.play();
+      await app.endRun();
+      final resting = await tester.startGesture(
+        const Offset(5, 5),
+        pointer: 21,
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await resting.moveBy(Offset(0, i.isEven ? 1 : -1));
+      }
+      await tester.pump();
+      await tester.tap(find.text(l10n.playAgain), pointer: 22);
+      await tester.pumpAndSettle();
+      await resting.up();
+      expect(app.savedReplays, [1]);
+    },
+  );
+
+  testWidgets('a cancelled touch also makes Play again wait', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    await app.reachGameOver();
+    final other = await tester.startGesture(const Offset(5, 5), pointer: 21);
+    await tester.pump(GameOverScreen.quietTime);
+    await other.cancel();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text(l10n.playAgain));
+    await tester.pumpAndSettle();
+    expect(app.savedReplays, [0]);
+    await app.playAgain();
+    expect(app.savedReplays, [1]);
+  });
+
   testWidgets('only the first end of the current run counts', (tester) async {
     final app = TestApp(tester);
     await app.launch();
