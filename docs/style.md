@@ -10,6 +10,18 @@ This is the art director's file. Every asset script reads its colours and shapes
 - Walls are darker and duller than glass and gems.
 - Fog matches the dark colour and starts beyond 30 m.
 
+## Quality bar
+
+The owner wants the game to look rich and finished (2026-12-24). These are qualities to reach with our own shapes, colours and layouts:
+
+- **Depth:** the well fades through a smooth colour change with distance, from the world's main colour to its dark colour, never to one flat colour.
+- **Metal:** balls look like polished metal, with a bright highlight, a dark band and a hint of the world's colours.
+- **Glass:** panes catch the light at flat angles and have crisp bright edges. Breaking glass throws small glints as well as shards.
+- **Glow:** gems have a soft light at their heart that is visible from far away.
+- **Restraint:** large calm surfaces, few colours, and one clear thing to look at.
+
+Reflections and glows are cheap formulas in our own shader. No extra render passes, and the limits in `docs/architecture.md` still hold.
+
 ## Worlds
 
 | Key | Main | Dark | Accent | Wall shape | Props | Mood |
