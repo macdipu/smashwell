@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Measured on the Xiaomi 2201117TG while charging, build 3c6befd: 58.4 to 59.1 fps on average over four runs, lowest 53, first second 58 to 59, memory 152 MB. The longest run was 118 s, with one 107 ms frame | The first-second stall of the emulator did not appear in four cold starts |
+| 2026-12-23 | Open, tune before gate 2: a scripted tap at the centre about every 2.5 s, without aiming, lasted 118 s and 5 rooms with only 2 crashes | One hit opens the centre of a pane, so aiming matters too little. Judge by playing first |
 | 2026-12-23 | A load that takes over 10 s ends in game over and counts as a broken run | The player must never be stuck. The 10 s is an estimate, not measured on the phone |
 | 2026-12-23 | The save file is version 3, with a `broken` count for each player. A broken run does not count as finished | Older files still load, with 0 broken |
 | 2026-12-23 | Each run writes one `SMASHWELL RUN` line to the phone's log, when its last frame times are in or the player leaves the app | Real frame rates can be read from a release build without showing them to players |

@@ -75,7 +75,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: the scripted run draws in 3D with smooth motion at 60, 90, 120 and 144 Hz in tests, with all four flat patterns. On an Android 17 emulator it averaged about 57 fps and fell to 9 in the first second, cause unknown. Reviewed twice. Patterns 2 to 4 and the pausing are tested on the PC only, and nothing has run on a real phone.
 - [x] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
-  - Result: the room plays from start to game over and Play again on an emulator, and repeats faster with fewer gems. In the reviewer's 14-room test the camera never jumped, across all speed changes. Reviewed. Phone frame rate, the slow first second and close glass are still to be measured.
+  - Result: the room plays from start to game over and Play again on an emulator, and repeats faster with fewer gems. In the reviewer's 14-room test the camera never jumped, across all speed changes. Reviewed. On the Xiaomi, while charging, four runs averaged 58.4 to 59.1 fps, lowest 53, with no slow first second.
 - [x] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
   - Result: 18 sounds pass the audio checks and `asset-checker`, and rebuild byte for byte. Nobody has listened to them yet: the owner does that before gate 2.
