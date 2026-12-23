@@ -9,8 +9,9 @@ import 'package:smashwell/render/engine_test/frame_log.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Measures one run, and writes a line to the phone's log when it is over. It
-/// works in release builds and shows nothing on the screen.
+/// Measures one run, and writes a line to the phone's log when it is over, and
+/// one for each crash with the delay of its shake. It works in release builds
+/// and shows nothing on the screen.
 ///
 /// Time in which the run stood still is left out. Read the lines with
 ///
@@ -65,14 +66,24 @@ class RunLog {
   int _missed = 0;
   int _crashes = 0;
 
+  /// When the step of a crash began, until the next [frame].
+  int? _crashBegan;
+
+  /// The same for each frame that first showed a shake and has no times yet.
+  final Map<int, int> _shakes = {};
+
   /// Call for each frame that the run plays in. [stats] are of the frame
-  /// before.
+  /// before. [shaking] says if a shake of the camera shows in it.
   void frame({
     required int number,
     required GameState state,
     required SceneStats stats,
     required int liveShards,
+    bool shaking = false,
   }) {
+    // Also when the crash ended the run.
+    if (_crashBegan case final began? when shaking) _shakes[number] = began;
+    _crashBegan = null;
     if (_over) return;
     if (_firstFrame == null) {
       _firstFrame = number;
@@ -100,7 +111,9 @@ class RunLog {
     _room = state.room;
   }
 
-  void events(List<GameEvent> events) {
+  /// Call after each step in which something happened. [stepBegan] is
+  /// `Timeline.now` from just before it, on the same clock as frame times.
+  void events(List<GameEvent> events, {required int stepBegan}) {
     for (final event in events) {
       switch (event) {
         case BallThrown():
@@ -111,6 +124,7 @@ class RunLog {
           _missed++;
         case Crashed():
           _crashes++;
+          _crashBegan ??= stepBegan;
         default:
       }
     }
@@ -140,6 +154,13 @@ class RunLog {
     required int raster,
   }) {
     _lastTimed = number;
+    if (_shakes.remove(number) case final began?) {
+      write(
+        'SMASHWELL RUN $name: shake drawn '
+        '${((finish - began) / 1000).toStringAsFixed(1)} ms after its step '
+        'began',
+      );
+    }
     _add(number: number, finish: finish, build: build, raster: raster);
     if (_over && number >= _lastFrame) _finish();
   }

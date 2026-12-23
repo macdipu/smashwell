@@ -588,6 +588,29 @@ void main() {
     expect(beats(), 10);
   });
 
+  testWidgets('leaving a run ends its sounds and the heartbeat', (
+    tester,
+  ) async {
+    final rig = await ready(files: _allFiles);
+    int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
+    // The run breaks down, so it never sends RunEnded.
+    rig.send([_throw], balls: 3);
+    expect(beats(), 1);
+    final stops = rig.player.stops;
+    rig.service.leaveRun();
+    expect(rig.player.stops, stops + 1);
+    expect(rig.player.started, isTrue, reason: 'awake for the next run');
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 3));
+    expect(beats(), 1);
+    // The next run can be low on balls too.
+    rig.send([_throw], balls: 3);
+    expect(beats(), 2);
+    rig.service.dispose();
+  });
+
   /// Every repeating timer that [work] starts.
   List<Timer> timersOf(void Function() work) {
     final timers = <Timer>[];

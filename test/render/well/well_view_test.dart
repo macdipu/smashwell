@@ -1,4 +1,5 @@
 // The widget with a fake renderer: time, background and new runs.
+import 'dart:developer' show Timeline;
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
@@ -27,6 +28,7 @@ void main() {
     WidgetTester tester,
     GameSim sim, {
     void Function(List<GameEvent>)? onEvents,
+    void Function(int stepBegan)? onStepBegan,
     bool ticking = true,
     bool still = false,
     void Function(int liveShards)? onFrame,
@@ -43,7 +45,10 @@ void main() {
           enabled: ticking,
           child: WellView(
             sim: sim,
-            onEvents: onEvents ?? (_) {},
+            onEvents: (events, stepBegan) {
+              onStepBegan?.call(stepBegan);
+              onEvents?.call(events);
+            },
             onFrame: onFrame,
             onFailed: onFailed,
             log: log,
@@ -252,7 +257,7 @@ void main() {
             return WellView(
               sim: sim,
               renderer: renderer,
-              onEvents: (_) => rebuild(() => sim = next),
+              onEvents: (_, _) => rebuild(() => sim = next),
             );
           },
         ),
@@ -311,7 +316,7 @@ void main() {
           enabled: true,
           child: WellView(
             sim: next,
-            onEvents: (_) {},
+            onEvents: (_, _) {},
             onFrame: (live) => shards = live,
             renderer: renderer,
           ),
@@ -434,6 +439,40 @@ void main() {
       log.addFrame(number: number, finish: i * 16667, build: 1, raster: 1);
     }
     expect(log.line('ended'), endsWith('1 pauses'));
+  });
+
+  testWidgets('says when a step began, and logs the shake of its crash', (
+    tester,
+  ) async {
+    const crash = Crashed(
+      paneId: 1,
+      type: PaneType.flat,
+      ballsLost: 8,
+      ballsLeft: 22,
+    );
+    final lines = <String>[];
+    final log = RunLog('test', write: lines.add);
+    late int inStep;
+    int? began;
+    final sim = FakeSim((state) {
+      if (state.step != 2) return const [];
+      inStep = Timeline.now;
+      return const [crash];
+    });
+    final before = Timeline.now;
+    await show(tester, sim, log: log, onStepBegan: (at) => began = at);
+    while (began == null) {
+      await frames(tester, 1);
+    }
+    expect(began, inInclusiveRange(before, inStep));
+    // Frames have no numbers and no times in a test.
+    log.addFrame(
+      number: tester.binding.platformDispatcher.frameData.frameNumber,
+      finish: began! + 21000,
+      build: 1,
+      raster: 1,
+    );
+    expect(lines.last, contains('shake drawn 21.0 ms after its step began'));
   });
 
   testWidgets('warms up before the first picture', (tester) async {
@@ -596,7 +635,11 @@ void main() {
             builder: (context) {
               // Changed only now, because a hidden app builds nothing.
               binding.handleAppLifecycleStateChanged(state);
-              return WellView(sim: sim, onEvents: (_) {}, renderer: renderer);
+              return WellView(
+                sim: sim,
+                onEvents: (_, _) {},
+                renderer: renderer,
+              );
             },
           ),
         ),

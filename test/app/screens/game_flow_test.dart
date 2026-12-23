@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/render/well/well_view.dart';
@@ -10,6 +12,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_renderer.dart';
 import '../../render/well/fake_sim.dart';
+import '../audio/fakes.dart' show FakePlayer;
 import 'harness.dart';
 
 void main() {
@@ -81,8 +84,10 @@ void main() {
     Future<TestApp> crash(
       WidgetTester tester, {
       void Function(List<GameEvent>)? alsoOnEvents,
+      FakePlayer? player,
     }) async {
       final app = TestApp(tester)..makeSim = crashSim;
+      if (player != null) app.player = player;
       await app.launchGame(alsoOnEvents: alsoOnEvents);
       await app.startGame(l10n.play);
       while (app.sims.last.state.phase != RunPhase.ended) {
@@ -113,6 +118,39 @@ void main() {
       expect(find.byType(GameOverScreen), findsOneWidget);
       expect(find.text(l10n.depthMetres(2)), findsOneWidget);
       expect(heard, [Crashed, PaneBroken, RunEnded]);
+    });
+
+    testWidgets('it is heard and felt once, and is quiet at game over', (
+      tester,
+    ) async {
+      final app = await crash(tester);
+      expect(app.player.files.single, startsWith('sfx_crash_'));
+      expect(app.vibrator.felt, [Vibration.strong]);
+      final stops = app.player.stops;
+      await tester.pump(GameFlow.endHold - const Duration(milliseconds: 50));
+      expect(app.player.stops, stops, reason: 'the crash is still heard');
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.player.stops, stops + 1);
+      await tester.pump(GameOverScreen.tapGuard);
+      app.renderer = FakeRenderer();
+      await app.startGame(l10n.playAgain);
+      await app.frames(10);
+      expect(app.player.files, hasLength(2), reason: 'the next run too');
+    });
+
+    testWidgets('it ends the same without any sound', (tester) async {
+      final missing = {
+        for (final MapEntry(key: sfx, value: count) in shippedFiles.entries)
+          for (var number = 1; number <= count; number++) sfx.file(number),
+      };
+      final app = await crash(tester, player: FakePlayer(missing: missing));
+      expect(app.player.files, isEmpty);
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
     });
 
     testWidgets('taps neither throw nor press Play again', (tester) async {
@@ -196,6 +234,24 @@ void main() {
       expect(app.savedBroken, [5]);
       expect(app.logLines, hasLength(5));
       expect(app.logLines, everyElement(contains('FAILED at 0.0 m')));
+    });
+
+    testWidgets('leaves no heartbeat behind', (tester) async {
+      final app = TestApp(tester)
+        ..makeSim = () => FakeSim((state) {
+          state.ballCount = 3;
+          return const [BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 3)];
+        });
+      await app.launchGame(soundFiles: {Sfx.low: 1});
+      await app.startGame(l10n.play);
+      await app.frames(70);
+      expect(app.player.files, hasLength(2));
+      app.renderer.onDrawFailed!();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(app.player.files, hasLength(2));
     });
 
     testWidgets('leaves replays after good runs as they are', (tester) async {

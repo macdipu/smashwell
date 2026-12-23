@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' show Timeline;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
@@ -52,7 +53,10 @@ class WellView extends StatefulWidget {
   /// Called right after each step in which something happened, before the next
   /// step, so what the events name can still be looked up in the state. Never
   /// called while widgets are building, so it may call `setState`.
-  final void Function(List<GameEvent> events) onEvents;
+  ///
+  /// `stepBegan` is `Timeline.now` from just before the step, for measuring how
+  /// late a sound is.
+  final void Function(List<GameEvent> events, int stepBegan) onEvents;
 
   /// Called once if this run can never go on, whether [onEvents], the rules,
   /// loading or drawing failed. The error is already reported. Never called
@@ -243,11 +247,12 @@ class _WellViewState extends State<WellView>
     final sim = widget.sim;
     final scene = _scene!;
     for (var i = 0; i < steps; i++) {
+      final stepBegan = Timeline.now;
       final events = sim.step();
       scene.afterStep(sim.state, events);
       if (events.isEmpty) continue;
-      widget.log?.events(events);
-      widget.onEvents(events);
+      widget.log?.events(events, stepBegan: stepBegan);
+      widget.onEvents(events, stepBegan);
     }
     scene.draw(sim.state, _clock.alpha);
     widget.log?.frame(
@@ -255,6 +260,7 @@ class _WellViewState extends State<WellView>
       state: sim.state,
       stats: _renderer.stats,
       liveShards: scene.liveShards,
+      shaking: scene.shaking,
     );
     widget.onFrame?.call(scene.liveShards);
   }

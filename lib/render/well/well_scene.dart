@@ -79,6 +79,10 @@ class WellScene {
   /// Turns off the shake.
   bool reducedMotion = false;
 
+  /// Whether the last [draw] tilted the camera because of a crash.
+  bool get shaking => _shaking;
+  bool _shaking = false;
+
   /// What there was too much of in this run.
   final Set<String> _tooMany = {};
 
@@ -115,7 +119,9 @@ class WellScene {
         case final PaneBroken event:
           _release(state, event);
         case Crashed():
-          _crashedAt = _steps / stepsPerSecond;
+          // The step's beginning, because pictures are drawn up to a step late.
+          // The shake then shows in the first picture after the crash.
+          _crashedAt = (_steps - 1) / stepsPerSecond;
         default:
       }
     }
@@ -170,7 +176,8 @@ class WellScene {
 
   void _shake(double now) {
     final age = now - _crashedAt;
-    if (reducedMotion || age < 0 || age >= _shakeSeconds) {
+    _shaking = !reducedMotion && age >= 0 && age < _shakeSeconds;
+    if (!_shaking) {
       _renderer.tiltCamera(x: 0, z: 0);
       return;
     }
@@ -178,7 +185,8 @@ class WellScene {
     final tilt = _shakeTilt * left * left;
     _renderer.tiltCamera(
       x: tilt * math.sin(age * 70),
-      z: tilt * math.sin(age * 55),
+      // Starts at its strongest, so that the first picture shows it.
+      z: tilt * math.cos(age * 55),
     );
   }
 
