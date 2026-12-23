@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Build and check with Flutter 3.50.1 | The committed shader bundles were made with it. The shader step of `check.sh` fails with 3.50.0 |
+| 2026-12-23 | The gate 1 test is a separate app entry point, `lib/main_engine_test.dart`, and shows the performance display in a release build | Gate 1 needs release speed. The normal app has none of its Dart code, but does contain its small Android helper and two test models (about 81 KB). Remove them when the engine test is no longer needed |
+| 2026-12-23 | Lowest fps means the fewest frames finished in any 1-second window | The gate gives a limit of 45 but no way to measure it |
+| 2026-12-23 | Leaving the app restarts the engine test from its warm-up. The export says whether a run is valid for gate 1, and why not | A break lets the phone cool. Battery saver, a charger or split screen would also change the result |
+| 2026-12-23 | The engine test scene has its own copies of a few spec numbers, and its text is not translated | `balance.json` does not exist until T010, and only the owner sees the text. A test compares the numbers with the specs |
+| 2026-12-23 | Limits of gate 1: the test scene has about 51,000 triangles, no wall textures and no glass closer than 7 m | A pass does not prove that glass filling the screen is fast enough. Measure that again once real rooms exist (T014b) |
 | 2026-12-23 | Pane edges have 24 sides, the same for whole and broken panes | Fills 98.9% of the circle and leaves room for a bevel on every shard within 40 triangles |
 | 2026-12-23 | Glass is bevelled on the top edge only, by the smaller of `bevelWidthM` and half the thickness | A 0.03 m bevel on both edges does not fit 0.05 m glass or 40 triangles |
 | 2026-12-23 | Pattern numbers mean the same style for every pane type: 1 web, 2 burst, 3 mosaic, 4 slabs | Keeps the four clearly different |

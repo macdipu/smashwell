@@ -49,9 +49,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
   - Accept: the pane, gem and ball draw correctly, and `docs/decisions.md` answers all four unknowns with evidence.
   - Result: all four assets draw correctly on the PC (20 GPU tests) and in a release APK on an Android 11 emulator. Three unknowns are answered. Mesh count at 60 fps needs the gate 1 phone. The camera code moved after the last APK, so T005 confirms it on Android.
-- [ ] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
+- [x] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
   - Accept: one shaft, 10 panes and 60 flying shards repeat for 5 minutes, with the performance display and text export, in a release-mode APK.
-  - Started, not finished or reviewed: `lib/render/engine_test/` has a draft scene, frame statistics and shard pool, and `tools/assets/fallback/make_test_shaft.py` makes a plain test shaft. Still missing: entry point, display, text export, tests, APK and emulator run. The run must also confirm the moved camera code on Android.
+  - Result: the 5-minute run finished in a release APK on an Android 17 emulator: average 60.0 fps, lowest 58, always 60 live shards. The moved camera code works there. Reviewed twice; `check.sh` passes with Flutter 3.50.1. Not run on a real phone.
 - [ ] **GATE 1** · owner · needs T005 · testing
 
 ## Stage 2: fun test

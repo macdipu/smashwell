@@ -27,6 +27,12 @@ These need a real phone, so an agent prepares them and the owner runs them.
 
 The app has a hidden performance display (debug and profile builds) showing average fps, lowest fps, memory and live shards. It can export the numbers as text.
 
+The gate 1 engine test is a separate app that shows this display in a release build. It has the same app ID as the game, so installing one replaces the other. Build it with Flutter 3.50.1:
+
+`flutter build apk --release -t lib/main_engine_test.dart --dart-define=COMMIT=$(git rev-parse --short HEAD)`
+
+Run it unplugged, with battery saver off, and do not open the notification shade or take screenshots. The first lines of its export say whether the run is valid for gate 1.
+
 ## Stage gates
 
 Work on the next stage starts only after the gate is recorded in `docs/decisions.md` with real numbers.
