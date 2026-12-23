@@ -93,6 +93,51 @@ void main() {
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
   });
 
+  testWidgets('are built again only when a number changes', (tester) async {
+    final state = FakeState()..ballCount = 4;
+    await show(tester, state);
+    final before = tester.widget(find.byType(GlassPanel));
+    state.cameraDepth = 0.9;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tester.widget(find.byType(GlassPanel)), same(before));
+    state.cameraDepth = 1;
+    await tester.pump();
+    await tester.pump();
+    expect(tester.widget(find.byType(GlassPanel)), isNot(same(before)));
+  });
+
+  for (final still in [false, true]) {
+    testWidgets('a change ${still ? 'does not move' : 'briefly moves'} the '
+        'count with reduced motion ${still ? 'on' : 'off'}', (tester) async {
+      final state = FakeState()..ballCount = 20;
+      await show(tester, state, still: still);
+      final place = tester.getCenter(balls(state)).dy;
+      for (final (count, moved) in [
+        (19, greaterThan(place + 1)),
+        (25, lessThan(place - 1)),
+      ]) {
+        state.ballCount = count;
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getCenter(balls(state)).dy,
+          still ? closeTo(place, 1e-6) : moved,
+        );
+        await tester.pump(const Duration(milliseconds: 180));
+        expect(tester.getCenter(balls(state)).dy, closeTo(place, 1e-6));
+      }
+    });
+  }
+
+  testWidgets('a screen reader says what the number means', (tester) async {
+    final handle = tester.ensureSemantics();
+    await show(tester, FakeState()..ballCount = 12);
+    expect(find.bySemanticsLabel(RegExp('12 balls')), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('a tap on them still reaches the well', (tester) async {
     final state = FakeState();
     var taps = 0;
