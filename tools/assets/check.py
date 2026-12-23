@@ -4,12 +4,15 @@
         --python tools/assets/check.py -- gem_amber_whole item_ball_01
 
 Exits with 1 and prints the asset name and reason if anything is wrong. A missing file, or
-an asset with no rules here, is a failure. It needs no Blender features, so Blender's own
-python.exe can run it too.
+an asset with no rules here, is a failure. Models need no Blender features, so Blender's own
+python.exe can check them too. Sounds need Blender itself, because its `aud` decodes them.
 
 To add an asset, add its name to RULES with a list of checks. A check takes an Asset and
 returns a list of problems, empty if there are none. Functions such as triangles(320) make
 a check. Broken panes share BROKEN_PANE, which also checks the shard file next to the model.
+
+Sounds work the same way, with a Sound instead of an Asset. Every one gets the checks in SOUND,
+which measure the decoded file. No check can say whether a sound is pleasant: a person must listen.
 
 Every asset, whatever its rules, must have finite numbers, a different name for each object,
 a material on every face, and no
@@ -30,6 +33,7 @@ import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
+import sounds  # noqa: E402
 
 SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
@@ -41,6 +45,21 @@ OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded d
 BEVEL_TOLERANCE_M = 0.0002
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
+
+# Limits for sounds. The specs give peak, loudness range and length. We chose the rest.
+SOUND_BYTES = 40_000  # The 30 effects together then stay under 1.2 MB of the 45 MB.
+MIN_SOUND_SECONDS = 0.03
+START_SECONDS = 0.005  # A tenth of the 50 ms allowed from impact to sound.
+END_SECONDS = 0.005
+FIRST_SAMPLE_DB = -40.0  # A louder first sample is a click.
+END_DB = -60.0  # Louder than this at the end is a cut-off tail, which clicks.
+MAX_FLAT_TOPS = 40  # Our loudest crash has 18.
+PITCH_CENTS = 10  # Trained listeners notice about 5 to 10.
+# In sounds.difference_db. For breaks, the same sound 6% faster or slower gives up to 9.3 and the
+# same kind of glass from another seed up to 9.8, so 12 needs another kind of glass.
+DIFFERENCE_DB = {"throw": 6.0, "break": 12.0, "crash": 12.0}
+PHONE_LOSS_DB = 3.0  # How much quieter a sound may be on a small speaker.
+THUD_SECONDS = 0.25
 
 
 @dataclass
@@ -505,6 +524,147 @@ def shards_match(asset):
     return sorted(problems)
 
 
+# --- Checks for sounds -----------------------------------------------------------
+
+@dataclass
+class Sound:
+    name: str
+    folder: Path
+    clip: sounds.Clip
+    entry: dict
+
+    @property
+    def samples(self):
+        return self.clip.samples
+
+    @property
+    def event(self):
+        return sounds.event_and_number(self.name)[0]
+
+
+def sound_format(sound):
+    pairs = (("samples a second", sound.clip.rate, sounds.RATE),
+             ("channels", sound.clip.channels, sounds.CHANNELS))
+    return [f"has {found} {label}, expected {want}" for label, found, want in pairs
+            if found != want]
+
+
+def file_size(sound):
+    size = sound.clip.size
+    return [] if size <= SOUND_BYTES else [f"file is {size} bytes, the limit is {SOUND_BYTES}"]
+
+
+def sound_length(sound):
+    seconds = sound.clip.seconds
+    if seconds >= sounds.MAX_SECONDS:
+        return [f"is {seconds:.2f} s long, must be under {sounds.MAX_SECONDS} s"]
+    return ([] if seconds >= MIN_SOUND_SECONDS
+            else [f"is {seconds:.3f} s long, needs at least {MIN_SOUND_SECONDS} s"])
+
+
+def peak(sound):
+    found = sounds.peak_db(sound.samples)
+    return ([] if found <= sounds.MAX_PEAK_DB
+            else [f"peak is {found:.1f} dBFS, the limit is {sounds.MAX_PEAK_DB}"])
+
+
+def not_clipped(sound):
+    """Finds a sound that was clipped first and turned down afterwards, which `peak` cannot."""
+    count = sounds.flat_tops(sound.samples)
+    return ([] if count <= MAX_FLAT_TOPS
+            else [f"looks clipped: it reaches its peak {count} times, "
+                  f"the limit is {MAX_FLAT_TOPS}"])
+
+
+def loudness(sound):
+    found, want = sounds.loudness(sound.samples), sounds.LOUDNESS[sound.event]
+    return ([] if abs(found - want) <= sounds.LOUDNESS_TOLERANCE_DB
+            else [f"loudness is {found:.1f} LUFS, expected {want} within "
+                  f"{sounds.LOUDNESS_TOLERANCE_DB} dB"])
+
+
+def starts_at_once(sound):
+    found = sounds.start_seconds(sound.samples)
+    return ([] if found <= START_SECONDS
+            else [f"starts after {found * 1000:.1f} ms, "
+                  f"the limit is {START_SECONDS * 1000:.0f} ms"])
+
+
+def no_click_at_ends(sound):
+    first = sounds.db(abs(float(sound.samples[0])))
+    last = sounds.peak_db(sound.samples[-round(END_SECONDS * sounds.RATE):])
+    problems = []
+    if first > FIRST_SAMPLE_DB:
+        problems.append(f"clicks at the start: the first sample is {first:.0f} dBFS, the limit is "
+                        f"{FIRST_SAMPLE_DB:.0f}")
+    if last > END_DB:
+        problems.append(f"is cut off at the end: the last {END_SECONDS * 1000:.0f} ms reach "
+                        f"{last:.0f} dBFS, the limit is {END_DB:.0f}")
+    return problems
+
+
+def chime_pitch(sound):
+    """Each chime is its own note of the scale, so each step of a streak sounds one note higher."""
+    want = sounds.note_hz(sounds.CHIME_NOTES[sounds.event_and_number(sound.name)[1] - 1])
+    found = sounds.pitch_hz(sound.samples)
+    cents = 1200 * math.log2(found / want)
+    return ([] if abs(cents) <= PITCH_CENTS
+            else [f"note is {found:.1f} Hz, expected {want:.1f} Hz ({cents:+.0f} cents)"])
+
+
+def different(sound):
+    """Unlike every other sound of the same event, which must be in the same folder."""
+    limit, problems = DIFFERENCE_DB[sound.event], []
+    for number in range(1, asset_config.SOUNDS[sound.event] + 1):
+        other = f"sfx_{sound.event}_{number:02d}"
+        if other == sound.name:
+            continue
+        path = sound.folder / f"{other}.ogg"
+        if not path.is_file():
+            problems.append(f"cannot be compared, because {path.name} is missing")
+            continue
+        found = sounds.difference_db(sound.samples, sounds.read(path).samples)
+        if found < limit:
+            problems.append(f"is too much like {other}: they differ by {found:.1f} dB, "
+                            f"needs {limit}")
+    return problems
+
+
+def level(label, low, high, least):
+    """The part of the sound from low to high Hz is at least `least` dB of the whole."""
+    def check(sound):
+        found = sounds.band_db(sound.samples, low, high)
+        return ([] if found >= least
+                else [f"{label} is too weak: {low} to {high} Hz is {found:.1f} dB of the whole, "
+                      f"needs {least}"])
+    return check
+
+
+def heard_on_a_phone(sound):
+    loss = sounds.loudness(sound.samples) - sounds.loudness(sounds.on_a_phone(sound.samples))
+    return ([] if loss <= PHONE_LOSS_DB else
+            [f"loses {loss:.1f} dB on a small speaker, the limit is {PHONE_LOSS_DB}"])
+
+
+def thud_on_a_phone(sound):
+    """With the lows gone, enough of the first 0.25 s is still thud and not only glass."""
+    start = sounds.on_a_phone(sound.samples)[:round(THUD_SECONDS * sounds.RATE)]
+    found = sounds.band_db(start, 300, 1000)
+    return ([] if found >= -6 else [f"thud is too weak on a small speaker: 300 to 1000 Hz is "
+                                    f"{found:.1f} dB of the first {THUD_SECONDS} s, needs -6"])
+
+
+SOUND = [file_size, sound_length, peak, not_clipped, loudness, starts_at_once, no_click_at_ends,
+         heard_on_a_phone]
+SOUND_RULES = {
+    "throw": [*SOUND, different],
+    "break": [*SOUND, level("bright glass", 2000, 24000, -3), different],
+    "gem": [*SOUND, chime_pitch],
+    "crash": [*SOUND, level("low thud", 0, 300, -8), level("glass", 2000, 24000, -10),
+              thud_on_a_phone, different],
+}
+
+
 COMMON = [solid, moved(), centred, one_material, style_material]
 
 WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), *COMMON, flat_normals,
@@ -522,13 +682,37 @@ RULES = {
     "item_ball_01": [one_object, triangles(320), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
+    **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()
+       for number in range(1, asset_config.SOUNDS[event] + 1)},
 }
 
 
 # --- Running -------------------------------------------------------------------
 
+def run(checks, asset):
+    problems = []
+    for check in checks:
+        try:
+            problems += check(asset)
+        except Exception as error:  # A broken file must not stop the other assets.
+            made_by = check.__qualname__.split(".<locals>")[0]  # Such as triangles, for "check".
+            label = made_by if check.__name__ == "check" else check.__name__
+            problems.append(f"{label} could not run: {error!r}")
+    return problems
+
+
+def check_sound(name, folder, entry):
+    try:
+        clip = sounds.read(folder / f"{name}.ogg")
+    except (sounds.SoundError, ImportError) as error:
+        return [str(error)], None
+    sound = Sound(name, folder, clip, entry)
+    # The measurements expect the right format, so a wrong one is reported alone.
+    return run([sound_format], sound) or run(RULES[name], sound), clip
+
+
 def check_asset(name, folder, style, manifest):
-    """Returns (list of problems, model or None)."""
+    """Returns (list of problems, model or sound clip or None)."""
     entry = next((a for a in manifest["assets"] if a["name"] == name), None)
     if entry is None:
         return ["not in manifest.json"], None
@@ -538,6 +722,8 @@ def check_asset(name, folder, style, manifest):
         return missing, None
     if name not in RULES:
         return ["check.py has no rules for this asset yet"], None
+    if name.startswith("sfx_"):
+        return check_sound(name, folder, entry)
     try:
         model = glb.read(folder / f"{name}.glb")
     except glb.GlbError as error:
@@ -551,19 +737,15 @@ def check_asset(name, folder, style, manifest):
         return [f"{item} is not allowed" for item in sorted(extra_features(asset.model.data))
                 if item not in allowed]
 
-    problems = []
-    for check in [has_material, different_names, only_allowed,
-                  *(rule for rule in RULES[name] if not isinstance(rule, allow))]:
-        try:
-            problems += check(asset)
-        except Exception as error:  # A broken file must not stop the other assets.
-            made_by = check.__qualname__.split(".<locals>")[0]  # Such as triangles, for "check".
-            label = made_by if check.__name__ == "check" else check.__name__
-            problems.append(f"{label} could not run: {error!r}")
+    problems = run([has_material, different_names, only_allowed,
+                    *(rule for rule in RULES[name] if not isinstance(rule, allow))], asset)
     return problems, model
 
 
 def describe(model):
+    if isinstance(model, sounds.Clip):
+        return (f"{model.seconds:.2f} s, {sounds.loudness(model.samples):.1f} LUFS, "
+                f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")
     points = [[p + at for p, at in zip(point, part.position)]
               for part in model.parts for point in part.points]
     low, high = geometry.bounds(points)

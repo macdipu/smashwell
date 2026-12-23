@@ -27,9 +27,18 @@ abstract interface class SceneRenderer {
   /// fading parts of the same call can hide each other where they overlap.
   List<ScenePart> addBatched(SceneModel model, SceneLook look, {int copies});
 
+  /// Adds [count] hidden parts whose shape and look can change at any time,
+  /// so one pool serves every kind of thing. They start out as [model] and
+  /// [look]. Each has its own draw call.
+  List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look);
+
   void clear();
 
   void placeCamera({required double depth, double fieldOfView});
+
+  /// Leans the camera away from straight down, in metres sideways for each
+  /// metre down. Used for shaking. Stays until it is changed.
+  void tiltCamera({required double x, required double z});
 
   void setFog({
     required Color color,
@@ -45,6 +54,9 @@ abstract interface class SceneModel {
   List<String> get partNames;
 
   int get triangleCount;
+
+  /// Where the file puts a part's own origin, which is what it turns around.
+  ({double x, double z}) originOf(int part);
 }
 
 /// One shape on screen that moves by itself.
@@ -64,6 +76,12 @@ abstract interface class ScenePart {
   void turnTo({required double x, required double y, required double z});
 }
 
+/// A part that can be reused for something else.
+abstract interface class SceneSlot implements ScenePart {
+  /// Draws one [part] of [model] from now on. Does not make it visible.
+  void show(SceneModel model, SceneLook look, {int part = 0});
+}
+
 /// Colour of a surface. Colours come from the style file, not the GLB, because
 /// flame_3d rounds GLB colours to 8 bits before gamma, which spoils dark ones.
 class SceneLook {
@@ -71,6 +89,7 @@ class SceneLook {
     required this.color,
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
+    this.rimWidth = 0,
   });
 
   /// See-through if its alpha is under 1.
@@ -82,6 +101,11 @@ class SceneLook {
   /// glass, which lies flat in its file. Leave it at 0 for gems and the ball,
   /// or nearly all of their faces turn white.
   final double edgeStrength;
+
+  /// Width in metres of an outline in [edgeColor] around the whole shape, for
+  /// gems that are close to the colour of the wall. It costs one more draw
+  /// call. Only for solid parts that are not batched.
+  final double rimWidth;
 
   bool get isSeeThrough => color.a < 1;
 }

@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Sound effects are 48 kHz mono Ogg Vorbis. Loudness targets: throw -30, break -20, gem -18, crash -14 LUFS. The other limits are in `tools/assets/lib/sounds.py` and `check.py` | The spec gives only the peak, the length and a 2 dB range. The owner judges the balance by listening |
+| 2026-12-23 | Gem chimes and streak chords are played without pitch variation | 6% is about one semitone, which would put them out of tune and blur the rising steps |
+| 2026-12-23 | The white gem rim is a slightly larger copy of the gem behind it, 0.06 m wide, turned on per world by the renderer. This settles both rows about the rim below | It costs one draw call per rimmed gem, and each gem keeps one model |
+| 2026-12-23 | In the game, fog runs from 34 to 64 m, and balls within 0.75 m of the camera are hidden | The specs give only where fog starts. A ball that close would fill the screen |
+| 2026-12-23 | The run stands still whenever the app is not in front, also under a notification shade, and then continues at once | `docs/product.md` F10. The pause screen comes with T027b |
+| 2026-12-23 | The look of Endless rooms follows a fixed mixed order, the same in every run | The state has no seed for it. Look at it again in T038 |
+| 2026-12-23 | Stand-ins until their models exist: `test_wall` for walls, the amber shape for all gems, `test_ring` for power-ups, and flat pattern 1 for thick glass | Only a few models are made. Any other missing type and pattern stops the run with a clear error |
+| 2026-12-23 | Open, check in T014b on the phone: the first second of the first run is slow | It fell to 9 to 12 fps on the emulator. The cause is not known |
 | 2026-12-23 | Every ball counts as a hit on thick glass, also two balls of one throw, or one ball that bounces and falls back. A ball that only cracks glass bounces. After the first break, what remains breaks at the first hit | The spec says only that the second hit breaks it. Judge thick glass when it first appears (T030), because `docs/levels.md` budgets two throws for it |
 | 2026-12-23 | The hit point is where the ball touches the glass. If it clips an edge, that is the point on the edge | The spec does not say |
 | 2026-12-23 | Break patterns are chosen evenly from the shard files of that pane type, and glass that touches a circle within 1 nanometre counts as touching | Adding a pattern later changes how existing seeds look. The allowance stops rounding from deciding an exact touch |

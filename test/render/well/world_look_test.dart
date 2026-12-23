@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show Color;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/well/world_look.dart';
+import 'package:smashwell_core/smashwell_core.dart';
+
+typedef _Json = Map<String, dynamic>;
+
+Color _color(_Json entry, String key, [double opacity = 1]) => Color(
+  (opacity * 255).round() << 24 |
+      int.parse((entry[key] as String).substring(1), radix: 16),
+);
+
+void main() {
+  final style =
+      jsonDecode(File('tools/assets/style.json').readAsStringSync()) as _Json;
+  _Json entry(String group, String name) =>
+      (style[group] as _Json)[name] as _Json;
+
+  test('worlds match the style file, with a rim on the right gems', () {
+    for (var world = 1; world <= worldCount; world++) {
+      final key = 'w${'$world'.padLeft(2, '0')}';
+      final wanted = entry('worlds', key);
+      final look = WorldLook.of(world: world, room: 1);
+      expect(look.wall.color, _color(wanted, 'main'), reason: key);
+      expect(look.dark, _color(wanted, 'dark'), reason: key);
+      for (final kind in GemKind.values) {
+        final gem = look.gems[kind.index];
+        expect(gem.color, _color(entry('gems', kind.name), 'colour'));
+        expect(
+          gem.rimWidth > 0,
+          (wanted['gemsNeedingRim'] as List).contains(kind.name),
+          reason: '$key ${kind.name}',
+        );
+        expect(gem.edgeColor, _color(style['gemRim'] as _Json, 'colour'));
+      }
+    }
+  });
+
+  test('glass, ball and power-ups match the style file', () {
+    for (final (type, name) in [
+      (PaneType.flat, 'glass'),
+      (PaneType.thick, 'thick'),
+    ]) {
+      final wanted = entry('glass', name);
+      final opacity = (wanted['opacity'] as num).toDouble();
+      expect(ItemLooks.glass(type).color, _color(wanted, 'colour', opacity));
+      expect(
+        ItemLooks.glass(type).edgeColor,
+        _color(entry('glass', 'glass'), 'edgeColour'),
+      );
+    }
+    expect(ItemLooks.ball.color, _color(entry('items', 'ball'), 'colour'));
+    for (final kind in PowerUpKind.values) {
+      expect(
+        ItemLooks.powerUps[kind.index].color,
+        _color(entry('items', kind.name), 'colour'),
+      );
+    }
+  });
+
+  test('12 rooms of Endless show every world once', () {
+    expect({
+      for (var room = 1; room <= 12; room++) WorldLook.of(world: 0, room: room),
+    }, hasLength(12));
+  });
+}

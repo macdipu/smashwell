@@ -11,9 +11,10 @@ import 'package:smashwell/render/scene_renderer.dart';
 
 /// Everything sent to the GPU in one or two draw calls.
 sealed class DrawUnit {
-  DrawUnit(this.look);
+  SceneLook get look;
 
-  final SceneLook look;
+  /// Whether the unit can never be in the solid pass.
+  bool get alwaysSeeThrough => look.isSeeThrough;
 
   /// The middle of the parts counted by the last [measure].
   final Vector3 center = Vector3.zero();
@@ -45,9 +46,12 @@ class _Entry {
 }
 
 class SingleUnit extends DrawUnit {
-  SingleUnit(this.part, super.look);
+  SingleUnit(this.part, this.look);
 
   final PlacedPart part;
+
+  @override
+  final SceneLook look;
 
   @override
   Surface get surface => part.shape.surface;
@@ -62,13 +66,30 @@ class SingleUnit extends DrawUnit {
   }
 }
 
+/// A part that can change its shape and look between frames.
+class SlotUnit extends SingleUnit {
+  SlotUnit(SlotPart part) : _slot = part, super(part, part.look);
+
+  final SlotPart _slot;
+
+  @override
+  SceneLook get look => _slot.look;
+
+  @override
+  bool get alwaysSeeThrough => false;
+}
+
 /// Up to [SceneMaterial.maxParts] parts merged into one surface.
 class MergedUnit extends DrawUnit {
-  MergedUnit(this.parts, super.look)
-    : surface = _merge(parts),
+  /// Give [surface] if [merge] was already called for the same shapes.
+  MergedUnit(this.parts, this.look, {Surface? surface})
+    : surface = surface ?? merge(parts),
       assert(parts.length <= SceneMaterial.maxParts, 'too many parts');
 
   final List<PlacedPart> parts;
+
+  @override
+  final SceneLook look;
 
   @override
   final Surface surface;
@@ -92,7 +113,7 @@ class MergedUnit extends DrawUnit {
     if (partCount > 0) center.scale(1 / partCount);
   }
 
-  static Surface _merge(List<PlacedPart> parts) {
+  static Surface merge(List<PlacedPart> parts) {
     final vertices = <Vertex>[];
     final indices = <int>[];
     for (final (number, part) in parts.indexed) {
@@ -137,7 +158,16 @@ class SceneBatch extends Object3D {
 
   final Matrix4 _viewProjection = Matrix4.zero();
   final Vector4 _fade = Vector4.zero();
+  final Matrix4 _outline = Matrix4.zero();
   static final Matrix4 _hidden = Matrix4.zero();
+
+  // Kept, because building the names in every frame makes a lot of garbage.
+  static final List<String> _modelKeys = [
+    for (var i = 0; i < SceneMaterial.maxParts; i++) 'BatchInfo.models[$i]',
+  ];
+  static final List<String> _fadeKeys = [
+    for (var i = 0; i < SceneMaterial.maxParts; i++) 'BatchInfo.fades[$i]',
+  ];
 
   final Vector4 fogColor = Vector4.zero();
   double fogStart = double.maxFinite;
@@ -145,9 +175,12 @@ class SceneBatch extends Object3D {
   final Vector3 lightDirection = Vector3(0.3, 0.9, 0.3)..normalize();
 
   void addUnit(DrawUnit unit) {
-    if (!unit.look.isSeeThrough) _solid.add(_Entry(unit));
+    if (!unit.alwaysSeeThrough) _solid.add(_Entry(unit));
     _seeThrough.add(_Entry(unit));
   }
+
+  /// Every unit once.
+  Iterable<DrawUnit> get units => _seeThrough.map((entry) => entry.unit);
 
   void clearUnits() {
     _solid.clear();
@@ -185,6 +218,7 @@ class SceneBatch extends Object3D {
     _solid.sort((a, b) => a.distance.compareTo(b.distance));
     for (final entry in _solid) {
       _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: false);
+      _drawRim(context, entry.unit);
     }
     // Far to near, and the far side of each shape before its near side.
     _measure(_seeThrough, context.cameraPosition, seeThrough: true);
@@ -238,30 +272,60 @@ class SceneBatch extends Object3D {
         material.color.setColor(unit.look.color, unit.look.color.a * part.fade);
       case MergedUnit(parts: final list):
         material = _merged;
-        for (var i = 0; i < SceneMaterial.maxParts; i++) {
-          // Parts of the other pass shrink to nothing here.
-          final part =
-              i < list.length && unit.draws(list[i], seeThrough: seeThrough)
-              ? list[i]
-              : null;
-          _fade.x = part?.fade ?? 0;
-          material.vertexShader
-            ..setMatrix4('BatchInfo.models[$i]', part?.matrix ?? _hidden)
-            ..setVector4('BatchInfo.fades[$i]', _fade);
+        // The near faces come right after the far ones, with the same places.
+        if (!seeThrough || cull == CullMode.frontFace) {
+          for (var i = 0; i < list.length; i++) {
+            // Parts of the other pass shrink to nothing here.
+            final drawn = unit.draws(list[i], seeThrough: seeThrough);
+            _fade.x = drawn ? list[i].fade : 0;
+            material.vertexShader
+              ..setMatrix4(_modelKeys[i], drawn ? list[i].matrix : _hidden)
+              ..setVector4(_fadeKeys[i], _fade);
+          }
         }
         material.color.setColor(unit.look.color, unit.look.color.a);
     }
     material
       ..edgeColor.setColor(unit.look.edgeColor, unit.look.edgeStrength)
+      ..rim = false
       ..cullMode = cull;
+    _send(context, material, unit.surface);
+    if (cull == CullMode.backFace) stats.parts += unit.partCount;
+  }
 
+  /// Draws the inside of a slightly larger copy of a solid shape, in plain
+  /// edge colour. The shape itself hides all of it but a rim.
+  void _drawRim(RenderContext3D context, DrawUnit unit) {
+    final width = unit.look.rimWidth;
+    if (width <= 0 || unit is! SingleUnit) return;
+    if (unit.partCount == 0 || _isOffScreen(unit)) return;
+    final grow = 1 + width / unit.radius;
+    // Grows around the middle of the shape, which may not be its origin.
+    _outline.setFrom(unit.part.matrix);
+    final m = _outline.storage;
+    final middle = unit.center.storage;
+    for (var axis = 0; axis < 3; axis++) {
+      m[axis] *= grow;
+      m[4 + axis] *= grow;
+      m[8 + axis] *= grow;
+      m[12 + axis] = middle[axis] + (m[12 + axis] - middle[axis]) * grow;
+    }
+    _single.vertexShader.setMatrix4('SceneInfo.model', _outline);
+    _single
+      ..color.setColor(unit.look.color, 1)
+      ..edgeColor.setColor(unit.look.edgeColor, 0)
+      ..rim = true
+      ..cullMode = CullMode.frontFace;
+    _send(context, _single, unit.surface);
+  }
+
+  void _send(RenderContext3D context, SceneMaterial material, Surface surface) {
     context.device.clearBindings();
     context.applyMaterial(material);
-    context.device.bindGeometry(unit.surface);
+    context.device.bindGeometry(surface);
     stats
       ..drawCalls += 1
-      ..triangles += unit.surface.indexCount ~/ 3;
-    if (cull == CullMode.backFace) stats.parts += unit.partCount;
+      ..triangles += surface.indexCount ~/ 3;
   }
 
   bool _isOffScreen(DrawUnit unit) {

@@ -5,5 +5,12 @@
 class SceneSpace {
   double originDepth = 0;
 
+  /// How often the origin moves.
+  static const originStep = 1000.0;
+
+  /// Keeps the origin less than [originStep] above [depth].
+  void follow(double depth) =>
+      originDepth = (depth / originStep).floorToDouble() * originStep;
+
   double yFromDepth(double depth) => originDepth - depth;
 }

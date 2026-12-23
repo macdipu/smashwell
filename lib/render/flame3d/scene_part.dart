@@ -23,6 +23,10 @@ class ModelShape {
   /// Reach from [center] in the scene, with the file's own scale applied.
   late final double radius;
 
+  /// [restTransform] without its move.
+  late final Matrix4 restTurn = restTransform.clone()
+    ..setTranslationRaw(0, 0, 0);
+
   int get triangleCount => surface.indexCount ~/ 3;
 
   double _measureRadius() {
@@ -45,18 +49,30 @@ class LoadedModel implements SceneModel {
 
   final List<ModelShape> shapes;
 
+  /// All shapes as one surface, once it was needed. Every batch that holds the
+  /// model once can use the same one.
+  Surface? joined;
+
   @override
   List<String> get partNames => [for (final shape in shapes) shape.name];
 
   @override
   int get triangleCount =>
       shapes.fold(0, (sum, shape) => sum + shape.triangleCount);
+
+  @override
+  ({double x, double z}) originOf(int part) {
+    final rest = shapes[part].restTransform;
+    return (x: rest.entry(0, 3), z: rest.entry(2, 3));
+  }
 }
 
 class PlacedPart implements ScenePart {
-  PlacedPart(this.shape, this.space);
+  PlacedPart(this._shape, this.space);
 
-  final ModelShape shape;
+  ModelShape _shape;
+  ModelShape get shape => _shape;
+
   final SceneSpace space;
 
   final Vector3 _offset = Vector3.zero();
@@ -64,6 +80,8 @@ class PlacedPart implements ScenePart {
   final Vector3 _unit = Vector3.all(1);
   final Matrix4 _matrix = Matrix4.identity();
   bool _dirty = true;
+  double _depth = 0;
+  double _placedOrigin = 0;
 
   @override
   String get name => shape.name;
@@ -76,7 +94,10 @@ class PlacedPart implements ScenePart {
 
   @override
   void moveTo({required double x, required double depth, required double z}) {
-    _offset.setValues(x, space.yFromDepth(depth), z);
+    _offset
+      ..x = x
+      ..z = z;
+    _depth = depth;
     _dirty = true;
   }
 
@@ -88,24 +109,41 @@ class PlacedPart implements ScenePart {
   }
 
   Matrix4 get matrix {
-    if (_dirty) {
+    // A part that never moves must still follow the scene's origin.
+    if (_dirty || _placedOrigin != space.originDepth) {
+      _offset.y = space.yFromDepth(_depth);
+      _placedOrigin = space.originDepth;
       final rest = shape.restTransform;
       _matrix
         ..setFromTranslationRotationScale(_offset, _turn, _unit)
         ..setEntry(0, 3, _offset.x + rest.entry(0, 3))
         ..setEntry(1, 3, _offset.y + rest.entry(1, 3))
         ..setEntry(2, 3, _offset.z + rest.entry(2, 3));
-      _matrix.multiply(_restWithoutMove);
+      _matrix.multiply(shape.restTurn);
       _dirty = false;
     }
     return _matrix;
   }
 
-  late final Matrix4 _restWithoutMove = shape.restTransform.clone()
-    ..setTranslationRaw(0, 0, 0);
-
   void writeCenter(Vector3 out) {
     out.setFrom(shape.center);
     matrix.transform3(out);
+  }
+}
+
+class SlotPart extends PlacedPart implements SceneSlot {
+  SlotPart(super._shape, super.space, this.look) {
+    visible = false;
+  }
+
+  SceneLook look;
+
+  @override
+  void show(SceneModel model, SceneLook look, {int part = 0}) {
+    this.look = look;
+    final next = (model as LoadedModel).shapes[part];
+    if (identical(next, _shape)) return;
+    _shape = next;
+    _dirty = true;
   }
 }

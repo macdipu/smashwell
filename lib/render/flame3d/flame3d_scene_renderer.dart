@@ -7,7 +7,8 @@ import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
-import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
+import 'package:flutter/widgets.dart'
+    show Builder, MediaQuery, Widget, visibleForTesting;
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -24,7 +25,10 @@ class Flame3dSceneRenderer implements SceneRenderer {
 
   final SceneSpace _space = SceneSpace();
   final SceneBatch _batch = SceneBatch();
-  final Map<String, LoadedModel> _models = {};
+
+  /// Shared by every renderer, so a new view of the well does not read and
+  /// parse the files again. A model does not depend on its renderer.
+  static final Map<String, LoadedModel> _models = {};
 
   late final WellCamera _camera = WellCamera(_space);
 
@@ -33,8 +37,20 @@ class Flame3dSceneRenderer implements SceneRenderer {
     camera: _camera,
   );
 
+  /// The one start of flame_3d's backend, shared by every renderer.
+  static Future<void>? _started;
+
+  /// Every call to flame_3d's own function puts a new global backend in place,
+  /// without shaders until it is done. A second view would break the first.
   @override
-  Future<void> initialize() => GpuBackend.initialize();
+  Future<void> initialize() async {
+    try {
+      await (_started ??= GpuBackend.initialize());
+    } on Object {
+      _started = null;
+      rethrow;
+    }
+  }
 
   @override
   Widget buildView() {
@@ -99,6 +115,11 @@ class Flame3dSceneRenderer implements SceneRenderer {
     int copies = 1,
   }) {
     final parts = _place(model, copies);
+    if (copies == 1 && parts.length <= SceneMaterial.maxParts) {
+      final joined = (model as LoadedModel).joined ??= MergedUnit.merge(parts);
+      _batch.addUnit(MergedUnit(parts, look, surface: joined));
+      return parts;
+    }
     for (var i = 0; i < parts.length; i += SceneMaterial.maxParts) {
       final end = i + SceneMaterial.maxParts;
       _batch.addUnit(
@@ -118,11 +139,35 @@ class Flame3dSceneRenderer implements SceneRenderer {
   ];
 
   @override
+  List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) {
+    final shape = (model as LoadedModel).shapes.first;
+    final slots = [
+      for (var i = 0; i < count; i++) SlotPart(shape, _space, look),
+    ];
+    for (final slot in slots) {
+      _batch.addUnit(SlotUnit(slot));
+    }
+    return slots;
+  }
+
+  @visibleForTesting
+  Iterable<DrawUnit> get units => _batch.units;
+
+  @override
   void clear() => _batch.clearUnits();
 
   @override
-  void placeCamera({required double depth, double fieldOfView = 60}) =>
-      _camera.placeAt(depth: depth, fieldOfView: fieldOfView);
+  void placeCamera({required double depth, double fieldOfView = 60}) {
+    _space.follow(depth);
+    _camera.placeAt(depth: depth, fieldOfView: fieldOfView);
+  }
+
+  @override
+  void tiltCamera({required double x, required double z}) {
+    _camera
+      ..tiltX = x
+      ..tiltZ = z;
+  }
 
   @override
   void setFog({

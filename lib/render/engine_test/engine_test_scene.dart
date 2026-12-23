@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:smashwell/render/engine_test/shard_pool.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/shard_pool.dart';
 
 /// The two looks the tester can choose. Copied from `tools/assets/style.json`,
 /// and a test fails if they differ.
