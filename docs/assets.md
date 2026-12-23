@@ -65,6 +65,17 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/make_pane.py -- --type gap --seed 42 --out build/assets
 ```
 
+`check.py` and `preview.py` run the same way and take asset names after `--`:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/check.py -- gem_amber_whole item_ball_01
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview.py -- gem_amber_whole item_ball_01 --world w01
+```
+
+`check.py` fails an asset it has no rules for, so add its rules with its script. It also refuses textures, vertex colours and material extensions unless the rules name them. Run `tools/assets/test_check.py` after changing `check.py`, and `tools/assets/lib/test_blender_tools.py` after changing the shared Blender steps. `preview.py` shows the asset 10 m below the camera; change this with `--distance`.
+
 ## Automatic checks
 
 | Check | Limit |

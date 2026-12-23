@@ -34,6 +34,9 @@ SOUNDS = {"throw": 2, "break": 6, "crack": 2, "gem": 8, "streak": 3,
 STATUSES = ["planned", "built", "rejected", "approved", "fallback"]
 UI_ICON_COUNT = 20
 
+# style.json gives a roughness only for the ball. Every other material uses this.
+DEFAULT_ROUGHNESS = 0.5
+
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
 NUMBER = (int, float)
 
@@ -172,6 +175,37 @@ def colour_distance(colour, background, opacity=1.0):
     back = _rgb(background)
     seen = [c * opacity + b * (1 - opacity) for c, b in zip(_rgb(colour), back)]
     return sum((a - b) ** 2 for a, b in zip(_oklab(seen), _oklab(back))) ** 0.5
+
+
+def linear(colour):
+    """#RRGGBB to linear red, green and blue from 0 to 1, as Blender and GLB store colours."""
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+                 for v in _rgb(colour))
+
+
+def material_values(style, name):
+    """The style's material values for a gem, item or pane, from its asset name.
+
+    Returns colour, opacity, metallic, roughness and glow.
+    """
+    group, _, rest = name.partition("_")
+    kind = rest.split("_")[0]
+    values = {"opacity": 1.0, "metallic": 0.0, "roughness": DEFAULT_ROUGHNESS,
+              "glow": 0.0}
+    if group == "gem" and kind in style["gems"]:
+        values["colour"] = style["gems"][kind]["colour"]
+        values["glow"] = style["choices"]["gemGlowStrength"]
+    elif group == "item" and kind in style["items"]:
+        values["colour"] = style["items"][kind]["colour"]
+        if style["items"][kind].get("material") == "metal":
+            values["metallic"] = 1.0
+            values["roughness"] = style["choices"]["ballRoughness"]
+    elif group == "glass" and kind in PANES:
+        glass = style["glass"][kind if kind in style["glass"] else "glass"]
+        values["colour"], values["opacity"] = glass["colour"], glass["opacity"]
+    else:
+        raise ConfigError(f"style.json: no single material for {name!r}")
+    return values
 
 
 def gems_close_to_main(style, world):

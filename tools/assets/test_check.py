@@ -1,0 +1,739 @@
+"""Tests for check.py. Each check must pass a good model and fail a deliberately broken one.
+
+    blender --background --factory-startup --python-exit-code 1 \
+        --python tools/assets/test_check.py
+
+The models are written here by hand, so the tests do not need any built asset.
+"""
+
+import contextlib
+import copy
+import io
+import json
+import math
+import struct
+import sys
+import tempfile
+import unittest
+from unittest import mock
+from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "lib")]
+import asset_config  # noqa: E402
+import check  # noqa: E402
+import geometry  # noqa: E402
+import glb  # noqa: E402
+
+STYLE, MANIFEST = asset_config.load()
+GEM_RADIUS = STYLE["choices"]["gemRadiusM"]
+BALL_RADIUS = STYLE["sharedSizes"]["ballRadiusM"]["value"]
+
+
+def write_glb(path, meshes, materials, nodes=None, extra=None, edit=None):
+    """meshes: list of (points, triangles, normals or None, material index or None).
+
+    extra: more attributes for every mesh, as {name: (value for every point, "VEC2" or other)}.
+    edit(data) changes the JSON part just before it is written.
+    """
+    binary, views, accessors, entries = b"", [], [], []
+
+    def add(rows, code, kind):
+        nonlocal binary
+        views.append({"buffer": 0, "byteOffset": len(binary)})
+        accessors.append({"bufferView": len(views) - 1, "componentType": code,
+                          "count": len(rows), "type": kind})
+        start = len(binary)
+        letter = {5126: "f", 5125: "I"}[code]
+        binary += b"".join(struct.pack(f"<{len(row)}{letter}", *row) for row in rows)
+        views[-1]["byteLength"] = len(binary) - start
+        return len(accessors) - 1
+
+    for points, triangles, normals, material in meshes:
+        primitive = {"attributes": {"POSITION": add(points, 5126, "VEC3")},
+                     "indices": add([(i,) for t in triangles for i in t], 5125, "SCALAR")}
+        if normals:
+            primitive["attributes"]["NORMAL"] = add(normals, 5126, "VEC3")
+        for name, (value, kind) in (extra or {}).items():
+            primitive["attributes"][name] = add([value] * len(points), 5126, kind)
+        if material is not None:
+            primitive["material"] = material
+        entries.append({"primitives": [primitive]})
+    nodes = nodes or [{"name": f"part {i}", "mesh": i} for i in range(len(meshes))]
+    children = {c for node in nodes for c in node.get("children", [])}
+    data = {"asset": {"version": "2.0"}, "scene": 0,
+            "scenes": [{"nodes": [i for i in range(len(nodes)) if i not in children]}],
+            "nodes": nodes, "meshes": entries, "materials": materials, "accessors": accessors,
+            "bufferViews": views, "buffers": [{"byteLength": len(binary)}]}
+    if edit:
+        edit(data)
+    text = json.dumps(data).encode()
+    text += b" " * (-len(text) % 4)
+    body = (struct.pack("<I4s", len(text), b"JSON") + text
+            + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+    Path(path).write_bytes(struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+
+
+def split(points, triangles):
+    """Gives every triangle its own points and flat normals, as an exporter does."""
+    new_points, new_triangles, normals = [], [], []
+    for triangle in triangles:
+        normal = geometry.face_normal(points, triangle)
+        length = math.hypot(*normal) or 1
+        new_triangles.append(tuple(range(len(new_points), len(new_points) + 3)))
+        new_points += [points[i] for i in triangle]
+        normals += [tuple(v / length for v in normal)] * 3
+    return new_points, new_triangles, normals
+
+
+def pyramid(radius=GEM_RADIUS):
+    """The bevelled gem: 28 triangles."""
+    return geometry.bevelled_pyramid(STYLE["gems"]["amber"]["sides"], radius,
+                                     STYLE["choices"]["bevelWidthM"])
+
+
+def ball(squares=5):
+    """A sphere made from a cube with squares x squares on each side."""
+    points, index, triangles = [], {}, []
+    steps = [math.tan(math.pi / 4 * (2 * i / squares - 1)) for i in range(squares + 1)]
+    steps[0], steps[-1] = -1, 1
+
+    def point(place):
+        if place not in index:
+            index[place] = len(points)
+            points.append(tuple(BALL_RADIUS * v / math.hypot(*place) for v in place))
+        return index[place]
+    for side in range(3):
+        for sign in (1, -1):
+            for i in range(squares):
+                for j in range(squares):
+                    corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)][::sign]
+                    a, b, c, d = (point(tuple((sign, steps[u], steps[v])[(axis - side) % 3]
+                                              for axis in range(3))) for u, v in corners)
+                    triangles += [(a, b, c), (a, c, d)]
+    return points, triangles
+
+
+def octahedron(radius=BALL_RADIUS, rounds=1):
+    points = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)]
+    triangles = [(0, 1, 2), (1, 3, 2), (3, 4, 2), (4, 0, 2),
+                 (1, 0, 5), (3, 1, 5), (4, 3, 5), (0, 4, 5)]
+    for _ in range(rounds):
+        middle, smaller = {}, []
+
+        def between(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in middle:
+                total = [x + y for x, y in zip(points[a], points[b])]
+                middle[key] = len(points)
+                points.append(tuple(v / math.hypot(*total) for v in total))
+            return middle[key]
+        for a, b, c in triangles:
+            ab, bc, ca = between(a, b), between(b, c), between(c, a)
+            smaller += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        triangles = smaller
+    return [tuple(radius * v for v in p) for p in points], triangles
+
+
+def material(name):
+    want = asset_config.material_values(STYLE, name)
+    colour = asset_config.linear(want["colour"])
+    result = {"pbrMetallicRoughness": {"baseColorFactor": [*colour, want["opacity"]],
+                                       "metallicFactor": want["metallic"],
+                                       "roughnessFactor": want["roughness"]},
+              "emissiveFactor": [c * want["glow"] for c in colour]}
+    if want["opacity"] < 1:
+        result["alphaMode"] = "BLEND"
+    return result
+
+
+GOOD_SHAPES = {"gem_amber_whole": pyramid(), "item_ball_01": ball()}
+
+
+def changed(name, change):
+    """The good shape with change(x, y, z) applied to every point."""
+    points, triangles = GOOD_SHAPES[name]
+    return [change(*p) for p in points], triangles
+
+
+def add_second_material(data):
+    primitives = data["meshes"][0]["primitives"]
+    primitives.append({**primitives[0], "material": 1})
+
+
+def rule_cases(name):
+    """One broken model for every rule of an asset: (expected problem, arguments of problems())."""
+    points, triangles = GOOD_SHAPES[name]
+    wrong_colour = material(name)
+    wrong_colour["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
+    cases = [
+        ("has 2 objects", {"copies": 2}),
+        ("512 triangles, the limit is 320", {"shape": octahedron(rounds=3)}),
+        ("not closed", {"shape": (points, triangles[:-1])}),
+        ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
+                                                      "scale": [2, 2, 2]}]}),
+        ("centre point is", {"shape": changed(name, lambda x, y, z: (x + 0.01, y, z))}),
+        ("uses 2 materials", {"materials": [material(name)] * 2, "edit": add_second_material}),
+        ("material colour is", {"materials": [wrong_colour]}),
+        ("radius is", {"shape": changed(name, lambda x, y, z: (x * 1.1, y * 1.1, z * 1.1))}),
+    ]
+    sideways = {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}
+    cases.append(("y size is", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}))
+    if name == "gem_amber_whole":
+        cases += [("does not point up", {"shape": changed(name, lambda x, y, z: (x, -y, -z))}),
+                  ("do not match their face", sideways)]
+    else:
+        cases += [("not a sphere", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}),
+                  ("do not point away from the centre", sideways),
+                  ("of a true sphere", {"shape": octahedron(rounds=0)})]
+    return cases
+
+
+class CheckTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def problems(self, name="gem_amber_whole", shape=None, materials=None, nodes=None, copies=1,
+                 change_normals=None, material_index=0, extra=None, edit=None):
+        points, triangles, normals = split(*(shape or GOOD_SHAPES[name]))
+        if name == "item_ball_01":  # Smooth shading: every normal points away from the centre.
+            normals = [tuple(v / (math.hypot(*p) or 1) for v in p) for p in points]
+        if change_normals:
+            normals = change_normals(normals)
+        write_glb(self.folder / f"{name}.glb", [(points, triangles, normals, material_index)] * copies,
+                  materials or [material(name)], nodes, extra, edit)
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def assertProblem(self, text, **case):
+        problems = self.problems(**case)
+        self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
+        return problems
+
+    def run_one(self, rule, name, meshes, nodes=None):
+        """Runs one check on a model, for checks that RULES does not use yet."""
+        write_glb(self.folder / "one.glb", [(*split(*mesh), 0) for mesh in meshes],
+                  [material(name)], nodes)
+        return rule(check.Asset(name, self.folder, STYLE, glb.read(self.folder / "one.glb")))
+
+
+class GoodModels(CheckTest):
+    def test_gem_and_ball_pass(self):
+        for name in GOOD_SHAPES:
+            self.assertEqual(self.problems(name), [])
+
+
+class BrokenModels(CheckTest):
+    def test_too_many_triangles(self):
+        self.assertProblem("512 triangles, the limit is 320", name="item_ball_01",
+                           shape=octahedron(rounds=3))
+
+    def test_hole(self):
+        points, triangles = pyramid()
+        found = self.assertProblem("not closed: 3 edges", shape=(points, triangles[:-1]))
+        self.assertNotIn("not closed: 0", " ".join(found))
+
+    def test_one_flipped_face(self):
+        points, triangles = pyramid()
+        self.assertProblem("inside-out faces: they disagree",
+                           shape=(points, [triangles[0][::-1], *triangles[1:]]))
+
+    def test_all_faces_flipped(self):
+        points, triangles = pyramid()
+        self.assertProblem("whole pieces face inwards",
+                           shape=(points, [t[::-1] for t in triangles]))
+
+    def test_second_piece_flipped(self):
+        points, triangles = pyramid()
+        small = [tuple(v / 4 + 1 for v in p) for p in points]
+        second = [tuple(i + len(points) for i in t[::-1]) for t in triangles]
+        self.assertProblem("1 whole pieces", shape=(points + small, triangles + second))
+
+    def test_three_faces_on_one_edge(self):
+        points, triangles = pyramid()
+        self.assertProblem("more than two faces",
+                           shape=(points + [(1, 1, 1)], triangles + [(0, 1, 5)]))
+
+    def test_triangle_without_area(self):
+        points, triangles = pyramid()
+        self.assertProblem("no area", shape=(points, triangles + [(0, 0, 1)]))
+
+    def test_normals(self):
+        self.assertProblem("inside-out normals",
+                           change_normals=lambda ns: [tuple(-v for v in n) for n in ns])
+        self.assertProblem("normals are missing", change_normals=lambda ns: None)
+        self.assertProblem("normals are not 1 long",
+                           change_normals=lambda ns: [tuple(v / 2 for v in n) for n in ns])
+
+    def test_size(self):
+        self.assertProblem("radius is 0.900 m, expected 0.450 m", shape=pyramid(0.9))
+        self.assertProblem("radius is 0.441 m", shape=pyramid(GEM_RADIUS * 0.98))
+
+    def test_centre_point(self):
+        points, triangles = pyramid()
+        self.assertProblem("centre point is 0.010 m",
+                           shape=([(x + 0.01, y, z) for x, y, z in points], triangles))
+
+    def test_wrong_way_up(self):
+        points, triangles = pyramid()
+        self.assertProblem("does not point up", shape=([(x, -y, -z) for x, y, z in points],
+                                                       triangles))
+        self.assertProblem("does not point up", shape=([(x, -z, y) for x, y, z in points],
+                                                       triangles))
+
+    def test_transforms_not_applied(self):
+        for key, value in (("scale", [2, 2, 2]), ("rotation", [0, 1, 0, 0]),
+                           ("translation", [0, 1, 0]), ("matrix", [1] * 16)):
+            self.assertProblem(f"transforms not applied: {key}",
+                               nodes=[{"name": "gem", "mesh": 0, key: value}])
+
+    def test_inside_another_object(self):
+        self.assertProblem("inside another object", nodes=[
+            {"name": "parent", "scale": [2, 2, 2], "children": [1]}, {"name": "gem", "mesh": 0}])
+
+    def test_two_objects(self):
+        self.assertProblem("has 2 objects", copies=2)
+
+    def test_no_material(self):
+        self.assertProblem("no material", material_index=None)
+
+    def test_two_materials(self):
+        points, triangles, normals = split(*pyramid())
+        write_glb(self.folder / "gem_amber_whole.glb",
+                  [(points, triangles[:3], normals, 0), (points, triangles[3:], normals, 1)],
+                  [material("gem_amber_whole")] * 2)
+        problems = check.check_asset("gem_amber_whole", self.folder, STYLE, MANIFEST)[0]
+        self.assertIn("uses 2 materials, expected 1", problems)
+
+    def test_wrong_material_values(self):
+        good = material("gem_amber_whole")
+        for key, value, text in (("baseColorFactor", [1, 0, 0, 1], "colour"),
+                                 ("baseColorFactor", [*good["pbrMetallicRoughness"]
+                                                      ["baseColorFactor"][:3], 0.5], "opacity"),
+                                 ("metallicFactor", 1, "metallic")):
+            bad = copy.deepcopy(good)
+            bad["pbrMetallicRoughness"][key] = value
+            self.assertProblem(f"material {text} is", materials=[bad])
+        self.assertProblem("material glow is", materials=[{**good, "emissiveFactor": [0, 0, 0]}])
+        self.assertProblem("alphaMode must be OPAQUE", materials=[{**good, "alphaMode": "BLEND"}])
+        ball_material = material("item_ball_01")
+        ball_material["pbrMetallicRoughness"]["roughnessFactor"] = 1
+        self.assertProblem("material roughness is", name="item_ball_01",
+                           materials=[ball_material])
+
+    def test_ball_not_round(self):
+        self.assertProblem("not a sphere", name="item_ball_01",
+                           shape=changed("item_ball_01", lambda x, y, z: (x, y * 0.9, z)))
+
+    def test_squashed(self):
+        """Any axis, with correct normals. The furthest point can stay where it was."""
+        for name in GOOD_SHAPES:
+            for axis, label in enumerate("xyz"):
+                for share in (0.95, 0.8, 0.5, 0.2, 0.05, 1.1):
+                    def squash(*point):
+                        return tuple(v * share if i == axis else v for i, v in enumerate(point))
+                    with self.subTest(name, axis=label, share=share):
+                        self.assertProblem(f"{label} size is", name=name,
+                                           shape=changed(name, squash))
+
+    def test_gem_without_bevels(self):
+        base = GEM_RADIUS * math.sqrt(8) / 3
+        points = [(base, -GEM_RADIUS / 3, 0), (0, -GEM_RADIUS / 3, -base),
+                  (-base, -GEM_RADIUS / 3, 0), (0, -GEM_RADIUS / 3, base), (0, GEM_RADIUS, 0)]
+        self.assertProblem("y size is", shape=(points, [
+            (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 2, 1), (0, 3, 2)]))
+
+    def test_repeated_names(self):
+        """Shard IDs come from object names. The rule list does not have to ask for this."""
+        nodes = [{"name": "gem", "mesh": 0}, {"name": "gem", "mesh": 1}]
+        with mock.patch.dict(check.RULES, {"gem_amber_whole": [check.solid]}):
+            self.assertProblem("2 objects are named 'gem'", copies=2, nodes=nodes)
+            nodes[1]["name"] = "other"
+            self.assertEqual(self.problems(copies=2, nodes=nodes), [])
+            nodes[1]["mesh"] = 0  # Two objects may share one mesh.
+            self.assertEqual(self.problems(copies=2, nodes=nodes), [])
+
+    def test_tilted_normals(self):
+        def tilt(degrees):
+            turn = math.radians(degrees)
+            return lambda normals: [(x * math.cos(turn) - y * math.sin(turn),
+                                     x * math.sin(turn) + y * math.cos(turn), z)
+                                    for x, y, z in normals]
+        self.assertEqual(self.problems(change_normals=tilt(0.2)), [])
+        self.assertProblem("do not match their face", change_normals=tilt(5))
+        self.assertEqual(self.problems("item_ball_01", change_normals=tilt(0.2)), [])
+        self.assertProblem("do not point away from the centre", name="item_ball_01",
+                           change_normals=tilt(5))
+
+    def test_ball_with_flat_normals(self):
+        flat = split(*GOOD_SHAPES["item_ball_01"])[2]
+        self.assertProblem("do not point away from the centre", name="item_ball_01",
+                           change_normals=lambda _: flat)
+
+    def test_ball_volume(self):
+        name = "item_ball_01"
+        self.assertProblem("32% of a true sphere", name=name, shape=octahedron(rounds=0))
+        self.assertProblem("of a true sphere", name=name, shape=octahedron(rounds=1))
+
+        def slide(x, y, z):
+            """Points bunch together at the top, but stay on the sphere."""
+            moved = (x, y + BALL_RADIUS * 0.4, z)
+            return tuple(BALL_RADIUS * v / math.hypot(*moved) for v in moved)
+        self.assertProblem("of a true sphere", name=name, shape=changed(name, slide))
+
+    def test_gem_roughness(self):
+        for value in (0, 1, 0.45):
+            broken = material("gem_amber_whole")
+            broken["pbrMetallicRoughness"]["roughnessFactor"] = value
+            self.assertProblem("material roughness is", materials=[broken])
+
+
+class EveryRule(CheckTest):
+    def test_each_rule_is_in_use(self):
+        """Fails if any rule is dropped from either asset."""
+        for name in GOOD_SHAPES:
+            self.assertEqual(self.problems(name), [])
+            for text, case in rule_cases(name):
+                with self.subTest(name, problem=text):
+                    self.assertProblem(text, name=name, **case)
+
+    def test_the_cases_cover_each_rule(self):
+        """Drops each rule in turn, to prove the test above would notice."""
+        for name in GOOD_SHAPES:
+            for index in range(len(check.RULES[name])):
+                rules = check.RULES[name][:index] + check.RULES[name][index + 1:]
+                with self.subTest(name, dropped=index), mock.patch.dict(check.RULES, {name: rules}):
+                    self.assertTrue(any(
+                        not any(text in p for p in self.problems(name, **case))
+                        for text, case in rule_cases(name)), "no test notices this rule is gone")
+
+
+BAD_NUMBERS = (math.nan, math.inf, -math.inf)
+
+
+class BadNumbers(CheckTest):
+    def test_one_bad_point(self):
+        for name, (points, triangles) in GOOD_SHAPES.items():
+            for bad in BAD_NUMBERS:
+                shape = ([(bad, *points[0][1:]), *points[1:]], triangles)
+                with self.subTest(name, bad=bad):
+                    self.assertProblem("not a finite number", name=name, shape=shape)
+
+    def test_bad_normals_and_uvs(self):
+        for name in GOOD_SHAPES:
+            for bad in BAD_NUMBERS:
+                with self.subTest(name, bad=bad):
+                    self.assertProblem("not a finite number", name=name,
+                                       change_normals=lambda ns: [(bad,) * 3] + ns[1:])
+                    self.assertProblem("not a finite number", name=name,
+                                       change_normals=lambda ns: [(bad,) * 3 for _ in ns])
+                    self.assertProblem("not a finite number", name=name,
+                                       extra={"TEXCOORD_0": ((0, bad), "VEC2")})
+
+    def test_bad_transform(self):
+        for key, value in (("translation", [0, math.nan, 0]), ("scale", [1, 1, math.inf]),
+                           ("rotation", [0, 0, 0, math.nan]), ("matrix", [math.nan] * 16)):
+            with self.subTest(key):
+                self.assertProblem("not a finite number",
+                                   nodes=[{"name": "a", "mesh": 0, key: value}])
+
+    def test_bad_material_number(self):
+        for name in GOOD_SHAPES:
+            for bad in BAD_NUMBERS:
+                for key, value in (("baseColorFactor", [bad, 0, 0, 1]), ("metallicFactor", bad),
+                                   ("roughnessFactor", bad)):
+                    broken = material(name)
+                    broken["pbrMetallicRoughness"][key] = value
+                    with self.subTest(name, key=key, bad=bad):
+                        self.assertProblem("not a finite number", name=name, materials=[broken])
+                broken = {**material(name), "emissiveFactor": [0, bad, 0]}
+                self.assertProblem("not a finite number", name=name, materials=[broken])
+
+    def test_number_too_big_for_a_float(self):
+        """1e999 is valid JSON but reads as infinity."""
+        self.problems()
+        path = self.folder / "gem_amber_whole.glb"
+        raw = path.read_bytes()
+        self.assertIn(b', "roughnessFactor": 0.5', raw)
+        path.write_bytes(raw.replace(b', "roughnessFactor": 0.5',
+                                     b',"roughnessFactor":1e999'))
+        problems = check.check_asset("gem_amber_whole", self.folder, STYLE, MANIFEST)[0]
+        self.assertIn("not a finite number", problems[0])
+
+    def test_geometry_rejects_them_too(self):
+        """Blender scripts use this before export."""
+        points, triangles = pyramid()
+        for bad in BAD_NUMBERS:
+            problems = geometry.surface_problems([(0, bad, 0), *points[1:]], triangles)
+            self.assertIn("not a finite number", problems[0])
+
+
+class Materials(CheckTest):
+    def test_missing_material(self):
+        for name in GOOD_SHAPES:
+            with self.subTest(name):
+                self.assertProblem("no material", name=name, material_index=None)
+                self.assertProblem("material 0 does not exist", name=name,
+                                   edit=lambda data: data.pop("materials"))
+                for index in (1, -1, True, "0"):
+                    self.assertProblem(f"material {index!r} does not exist", name=name,
+                                       material_index=index)
+
+    def test_missing_material_without_the_one_material_rule(self):
+        with mock.patch.dict(check.RULES, {"gem_amber_whole": [check.solid]}):
+            self.assertProblem("no material", material_index=None)
+
+    def test_textures(self):
+        texture = {"textures": [{"source": 0}], "images": [{"uri": "x.png"}]}
+        for name in GOOD_SHAPES:
+            for key in ("emissiveTexture", "normalTexture", "occlusionTexture"):
+                with self.subTest(name, key=key):
+                    self.assertProblem(f"{key} is not allowed", name=name,
+                                       materials=[{**material(name), key: {"index": 0}}],
+                                       edit=lambda data: data.update(texture))
+            for key in ("baseColorTexture", "metallicRoughnessTexture"):
+                broken = material(name)
+                broken["pbrMetallicRoughness"][key] = {"index": 0}
+                with self.subTest(name, key=key):
+                    self.assertProblem(f"{key} is not allowed", name=name, materials=[broken],
+                                       edit=lambda data: data.update(texture))
+
+    def test_vertex_colours(self):
+        for name in GOOD_SHAPES:
+            for key in ("COLOR_0", "COLOR_1", "_TINT"):
+                with self.subTest(name, key=key):
+                    self.assertProblem(f"{key} is not allowed", name=name,
+                                       extra={key: ((1, 0, 0, 1), "VEC4")})
+
+    def test_extensions(self):
+        for name in GOOD_SHAPES:
+            for key, value in (("KHR_materials_emissive_strength", {"emissiveStrength": 9}),
+                               ("KHR_materials_unlit", {}),
+                               ("KHR_materials_transmission", {"transmissionFactor": 1})):
+                broken = {**material(name), "extensions": {key: value}}
+                with self.subTest(name, key=key):
+                    self.assertProblem(f"{key} is not allowed", name=name, materials=[broken])
+        self.assertProblem("EXT_mesh_gpu_instancing is not allowed", nodes=[
+            {"name": "a", "mesh": 0, "extensions": {"EXT_mesh_gpu_instancing": {}}}])
+        self.assertProblem("KHR_materials_unlit is not allowed", edit=lambda data: data.update(
+            extensionsUsed=["KHR_materials_unlit"]))
+
+    def test_things_that_move_the_shape(self):
+        for key in ("animations", "skins"):
+            self.assertProblem(f"{key} is not allowed", edit=lambda data: data.update({key: [{}]}))
+
+        def add_targets(data):
+            data["meshes"][0]["primitives"][0]["targets"] = [{"POSITION": 0}]
+        self.assertProblem("targets is not allowed", edit=add_targets)
+
+    def test_double_sided(self):
+        self.assertProblem("doubleSided", materials=[{**material("gem_amber_whole"),
+                                                      "doubleSided": True}])
+
+    def test_short_lists(self):
+        broken = material("gem_amber_whole")
+        broken["pbrMetallicRoughness"]["baseColorFactor"] = [1.0]
+        self.assertProblem("material colour", materials=[broken])
+        self.assertProblem("material glow", materials=[{**material("gem_amber_whole"),
+                                                        "emissiveFactor": []}])
+
+    def test_a_rule_can_allow_a_named_one(self):
+        name = "gem_amber_whole"
+        broken = {**material(name), "emissiveTexture": {"index": 0}, "normalTexture": {"index": 0}}
+        rules = [*check.RULES[name], check.allow("emissiveTexture", "COLOR_0")]
+        with mock.patch.dict(check.RULES, {name: rules}):
+            problems = self.problems(materials=[broken], extra={"COLOR_0": ((1, 1, 1, 1), "VEC4")})
+        self.assertEqual(problems, ["normalTexture is not allowed"])
+
+    def test_allowed_glow_strength_is_still_checked(self):
+        name, key = "gem_amber_whole", "KHR_materials_emissive_strength"
+        good = material(name)
+        with mock.patch.dict(check.RULES, {name: [*check.RULES[name], check.allow(key)]}):
+            for strength, share in ((2, 0.5), (1, 1)):
+                split_glow = {**good, "emissiveFactor": [v * share for v in good["emissiveFactor"]],
+                              "extensions": {key: {"emissiveStrength": strength}}}
+                self.assertEqual(self.problems(materials=[split_glow]), [])
+            self.assertProblem("material glow is", materials=[
+                {**good, "extensions": {key: {"emissiveStrength": 9}}}])
+
+
+class ShardHelpers(CheckTest):
+    """Options meant for panes, which RULES does not use yet."""
+    MOVED = [{"name": "a", "mesh": 0, "translation": [-1, 0, 0]},
+             {"name": "b", "mesh": 1, "translation": [1, 0, 0]}]
+
+    def test_triangles_each(self):
+        two = [pyramid(), pyramid()]
+        named = [{"name": "a", "mesh": 0}, {"name": "b", "mesh": 1}]
+        repeated = [{"name": "a", "mesh": 0}, {"name": "a", "mesh": 1}]
+        for nodes in (named, repeated):
+            def count(rule):
+                return len(self.run_one(rule, "glass_flat_whole", two, nodes))
+            with self.subTest(nodes=nodes):
+                self.assertEqual(count(check.triangles(28, each=True)), 0)
+                self.assertEqual(count(check.triangles(27, each=True)), 2)
+                self.assertEqual(count(check.triangles(56)), 0)
+                self.assertEqual(count(check.triangles(55)), 1)
+
+    def test_big_shard_hidden_by_a_small_one(self):
+        """The first of two objects with one name used to escape the limit."""
+        nodes = [{"name": "a", "mesh": 0}, {"name": "a", "mesh": 1}]
+        self.assertEqual(len(self.run_one(check.triangles(40, each=True), "glass_flat_whole",
+                                          [octahedron(rounds=2), pyramid()], nodes)), 1)
+
+    def test_flat_normals_work_for_panes(self):
+        two = [pyramid(), pyramid()]
+        self.assertEqual(
+            self.run_one(check.flat_normals, "glass_flat_whole", two, self.MOVED), [])
+
+    def test_moved_shards(self):
+        two = [pyramid(), pyramid()]
+        self.assertEqual(self.run_one(check.moved(True), "glass_flat_whole", two, self.MOVED), [])
+        turned = [{**node, "rotation": [0, 1, 0, 0]} for node in self.MOVED]
+        self.assertEqual(len(self.run_one(check.moved(True), "glass_flat_whole", two, turned)), 2)
+
+    def test_box_includes_positions(self):
+        two = [pyramid(), pyramid()]
+        low, high = geometry.bounds(two[0][0])
+        gem = [b - a for a, b in zip(low, high)]
+
+        def measure(x):
+            size = (x, gem[1], gem[2])
+            return self.run_one(check.box(lambda _: size), "glass_flat_whole", two, self.MOVED)
+        self.assertEqual(measure(gem[0] + 2), [])
+        self.assertIn("x size", measure((gem[0] + 2) * 1.02)[0])
+
+    def test_glass_material(self):
+        self.assertEqual(self.run_one(check.style_material, "glass_flat_whole", [pyramid()]), [])
+
+
+class Files(CheckTest):
+    def check(self, name):
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def test_missing_file(self):
+        self.assertIn("gem_amber_whole.glb is missing", self.check("gem_amber_whole")[0])
+
+    def test_missing_shard_file(self):
+        (self.folder / "glass_flat_break_01.glb").write_bytes(b"")
+        self.assertIn("glass_flat_break_01.json is missing", self.check("glass_flat_break_01")[0])
+
+    def test_damaged_file(self):
+        self.problems()
+        path = self.folder / "gem_amber_whole.glb"
+        whole = path.read_bytes()
+        for damaged in (b"", b"not a model", whole[:200]):
+            path.write_bytes(damaged)
+            self.assertIn("not a readable GLB", self.check("gem_amber_whole")[0])
+
+    def test_malformed_files(self):
+        def primitive(data):
+            return data["meshes"][0]["primitives"][0]
+
+        def accessor(key, value, number=0):
+            return lambda data: data["accessors"][number].update({key: value})
+        # The model has accessors 0 points, 1 indexes, 2 normals.
+        edits = {
+            "index count not a multiple of 3": accessor("count", 17, 1),
+            "index beyond the points": accessor("count", 3),
+            "accessor beyond the file": accessor("count", 10 ** 9),
+            "negative count": accessor("count", -3, 1),
+            "negative offset": accessor("byteOffset", -12),
+            "stride too small": lambda data: data["bufferViews"][0].update(byteStride=4),
+            "unknown component type": accessor("componentType", 9),
+            "points with 2 numbers": accessor("type", "VEC2"),
+            "whole number points": accessor("componentType", 5125),
+            "indexes as decimals": accessor("componentType", 5126, 1),
+            "sparse accessor": accessor("sparse", {"count": 1}),
+            "view that does not exist": accessor("bufferView", 9),
+            "negative view": accessor("bufferView", -1),
+            "view longer than the file": lambda data: data["bufferViews"][0].update(
+                byteLength=10 ** 9),
+            "accessor that does not exist": lambda data: primitive(data)["attributes"].update(
+                POSITION=9),
+            "negative accessor": lambda data: primitive(data).update(indices=-2),
+            "no points": lambda data: primitive(data)["attributes"].pop("POSITION"),
+            "lines": lambda data: primitive(data).update(mode=1),
+            "mesh that does not exist": lambda data: data["nodes"][0].update(mesh=5),
+            "negative mesh": lambda data: data["nodes"][0].update(mesh=-1),
+            "no scenes": lambda data: data.pop("scenes"),
+            "node is text": lambda data: data.update(nodes=["a"]),
+            "nodes is a number": lambda data: data.update(nodes=5),
+            "position is text": lambda data: data["nodes"][0].update(translation=["a", 0, 0]),
+            "position with 2 numbers": lambda data: data["nodes"][0].update(translation=[0, 0]),
+            "material is a list": lambda data: data.update(materials=[[]]),
+            "colour is text": lambda data: data["materials"][0]["pbrMetallicRoughness"].update(
+                baseColorFactor="red"),
+            "no triangles": accessor("count", 0, 1),
+        }
+        for label, edit in edits.items():
+            with self.subTest(label):
+                self.assertTrue(self.problems(edit=edit))
+                self.assertGoesOn()
+
+    def test_truncated_anywhere(self):
+        self.problems()
+        path = self.folder / "gem_amber_whole.glb"
+        whole = path.read_bytes()
+        for size in range(0, len(whole), 97):
+            fixed_header = whole[:8] + struct.pack("<I", size) + whole[12:size]
+            for damaged in (whole[:size], fixed_header):
+                path.write_bytes(damaged)
+                self.assertIn("not a readable GLB", self.check("gem_amber_whole")[0])
+        self.assertGoesOn()
+
+    def test_json_is_not_an_object(self):
+        for text in (b"[] ", b"null", b"[" * 100000):
+            text += b" " * (-len(text) % 4)
+            body = struct.pack("<I4s", len(text), b"JSON") + text
+            (self.folder / "gem_amber_whole.glb").write_bytes(
+                struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body)
+            self.assertIn("not a readable GLB", self.check("gem_amber_whole")[0])
+            self.assertGoesOn()
+
+    def test_a_check_that_crashes_is_a_failure(self):
+        """A broken shard file, for example."""
+        self.problems()
+        (self.folder / "gem_amber_whole.json").write_text("{", encoding="utf-8")
+
+        def needs_shards(asset):
+            return asset.shards()["shards"]
+        rules = [*check.RULES["gem_amber_whole"], needs_shards]
+        with mock.patch.dict(check.RULES, {"gem_amber_whole": rules}):
+            self.assertIn("needs_shards", self.check("gem_amber_whole")[0])
+            for text in ('{"shards": [NaN]}', '{"shards": [1e999]}'):
+                (self.folder / "gem_amber_whole.json").write_text(text, encoding="utf-8")
+                self.assertIn("not a finite number", self.check("gem_amber_whole")[0])
+            self.assertGoesOn()
+
+    def assertGoesOn(self):
+        """The broken gem is reported by name and the ball after it is still checked."""
+        ball = self.folder / "item_ball_01.glb"
+        if not ball.exists():
+            self.problems("item_ball_01")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = check.main(["gem_amber_whole", "item_ball_01", "--dir", str(self.folder)])
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL gem_amber_whole: ", output.getvalue())
+        self.assertIn("PASS item_ball_01: ", output.getvalue())
+        self.assertIn("1 passed, 1 failed", output.getvalue())
+
+    def test_no_rules_and_unknown_name(self):
+        (self.folder / "w01_wall_01.glb").write_bytes(b"")
+        self.assertIn("no rules", self.check("w01_wall_01")[0])
+        self.assertEqual(self.check("gem_ruby_whole"), ["not in manifest.json"])
+
+    def test_exit_code(self):
+        self.problems()
+        for names, code in ((["gem_amber_whole"], 0), (["gem_amber_whole", "item_ball_01"], 1)):
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(check.main([*names, "--dir", str(self.folder)]), code)
+        self.assertIn("FAIL item_ball_01: item_ball_01.glb is missing", output.getvalue())
+
+
+if __name__ == "__main__":
+    result = unittest.TextTestRunner(verbosity=1).run(
+        unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__]))
+    sys.exit(not result.wasSuccessful())

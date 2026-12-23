@@ -31,8 +31,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T002 Style file and manifest** · art-director · needs T001 · style, assets
   - Accept: `style.json` holds every value in `docs/style.md`, `manifest.json` lists all assets with a seed, and both load without errors.
   - Result: 214 assets with unique seeds; both files load in Blender 4.5.10 and the 11 loader tests pass. Colours not yet checked in a render.
-- [~] **T003a Gem, ball and shared asset tools** · modeller · needs T002 · assets, style
+- [x] **T003a Gem, ball and shared asset tools** · modeller · needs T002 · assets, style
   - Accept: an amber gem and a ball pass `check.py` and have preview images. Owns `tools/assets/` except the shard files.
+  - Result: gem 28 triangles, ball 300; both pass `check.py` and have 5 previews each. 59 check tests pass. Not yet loaded in flame_3d; `asset-checker` reviews the look in T003d.
 - [~] **T003b Glass shard cutting** · glass-maker · needs T002 · assets, style, gameplay
   - Accept: all 4 flat patterns pass the shard limits in `test_shards.py`. Owns `lib/shards.py` and its test.
 - [ ] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style

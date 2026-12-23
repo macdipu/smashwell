@@ -21,6 +21,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Shaft previews show the asset 10 m below the camera | No game camera distance is specified. 10 m is 2.5 s of falling in world 1 (rule R1) |
+| 2026-12-23 | Gems and shards have their centre point at the centre of volume, and the amber pyramid points up at the camera | They spin evenly, and the specs give no direction |
+| 2026-12-23 | The ball is a rounded cube of 300 triangles | It stays under 320 with a more even outline than a sphere with poles. `check.py` rejects a plain UV sphere, so a fallback ball needs the same kind of shape |
+| 2026-12-23 | Default roughness is 0.5, in `asset_config.py` | The style file gives a value only for the ball |
 | 2026-12-23 | Open, settle before T024: light walls in w01, w07, w09 and w12 hide glass. Proposed fix: mix the wall colour 40% towards dark, judged in a preview | Plain glass is only 0.006 to 0.033 in OKLab distance from those main colours, and glass must be the clearest thing on screen |
 | 2026-12-23 | Open, settle by T014: the renderer must turn the gem rim on per world | Each gem has one model, but only some worlds need the rim |
 | 2026-12-23 | A gem gets a white rim when its OKLab distance from the world's main colour is under 0.15: jade in w02 and w04, star in w11, amber in w12 | The style rule gave no number. The loader recalculates the list |
