@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | At most 8 throws in any 60 steps, with no minimum gap. Refused taps are forgotten, and a tap without enough balls does not count | The spec says 8 per second and that extra taps are ignored. Two fingers can throw in the same step |
+| 2026-12-23 | A bounce keeps 40% of the whole speed, not only of the part into the surface. Judge the feel at gate 2 | The spec does not say which. After a wall hit a ball falls much more slowly, and in later worlds a second hit lets the camera overtake it |
+| 2026-12-23 | Extra balls start on a level circle at the camera's depth and fly parallel to the aim | A tilted circle could start a ball below a pane |
+| 2026-12-23 | Ball speed is relative to the camera at the moment of the throw. A ball ends after 3 s, or when it is wholly above the camera | The spec does not define when a ball stops or leaves the view |
 | 2026-12-23 | The random generator is PCG32, not mulberry32 | Its author publishes outputs to test against, and its streams can separate rooms. Mulberry32 was only an example, with no published outputs found |
 | 2026-12-23 | `balance.json` also holds `lowBalls`, `throwCost`, `paneHits`, `worldRoomDepths`, `ballSpeedKept` and `extraBallSpread` | The specs gave these numbers only in prose or tables. World speed is room depth divided by `roomSeconds` |
 | 2026-12-23 | Balls per throw being streak level + 1 is a fixed rule, not a balance value | The streak table is defined by its levels, and their thresholds are in the balance file |

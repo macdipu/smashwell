@@ -185,6 +185,14 @@ class MutableBall implements BallState {
   @override
   double previousZ = 0;
 
+  /// Metres per second in the well, not as seen from the falling camera.
+  double velocityX = 0;
+  double velocityDepth = 0;
+  double velocityZ = 0;
+
+  /// The step in which the ball's life ends.
+  int lastStep = 0;
+
   /// Puts a new ball here.
   void start({
     required int id,
@@ -217,7 +225,10 @@ class MutablePane implements PaneState {
     required this.pattern,
     required this.angle,
     required this.hitsLeft,
+    this.thickness = 0,
   });
+
+  final double thickness;
 
   @override
   final int id;
@@ -251,7 +262,10 @@ class MutableGem implements GemState {
     required this.x,
     required this.depth,
     required this.z,
+    this.radius = 0,
   });
+
+  final double radius;
 
   @override
   final int id;
