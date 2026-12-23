@@ -73,8 +73,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
   - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.
   - Result: the scripted run draws in 3D with smooth motion at 60, 90, 120 and 144 Hz in tests, with all four flat patterns. On an Android 17 emulator it averaged about 57 fps and fell to 9 in the first second, cause unknown. Reviewed twice. Patterns 2 to 4 and the pausing are tested on the PC only, and nothing has run on a real phone.
-- [~] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
+- [x] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
+  - Result: the room plays from start to game over and Play again on an emulator, and repeats faster with fewer gems. In the reviewer's 14-room test the camera never jumped, across all speed changes. Reviewed. Phone frame rate, the slow first second and close glass are still to be measured.
 - [x] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
   - Result: 18 sounds pass the audio checks and `asset-checker`, and rebuild byte for byte. Nobody has listened to them yet: the owner does that before gate 2.

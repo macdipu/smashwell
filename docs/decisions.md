@@ -22,6 +22,9 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | A load that takes over 10 s ends in game over and counts as a broken run | The player must never be stuck. The 10 s is an estimate, not measured on the phone |
+| 2026-12-23 | The save file is version 3, with a `broken` count for each player. A broken run does not count as finished | Older files still load, with 0 broken |
+| 2026-12-23 | Each run writes one `SMASHWELL RUN` line to the phone's log, when its last frame times are in or the player leaves the app | Real frame rates can be read from a release build without showing them to players |
 | 2026-12-23 | Everything the game draws is drawn once behind the start screen | Building the graphics program at the first draw froze the first run for about 0.6 s on the emulator |
 | 2026-12-23 | Open until measured on the phone: a rare 1 s stall on the emulator | One was traced to the emulator's own display service, but our drawing is not ruled out |
 | 2026-12-23 | In the gesture areas at the screen edges a tap throws on lift, elsewhere on finger down | A back swipe must not cost a ball |
