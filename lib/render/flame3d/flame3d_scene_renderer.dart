@@ -114,6 +114,16 @@ class Flame3dSceneRenderer implements SceneRenderer {
     ]);
   }
 
+  @override
+  void abandonLoading() {
+    if (!_ready) _started = null;
+    _loading.clear();
+  }
+
+  /// Draw calls of the last [warmUp] that drew something.
+  @visibleForTesting
+  int warmUpDraws = 0;
+
   /// OpenGL ES builds a shader program at its first draw, once for each way of
   /// culling. A solid with a rim and glass in one batch use all of them.
   @override
@@ -154,6 +164,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
       ..begin()
       ..beginPass(const Size.square(64));
     batch.draw(context);
+    warmUpDraws = batch.stats.drawCalls;
     device.endPass().dispose();
     device.end();
     for (final model in cold) {

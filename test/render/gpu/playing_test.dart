@@ -1,8 +1,12 @@
 // The view of a real run on a GPU: taps, warming up, and a picture that fails.
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Canvas, PictureRecorder;
 
+import 'package:flame/game.dart' show Game, GameWidget;
 import 'package:flame_3d/core.dart' show Vector2, Vector3;
 import 'package:flame_3d/graphics.dart' show GpuBuffer;
 import 'package:flame_3d/resources.dart' show Surface, Vertex;
@@ -94,6 +98,36 @@ void main() {
     return data!;
   }
 
+  // First, while no model is loaded yet.
+  testWidgets('a load that never answers can be started again', (tester) async {
+    const path = 'assets/models/test_ring.glb';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final renderer = Flame3dSceneRenderer();
+    await tester.runAsync(() async {
+      var stuck = true;
+      // Reads files as Flutter's own handler for tests does. That one cannot
+      // be put back.
+      messenger.setMockMessageHandler('flutter/assets', (message) async {
+        if (stuck) await Completer<void>().future;
+        final name = Uri.decodeFull(
+          utf8.decode(message!.buffer.asUint8List(message.offsetInBytes)),
+        );
+        final folder = Platform.environment['UNIT_TEST_ASSETS']!;
+        final file = File('$folder/$name');
+        return file.existsSync()
+            ? ByteData.sublistView(file.readAsBytesSync())
+            : null;
+      });
+      var answered = false;
+      unawaited(renderer.loadModel(path).then((_) => answered = true));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(answered, isFalse);
+      stuck = false;
+      renderer.abandonLoading();
+      await renderer.loadModel(path).timeout(const Duration(seconds: 5));
+    });
+  });
+
   /// A notch and a bar for gestures, and two kinds of screen.
   for (final (size, ratio) in const [
     (Size(360, 780), 1.0),
@@ -179,6 +213,23 @@ void main() {
     }
   });
 
+  gpuTest('warming up draws rims too', () async {
+    final renderer = Flame3dSceneRenderer();
+    await WellView.prepare(renderer);
+    final models = [
+      for (final name in ['item_ball_01', 'glass_flat_break_01'])
+        await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
+    ];
+    var draws = 0;
+    for (final model in models) {
+      model.warm = false;
+      // Each shape with its rim, and all together from both sides.
+      draws += model.shapes.length * 2 + (model.shapes.length > 1 ? 2 : 0);
+    }
+    renderer.warmUp();
+    expect(renderer.warmUpDraws, draws);
+  });
+
   testWidgets('a picture that cannot be drawn ends the run, and the next one '
       'is drawn', (tester) async {
     var failures = 0;
@@ -187,6 +238,12 @@ void main() {
     await frames(tester, 5);
     expect(failures, 0);
     final models = (await tester.runAsync(() => WellModels.load(renderer)))!;
+    // Drawn by hand, because Flutter hides what a failure leaves behind.
+    final game = tester
+        .widget<GameWidget<Game>>(
+          find.byWidgetPredicate((widget) => widget is GameWidget<Game>),
+        )
+        .game!;
     final broken = LoadedModel([
       ModelShape(
         name: 'broken',
@@ -199,6 +256,11 @@ void main() {
         .single
       ..moveTo(x: 0, depth: 5, z: 0)
       ..visible = true;
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)..save();
+    game.render(canvas);
+    expect(canvas.getSaveCount(), 2, reason: 'as it was before');
+    recorder.endRecording().dispose();
     await frames(tester, 3);
     expect(tester.takeException(), isStateError);
     expect(failures, 1);

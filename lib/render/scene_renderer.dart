@@ -15,6 +15,10 @@ abstract interface class SceneRenderer {
   /// works, and does nothing for models that were drawn this way before.
   void warmUp();
 
+  /// Forgets what is still loading, so that the next try starts it again. For
+  /// a load that does not answer.
+  void abandonLoading();
+
   Widget buildView();
 
   /// While true, the view keeps its last picture and costs nothing.

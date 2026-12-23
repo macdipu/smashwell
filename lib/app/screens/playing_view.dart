@@ -15,6 +15,7 @@ class PlayingView extends StatefulWidget {
     required this.onEvents,
     required this.onFailed,
     this.renderer,
+    this.writeLog,
     super.key,
   });
 
@@ -29,27 +30,31 @@ class PlayingView extends StatefulWidget {
   /// The well makes its own if this is null.
   final SceneRenderer? renderer;
 
+  /// Takes the lines of the log, for tests. They go to the phone's log if this
+  /// is null.
+  final void Function(String line)? writeLog;
+
   @override
   State<PlayingView> createState() => _PlayingViewState();
 }
 
 class _PlayingViewState extends State<PlayingView> {
-  late final RunLog _log = RunLog(widget.name);
+  late final RunLog _log = RunLog(widget.name, write: widget.writeLog);
 
   void _onEvents(List<GameEvent> events) {
-    if (events.last is RunEnded) _log.end('ended');
+    if (events.last is RunEnded) _log.end('ended', widget.sim.state);
     widget.onEvents(events);
   }
 
   void _onFailed() {
-    _log.end('FAILED');
+    _log.end('FAILED', widget.sim.state);
     widget.onFailed();
   }
 
   @override
   void dispose() {
     // Does nothing if the run is over already.
-    _log.end('left');
+    _log.end('left', widget.sim.state);
     super.dispose();
   }
 

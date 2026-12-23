@@ -41,14 +41,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get replayCountsTitle => 'Replays';
 
   @override
-  String playerCounts(int player, int replays, int reopened) {
+  String playerCounts(int player, int replays, int reopened, int broken) {
     String _temp0 = intl.Intl.pluralLogic(
       replays,
       locale: localeName,
       other: '$replays replays',
       one: '1 replay',
     );
-    return 'Player $player: $_temp0, $reopened reopened';
+    return 'Player $player: $_temp0, $reopened reopened, $broken broken';
   }
 
   @override

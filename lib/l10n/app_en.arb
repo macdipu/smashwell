@@ -34,13 +34,14 @@
   "@replayCountsTitle": {
     "description": "Title of the hidden list for the person running the fun test."
   },
-  "playerCounts": "Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened",
+  "playerCounts": "Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened, {broken} broken",
   "@playerCounts": {
-    "description": "How often one test player chose Play again, and how often they came back and tapped Play after finishing a run.",
+    "description": "How often one test player chose Play again, and how often they came back and tapped Play after finishing a run. Broken is the number of runs that ended because something failed.",
     "placeholders": {
       "player": { "type": "int" },
       "replays": { "type": "int" },
-      "reopened": { "type": "int" }
+      "reopened": { "type": "int" },
+      "broken": { "type": "int" }
     }
   },
   "nextPlayer": "Next player",

@@ -62,12 +62,13 @@ class RoomRuns {
       glass: _glass,
       rooms: rooms(seed),
     );
-    _seeds[sim] = seed;
+    _seeds[sim.state] = seed;
     return sim;
   }
 
-  /// The seed of a run made by [start].
-  int? seedOf(GameSim sim) => _seeds[sim];
+  /// The seed of a run made by [start]. Also works for a [GameSim] around it
+  /// that passes on its state.
+  int? seedOf(GameSim sim) => _seeds[sim.state];
 
   RoomSource rooms(int seed) {
     final random = SeededRandom(seed, stream: _turnStream);

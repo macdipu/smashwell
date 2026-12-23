@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/save/save_store.dart';
+import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
@@ -61,6 +62,13 @@ class TestApp {
     for (final player in SaveStore.open(folder).players) player.reopened,
   ];
 
+  List<int> get savedBroken => [
+    for (final player in SaveStore.open(folder).players) player.broken,
+  ];
+
+  /// What [launchGame] writes to the phone's log.
+  final logLines = <String>[];
+
   /// Starts the app as a new process would, from the saved file.
   Future<void> launch({PlayingViewBuilder? buildView}) async {
     await tester.pumpWidget(const SizedBox());
@@ -96,6 +104,7 @@ class TestApp {
         name: 'test',
         lowBalls: loadBalance().lowBalls,
         renderer: renderer,
+        writeLog: logLines.add,
         onEvents: (events) {
           alsoOnEvents?.call(events);
           onEvents(events);
@@ -129,8 +138,10 @@ class TestApp {
     await tester.pumpAndSettle();
   }
 
+  /// Ends the run and waits until game over is there.
   Future<void> endRun([double depth = 110]) async {
     sendEvents.last([runEnded(depth)]);
+    await tester.pump(GameFlow.endHold);
     await tester.pump();
   }
 

@@ -51,6 +51,8 @@ class _Renderer implements SceneRenderer {
   @override
   void warmUp() {}
   @override
+  void abandonLoading() {}
+  @override
   ({double x, double z}) slopeAt(Offset point) => throw UnimplementedError();
 
   @override

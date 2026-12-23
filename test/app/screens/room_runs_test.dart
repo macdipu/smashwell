@@ -13,6 +13,24 @@ import 'harness.dart';
 
 typedef _Json = Map<String, dynamic>;
 
+/// Passes everything on, as something that times the steps would.
+class _WrappedSim implements GameSim {
+  _WrappedSim(this._sim);
+
+  final GameSim _sim;
+
+  @override
+  GameState get state => _sim.state;
+  @override
+  List<GameEvent> step() => _sim.step();
+  @override
+  void throwBall(Aim aim) => _sim.throwBall(aim);
+  @override
+  void usePowerUp() => _sim.usePowerUp();
+  @override
+  void continueRun() => _sim.continueRun();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -265,6 +283,7 @@ void main() {
     final second = runs.start(4294967295);
     expect(runs.seedOf(first), 41);
     expect(runs.seedOf(second), 4294967295);
+    expect(runs.seedOf(_WrappedSim(first)), 41);
   });
 
   /// Whether glass is left in the camera's way, as a player can see.

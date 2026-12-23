@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -30,6 +31,7 @@ void main() {
     bool still = false,
     void Function(int liveShards)? onFrame,
     VoidCallback? onFailed,
+    RunLog? log,
   }) async {
     await tester.pumpWidget(
       MediaQuery(
@@ -44,6 +46,7 @@ void main() {
             onEvents: onEvents ?? (_) {},
             onFrame: onFrame,
             onFailed: onFailed,
+            log: log,
             renderer: renderer,
           ),
         ),
@@ -370,6 +373,67 @@ void main() {
       await tester.tapAt(place);
       expect(sim.aims, hasLength(1));
     });
+  });
+
+  testWidgets('after the end the glass goes on falling and taps do nothing', (
+    tester,
+  ) async {
+    final live = <int>[];
+    final sim = FakeSim((state) {
+      if (state.step == 1) state.panes.add(FakePane(id: 1, depth: 2));
+      if (state.step != 5) return const [];
+      state.panes.single.released.addAll([0, 1]);
+      state
+        ..previousCameraDepth = 1.9
+        ..cameraDepth = 2
+        ..phase = RunPhase.ended;
+      return const [
+        PaneBroken(
+          paneId: 1,
+          type: PaneType.flat,
+          releasedShards: [0, 1],
+          cause: BreakCause.crash,
+          depth: 2,
+          x: 0,
+          z: 0,
+        ),
+      ];
+    });
+    await show(tester, sim, onFrame: live.add);
+    await frames(tester, 8);
+    live.clear();
+    // The walls are deeper, or above the camera.
+    final shards = [
+      for (final slot in renderer.slots)
+        if (slot.visible && slot.depth >= 2 && slot.depth < 2.95)
+          (slot, slot.depth),
+    ];
+    expect(shards, hasLength(2));
+    await frames(tester, 48);
+    expect(live, List.filled(48, 2));
+    expect(renderer.camera, 2);
+    for (final (slot, depth) in shards) {
+      expect(slot.visible, isTrue);
+      expect(slot.depth, greaterThan(depth + 3), reason: 'it fell');
+    }
+    await tester.tapAt(const Offset(400, 300));
+    expect(sim.aims, isEmpty);
+  });
+
+  testWidgets('a pause is in the log of the run', (tester) async {
+    final log = RunLog('test', write: (_) {});
+    await show(tester, FakeSim(), log: log);
+    await frames(tester, 5);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await frames(tester, 5);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await frames(tester, 5);
+    // Frames have no numbers and no times in a test.
+    final number = tester.binding.platformDispatcher.frameData.frameNumber;
+    for (var i = 1; i <= 2; i++) {
+      log.addFrame(number: number, finish: i * 16667, build: 1, raster: 1);
+    }
+    expect(log.line('ended'), endsWith('1 pauses'));
   });
 
   testWidgets('warms up before the first picture', (tester) async {

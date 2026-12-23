@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show WidgetsBinding;
+import 'package:flutter/scheduler.dart' show SchedulerPhase;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:smashwell/render/engine_test/frame_log.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -21,6 +23,7 @@ class RunLog {
   }
 
   /// Flutter hands over frame times up to a second late in a release build.
+  /// The line waits no longer than this for them.
   static const flushTime = Duration(milliseconds: 1500);
 
   static const _second = 1000000;
@@ -31,10 +34,17 @@ class RunLog {
   final Stopwatch _waiting = Stopwatch()..start();
   final FrameLog _log = FrameLog();
   bool _over = false;
+  bool _written = false;
+  String _ending = '';
+  Timer? _flush;
+  AppLifecycleListener? _leaving;
 
   /// The first and the last frame of the run, by Flutter's own number.
   int? _firstFrame;
   int _lastFrame = 0;
+
+  /// The newest frame whose times are in.
+  int? _lastTimed;
 
   /// The frames around each pause: the last before it and the first after it.
   final List<(int, int)> _pauses = [];
@@ -70,17 +80,24 @@ class RunLog {
         'SMASHWELL RUN $name: first picture after '
         '${_waiting.elapsedMilliseconds} ms',
       );
-    } else if (_isPaused) {
-      _pauses.add((_lastFrame, number));
     }
-    _isPaused = false;
-    _lastFrame = number;
-    _depth = state.cameraDepth;
-    _steps = state.step;
-    _room = state.room;
+    _inFrame(number);
+    _read(state);
     if (stats.drawCalls > _mostCalls) _mostCalls = stats.drawCalls;
     if (stats.triangles > _mostTriangles) _mostTriangles = stats.triangles;
     if (liveShards > _mostShards) _mostShards = liveShards;
+  }
+
+  void _inFrame(int number) {
+    if (_isPaused) _pauses.add((_lastFrame, number));
+    _isPaused = false;
+    _lastFrame = number;
+  }
+
+  void _read(GameState state) {
+    _depth = state.cameraDepth;
+    _steps = state.step;
+    _room = state.room;
   }
 
   void events(List<GameEvent> events) {
@@ -103,6 +120,7 @@ class RunLog {
 
   void _onTimings(List<FrameTiming> timings) {
     for (final timing in timings) {
+      if (_written) return;
       addFrame(
         number: timing.frameNumber,
         finish: timing.timestampInMicroseconds(FramePhase.rasterFinish),
@@ -113,8 +131,20 @@ class RunLog {
   }
 
   /// Adds the times of one frame, in microseconds, if the run played in it.
+  /// Writes the line if the run is over and this was its last frame.
   @visibleForTesting
   void addFrame({
+    required int number,
+    required int finish,
+    required int build,
+    required int raster,
+  }) {
+    _lastTimed = number;
+    _add(number: number, finish: finish, build: build, raster: raster);
+    if (_over && number >= _lastFrame) _finish();
+  }
+
+  void _add({
     required int number,
     required int finish,
     required int build,
@@ -134,15 +164,42 @@ class RunLog {
     _log.add(finish: finish - _pausedTime, build: build, raster: raster);
   }
 
-  /// Ends the run and writes its line once the last frame times are in.
-  /// [ending] says how it ended.
-  void end(String ending) {
+  /// Ends the run in [state]. [ending] says how it ended.
+  ///
+  /// The line is written as soon as the times of the last frame are in, or
+  /// when the player leaves the app, which may then be closed.
+  void end(String ending, GameState state) {
     if (_over) return;
     _over = true;
-    Timer(flushTime, () {
-      WidgetsBinding.instance.removeTimingsCallback(_onTimings);
-      write(line(ending));
-    });
+    _ending = ending;
+    final binding = WidgetsBinding.instance;
+    _read(state);
+    if (_firstFrame == null) {
+      _finish();
+      return;
+    }
+    // [frame] comes after the steps, so it was not called for this one yet.
+    if (binding.schedulerPhase == SchedulerPhase.transientCallbacks) {
+      _inFrame(binding.platformDispatcher.frameData.frameNumber);
+    }
+    _flush = Timer(flushTime, _finish);
+    _leaving = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed &&
+            state != AppLifecycleState.inactive) {
+          _finish();
+        }
+      },
+    );
+  }
+
+  void _finish() {
+    if (_written) return;
+    _written = true;
+    _flush?.cancel();
+    _leaving?.dispose();
+    WidgetsBinding.instance.removeTimingsCallback(_onTimings);
+    write(line(_ending));
   }
 
   @visibleForTesting
@@ -154,6 +211,7 @@ class RunLog {
     final last = _log.lastFinish;
     if (last == null || last <= _start) return '$result | no frame times';
     final sum = _log.summary(_start, last);
+    final late = _lastFrame - (_lastTimed ?? _lastFrame);
     final firstSecond = _log.averageFps(_start, _start + _second);
     String ms(double value) => '${value.toStringAsFixed(1)} ms';
     return '$result | ${_buildMode()} build, '
@@ -165,7 +223,8 @@ class RunLog {
         '${sum.framesOver22Ms} of ${sum.frames} frames over 22 ms, '
         'UI ${ms(sum.averageBuildMs)}, raster ${ms(sum.averageRasterMs)} | '
         'most draw calls $_mostCalls, triangles $_mostTriangles, '
-        'shards $_mostShards | ${_pauses.length} pauses';
+        'shards $_mostShards | ${_pauses.length} pauses'
+        '${late > 0 ? ', last $late frames not timed' : ''}';
   }
 
   static String _buildMode() => kReleaseMode

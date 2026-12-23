@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/run_log.dart';
@@ -100,13 +101,67 @@ void main() {
   testWidgets('writes one line, after the last frame times are in', (
     tester,
   ) async {
+    play(1, 200);
+    lines.clear();
     log
-      ..end('ended')
-      ..end('left');
+      ..end('ended', state)
+      ..end('left', state);
+    time(1, 199);
+    expect(lines, isEmpty);
+    time(199, 200);
+    expect(lines.single, contains('ended at'));
+    expect(lines.single, contains('of 198 frames'));
+    expect(lines.single, isNot(contains('not timed')));
+    time(200, 210);
+    await tester.pump(const Duration(seconds: 3));
+    expect(lines, hasLength(1));
+  });
+
+  testWidgets('does not wait for ever for the last frame times', (
+    tester,
+  ) async {
+    play(1, 200);
+    time(1, 180);
+    lines.clear();
+    log.end('ended', state);
     await tester.pump(const Duration(seconds: 1));
     expect(lines, isEmpty);
     await tester.pump(const Duration(seconds: 1));
+    expect(lines.single, contains('last 20 frames not timed'));
+  });
+
+  testWidgets('writes at once when the app is left after the end', (
+    tester,
+  ) async {
+    play(1, 200);
+    time(1, 180);
+    lines.clear();
+    log.end('ended', state);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(lines, isEmpty, reason: 'still on the screen');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     expect(lines.single, contains('ended at'));
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 3));
+    expect(lines, hasLength(1));
+  });
+
+  test('a run without a picture is written at once', () {
+    log.end('FAILED', state);
+    expect(lines.single, contains('FAILED at 0.0 m'));
+  });
+
+  test('the end is that of the last step, not of the last picture', () {
+    play(1, 200);
+    state
+      ..step = 1005
+      ..cameraDepth = 67.02
+      ..room = 3;
+    log.end('ended', state);
+    time(1, 200);
+    expect(lines.last, contains('ended at 67.0 m, room 3, 16.8 s'));
   });
 
   test('says how long the first picture took', () {

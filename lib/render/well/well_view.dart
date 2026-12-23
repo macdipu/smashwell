@@ -43,6 +43,10 @@ class WellView extends StatefulWidget {
     return models;
   }
 
+  /// A load that takes longer than this counts as failed. A cheap phone needs
+  /// a few seconds at most.
+  static const loadLimit = Duration(seconds: 10);
+
   final GameSim sim;
 
   /// Called right after each step in which something happened, before the next
@@ -110,7 +114,8 @@ class _WellViewState extends State<WellView>
       final balance = Balance.parse(
         await rootBundle.loadString('assets/config/balance.json'),
       );
-      final models = await WellView.prepare(_renderer);
+      final models = await WellView.prepare(_renderer)
+          .timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
         _scene = WellScene(_renderer, models, balance)
@@ -119,6 +124,7 @@ class _WellViewState extends State<WellView>
       _begin();
     } on Object catch (error, stack) {
       _loadFailed = true;
+      if (error is TimeoutException) _renderer.abandonLoading();
       _report(error, stack, 'while loading the well');
       _tellFailed();
     }
@@ -210,10 +216,10 @@ class _WellViewState extends State<WellView>
     }
   }
 
-  /// A tap counts from the next step. Taps on a run that stands still are
-  /// ignored.
+  /// A tap counts from the next step. Taps on a run that stands still or is
+  /// over are ignored.
   void _throwAt(Offset point) {
-    if (!_ticker.isActive) return;
+    if (!_ticker.isActive || widget.sim.state.phase == RunPhase.ended) return;
     final slope = _renderer.slopeAt(point);
     widget.sim.throwBall(Aim(x: slope.x, depth: 1, z: slope.z));
   }

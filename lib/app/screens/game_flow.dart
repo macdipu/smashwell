@@ -8,7 +8,8 @@ import 'package:smashwell/app/screens/replay_counts_dialog.dart';
 import 'package:smashwell/app/screens/start_screen.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-enum _Stage { start, playing, gameOver }
+/// While `ending`, the run is over but the player still sees how it ended.
+enum _Stage { start, playing, ending, gameOver }
 
 /// Moves between start, playing and game over, and counts replays.
 class GameFlow extends StatefulWidget {
@@ -18,6 +19,9 @@ class GameFlow extends StatefulWidget {
     required this.buildPlayingView,
     super.key,
   });
+
+  /// How long the end of a run stays in view, so that a last crash is seen.
+  static const endHold = Duration(milliseconds: 800);
 
   final SaveStore save;
 
@@ -33,6 +37,10 @@ class _GameFlowState extends State<GameFlow> {
   _Stage _stage = _Stage.start;
   GameSim? _sim;
   double _depth = 0;
+  Timer? _endTimer;
+
+  /// Whether the last run broke down.
+  bool _broken = false;
 
   // The stage changes at once, not at the next frame, so a second tap or a
   // second RunEnded finds the wrong stage and does nothing.
@@ -48,14 +56,22 @@ class _GameFlowState extends State<GameFlow> {
     if (_stage != _Stage.gameOver) return;
     // First, so that nothing is counted if there is no run to play.
     final sim = widget.newSim();
-    widget.save.addReplay();
+    // The player did not get to choose after a run that broke down.
+    if (!_broken) widget.save.addReplay();
     _startRun(sim);
   }
 
   void _startRun(GameSim sim) => setState(() {
     _sim = sim;
+    _broken = false;
     _stage = _Stage.playing;
   });
+
+  @override
+  void dispose() {
+    _endTimer?.cancel();
+    super.dispose();
+  }
 
   void _onEvents(GameSim sim, List<GameEvent> events) {
     for (final event in events) {
@@ -63,15 +79,32 @@ class _GameFlowState extends State<GameFlow> {
     }
   }
 
-  /// Also called when the run broke down, because the player must never be
-  /// stuck on a picture that stands still. Such a run counts like any other.
   void _endRun(GameSim sim, double depth) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
-    setState(() {
-      _depth = depth;
-      _stage = _Stage.gameOver;
-    });
+    _depth = depth;
+    _stage = _Stage.ending;
+    // Not a ticker, which would wait while another app is in front.
+    _endTimer = Timer(GameFlow.endHold, _showGameOver);
     widget.save.runFinished();
+  }
+
+  /// The player must never be stuck on a picture that stands still.
+  void _onFailed(GameSim sim) {
+    if (!identical(sim, _sim)) return;
+    if (_stage == _Stage.playing) {
+      _depth = sim.state.cameraDepth;
+      _broken = true;
+      _showGameOver();
+      widget.save.addBroken();
+    } else if (_stage == _Stage.ending) {
+      // The run itself was over already.
+      _showGameOver();
+    }
+  }
+
+  void _showGameOver() {
+    _endTimer?.cancel();
+    setState(() => _stage = _Stage.gameOver);
   }
 
   Future<void> _showReplayCounts() async {
@@ -91,6 +124,7 @@ class _GameFlowState extends State<GameFlow> {
       case _Stage.start:
         return StartScreen(onPlay: _play, onShowReplayCounts: showReplayCounts);
       case _Stage.playing:
+      case _Stage.ending:
         final sim = _sim!;
         return PlayingScreen(
           // A new run gets a new view.
@@ -98,7 +132,7 @@ class _GameFlowState extends State<GameFlow> {
           sim: sim,
           buildView: widget.buildPlayingView,
           onEvents: (events) => _onEvents(sim, events),
-          onFailed: () => _endRun(sim, sim.state.cameraDepth),
+          onFailed: () => _onFailed(sim),
         );
       case _Stage.gameOver:
         return GameOverScreen(

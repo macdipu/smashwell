@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
+  double depth = 0;
+
   @override
   String get name => '';
   @override
@@ -9,7 +13,8 @@ class FakePart implements SceneSlot {
   @override
   double fade = 1;
   @override
-  void moveTo({required double x, required double depth, required double z}) {}
+  void moveTo({required double x, required double depth, required double z}) =>
+      this.depth = depth;
   @override
   void turnTo({required double x, required double y, required double z}) {}
   @override
@@ -28,6 +33,9 @@ class FakeModel implements SceneModel {
 /// Draws nothing. Remembers what it was told.
 class FakeRenderer implements SceneRenderer {
   bool fails = false;
+
+  /// Never gets ready.
+  bool hangs = false;
   double camera = -1;
   double tilt = 0;
   int cleared = 0;
@@ -55,7 +63,12 @@ class FakeRenderer implements SceneRenderer {
   @override
   Future<void> initialize() async {
     if (fails) throw StateError('no GPU');
+    if (hangs) await Completer<void>().future;
   }
+
+  int abandoned = 0;
+  @override
+  void abandonLoading() => abandoned++;
 
   @override
   Widget buildView() => const Text('well', textDirection: TextDirection.ltr);
@@ -71,7 +84,15 @@ class FakeRenderer implements SceneRenderer {
   }) => List.generate(22, (_) => FakePart());
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
-      List.generate(count, (_) => FakePart());
+      _keep(List.generate(count, (_) => FakePart()));
+
+  /// Everything that moves by itself.
+  final List<FakePart> slots = [];
+  List<FakePart> _keep(List<FakePart> added) {
+    slots.addAll(added);
+    return added;
+  }
+
   @override
   void clear() => cleared++;
   @override
