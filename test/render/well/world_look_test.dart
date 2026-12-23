@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -26,6 +27,9 @@ void main() {
       final look = WorldLook.of(world: world, room: 1);
       expect(look.wall.color, _color(wanted, 'main'), reason: key);
       expect(look.dark, _color(wanted, 'dark'), reason: key);
+      expect(look.ball.color, ItemLooks.ball.color);
+      expect(look.ball.finish, SceneFinish.metal);
+      expect(look.ball.mirrorColor, look.wall.color, reason: key);
       for (final kind in GemKind.values) {
         final gem = look.gems[kind.index];
         expect(gem.color, _color(entry('gems', kind.name), 'colour'));

@@ -271,23 +271,39 @@ void main() {
     }
   });
 
-  gpuTest('the metal ball shows its style colour and is never dark', () async {
+  gpuTest('the ball is polished metal and is never black', () async {
     final shape = (await _load('item_ball_01')).single;
     final image = await _fromAbove([
-      SingleUnit(place(shape), SceneLook(color: style.ball)),
+      SingleUnit(
+        place(shape),
+        SceneLook(
+          color: style.ball,
+          finish: SceneFinish.metal,
+          mirrorColor: const Color(0xFFFF0000),
+        ),
+      ),
     ], height: 1);
+    // Half a pixel beside the top, it mirrors 0.734 of its colour and 0.05 of
+    // the highlight.
     final p = _at(image, _project(0, 0, height: 1));
-    // The top is lit to about 96%.
-    expect(p[0], closeTo(style.ball.r * 255 * 0.957, 4), reason: 'got $p');
-    expect(p[1], closeTo(style.ball.g * 255 * 0.957, 4), reason: 'got $p');
-    expect(p[2], closeTo(style.ball.b * 255 * 0.957, 4), reason: 'got $p');
+    expect(p[0], closeTo((style.ball.r * 0.734 + 0.05) * 255, 3));
+    expect(p[1], closeTo((style.ball.g * 0.734 + 0.05) * 255, 3));
+    expect(p[2], closeTo((style.ball.b * 0.734 + 0.05) * 255, 3));
+    var white = 0;
+    var red = 0;
     var darkest = 255;
     for (var y = 0; y < _size; y++) {
       for (var x = 0; x < _size; x++) {
         final q = _at(image, (x, y));
-        if (!_isBackground(q)) darkest = math.min(darkest, q[0]);
+        if (_isBackground(q)) continue;
+        darkest = math.min(darkest, q[0]);
+        if (_isWhite(q)) white++;
+        if (q[0] > 2 * q[1]) red++;
       }
     }
-    expect(darkest, greaterThan(110));
+    // The band is 0.26 of its colour.
+    expect(darkest, inInclusiveRange(50, 90));
+    expect(white, greaterThan(20), reason: 'highlight');
+    expect(red, greaterThan(1000), reason: 'mirrored walls');
   });
 }

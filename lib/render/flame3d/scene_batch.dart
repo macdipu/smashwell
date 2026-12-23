@@ -289,8 +289,21 @@ class SceneBatch extends Object3D {
     }
     material
       ..edgeColor.setColor(unit.look.edgeColor, unit.look.edgeStrength)
-      ..rim = false
+      ..setFinish(unit.look.finish)
       ..cullMode = cull;
+    switch (unit.look.finish) {
+      case SceneFinish.metal:
+        material.detail.setColor(unit.look.mirrorColor, 0);
+      case SceneFinish.gem:
+        final heart = unit.center;
+        material.detail.setValues(
+          heart.x,
+          heart.y,
+          heart.z,
+          1 / (unit.radius * unit.radius),
+        );
+      case SceneFinish.matte || SceneFinish.wall || SceneFinish.glass:
+    }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;
   }
@@ -316,7 +329,7 @@ class SceneBatch extends Object3D {
     _single
       ..color.setColor(unit.look.color, 1)
       ..edgeColor.setColor(unit.look.edgeColor, 0)
-      ..rim = true
+      ..setRim()
       ..cullMode = CullMode.frontFace;
     _send(context, _single, unit.surface);
   }

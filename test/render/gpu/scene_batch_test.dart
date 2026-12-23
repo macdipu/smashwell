@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -160,6 +161,97 @@ void main() {
       ..fogEnd = 4;
     final p = pixel(await render(batch));
     expect(p, near([244, 0, 0, 255], 4), reason: 'got $p');
+  });
+
+  // The expected colours are worked out from surface_color.glsl. The light
+  // meets a level face at a cosine of 0.9045, and the camera sees it face on.
+  group('finish', () {
+    const blue = ui.Color(0xFF0000FF);
+
+    Future<ByteData> draw(
+      SceneLook look, {
+      double turn = 0,
+      double fogStart = 100,
+      double fogEnd = 200,
+    }) => render(
+      SceneBatch()
+        ..addUnit(SingleUnit(place(_box())..turnTo(x: 0, y: 0, z: turn), look))
+        ..fogColor.setColor(blue, 1)
+        ..fogStart = fogStart
+        ..fogEnd = fogEnd,
+    );
+
+    gpuTest('a wall is on its way to the dark colour before fog', () async {
+      const wall = SceneLook(
+        color: ui.Color(0xFFFF0000),
+        finish: SceneFinish.wall,
+      );
+      // 1.053 of light, times 0.5025 squared, half way to the end of the fog.
+      final p = pixel(await draw(wall, fogStart: 9, fogEnd: 10));
+      expect(p, near([68, 0, 187, 255]), reason: 'got $p');
+      final end = pixel(await draw(wall, fogStart: 3, fogEnd: 4));
+      expect(end, near([0, 0, 255, 255]), reason: 'got $end');
+    });
+
+    gpuTest('glass is brighter and less clear at a flat angle', () async {
+      const glass = SceneLook(
+        color: ui.Color(0x40FF0000),
+        finish: SceneFinish.glass,
+      );
+      final level = pixel(await draw(glass));
+      expect(level, near([107, 0, 143, 255]), reason: 'got $level');
+      // At 60 degrees it shines by 0.275, so each face hides 0.456.
+      final tilted = pixel(await draw(glass, turn: math.pi / 3));
+      expect(tilted, near([132, 49, 125, 255]), reason: 'got $tilted');
+    });
+
+    gpuTest('glass mirrors a bright stripe at one angle only', () async {
+      const glass = SceneLook(
+        color: ui.Color(0x40FF0000),
+        finish: SceneFinish.glass,
+      );
+      // Turned by half of the angle whose sine is 0.24 / 0.8.
+      final turn = math.asin(0.3) / 2;
+      final on = pixel(await draw(glass, turn: -turn));
+      final off = pixel(await draw(glass, turn: turn));
+      // Only the stripe adds green. This pixel's middle is half a pixel beside
+      // the middle of the view, where the stripe has 0.91 of its strength. So
+      // 0.276 of white at 0.457 opacity, twice.
+      expect(on[1], closeTo(50, 4), reason: 'got $on');
+      expect(off[1], lessThan(4), reason: 'got $off');
+    });
+
+    gpuTest('metal mirrors a bright sky, a dark band and walls', () async {
+      const metal = SceneLook(
+        color: ui.Color(0xFFFFFFFF),
+        finish: SceneFinish.metal,
+        mirrorColor: ui.Color(0xFFFF0000),
+      );
+      final sky = pixel(await draw(metal));
+      expect(sky, near([195, 195, 195, 255]), reason: 'got $sky');
+      final band = pixel(await draw(metal, turn: 24 * math.pi / 180));
+      expect(band, near([101, 67, 67, 255]), reason: 'got $band');
+      final walls = pixel(await draw(metal, turn: math.pi / 4));
+      expect(walls, near([238, 66, 66, 255]), reason: 'got $walls');
+    });
+
+    gpuTest('a gem glows at its heart and shows through fog', () async {
+      const color = ui.Color(0xFF664000);
+      const gem = SceneLook(color: color, finish: SceneFinish.gem);
+      final clear = await draw(gem);
+      final heart = pixel(clear);
+      expect(heart, near([231, 183, 102, 255]), reason: 'got $heart');
+      // 0.95 m to the right, on the same flat face.
+      final side = pixel(clear, 64 + 21);
+      expect(side, near([98, 62, 0, 255]), reason: 'got $side');
+      // Half way into the fog, which hides half of anything else.
+      final inFog = pixel(await draw(gem, fogStart: 1, fogEnd: 8.95));
+      expect(inFog, near([173, 137, 140, 255]), reason: 'got $inFog');
+      final dull = pixel(
+        await draw(const SceneLook(color: color), fogStart: 1, fogEnd: 8.95),
+      );
+      expect(dull, near([49, 31, 128, 255]), reason: 'got $dull');
+    });
   });
 
   gpuTest('one batched call matches separate calls', () async {

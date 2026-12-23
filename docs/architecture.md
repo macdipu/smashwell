@@ -78,10 +78,22 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 
 - **GLB files load.** Export them uncompressed, under 65,535 vertices per mesh, with one object per shard. Draco files fail. GLB colours and alpha mode are not used: colours come from the style data.
 - **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near, back faces before front faces.
-- **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies this formula, so change both together, and run `tools/assets/test_preview.py` after any shader change. The preview does not draw the white gem rim, which is a separate shader term that is 0 for glass.
+- **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies the glass part of the shader, so change both together, and run `tools/assets/test_preview.py` after any shader change. The preview does not draw the game's walls, metal, gem glow or white gem rim.
 - **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
 - **Draw calls:** flame_3d has no instancing. A see-through part costs two calls and a solid part one. `SceneBatch` can join up to 32 parts that share a look.
 - **There is no anti-aliasing setting,** so edges are jagged.
+
+**Finishes (T018a).** One shader draws every surface. `SceneLook.finish` picks a branch by a number that is the same for a whole draw call, so there are no extra draw calls, passes or textures:
+
+| Finish | What it does |
+| --- | --- |
+| `matte` | Own colour times the light, then linear fog. The default |
+| `wall` | From the main colour to the dark colour by `light × (1 - distance / fog end)²`. Shadows take the dark colour, not black. It ignores the start of the fog |
+| `glass` | Matte, plus white and opacity by `slant × (0.25 + 0.6 × slant)`, where slant is 1 minus the cosine of the viewing angle, plus one soft stripe like a window's reflection. Edges stay solid white. The default when edge strength is over 0 |
+| `metal` | Mirrors a made-up bright sky, a dark band and `mirrorColor`, with a small highlight |
+| `gem` | Brightest where the line of sight passes nearest to its middle. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
+
+The numbers are in `shaders/smashwell/surface_color.glsl`, and a test checks that the finishes have the same order there and in `SceneFinish`.
 
 **Still not known:** how many meshes a cheap phone draws at 60 fps. Only gate 1 can answer this.
 

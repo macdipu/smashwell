@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/scene_renderer.dart' show SceneFinish;
 
 const _single = 'assets/shaders/scene.shaderbundle';
 const _batch = 'assets/shaders/scene_batch.shaderbundle';
@@ -31,19 +32,23 @@ class SceneMaterial extends Material {
   final Vector4 color = Vector4.all(1);
   final Vector4 edgeColor = Vector4.zero();
 
-  /// The fourth value is [rim].
+  /// The fourth value is the kind of surface: see [setFinish] and [setRim].
   final Vector4 fogColor = Vector4.zero();
 
-  /// Whether every face is drawn in plain [edgeColor], for a gem's rim.
-  // Only ever written, like the vectors around it.
-  // ignore: avoid_setters_without_getters
-  set rim(bool value) => fogColor.w = value ? 1 : 0;
+  /// surface_color.glsl numbers the kinds in the same order.
+  void setFinish(SceneFinish finish) => fogColor.w = finish.index.toDouble();
+
+  /// Draws every face in plain [edgeColor], for a gem's rim.
+  void setRim() => fogColor.w = SceneFinish.values.length.toDouble();
 
   /// Camera position, then fog start.
   final Vector4 camera = Vector4.zero();
 
   /// Direction towards the light, then fog end.
   final Vector4 light = Vector4.zero();
+
+  /// The colour that metal mirrors, or the heart of a gem and its size.
+  final Vector4 detail = Vector4.zero();
 
   @override
   void apply(RenderContext context) {
@@ -52,7 +57,8 @@ class SceneMaterial extends Material {
       ..setVector4('SurfaceLook.edge_color', edgeColor)
       ..setVector4('SurfaceLook.fog_color', fogColor)
       ..setVector4('SurfaceLook.camera', camera)
-      ..setVector4('SurfaceLook.light', light);
+      ..setVector4('SurfaceLook.light', light)
+      ..setVector4('SurfaceLook.detail', detail);
   }
 }
 

@@ -11,8 +11,8 @@ brightest lit face of a dull asset matches the square. See-through assets look p
 because the grey background shows through.
 
 A see-through asset is drawn the way the game draws it: `game_glass` copies the formula in
-shaders/smashwell/ (surface_color.glsl and glassEdge in vertex_inputs.glsl), with both faces
-showing and the bevels and sides in solid white. Fog is left out, because it starts beyond the
+shaders/smashwell/ (the GLASS part of surface_color.glsl, and glassEdge in vertex_inputs.glsl),
+with both faces showing and the bevels and sides in solid white. Fog is left out, because it starts beyond the
 asset. Change both together; test_preview.py compares them. The GLB itself has one plain
 material.
 
@@ -48,6 +48,9 @@ MARKER_BEHIND_M = 4.0
 # The game's glass, used by game_glass.
 GAME_LIGHT = (0.3, -0.3, 0.9)  # lightDirection in lib/render/flame3d/scene_batch.dart, Z up.
 LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45
+SLANT_LEAST, SLANT_SHARE = 0.25, 0.6
+STRIPE_TOWARDS = (0.8, -0.6, 0.0)  # The shader's x and z, in Blender's x and y.
+STRIPE_AT, STRIPE_SHARPNESS, STRIPE_STRENGTH = 0.24, 14.0, 0.3
 EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
 
 
@@ -129,8 +132,13 @@ def game_glass(name, colour, opacity, edge_colour):
     """The game's own glass, only for looking at. Needs the Raw view, which blends as games do.
 
         light = 0.55 + 0.45 * max(normal . light, 0), with the normal turned to the camera
+        slant = 1 - facing, where facing = normal . direction to the camera
+        mirrored = 2 * facing * normal - direction to the camera
+        stripe = max(1 - |mirrored . stripe direction - 0.24| * 14, 0)
+        shine = min(slant * (0.25 + 0.6 * slant) + 0.3 * stripe, 1)
         edge = 1 if |model normal . up| < 0.99, otherwise 0
-        colour = mix(colour * light, edge colour, edge), opacity = mix(opacity, 1, edge)
+        bright = max(edge, shine)
+        colour = mix(colour * light, edge colour, bright), opacity = mix(opacity, 1, bright)
 
     The model normal is the one before the object turns, so a shard keeps its edges as it spins.
     """
@@ -163,7 +171,8 @@ def game_glass(name, colour, opacity, edge_colour):
         return node.outputs["Value"]
 
     # This normal is already turned to the camera.
-    normal = nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    normal, to_camera = geometry.outputs["Normal"], geometry.outputs["Incoming"]
     light = calculate("MULTIPLY_ADD", calculate(
         "MAXIMUM", dot(normal, tuple(Vector(GAME_LIGHT).normalized())), 0.0),
         LIGHT_SHARE, LIGHT_LEAST)
@@ -171,19 +180,33 @@ def game_glass(name, colour, opacity, edge_colour):
     edge = calculate("LESS_THAN", calculate("ABSOLUTE", dot(model_normal, (0.0, 0.0, 1.0))),
                      EDGE_BELOW)
 
+    facing = dot(normal, to_camera)
+    slant = calculate("SUBTRACT", 1.0, facing)
+    # The mirrored direction along the stripe's, without working out the whole vector.
+    mirrored = calculate("SUBTRACT", calculate("MULTIPLY", calculate("MULTIPLY", 2.0, facing),
+                                               dot(normal, STRIPE_TOWARDS)),
+                         dot(to_camera, STRIPE_TOWARDS))
+    off_stripe = calculate("ABSOLUTE", calculate("SUBTRACT", mirrored, STRIPE_AT))
+    stripe = calculate("MAXIMUM", calculate("SUBTRACT", 1.0, calculate(
+        "MULTIPLY", off_stripe, STRIPE_SHARPNESS)), 0.0)
+    shine = calculate("MINIMUM", calculate("ADD", calculate(
+        "MULTIPLY", slant, calculate("MULTIPLY_ADD", slant, SLANT_SHARE, SLANT_LEAST)),
+        calculate("MULTIPLY", stripe, STRIPE_STRENGTH)), 1.0)
+    bright = calculate("MAXIMUM", edge, shine)
+
     lit = nodes.new("ShaderNodeVectorMath")
     lit.operation = "SCALE"
     lit.inputs[0].default_value = shown(asset_config.linear(colour))
     links.new(light, lit.inputs["Scale"])
     mixed = nodes.new("ShaderNodeMix")
     mixed.data_type = "RGBA"
-    links.new(edge, mixed.inputs["Factor"])
+    links.new(bright, mixed.inputs["Factor"])
     links.new(lit.outputs[0], mixed.inputs["A"])
     mixed.inputs["B"].default_value = (*shown(asset_config.linear(edge_colour)), 1)
 
     surface, blend = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeMixShader")
     links.new(mixed.outputs["Result"], surface.inputs["Color"])
-    links.new(calculate("MULTIPLY_ADD", edge, 1.0 - opacity, opacity), blend.inputs[0])
+    links.new(calculate("MULTIPLY_ADD", bright, 1.0 - opacity, opacity), blend.inputs[0])
     links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], blend.inputs[1])
     links.new(surface.outputs[0], blend.inputs[2])
     links.new(blend.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
