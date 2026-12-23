@@ -62,6 +62,23 @@ class ConvexOutline {
     return math.sqrt(dx * dx + dz * dz);
   }
 
+  /// The point on which the shape would balance.
+  (double, double) get areaCentre {
+    // Weighs triangles from the first corner, by twice their area.
+    var total = 0.0;
+    var x = 0.0;
+    var z = 0.0;
+    for (var i = 1; i + 1 < _x.length; i++) {
+      final area =
+          (_x[i] - _x[0]) * (_z[i + 1] - _z[0]) -
+          (_x[i + 1] - _x[0]) * (_z[i] - _z[0]);
+      total += area;
+      x += area * (_x[0] + _x[i] + _x[i + 1]) / 3;
+      z += area * (_z[0] + _z[i] + _z[i + 1]) / 3;
+    }
+    return (x / total, z / total);
+  }
+
   /// Whether the corners run the right way and there is no dent. Corners are
   /// rounded in the file, so one may be [slack] metres off.
   bool isConvex(double slack) {

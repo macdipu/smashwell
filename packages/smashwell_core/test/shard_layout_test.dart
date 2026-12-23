@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:test/test.dart';
 
 import 'support/glass.dart';
@@ -13,6 +12,12 @@ Matcher _refuses(String field, [String problem = '']) => throwsA(
       .having((e) => e.field, 'field', field)
       .having((e) => e.problem, 'problem', contains(problem)),
 );
+
+/// The centre of a shard, moved.
+List<double> _moved(Json shard, double dx, double dz) {
+  final [x, z] = (shard['centre'] as List).cast<double>();
+  return [x + dx, z + dz];
+}
 
 void main() {
   group('shard file', () {
@@ -141,6 +146,40 @@ void main() {
       'a corner outside the pane',
       'shards[2].outline[1]',
       (_, shards) => (shards[2]['outline'] as List)[1] = [2.9, -2.0],
+    );
+    for (final name in [
+      'glass_flat_break_02',
+      'glass_thick_break_01',
+      'glass_flat_break_1',
+      'glass_flat_whole',
+      '',
+    ]) {
+      refuses('the name "$name"', 'name', (file, _) => file['name'] = name);
+    }
+    refuses(
+      'a name for another pattern',
+      'name',
+      (file, _) => file['pattern'] = 2,
+    );
+    refuses(
+      'a centre 1 mm off',
+      'shards[2].centre',
+      (_, shards) => shards[2]['centre'] = _moved(shards[2], 0.001, 0),
+    );
+    refuses(
+      'a centre 1 mm off in z',
+      'shards[2].centre',
+      (_, shards) => shards[2]['centre'] = _moved(shards[2], 0, -0.001),
+    );
+    refuses(
+      'a corner 1 mm outside the pane',
+      'shards[2].outline[1]',
+      (_, shards) => (shards[2]['outline'] as List)[1] = [3.001, 0.0],
+    );
+    refuses(
+      'a dent of 1 mm',
+      'shards[0].outline',
+      (_, shards) => (shards[0]['outline'] as List).insert(1, [0.0, -0.999]),
     );
     for (final (name, neighbours) in [
       ('itself as neighbour', [0, 1]),

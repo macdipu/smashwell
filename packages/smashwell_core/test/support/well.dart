@@ -1,7 +1,5 @@
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
-import 'package:smashwell_core/src/sim/well_game_sim.dart';
 
 import 'balance_file.dart';
 import 'glass.dart';
@@ -23,6 +21,21 @@ Balance balanceWith({
 PanePlacement paneAt(double depth) =>
     PanePlacement(type: PaneType.thick, depth: depth);
 
+/// A first room of world 1 with these things in it, and empty ones after it at
+/// the same speed.
+RoomSource oneRoom(
+  Balance balance, {
+  Iterable<PanePlacement> panes = const [],
+  Iterable<GemPlacement> gems = const [],
+}) =>
+    (index) => RoomPlan(
+      world: 1,
+      depth: balance.roomDepth(1),
+      speed: balance.worldSpeed(1),
+      panes: index == 0 ? panes.toList() : const [],
+      gems: index == 0 ? gems.toList() : const [],
+    );
+
 /// A run with the real rules. Panes from [paneAt] never break in it, so that a
 /// test can follow a ball that only bounces. They are almost without thickness,
 /// unless [thickness] is given.
@@ -40,8 +53,7 @@ WellGameSim newWell(
       ShardLayout.parse(flatShardText(1)),
       cross(type: 'thick', thickness: thickness),
     ],
-    panes: panes,
-    gems: gems,
+    rooms: oneRoom(balance, panes: panes, gems: gems),
   );
   for (final pane in inside(sim).livePanes) {
     if (pane.type == PaneType.thick) pane.hitsLeft = 1 << 30;

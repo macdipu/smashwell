@@ -32,6 +32,7 @@
     "extraBallSpread": 0.25,
     "cameraRadius": 0.6,
     "breakRadius": 0.9,
+    "gemRadius": 0.45,
     "verticalFovDegrees": 75
   }
 }

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
-import 'package:smashwell_core/src/sim/well_game_sim.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
@@ -30,7 +29,7 @@ void main() {
   final floating = balanceWith(physics: {'ballGravity': 0});
 
   GemPlacement gemAt(double depth, {double x = 0, double z = 0}) =>
-      GemPlacement(kind: GemKind.amber, x: x, depth: depth, z: z, radius: 0.45);
+      GemPlacement(kind: GemKind.amber, x: x, depth: depth, z: z);
 
   group('flight', () {
     test('a ball flies along the aim at 30 m/s as seen from the camera', () {
@@ -95,7 +94,7 @@ void main() {
       throwNow(sim, straightDown);
       final ball = liveBalls(sim).single;
       var steps = 0;
-      while (ball.active) {
+      while (sim.state.phase == RunPhase.playing && ball.active) {
         sim.step();
         steps++;
         expect(ball.depth + radius < sim.state.cameraDepth, !ball.active);
@@ -114,7 +113,7 @@ void main() {
         throwNow(sim, straightDown);
         final ball = liveBalls(sim).single;
         var deepest = 0.0;
-        while (ball.active) {
+        while (sim.state.phase == RunPhase.playing && ball.active) {
           sim.step();
           deepest = math.max(deepest, ball.depth);
           expect(ball.depth, lessThanOrEqualTo(depth - radius + _tiny));
@@ -143,7 +142,9 @@ void main() {
             );
             final ball = liveBalls(sim).single;
             // Until the camera gets there, when the pane is taken away.
-            while (ball.active && sim.state.cameraDepth < depth) {
+            while (sim.state.phase == RunPhase.playing &&
+                ball.active &&
+                sim.state.cameraDepth < depth) {
               sim.step();
               expect(ball.depth, lessThanOrEqualTo(depth - radius + _tiny));
               expect(_across(ball), lessThanOrEqualTo(reach + _tiny));
@@ -385,42 +386,48 @@ void main() {
       }
     });
 
-    test('the nearest thing is hit first, whatever the order', () {
+    test('things are hit from the nearest on, whatever the order', () {
       final sim = newWell(
-        balance,
+        floating,
         panes: [paneAt(5.9), paneAt(5.6)],
-        gems: [gemAt(5.5)],
+        gems: [gemAt(4.9)],
       )..step();
       throwNow(sim, straightDown);
-      final ball = liveBalls(sim).single;
-      while (ball.active) {
-        sim.step();
-        expect(ball.depth, lessThanOrEqualTo(5.5 - 0.45 - radius + _tiny));
-      }
+      final hits = [
+        for (var n = 0; n < 20; n++)
+          for (final event in sim.step())
+            if (event is GemBroken)
+              event.depth
+            else
+              (event as PaneCracked).depth,
+      ];
+      expect(hits, [4.9, 5.6]);
     });
   });
 
   group('gem', () {
-    test('is not passed through wherever it is within a step', () {
+    /// The events of the next 20 steps after a throw straight down.
+    List<GameEvent> after(WellGameSim sim) {
+      throwNow(sim..step(), straightDown);
+      return [for (var n = 0; n < 20; n++) ...sim.step()];
+    }
+
+    test('is hit wherever it is within a step', () {
       for (var i = 0; i < 200; i++) {
-        final depth = 5 + i * 0.005;
-        final sim = newWell(balance, gems: [gemAt(depth)])..step();
-        throwNow(sim, straightDown);
-        final ball = liveBalls(sim).single;
-        while (ball.active) {
-          sim.step();
-          expect(ball.depth, lessThanOrEqualTo(depth - 0.45 - radius + _tiny));
-        }
+        final sim = newWell(balance, gems: [gemAt(5 + i * 0.005)]);
+        expect(after(sim).single, isA<GemBroken>());
       }
     });
 
-    test('turns a ball that only clips its side', () {
-      final sim = newWell(floating, gems: [gemAt(6, x: 0.55)])..step();
-      throwNow(sim, straightDown);
-      for (var n = 0; n < 20; n++) {
-        sim.step();
-      }
-      expect(liveBalls(sim).single.x, lessThan(0));
+    test('is hit by a ball that only clips its side', () {
+      final sim = newWell(floating, gems: [gemAt(6, x: 0.59)]);
+      expect(after(sim).single, isA<GemBroken>());
+    });
+
+    test('has the size in the balance', () {
+      final small = balanceWith(physics: {'gemRadius': 0.4});
+      final sim = newWell(small, gems: [gemAt(6, x: 0.59)]);
+      expect(after(sim), isEmpty);
     });
 
     test('no longer stops a ball once it is broken', () {
@@ -457,22 +464,18 @@ void main() {
         final sim = newWell(balance, panes: [paneAt(depth)])..step();
         throwNow(sim, Aim(x: 0.3, depth: 1, z: 0));
         final ball = liveBalls(sim).single;
-        while (ball.active) {
+        while (sim.state.phase == RunPhase.playing && ball.active) {
           sim.step();
           expect(ball.depth, lessThan(depth));
         }
       }
     });
 
-    test('a ball thrown while touching a gem does not pass it', () {
+    test('a ball thrown while touching a gem hits it at once', () {
       for (final gap in [0.3, 0.5, 0.6]) {
         final sim = newWell(balance, gems: [gemAt(start + gap)])..step();
         throwNow(sim, straightDown);
-        final ball = liveBalls(sim).single;
-        while (ball.active) {
-          sim.step();
-          expect(ball.depth, lessThanOrEqualTo(start + _tiny));
-        }
+        expect(sim.step().single, isA<GemBroken>());
       }
     });
   });

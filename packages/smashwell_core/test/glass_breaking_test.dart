@@ -2,9 +2,7 @@ import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:smashwell_core/src/sim/sweep.dart';
-import 'package:smashwell_core/src/sim/well_game_sim.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
@@ -38,7 +36,12 @@ void main() {
     Iterable<PanePlacement> panes, {
     Balance? rules,
     int seed = 1,
-  }) => WellGameSim(rules ?? floating, seed: seed, glass: glass, panes: panes);
+  }) => WellGameSim(
+    rules ?? floating,
+    seed: seed,
+    glass: glass,
+    rooms: oneRoom(rules ?? floating, panes: panes),
+  );
 
   /// Steps on until something happens to a pane.
   List<GameEvent> untilHit(GameSim sim) {
@@ -130,7 +133,8 @@ void main() {
       final sim = wellOf([cross()], [_flat6])..step();
       throwNow(sim, straightDown);
       final id = (untilHit(sim).single as PaneBroken).paneId;
-      while (sim.state.previousCameraDepth < 6) {
+      while (sim.state.phase == RunPhase.playing &&
+          sim.state.previousCameraDepth < 6) {
         expect(sim.state.panes.single.id, id);
         sim.step();
       }
@@ -154,7 +158,7 @@ void main() {
       expect(ball.velocityX, closeTo(vx * kept, _tiny));
       expect(ball.velocityDepth, closeTo(vDepth * kept, _tiny));
       expect(ball.velocityZ, closeTo(vz * kept, _tiny));
-      while (ball.depth < 7) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 7) {
         final before = ball.depth;
         expect(sim.step(), isEmpty);
         expect(ball.depth, greaterThan(before));
@@ -228,6 +232,17 @@ void main() {
       expect(pane.hitsLeft, 0);
     });
 
+    test('a crack is reported where the ball hit', () {
+      final sim = wellOf([cross(type: 'thick')], [_thick6])..step();
+      final pane = sim.state.panes.single;
+      final ball = ballAt(sim, pane, 0.7, -0.4, vDepth: 30);
+      final event = untilHit(sim).single as PaneCracked;
+      final (x, z) = inShaft(pane, 0.7, -0.4);
+      expect(event.x, closeTo(x, _tiny));
+      expect(event.z, closeTo(z, _tiny));
+      expect((event.x, event.z), (ball.x, ball.z));
+    });
+
     test('takes as many hits as the balance says', () {
       final rules = balanceWith(
         top: {
@@ -274,7 +289,7 @@ void main() {
       throwNow(sim, straightDown);
       final ball = inside(sim).balls.first;
       final before = _speed(ball);
-      while (ball.depth < 8) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 8) {
         expect(sim.step(), isEmpty);
       }
       expect(_speed(ball), before);
@@ -307,7 +322,7 @@ void main() {
       final sim = wellOf([cross()], [_flat6])..step();
       final pane = inside(sim).livePanes.single..release(0);
       final ball = ballAt(sim, pane, 0.849, 0.2, vDepth: 30);
-      while (ball.depth < 8) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 8) {
         expect(sim.step(), isEmpty);
       }
     });
@@ -554,6 +569,11 @@ void main() {
       expect(() => wellOf([cross()], [_thick6]), throwsArgumentError);
     });
 
+    test('two shard files for the same type and pattern are refused', () {
+      expect(() => wellOf([cross(), row()], []), throwsArgumentError);
+      wellOf([cross(), cross(type: 'thick'), row(pattern: 2)], []);
+    });
+
     test('glass made for another shaft is refused', () {
       final wide = balanceWith(physics: {'shaftRadius': 3.5});
       expect(() => wellOf([cross()], [], rules: wide), throwsArgumentError);
@@ -593,6 +613,18 @@ void main() {
           shardJson(0, box(corner, corner, 2, 2), touchesRim: true),
         ]);
         expect(paneOf(glass).blocks(0, 0, 0.6), blocked);
+      }
+    });
+
+    test('rounding in the turn does not decide an exact touch', () {
+      // The +x piece ends at x = 2, exactly 0.75 m from x = 2.75. The turn
+      // moves that by some 1e-16 m, either way.
+      for (var seed = 0; seed < 100; seed++) {
+        final pane = paneOf(cross(), seed: seed);
+        [0, 1, 3, 4].forEach(pane.release);
+        final (x, z) = inShaft(pane, 2.75, 0);
+        expect(pane.blocks(x, z, 0.75), isTrue, reason: 'seed $seed');
+        expect(pane.blocks(x, z, 0.75 - 1e-6), isFalse, reason: 'seed $seed');
       }
     });
 

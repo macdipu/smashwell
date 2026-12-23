@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:smashwell_core/src/balance/balance.dart';
@@ -8,63 +9,76 @@ import 'package:smashwell_core/src/sim/game_event.dart';
 import 'package:smashwell_core/src/sim/game_sim.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
+import 'package:smashwell_core/src/sim/room_plan.dart';
 import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:smashwell_core/src/sim/sweep.dart';
 import 'package:smashwell_core/src/sim/throw_limit.dart';
 
-/// Where a pane is. Its [depth] is halfway through the glass. The rest comes
-/// from the shard files and the seed.
-class PanePlacement {
-  const PanePlacement({required this.type, required this.depth});
-
-  final PaneType type;
-  final double depth;
-}
-
-/// Where a gem is, and its size.
-class GemPlacement {
-  const GemPlacement({
-    required this.kind,
-    required this.x,
-    required this.depth,
-    required this.z,
-    required this.radius,
-  });
-
-  final GemKind kind;
-  final double x;
-  final double depth;
-  final double z;
-  final double radius;
-}
-
-/// The real rules.
+/// The real rules of a run.
 ///
-/// So far: falling, throwing and moving balls (T011), and breaking glass
-/// (T012). Balls bounce off gems, gems pay nothing and the camera falls through
-/// everything. T013 changes [_hitGem], and adds what the camera meets after the
-/// balls have moved in [step]. [MutablePane.blocks] tells it whether a pane is
-/// in the way.
+/// To make a run, load the files and say what each room holds. This one repeats
+/// a room that looks like world 1, each time at the next world's speed:
+///
+/// ```dart
+/// final sim = WellGameSim(
+///   balance,
+///   seed: 7,
+///   glass: [for (final text in shardTexts) ShardLayout.parse(text)],
+///   rooms: (index) => RoomPlan(
+///     world: 1,
+///     depth: balance.roomDepth(1),
+///     speed: balance.worldSpeed(math.min(index + 1, worldCount)),
+///     panes: const [PanePlacement(type: PaneType.flat, depth: 16)],
+///     gems: const [
+///       GemPlacement(kind: GemKind.amber, x: 0.8, depth: 20, z: 0),
+///     ],
+///   ),
+/// );
+/// sim.throwBall(Aim(x: 0.1, depth: 1, z: 0));
+/// final events = sim.step(); // 60 times a second
+/// ```
+///
+/// Not there yet: power-ups and going on after an ad.
 class WellGameSim implements GameSim {
-  /// The same [seed], placements and input always give the same run. [glass]
-  /// has the break patterns of every type of pane used.
+  /// The same [seed], [rooms] and input always give the same run. [glass] has
+  /// the break patterns of every type of pane used.
   WellGameSim(
     this._balance, {
     required int seed,
-    Iterable<ShardLayout> glass = const [],
-    Iterable<PanePlacement> panes = const [],
-    Iterable<GemPlacement> gems = const [],
-  }) : _limit = ThrowLimit(_balance.maxThrowsPerSecond),
+    required Iterable<ShardLayout> glass,
+    required RoomSource rooms,
+  }) : _roomSource = rooms,
+       _random = SeededRandom(seed, stream: _glassStream),
+       _limit = ThrowLimit(_balance.maxThrowsPerSecond),
        _taps = List.filled(_balance.maxThrowsPerSecond, null) {
-    _state
-      ..ballCount = _balance.startBalls
-      ..fallSpeed = _balance.worldSpeed(_state.world)
-      ..roomEndDepth = _balance.roomDepth(_state.world);
-    _placePanes(panes, glass, SeededRandom(seed, stream: _glassStream));
-    _placeGems(gems);
+    _sortGlass(glass);
+    _addRoom();
+    _enterRoom();
+    _addRoomsAhead();
+    _state.ballCount = _balance.startBalls;
   }
 
   final Balance _balance;
+  final RoomSource _roomSource;
+
+  /// Decides how panes look. It is used only when a room is added, and rooms
+  /// are added in order, so nothing the player does can change the outcome.
+  final SeededRandom _random;
+
+  /// The break patterns of each type of pane, by number.
+  final Map<PaneType, List<ShardLayout>> _glass = {};
+
+  /// Rooms added but not entered yet. Their things are already in the state.
+  final Queue<RoomPlan> _roomsAhead = Queue();
+  int _roomsAdded = 0;
+
+  /// Where the last added room ends.
+  double _addedDepth = 0;
+
+  /// The room that the camera is in, and the step in which it began.
+  late RoomPlan _room;
+  int _roomStartStep = 0;
+
   final ThrowLimit _limit;
   final _state = MutableGameState();
   final List<GameEvent> _events = [];
@@ -74,6 +88,9 @@ class WellGameSim implements GameSim {
   final List<Aim?> _taps;
   int _tapCount = 0;
   int _nextBallId = 0;
+
+  /// Until this step, a crash does not count.
+  int _graceEnd = 0;
 
   /// Panes and gems never share an ID.
   int _nextThingId = 1;
@@ -102,6 +119,10 @@ class WellGameSim implements GameSim {
 
   @override
   List<GameEvent> step() {
+    if (_state.phase == RunPhase.ended) {
+      _state.previousCameraDepth = _state.cameraDepth;
+      return const [];
+    }
     _removePassed();
     _state.step++;
     if (_state.step == 1) {
@@ -109,27 +130,32 @@ class WellGameSim implements GameSim {
         ..add(WorldEntered(world: _state.world))
         ..add(RoomEntered(world: _state.world, room: _state.room));
     }
+    if (_state.step - _roomStartStep == _room.steps) {
+      final world = _state.world;
+      _enterRoom();
+      if (_state.world != world) _events.add(WorldEntered(world: _state.world));
+      _events.add(RoomEntered(world: _state.world, room: _state.room));
+    }
     _state
       ..previousCameraDepth = _state.cameraDepth
       ..cameraDepth = _cameraDepthAt(_state.step);
+    _addRoomsAhead();
     for (var i = 0; i < maxLiveBalls; i++) {
       final ball = _state.balls[i];
       if (ball.active) _moveBall(ball);
     }
     _throwBalls();
+    _passGems();
+    _passPanes();
+    _endIfOver();
     if (_events.isEmpty) return const [];
     final happened = List<GameEvent>.unmodifiable(_events);
     _events.clear();
     return happened;
   }
 
-  /// Gives every pane a pattern and a turn. Panes are taken from the top down,
-  /// so the order they are given in does not matter.
-  void _placePanes(
-    Iterable<PanePlacement> panes,
-    Iterable<ShardLayout> glass,
-    SeededRandom random,
-  ) {
+  /// Sorts the break patterns, so the order they are given in does not matter.
+  void _sortGlass(Iterable<ShardLayout> glass) {
     for (final layout in glass) {
       if (layout.radius != _physics.shaftRadius) {
         throw ArgumentError(
@@ -137,72 +163,182 @@ class WellGameSim implements GameSim {
           'shaft has ${_physics.shaftRadius}',
         );
       }
+      (_glass[layout.type] ??= []).add(layout);
     }
-    final patterns = {
-      for (final type in PaneType.values)
-        type: [
-          for (final layout in glass)
-            if (layout.type == type) layout,
-        ]..sort((a, b) => a.pattern.compareTo(b.pattern)),
-    };
-    final ordered = panes.toList()..sort((a, b) => a.depth.compareTo(b.depth));
-    for (final pane in ordered) {
-      final choices = patterns[pane.type]!;
-      if (choices.isEmpty) {
-        throw ArgumentError('No shard file for ${pane.type.name} glass');
+    for (final MapEntry(key: type, value: layouts) in _glass.entries) {
+      layouts.sort((a, b) => a.pattern.compareTo(b.pattern));
+      for (var i = 1; i < layouts.length; i++) {
+        if (layouts[i].pattern == layouts[i - 1].pattern) {
+          throw ArgumentError(
+            'Two shard files for ${type.name} glass, pattern '
+            '${layouts[i].pattern}',
+          );
+        }
       }
-      final layout = choices[random.nextInt(choices.length)];
-      _state.livePanes.add(
-        MutablePane(
-          id: _nextThingId++,
-          type: pane.type,
-          depth: pane.depth,
-          pattern: layout.pattern,
-          angle: random.nextDouble() * 2 * math.pi,
-          hitsLeft: switch (pane.type) {
-            PaneType.flat => 1,
-            PaneType.thick => _balance.thickPaneHits,
-          },
-          glass: layout,
-        ),
-      );
     }
   }
 
-  void _placeGems(Iterable<GemPlacement> gems) {
+  /// Moves on to the next room, which begins in this step.
+  void _enterRoom() {
+    final isFirst = _state.step == 0;
+    final room = _room = _roomsAhead.removeFirst();
+    _roomStartStep = _state.step;
+    final start = _state.roomEndDepth;
+    _state
+      ..room = isFirst || room.world != _state.world ? 1 : _state.room + 1
+      ..world = room.world
+      ..roomStartDepth = start
+      ..roomEndDepth = start + room.depth
+      ..fallSpeed = room.depth * stepsPerSecond / room.steps;
+  }
+
+  /// Keeps the whole next room ready, so that it can be drawn from afar, and
+  /// everything that a ball thrown now could reach.
+  void _addRoomsAhead() {
+    final seconds = _physics.ballLifeSeconds;
+    final fastest = _physics.ballSpeedRelativeToCamera + _state.fallSpeed;
+    final reach =
+        fastest * seconds + _physics.ballGravity * seconds * seconds / 2;
+    while (_roomsAhead.isEmpty || _addedDepth < _state.cameraDepth + reach) {
+      _addRoom();
+    }
+  }
+
+  /// Asks for one more room and puts its things in the state. They are deeper
+  /// than all before them, so the lists stay in order.
+  void _addRoom() {
+    final room = _roomSource(_roomsAdded++)..check();
+    (room.panes.toList()..sort((a, b) => a.depth.compareTo(b.depth))).forEach(
+      _addPane,
+    );
+    final gems = room.gems.toList()..sort((a, b) => a.depth.compareTo(b.depth));
     for (final gem in gems) {
       _state.liveGems.add(
         MutableGem(
           id: _nextThingId++,
           kind: gem.kind,
           x: gem.x,
-          depth: gem.depth,
+          depth: _addedDepth + gem.depth,
           z: gem.z,
-          radius: gem.radius,
         ),
       );
     }
-    _state.liveGems.sort((a, b) => a.depth.compareTo(b.depth));
+    _roomsAhead.add(room);
+    _addedDepth += room.depth;
   }
 
-  /// Drops what the camera reached in an earlier step. It had to stay listed
-  /// until the caller had seen its events.
+  /// Gives a pane its pattern and turn.
+  void _addPane(PanePlacement pane) {
+    final choices = _glass[pane.type];
+    if (choices == null) {
+      throw ArgumentError('No shard file for ${pane.type.name} glass');
+    }
+    final layout = choices[_random.nextInt(choices.length)];
+    _state.livePanes.add(
+      MutablePane(
+        id: _nextThingId++,
+        type: pane.type,
+        depth: _addedDepth + pane.depth,
+        pattern: layout.pattern,
+        angle: _random.nextDouble() * 2 * math.pi,
+        hitsLeft: switch (pane.type) {
+          PaneType.flat => 1,
+          PaneType.thick => _balance.thickPaneHits,
+        },
+        glass: layout,
+      ),
+    );
+  }
+
+  /// Drops what broke or what the camera reached in an earlier step. It had to
+  /// stay listed until the caller had seen its events. A broken pane stays
+  /// until the camera reaches it.
   void _removePassed() {
     final panes = _state.livePanes;
     while (panes.isNotEmpty && panes.first.depth <= _state.cameraDepth) {
       panes.removeAt(0);
     }
     final gems = _state.liveGems;
-    while (gems.isNotEmpty && gems.first.depth <= _state.cameraDepth) {
-      gems.removeAt(0);
+    for (var i = gems.length - 1; i >= 0; i--) {
+      if (gems[i].isBroken || gems[i].depth <= _state.cameraDepth) {
+        gems.removeAt(i);
+      }
     }
   }
 
-  /// Worked out from the step count, because adding up steps would drift.
+  /// Worked out from the step count, because adding up steps would drift. A
+  /// room lasts whole steps, so each begins exactly at its own depth.
   double _cameraDepthAt(int step) =>
-      step *
-      _balance.roomDepth(_state.world) /
-      (_balance.roomSeconds * stepsPerSecond);
+      _state.roomStartDepth +
+      (step - _roomStartStep) * _room.depth / _room.steps;
+
+  /// Handles gems that the camera has reached. They were not hit in time.
+  void _passGems() {
+    final gems = _state.liveGems;
+    for (var i = 0; i < gems.length; i++) {
+      final gem = gems[i];
+      if (gem.depth > _state.cameraDepth) return;
+      if (gem.isBroken) continue;
+      _events.add(GemMissed(gemId: gem.id, kind: gem.kind));
+      _setStreak(0);
+    }
+  }
+
+  /// Handles panes that the camera has reached. Glass in its way always
+  /// shatters, but costs nothing just after a crash.
+  void _passPanes() {
+    final panes = _state.livePanes;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (pane.depth > _state.cameraDepth) return;
+      if (!pane.blocks(0, 0, _physics.cameraRadius)) continue;
+      final counts = _state.step >= _graceEnd;
+      if (counts) {
+        _graceEnd = _state.step + stepsIn(_balance.crashGraceSeconds);
+        final lost = math.min(_state.ballCount, _balance.crashCost);
+        _state.ballCount -= lost;
+        _events.add(
+          Crashed(
+            paneId: pane.id,
+            type: pane.type,
+            ballsLost: lost,
+            ballsLeft: _state.ballCount,
+          ),
+        );
+      }
+      final shards = pane.glass!.remaining(pane.released);
+      _release(pane, shards, BreakCause.crash, 0, 0);
+      if (counts) _setStreak(0);
+    }
+  }
+
+  void _setStreak(int streak) {
+    _state.streak = streak;
+    final level = _balance.streakLevel(streak);
+    if (level == _state.streakLevel) return;
+    _state.streakLevel = level;
+    _events.add(
+      StreakLevelChanged(level: level, ballsPerThrow: _state.ballsPerThrow),
+    );
+  }
+
+  /// The run is over with no balls left and none in the air, because a flying
+  /// ball could still hit a gem.
+  void _endIfOver() {
+    if (_state.ballCount > 0) return;
+    for (var i = 0; i < maxLiveBalls; i++) {
+      if (_state.balls[i].active) return;
+    }
+    _state.phase = RunPhase.ended;
+    _events.add(
+      RunEnded(
+        depth: _state.cameraDepth,
+        world: _state.world,
+        room: _state.room,
+        steps: _state.step,
+      ),
+    );
+  }
 
   /// Makes the throws asked for, as far as the rules allow. The rest are
   /// forgotten.
@@ -315,7 +451,7 @@ class WellGameSim implements GameSim {
         vx: ball.velocityX,
         vDepth: ball.velocityDepth,
         vz: ball.velocityZ,
-        reach: gem.radius + radius,
+        reach: _physics.gemRadius + radius,
       );
       if (time < first) {
         first = time;
@@ -440,11 +576,7 @@ class WellGameSim implements GameSim {
       radius: _physics.breakRadius,
     );
     _release(pane, fallen, BreakCause.ball, x, z);
-    final kept = _physics.ballSpeedKept;
-    ball
-      ..velocityX *= kept
-      ..velocityDepth *= kept
-      ..velocityZ *= kept;
+    _slowAfterBreak(ball);
   }
 
   /// Drops the shards of a bit mask. ([x], [z]) is the hit point on the glass,
@@ -456,7 +588,9 @@ class WellGameSim implements GameSim {
     double x,
     double z,
   ) {
-    pane.releaseAll(shards);
+    pane
+      ..releaseAll(shards)
+      ..hitsLeft = 0;
     _events.add(
       PaneBroken(
         paneId: pane.id,
@@ -473,8 +607,34 @@ class WellGameSim implements GameSim {
     );
   }
 
-  void _hitGem(MutableBall ball, MutableGem gem) =>
-      _bounce(ball, ball.x - gem.x, ball.depth - gem.depth, ball.z - gem.z);
+  /// Breaks a gem and pays for it. The ball flies on, as through glass.
+  void _hitGem(MutableBall ball, MutableGem gem) {
+    gem.isBroken = true;
+    final gained = _balance.gemBalls(gem.kind);
+    _state.ballCount += gained;
+    _events.add(
+      GemBroken(
+        gemId: gem.id,
+        kind: gem.kind,
+        ballsGained: gained,
+        ballsLeft: _state.ballCount,
+        streak: _state.streak + 1,
+        x: gem.x,
+        depth: gem.depth,
+        z: gem.z,
+      ),
+    );
+    _setStreak(_state.streak + 1);
+    _slowAfterBreak(ball);
+  }
+
+  void _slowAfterBreak(MutableBall ball) {
+    final kept = _physics.ballSpeedKept;
+    ball
+      ..velocityX *= kept
+      ..velocityDepth *= kept
+      ..velocityZ *= kept;
+  }
 
   /// Mirrors the movement at a surface that faces ([nx], [nDepth], [nz]), of
   /// any length but 0, and slows it.

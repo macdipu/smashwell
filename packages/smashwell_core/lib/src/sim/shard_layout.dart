@@ -64,6 +64,9 @@ class ShardLayout {
 
   ConvexOutline outlineOf(int id) => _shards[id].outline;
 
+  /// The shards that have not fallen.
+  int remaining(int released) => _all & ~released;
+
   /// The shards not in [released] that touch the circle around ([x], [z]), edge
   /// included.
   int touching(
@@ -91,7 +94,7 @@ class ShardLayout {
     required double radius,
   }) {
     final hit = touching(released, x: x, z: z, radius: radius);
-    final left = _all & ~released & ~hit;
+    final left = remaining(released) & ~hit;
     return hit | (left & ~_held(left));
   }
 
@@ -153,7 +156,7 @@ ShardLayout _read(Map<String, Object?> json) {
   ]);
   final version = _typed<int>(json['version'], 'version');
   if (version != _version) _fail('version', 'must be $_version, not $version');
-  _typed<String>(json['name'], 'name');
+  final name = _typed<String>(json['name'], 'name');
   final typeName = _typed<String>(json['type'], 'type');
   final type = PaneType.values.asNameMap()[typeName];
   if (type == null) _fail('type', 'unknown pane type $typeName');
@@ -161,6 +164,8 @@ ShardLayout _read(Map<String, Object?> json) {
   if (pattern < 1 || pattern > _patternCount) {
     _fail('pattern', 'must be 1 to $_patternCount, not $pattern');
   }
+  final rightName = 'glass_${typeName}_break_${'$pattern'.padLeft(2, '0')}';
+  if (name != rightName) _fail('name', 'must be $rightName, not $name');
   _typed<int>(json['seed'], 'seed');
   final radius = _size(json['radius'], 'radius');
   final entries = _typed<List<Object?>>(json['shards'], 'shards');
@@ -206,7 +211,7 @@ _Shard _readShard(Object? entry, int id, int count, double radius) {
   if (_typed<int>(json['id'], '$path.id') != id) {
     _fail('$path.id', 'must be $id, its place in the list');
   }
-  _point(json['centre'], '$path.centre');
+  final (x, z) = _point(json['centre'], '$path.centre');
 
   final field = '$path.outline';
   final points = _typed<List<Object?>>(json['outline'], field);
@@ -223,6 +228,11 @@ _Shard _readShard(Object? entry, int id, int count, double radius) {
   final outline = ConvexOutline(corners);
   if (!outline.isConvex(_fileRounding)) {
     _fail(field, 'must be convex, with its corners in the agreed order');
+  }
+  final (rightX, rightZ) = outline.areaCentre;
+  if ((x - rightX).abs() > _fileRounding ||
+      (z - rightZ).abs() > _fileRounding) {
+    _fail('$path.centre', 'must be the area centre, $rightX $rightZ');
   }
 
   return _Shard(
