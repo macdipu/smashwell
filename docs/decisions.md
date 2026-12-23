@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | A replay is a tap on Play again. Leaving and coming back through Play is counted separately as reopened | Only the first proves a choice to play again. The second can also mean that the owner forgot to tap Next player |
+| 2026-12-23 | Play again needs 0.8 s since the run ended and 0.4 s since the last touch began or ended | Players are often still tapping when a run ends, and that must not count as a replay |
+| 2026-12-23 | The start screen has a Play button until Home exists (T027a) | Without it, a player's first run would start from Play again and be counted |
+| 2026-12-23 | Depth is shown in whole metres reached | A 110 m run must show 110 |
+| 2026-12-23 | The save folder comes from `path_provider_android` 2.2.23, used directly | It is official and adds 4 packages. Plain `path_provider` adds 24 |
+| 2026-12-23 | Android backup is off for the whole app. Look at it again before release (T052) | A restored backup would bring old replay counts into the fun test. Players' best depth is not backed up either |
 | 2026-12-23 | At most 8 throws in any 60 steps, with no minimum gap. Refused taps are forgotten, and a tap without enough balls does not count | The spec says 8 per second and that extra taps are ignored. Two fingers can throw in the same step |
 | 2026-12-23 | A bounce keeps 40% of the whole speed, not only of the part into the surface. Judge the feel at gate 2 | The spec does not say which. After a wall hit a ball falls much more slowly, and in later worlds a second hit lets the camera overtake it |
 | 2026-12-23 | Extra balls start on a level circle at the camera's depth and fly parallel to the aim | A tilted circle could start a ball below a pane |
