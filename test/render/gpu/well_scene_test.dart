@@ -157,6 +157,64 @@ void _expectNear(_Change change, _Spot place, double slack) {
 
 bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 
+typedef _Corner = ({double x, double z});
+
+/// The outline of each shard in the file of a flat pattern.
+List<List<_Corner>> _outlines(int pattern) {
+  final json = jsonDecode(
+    File('assets/models/glass_flat_break_0$pattern.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
+  return [
+    for (final shard in (json['shards'] as List).cast<Map<String, dynamic>>())
+      [
+        for (final corner in (shard['outline'] as List).cast<List<dynamic>>())
+          (x: (corner[0] as num).toDouble(), z: (corner[1] as num).toDouble()),
+      ],
+  ];
+}
+
+/// Where a point of the shard file is in the picture.
+_Spot _shardSpot(_Stage stage, PaneState pane, double x, double z) {
+  final cos = math.cos(pane.angle);
+  final sin = math.sin(pane.angle);
+  return stage.spot(x * cos - z * sin, pane.depth, x * sin + z * cos);
+}
+
+/// The share of the middles of these shards' edges that is white, for edges
+/// that are inside the pane and on the screen.
+double _whiteEdges(
+  _Stage stage,
+  ByteData image,
+  PaneState pane,
+  List<List<_Corner>> shards,
+  Iterable<int> ids,
+) {
+  var seen = 0;
+  var found = 0;
+  for (final id in ids) {
+    final outline = shards[id];
+    for (var i = 0; i < outline.length; i++) {
+      final a = outline[i];
+      final b = outline[(i + 1) % outline.length];
+      final x = (a.x + b.x) / 2;
+      final z = (a.z + b.z) / 2;
+      if (math.sqrt(x * x + z * z) > 2.5) continue;
+      final at = _shardSpot(stage, pane, x, z);
+      final (px, py) = (at.x.round(), at.y.round());
+      if (px < 2 || py < 2 || px > _width - 3 || py > _height - 3) continue;
+      seen++;
+      final near = [
+        for (var dx = -1; dx <= 1; dx++)
+          for (var dy = -1; dy <= 1; dy++)
+            pixel(image, px + dx, py + dy, _width),
+      ];
+      if (near.any(_isWhite)) found++;
+    }
+  }
+  expect(seen, greaterThan(8));
+  return found / seen;
+}
+
 void main() {
   if (!setUpGpuTests('scripted run')) return;
 
@@ -244,58 +302,9 @@ void main() {
   stageTest('cracks and broken edges follow the shard file and the angle', (
     stage,
   ) async {
-    final shards = [
-      for (final shard
-          in ((jsonDecode(
-                    File('assets/models/glass_flat_break_01.json')
-                        .readAsStringSync(),
-                  ) as Map<String, dynamic>)['shards']
-                  as List)
-              .cast<Map<String, dynamic>>())
-        [
-          for (final corner in (shard['outline'] as List).cast<List<dynamic>>())
-            (
-              x: (corner[0] as num).toDouble(),
-              z: (corner[1] as num).toDouble(),
-            ),
-        ],
-    ];
-
-    /// The share of the middles of these shards' edges that is white, for
-    /// edges that are inside the pane and on the screen.
-    double white(ByteData image, PaneState pane, Iterable<int> ids) {
-      var seen = 0;
-      var found = 0;
-      for (final id in ids) {
-        final outline = shards[id];
-        for (var i = 0; i < outline.length; i++) {
-          final a = outline[i];
-          final b = outline[(i + 1) % outline.length];
-          final x = (a.x + b.x) / 2;
-          final z = (a.z + b.z) / 2;
-          if (math.sqrt(x * x + z * z) > 2.5) continue;
-          final cos = math.cos(pane.angle);
-          final sin = math.sin(pane.angle);
-          final at = stage.spot(
-            x * cos - z * sin,
-            pane.depth,
-            x * sin + z * cos,
-          );
-          final (px, py) = (at.x.round(), at.y.round());
-          if (px < 2 || py < 2 || px > _width - 3 || py > _height - 3) continue;
-          seen++;
-          final near = [
-            for (var dx = -1; dx <= 1; dx++)
-              for (var dy = -1; dy <= 1; dy++)
-                pixel(image, px + dx, py + dy, _width),
-          ];
-          if (near.any(_isWhite)) found++;
-        }
-      }
-      expect(seen, greaterThan(8));
-      return found / seen;
-    }
-
+    final shards = _outlines(1);
+    double white(ByteData image, PaneState pane, Iterable<int> ids) =>
+        _whiteEdges(stage, image, pane, shards, ids);
     final all = [for (var id = 0; id < shards.length; id++) id];
     PaneState thick() =>
         stage.sim.state.panes.firstWhere((p) => p.type == PaneType.thick);
@@ -327,6 +336,67 @@ void main() {
     expect(middle.count, greaterThan(1000), reason: 'flying shards');
     expect(middle.bottom - middle.top, lessThan(change.bottom - change.top));
   });
+
+  for (final pattern in [1, 2, 3, 4]) {
+    stageTest('flat pattern $pattern draws its own shards', (stage) async {
+      const released = [0, 1, 5];
+      final sim = FakeSim((state) {
+        state.panes.single.released.addAll(released);
+        return const [
+          PaneBroken(
+            paneId: 1,
+            type: PaneType.flat,
+            cause: BreakCause.ball,
+            releasedShards: released,
+            x: 0,
+            depth: 9,
+            z: 0,
+          ),
+        ];
+      });
+      final pane = FakePane(id: 1, depth: 9, angle: 0.8, pattern: pattern);
+      sim.state.panes.add(pane);
+      stage
+        ..sim = sim
+        ..playTo(1);
+      // The released shards are still where they were in this picture.
+      final image = await stage.draw('pattern_$pattern');
+
+      for (var other = 1; other <= 4; other++) {
+        final outlines = _outlines(other);
+        final share = _whiteEdges(stage, image, pane, outlines, [
+          for (var id = 0; id < outlines.length; id++) id,
+        ]);
+        expect(
+          share,
+          other == pattern ? greaterThan(0.95) : lessThan(0.7),
+          reason: 'the edges of pattern $other',
+        );
+      }
+
+      final outlines = _outlines(pattern);
+      final inPlace = stage.renderer.inPlace;
+      final flying = stage.renderer.showing(
+        stage.models.brokenPane(PaneType.flat, pattern),
+      );
+      expect(flying.map((p) => int.parse(p.name.substring(6))), released);
+      expect(inPlace, hasLength(outlines.length - released.length));
+      for (final part in [...inPlace, ...flying]) {
+        final spots = [
+          for (final corner in outlines[int.parse(part.name.substring(6))])
+            _shardSpot(stage, pane, corner.x, corner.z),
+        ];
+        final xs = spots.map((s) => s.x);
+        final ys = spots.map((s) => s.y);
+        final change = await stage.without([part]);
+        final reason = '${part.name}: $change';
+        expect(change.left, closeTo(xs.reduce(math.min), 3), reason: reason);
+        expect(change.right, closeTo(xs.reduce(math.max), 3), reason: reason);
+        expect(change.top, closeTo(ys.reduce(math.min), 3), reason: reason);
+        expect(change.bottom, closeTo(ys.reduce(math.max), 3), reason: reason);
+      }
+    });
+  }
 
   stageTest('a crash sends shards ahead of the camera', (stage) async {
     stage.playTo(1319);

@@ -27,8 +27,8 @@ class WellModels {
       pane: await model('glass_flat_whole'),
       brokenPanes: {
         PaneType.flat: flat,
-        // Thick glass uses the flat shards until it has its own.
-        PaneType.thick: flat,
+        // Thick glass uses the first flat pattern until it has its own.
+        PaneType.thick: {1: flat[1]!},
       },
       gem: await model('gem_amber_whole'),
       ring: await model('test_ring'),
@@ -37,7 +37,7 @@ class WellModels {
 
   /// The break patterns of flat glass that have a model. To add one, export its
   /// `glass_flat_break_<number>` files and add the number here.
-  static const flatPatterns = [1];
+  static const flatPatterns = [1, 2, 3, 4];
 
   /// One 6 m section, with its middle at its origin.
   final SceneModel wall;

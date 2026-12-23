@@ -150,7 +150,9 @@ void main() {
 
     test('a pattern without a model fails as soon as its pane appears', () {
       for (final type in PaneType.values) {
-        for (final pattern in [0, 9]) {
+        // Thick glass borrows only the first pattern of flat glass.
+        final missing = type == PaneType.flat ? [0, 5] : [0, 2, 3, 4, 5];
+        for (final pattern in missing) {
           // Whole, and still hidden by the fog.
           final state = FakeState()
             ..panes.add(
@@ -177,6 +179,7 @@ void main() {
     });
 
     test('every listed pattern has its own model, like its shard file', () {
+      expect(WellModels.flatPatterns, [1, 2, 3, 4]);
       final seen = <Object>{};
       for (final pattern in WellModels.flatPatterns) {
         final name = 'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
@@ -194,7 +197,7 @@ void main() {
       final built = renderer.batched.length;
       final state = FakeState();
       for (final type in PaneType.values) {
-        for (final pattern in WellModels.flatPatterns) {
+        for (final pattern in models.patterns(type)) {
           for (var i = 0; i < 3; i++) {
             state.panes.add(
               FakePane(
