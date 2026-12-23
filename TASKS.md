@@ -40,6 +40,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
   - Accept: a flat pane and one broken pane with its JSON pass `check.py` and have preview images.
   - Result: whole pane 140 triangles, broken pane 22 shards; both pass `check.py`, as do the other 3 flat patterns. 70 check tests pass. Not yet loaded in flame_3d.
+  - Added 2026-12-23: flat break patterns 2 to 4, approved by `asset-checker`, so the first playable room (T014b) can use all four.
 - [x] **T003d First asset review** · asset-checker · needs T003c · assets, style
   - Accept: all four assets are passed, or replaced by a listed fallback.
   - Result: all four models passed, no fallbacks. White glass edges do not show from above with the current shader (T004b), and glass is too faint on the w07 wall (T024a).
