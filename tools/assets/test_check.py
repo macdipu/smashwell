@@ -23,6 +23,7 @@ import asset_config  # noqa: E402
 import check  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
+import shards  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
 GEM_RADIUS = STYLE["choices"]["gemRadiusM"]
@@ -146,13 +147,26 @@ def material(name):
     return result
 
 
-GOOD_SHAPES = {"gem_amber_whole": pyramid(), "item_ball_01": ball()}
+def to_model(points, faces):
+    """Blender's axes to the GLB's, and flat faces to triangles."""
+    return ([(x, z, -y) for x, y, z in points],
+            [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+
+
+PANE = shards.pane_settings(STYLE)
+GOOD_SHAPES = {"gem_amber_whole": pyramid(), "item_ball_01": ball(),
+               "glass_flat_whole": to_model(*shards.whole_pane_prism(PANE))}
 
 
 def changed(name, change):
     """The good shape with change(x, y, z) applied to every point."""
     points, triangles = GOOD_SHAPES[name]
     return [change(*p) for p in points], triangles
+
+
+def thin_top(x, y, z):
+    """Pulls the top face in, so the pane is a low cone with the right height and edge."""
+    return (x * 0.5, y, z * 0.5) if y > PANE.thickness / 2 - 1e-6 else (x, y, z)
 
 
 def add_second_material(data):
@@ -167,20 +181,30 @@ def rule_cases(name):
     wrong_colour["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
     cases = [
         ("has 2 objects", {"copies": 2}),
-        ("512 triangles, the limit is 320", {"shape": octahedron(rounds=3)}),
+        (f"512 triangles, the limit is {200 if name == 'glass_flat_whole' else 320}",
+         {"shape": octahedron(rounds=3)}),
         ("not closed", {"shape": (points, triangles[:-1])}),
         ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
                                                       "scale": [2, 2, 2]}]}),
         ("centre point is", {"shape": changed(name, lambda x, y, z: (x + 0.01, y, z))}),
         ("uses 2 materials", {"materials": [material(name)] * 2, "edit": add_second_material}),
         ("material colour is", {"materials": [wrong_colour]}),
-        ("radius is", {"shape": changed(name, lambda x, y, z: (x * 1.1, y * 1.1, z * 1.1))}),
     ]
+    if name != "glass_flat_whole":
+        cases.append(("radius is", {"shape": changed(name, lambda x, y, z: (x * 1.1, y * 1.1,
+                                                                            z * 1.1))}))
     sideways = {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}
     cases.append(("y size is", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}))
     if name == "gem_amber_whole":
         cases += [("does not point up", {"shape": changed(name, lambda x, y, z: (x, -y, -z))}),
                   ("do not match their face", sideways)]
+    elif name == "glass_flat_whole":
+        turn = math.radians(5)
+        cases += [("do not match their face", sideways),
+                  ("edge is not the 24-sided", {"shape": changed(name, lambda x, y, z: (
+                      x * math.cos(turn) - z * math.sin(turn), y,
+                      x * math.sin(turn) + z * math.cos(turn)))}),
+                  ("glass volume is", {"shape": changed(name, thin_top)})]
     else:
         cases += [("not a sphere", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}),
                   ("do not point away from the centre", sideways),
@@ -557,8 +581,196 @@ class Materials(CheckTest):
                 {**good, "extensions": {key: {"emissiveStrength": 9}}}])
 
 
+BROKEN_NAMES = [f"glass_flat_break_{pattern:02d}" for pattern in shards.PATTERNS]
+SEEDS = {a["name"]: a["seed"] for a in MANIFEST["assets"]}
+CUTS = {name: shards.cut_pane(PANE, SEEDS[name], pattern)
+        for pattern, name in zip(shards.PATTERNS, BROKEN_NAMES)}
+
+
+def swap_z(data):
+    """Turns the pattern over: a valid file by itself, but a mirror image of the model."""
+    for shard in data["shards"]:
+        shard["centre"][1] *= -1
+        shard["outline"] = [[x, -z] for x, z in reversed(shard["outline"])]
+
+
+class BrokenPanes(CheckTest):
+    name = BROKEN_NAMES[0]
+
+    def pane_problems(self, name=None, shapes=None, nodes=None, data=None, **options):
+        """Writes a good broken pane after each function has changed its part, and checks it.
+
+        shapes: a list of [points, triangles]. nodes: the GLB's objects. data: the shard file.
+        """
+        name = name or self.name
+        pieces = CUTS[name]
+        meshes = [list(to_model(*shards.shard_prism(s, PANE))) for s in pieces]
+        entries = [{"name": shards.object_name(s.id), "mesh": s.id,
+                    "translation": [s.centre[0], 0, -s.centre[1]]} for s in pieces]
+        file = json.loads(json.dumps(shards.to_data(pieces, PANE, name, "flat", int(name[-2:]),
+                                                    SEEDS[name])))
+        for change, target in ((shapes, meshes), (nodes, entries), (data, file)):
+            if change:
+                change(target)
+        change_normals = options.pop("change_normals", lambda normals: normals)
+        ready = [split(*mesh) for mesh in meshes]
+        write_glb(self.folder / f"{name}.glb",
+                  [(p, t, change_normals(n), 0) for p, t, n in ready],
+                  options.pop("materials", [material(name)]), entries, **options)
+        (self.folder / f"{name}.json").write_text(json.dumps(file), encoding="utf-8")
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def assertPaneProblem(self, text, **case):
+        problems = self.pane_problems(**case)
+        self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
+        return problems
+
+    def cases(self):
+        """One broken model for every rule: (expected problem, arguments of pane_problems())."""
+        last = len(CUTS[self.name]) - 1
+
+        def every(change):
+            def apply(meshes):
+                for mesh in meshes:
+                    mesh[0] = [change(*p) for p in mesh[0]]
+            return apply
+
+        def one(change, number=last):
+            return lambda meshes: every(change)([meshes[number]])
+
+        def more_triangles(meshes):
+            """Splits one triangle of the flat top again and again, so the shape stays the same."""
+            points, triangles = meshes[last]
+            top = max(p[1] for p in points)
+            while len(triangles) <= 40:
+                a, b, c = next(t for t in triangles if all(points[i][1] == top for i in t))
+                points.append((sum(points[i][0] for i in (a, b, c)) / 3, top,
+                               sum(points[i][2] for i in (a, b, c)) / 3))
+                triangles.remove((a, b, c))
+                middle = len(points) - 1
+                triangles += [(a, b, middle), (b, c, middle), (c, a, middle)]
+
+        def off_centre(nodes):
+            nodes[last]["translation"][0] -= 0.005
+
+        def keep(count):
+            def apply(nodes):
+                del nodes[count:]
+            return apply
+        blue = material(self.name)
+        blue["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
+        return [
+            ("has 11 shard objects", {"nodes": keep(11)}),
+            ("42 triangles, the limit is 40", {"shapes": more_triangles}),
+            ("not closed", {"shapes": lambda meshes: meshes[last][1].pop()}),
+            ("transforms not applied: scale",
+             {"nodes": lambda nodes: nodes[last].update(scale=[1, 1, 1])}),
+            ("origin is 0.0050 m from the middle",  # The glass itself stays in place.
+             {"shapes": one(lambda x, y, z: (x + 0.005, y, z)), "nodes": off_centre}),
+            ("uses 2 materials", {"materials": [material(self.name)] * 2,
+                                  "edit": add_second_material}),
+            ("material colour is", {"materials": [blue]}),
+            ("do not match their face",
+             {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}),
+            ("y size is", {"shapes": every(lambda x, y, z: (x, y * 0.9, z))}),
+            (f"shard_{last:02d}: glass volume is", {"shapes": one(thin_top)}),
+            ("shard objects fill 9", {"nodes": keep(last)}),
+            ("shard file: shard 0: neighbours are",
+             {"data": lambda data: data["shards"][0]["neighbours"].pop()}),
+            ("from the one in the shard file", {"data": swap_z}),
+        ]
+
+    def test_good_patterns_pass(self):
+        for name in BROKEN_NAMES:
+            self.assertEqual(self.pane_problems(name), [], name)
+
+    def test_each_rule_is_in_use(self):
+        for text, case in self.cases():
+            with self.subTest(problem=text):
+                self.assertPaneProblem(text, **case)
+
+    def test_the_cases_cover_each_rule(self):
+        """Drops each rule in turn, to prove the test above would notice."""
+        rules = check.RULES[self.name]
+        self.assertEqual(len(rules), len(self.cases()))
+        for index, rule in enumerate(rules):
+            fewer = rules[:index] + rules[index + 1:]
+            with self.subTest(dropped=index), mock.patch.dict(check.RULES, {self.name: fewer}):
+                self.assertTrue(any(
+                    not any(text in p for p in self.pane_problems(**case))
+                    for text, case in self.cases()), f"no test notices that {rule} is gone")
+
+    def test_every_pattern_has_the_same_rules(self):
+        for name in BROKEN_NAMES:
+            self.assertIs(check.RULES[name], check.BROKEN_PANE)
+
+    def test_only_the_match_sees_a_mirrored_file(self):
+        """z the wrong way round is the axis mistake that would misplace every hit."""
+        for name in BROKEN_NAMES:
+            problems = self.pane_problems(name, data=swap_z)
+            self.assertTrue(problems)
+            self.assertFalse([p for p in problems if "shard file:" in p], problems)
+
+    def test_model_and_file_disagree(self):
+        def swap_names(nodes):
+            nodes[0]["name"], nodes[1]["name"] = nodes[1]["name"], nodes[0]["name"]
+        self.assertPaneProblem("shard_00: origin is", nodes=swap_names)
+        self.assertPaneProblem("shard_00 is in the shard file but not in the model",
+                               nodes=lambda nodes: nodes[0].update(name="piece"))
+        self.assertPaneProblem("piece is in the model but not in the shard file",
+                               nodes=lambda nodes: nodes[0].update(name="piece"))
+        self.assertPaneProblem("2 objects are named 'shard_01'",
+                               nodes=lambda nodes: nodes[0].update(name="shard_01"))
+        self.assertPaneProblem("shard_03: origin is 0.0010 m", nodes=lambda nodes: nodes[3].update(
+            translation=[v + (i == 1) * 0.001 for i, v in enumerate(nodes[3]["translation"])]))
+
+        def cut_corner(data):
+            data["shards"][3]["outline"].pop()
+        self.assertPaneProblem("shard_03: outline has a different number", data=cut_corner)
+
+        def move_corner(data):
+            data["shards"][3]["outline"][0][0] += 0.001
+        self.assertPaneProblem("shard_03: outline is 0.0010 m", data=move_corner)
+
+    def test_wrong_file_details(self):
+        for key, bad in (("name", "glass_flat_break_02"), ("type", "gap"), ("pattern", 2),
+                         ("seed", 1), ("radius", 2.9), ("thickness", 0.15)):
+            self.assertPaneProblem(f"shard file: {key} is {bad!r}",
+                                   data=lambda data: data.update({key: bad}))
+        self.assertPaneProblem("shard file: version is 9", data=lambda data: data.update(version=9))
+        self.assertPaneProblem("shard file: the shard file must have the fields",
+                               data=lambda data: data.pop("seed"))
+
+    def test_no_path_to_the_rim(self):
+        def loosen(data):
+            for shard in data["shards"]:
+                shard["touchesRim"] = False
+        self.assertPaneProblem("shard file: no path to the rim", data=loosen)
+
+    def test_unreadable_file(self):
+        self.pane_problems()
+        for text in ("", "{", "[]", '{"radius": NaN}'):
+            (self.folder / f"{self.name}.json").write_text(text, encoding="utf-8")
+            self.assertTrue(check.check_asset(self.name, self.folder, STYLE, MANIFEST)[0], text)
+
+    def test_wrong_way_up(self):
+        """Exported with Blender's Z still up."""
+        def tip(meshes):
+            for mesh in meshes:
+                mesh[0] = [(x, -z, y) for x, y, z in mesh[0]]
+        self.assertPaneProblem("y size is", shapes=tip)
+
+    def test_overlap_in_the_model(self):
+        """Shard 1 is drawn twice, in place of shard 2, so the total area barely changes."""
+        def double(nodes):
+            nodes[2].update(mesh=1, translation=nodes[1]["translation"])
+        area = [shards.area(s.outline) for s in CUTS[self.name]]
+        self.assertLess(abs(area[1] - area[2]), 0.5)
+        self.assertPaneProblem("shard objects fill 9", nodes=double)
+
+
 class ShardHelpers(CheckTest):
-    """Options meant for panes, which RULES does not use yet."""
+    """Options for models with many objects."""
     MOVED = [{"name": "a", "mesh": 0, "translation": [-1, 0, 0]},
              {"name": "b", "mesh": 1, "translation": [1, 0, 0]}]
 

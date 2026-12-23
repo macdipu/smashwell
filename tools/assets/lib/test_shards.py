@@ -262,6 +262,27 @@ class Json(unittest.TestCase):
                                  {(x, -y) for x, y in piece.outline})
 
 
+    def test_from_data_reads_the_same_shards_back(self):
+        for pattern, data in FILES.items():
+            self.assertEqual(shards.from_data(data), CUT[pattern])
+
+    def test_from_data_refuses_bad_files(self):
+        first, *others = FILES[1]["shards"]
+        for bad, text in (
+                ([], "must have the fields"),
+                ({k: v for k, v in FILES[1].items() if k != "radius"}, "must have the fields"),
+                ({**FILES[1], "extra": 1}, "must have the fields"),
+                ({**FILES[1], "version": 2}, "version is 2"),
+                ({**FILES[1], "shards": None}, "must be a list"),
+                *(({**FILES[1], "shards": [{**first, **change}, *others]}, reason)
+                  for change, reason in (({"colour": 1}, "shard entry 0 must have the fields"),
+                                         ({"centre": [1]}, "is not a point"),
+                                         ({"outline": [[0, "a"]]}, "is not a point"),
+                                         ({"outline": None}, "must be lists"),
+                                         ({"neighbours": 3}, "must be lists")))):
+            with self.assertRaisesRegex(shards.ShardError, text):
+                shards.from_data(bad)
+
     def test_refuses_nan_and_infinity(self):
         for bad in (math.nan, math.inf, -math.inf):
             for piece in (CUT[1][0]._replace(centre=(bad, 0.0)),

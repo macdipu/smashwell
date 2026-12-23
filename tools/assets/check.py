@@ -9,8 +9,7 @@ python.exe can run it too.
 
 To add an asset, add its name to RULES with a list of checks. A check takes an Asset and
 returns a list of problems, empty if there are none. Functions such as triangles(320) make
-a check. For broken panes, use triangles(40, each=True) and moved(allowed=True), and read
-the shard file through asset.shards().
+a check. Broken panes share BROKEN_PANE, which also checks the shard file next to the model.
 
 Every asset, whatever its rules, must have finite numbers, a different name for each object,
 a material on every face, and no
@@ -30,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
+import shards  # noqa: E402
 
 SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
@@ -37,6 +37,8 @@ FLAT_NORMAL_DEGREES = 1.0
 ROUND_NORMAL_DEGREES = 2.0  # Smooth normals are averages, so they differ a little.
 BALL_SIZE_TOLERANCE = 0.03  # Flat faces cut up to 2.4% off the width of a 300-triangle ball.
 BALL_VOLUME_SHARE = 0.955  # Our 300-triangle ball has 0.960 of a true sphere's volume.
+OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded differently.
+VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
 
 
@@ -46,6 +48,7 @@ class Asset:
     folder: Path
     style: dict
     model: glb.Model
+    entry: dict = None  # The asset's entry in manifest.json.
 
     def shards(self):
         """The JSON file next to the model."""
@@ -293,9 +296,155 @@ def round_ball(asset):
     return [f"not a sphere: {off} points are off the surface"] if off else []
 
 
+def pane_size(style):
+    pane = shards.pane_settings(style)
+    return [2 * pane.radius, pane.thickness, 2 * pane.radius]
+
+
+def footprint(part):
+    """The outline of an object seen from above, in Blender's x and y like shards.py.
+
+    It is the smallest convex outline around every point, read from the model alone.
+    """
+    points = sorted({(p[0] + part.position[0], -(p[2] + part.position[2])) for p in part.points})
+
+    def half(points):
+        chain = []
+        for p in points:
+            while len(chain) > 1 and ((chain[-1][0] - chain[-2][0]) * (p[1] - chain[-2][1])
+                                      - (chain[-1][1] - chain[-2][1]) * (p[0] - chain[-2][0])
+                                      <= 1e-9):
+                chain.pop()
+            chain.append(p)
+        return chain[:-1]
+    return half(points) + half(points[::-1])
+
+
+def outline_difference(found, wanted):
+    """The furthest any corner is from its partner, or None if the corner counts differ."""
+    if len(found) != len(wanted):
+        return None
+    return min(max(math.dist(a, b) for a, b in zip(found[turn:] + found[:turn], wanted))
+               for turn in range(len(found)))
+
+
+def pane_outline(asset):
+    """A whole pane has exactly the edge that shards.py gives the broken ones."""
+    pane = shards.pane_settings(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        off = outline_difference(footprint(part), shards.rim_outline(pane))
+        if off is None or off > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: edge is not the {shards.RIM_SIDES}-sided pane outline")
+    return problems
+
+
+def glass_volume(asset):
+    """Each object fills its own outline to the full thickness, less the bevel."""
+    pane = shards.pane_settings(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        outline = footprint(part)
+        limit = (shards.MAX_PANE_TRIANGLES if len(outline) == shards.RIM_SIDES
+                 else shards.MAX_SHARD_TRIANGLES)
+        points, faces = shards.prism(outline, pane.thickness, pane.bevel, limit)
+        want, _ = geometry.volume_and_centre(
+            points, [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+        found, _ = geometry.volume_and_centre(part.points, part.triangles)
+        if abs(found - want) > want * VOLUME_TOLERANCE:
+            problems.append(f"{part.name}: glass volume is {found:.5f} m3, expected {want:.5f} m3")
+    return problems
+
+
+def centred_in_outline(asset):
+    """Each shard's origin is the area centre of its outline, halfway through the glass.
+
+    The bevel moves the centre of the volume up to 7 mm from there on long, sharp shards, so
+    `centred` does not fit. The game needs the origin and the shard file's centre to agree,
+    and this is held ten times closer.
+    """
+    pane = shards.pane_settings(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        x, y = shards.centroid(footprint(part))
+        off = math.dist((x, -y), (part.position[0], part.position[2]))
+        if off > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: origin is {off:.4f} m from the middle of its outline")
+        low, high = min(p[1] for p in part.points), max(p[1] for p in part.points)
+        if max(abs(low + pane.thickness / 2), abs(high - pane.thickness / 2)) > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: glass runs from {low:.4f} to {high:.4f} m, expected "
+                            f"{pane.thickness / 2:.4f} m each way from its origin")
+    return problems
+
+
+def shard_count(asset):
+    count = len(asset.model.parts)
+    return ([] if shards.MIN_SHARDS <= count <= shards.MAX_SHARDS else
+            [f"has {count} shard objects, needs {shards.MIN_SHARDS} to {shards.MAX_SHARDS}"])
+
+
+def shard_fill(asset):
+    """The shards in the model cover the pane, whatever the shard file says."""
+    pieces = [shards.Shard(i, None, footprint(part), None, None)
+              for i, part in enumerate(asset.model.parts)]
+    share = shards.fill(pieces, shards.pane_settings(asset.style))
+    return ([] if share >= shards.MIN_FILL
+            else [f"shard objects fill {share:.1%} of the pane, needs {shards.MIN_FILL:.0%}"])
+
+
+def shard_file(asset):
+    """The JSON belongs to this asset and follows every rule in shards.problems()."""
+    data = asset.shards()
+    try:
+        pieces = shards.from_data(data)
+    except shards.ShardError as error:
+        return [f"shard file: {error}"]
+    pane = shards.pane_settings(asset.style)
+    args = asset.entry["args"]
+    want = {"name": asset.name, "type": args[args.index("--type") + 1],
+            "pattern": int(args[args.index("--pattern") + 1]), "seed": asset.entry["seed"],
+            "radius": pane.radius, "thickness": pane.thickness}
+    return ([f"shard file: {key} is {data[key]!r}, expected {value!r}"
+             for key, value in want.items() if data[key] != value]
+            + [f"shard file: {problem}" for problem in shards.problems(pieces, pane)])
+
+
+def shards_match(asset):
+    """Every shard in the file is an object in the model, with the same place and outline.
+
+    The file's z is minus Blender's y, which is also the model's z. A file with z the wrong
+    way round is a valid pattern by itself, and only this check sees it.
+    """
+    wanted = {shards.object_name(s.id): s for s in shards.from_data(asset.shards())}
+    found = {part.name: part for part in asset.model.parts}
+    problems = [f"{name} is in the shard file but not in the model"
+                for name in wanted if name not in found]
+    problems += [f"{name} is in the model but not in the shard file"
+                 for name in found if name not in wanted]
+    for name in wanted.keys() & found.keys():
+        x, y, z = found[name].position
+        off = math.dist((x, y, -z), (wanted[name].centre[0], 0, wanted[name].centre[1]))
+        if off > OUTLINE_TOLERANCE_M:
+            problems.append(f"{name}: origin is {off:.4f} m from its centre in the shard file")
+        off = outline_difference(footprint(found[name]), wanted[name].outline)
+        if off is None:
+            problems.append(f"{name}: outline has a different number of corners in the shard file")
+        elif off > OUTLINE_TOLERANCE_M:
+            problems.append(f"{name}: outline is {off:.4f} m from the one in the shard file")
+    return sorted(problems)
+
+
 COMMON = [solid, moved(), centred, one_material, style_material]
 
+WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), *COMMON, flat_normals,
+              box(pane_size), pane_outline, glass_volume]
+BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
+               moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
+               box(pane_size), glass_volume, shard_fill, shard_file, shards_match]
+
 RULES = {
+    "glass_flat_whole": WHOLE_PANE,
+    **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
     "gem_amber_whole": [one_object, triangles(320), *COMMON,
                         radius(lambda style: style["choices"]["gemRadiusM"]),
                         box(amber_size), flat_normals, points_up],
@@ -324,7 +473,7 @@ def check_asset(name, folder, style, manifest):
         return [str(error)], None
     if not model.parts:
         return ["has no meshes"], model
-    asset = Asset(name, folder, style, model)
+    asset = Asset(name, folder, style, model, entry)
     allowed = {item for rule in RULES[name] if isinstance(rule, allow) for item in rule.names}
 
     def only_allowed(asset):

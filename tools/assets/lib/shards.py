@@ -503,7 +503,7 @@ def _inset(outline, amount):
     return moved
 
 
-def _prism(outline, thickness, bevel, max_triangles):
+def prism(outline, thickness, bevel, max_triangles):
     """Closed solid, bevelled along its top edge if that fits. Faces point outwards."""
     corners, top_z = len(outline), thickness / 2
     top = _inset(outline, bevel) if 6 * corners - 4 <= max_triangles else None
@@ -524,13 +524,13 @@ def shard_prism(shard, pane):
     """(vertices, faces) for one shard, relative to its centre. Faces are flat polygons."""
     _check_pane(pane)
     local = [(x - shard.centre[0], y - shard.centre[1]) for x, y in shard.outline]
-    return _prism(local, pane.thickness, pane.bevel, MAX_SHARD_TRIANGLES)
+    return prism(local, pane.thickness, pane.bevel, MAX_SHARD_TRIANGLES)
 
 
 def whole_pane_prism(pane):
     """(vertices, faces) for the unbroken pane, centred on the origin."""
     _check_pane(pane)
-    return _prism(rim_outline(pane), pane.thickness, pane.bevel, MAX_PANE_TRIANGLES)
+    return prism(rim_outline(pane), pane.thickness, pane.bevel, MAX_PANE_TRIANGLES)
 
 
 def triangle_count(faces):
@@ -561,6 +561,39 @@ def to_data(shards, pane, name, pane_type, pattern, seed):
                     "neighbours": list(s.neighbours), "touchesRim": s.touches_rim}
                    for s in shards],
     }
+
+
+def from_data(data):
+    """Turns a shard file back into shards, in Blender coordinates. The opposite of to_data.
+
+    It stops on a missing or unknown field. Use problems() to check the values.
+    """
+    def fields(item, wanted, where):
+        if not isinstance(item, dict) or set(item) != set(wanted):
+            found = sorted(item) if isinstance(item, dict) else item
+            raise ShardError(f"{where} must have the fields {sorted(wanted)}, found {found}")
+
+    def to_blender(point, where):
+        if not _is_point(point):
+            raise ShardError(f"{where}: {point!r} is not a point")
+        return point[0], -point[1] + 0.0
+
+    fields(data, ("version", "name", "type", "pattern", "seed", "radius", "thickness", "shards"),
+           "the shard file")
+    if data["version"] != VERSION:
+        raise ShardError(f"version is {data['version']!r}, expected {VERSION}")
+    if not isinstance(data["shards"], list):
+        raise ShardError("shards must be a list")
+    result = []
+    for number, s in enumerate(data["shards"]):
+        where = f"shard entry {number}"
+        fields(s, ("id", "centre", "outline", "neighbours", "touchesRim"), where)
+        if not isinstance(s["outline"], list) or not isinstance(s["neighbours"], list):
+            raise ShardError(f"{where}: outline and neighbours must be lists")
+        result.append(Shard(s["id"], to_blender(s["centre"], where),
+                            [to_blender(p, where) for p in reversed(s["outline"])],
+                            s["neighbours"], s["touchesRim"]))
+    return result
 
 
 def to_json_text(data):

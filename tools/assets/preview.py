@@ -10,6 +10,10 @@ measures it in the saved image, and the wall colour too, and fails if either is 
 brightest lit face of a dull asset matches the square. See-through assets look paler,
 because the grey background shows through.
 
+A see-through asset is drawn the way the game draws it: `game_glass` copies the formula in
+shaders/smashwell/surface_color.glsl, with white edges at full strength and both faces
+showing. Change it here if the shader changes. The GLB itself has one plain material.
+
 The shaft view looks straight down, as the game does. Its walls are unlit, so they show the
 world's main colour exactly, with thin dark rings to judge glass against. A see-through
 asset gets an amber ball 4 m behind it.
@@ -39,6 +43,7 @@ SHAFT_DEPTH_M = 60.0
 RING_EVERY_M = 1.5
 SMALL_ASSET_OFFSET_M = 1.2  # Small assets sit beside the centre line, as gems do.
 MARKER_BEHIND_M = 4.0
+GAME_LIGHT = (0.3, -0.3, 0.9)  # lightDirection in lib/render/flame3d/scene_batch.dart, Z up.
 
 
 def set_up_render(samples, see_through):
@@ -115,6 +120,68 @@ def unlit(name, colour):
     return material
 
 
+def game_glass(name, colour, opacity, edge_colour):
+    """The game's own glass, only for looking at. Needs the Raw view, which blends as games do.
+
+        light = 0.55 + 0.45 * max(normal . light, 0)
+        edge = (1 - |normal . view|) ^ 3
+        colour = mix(colour * light, edge colour, edge), opacity = mix(opacity, 1, edge)
+    """
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    material.surface_render_method = "BLENDED"
+    material.use_transparency_overlap = True  # The far face shows through the near one.
+    material.use_backface_culling = False
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+
+    def calculate(operation, *values):
+        node = nodes.new("ShaderNodeMath")
+        node.operation = operation
+        for value, socket in zip(values, node.inputs):
+            if isinstance(value, (int, float)):
+                socket.default_value = value
+            else:
+                links.new(value, socket)
+        return node.outputs[0]
+
+    def dot(first, second):
+        node = nodes.new("ShaderNodeVectorMath")
+        node.operation = "DOT_PRODUCT"
+        links.new(first, node.inputs[0])
+        if isinstance(second, tuple):
+            node.inputs[1].default_value = second
+        else:
+            links.new(second, node.inputs[1])
+        return node.outputs["Value"]
+
+    shape = nodes.new("ShaderNodeNewGeometry")  # Its normal is already turned to the camera.
+    normal = shape.outputs["Normal"]
+    light = calculate("MULTIPLY_ADD", calculate(
+        "MAXIMUM", dot(normal, tuple(Vector(GAME_LIGHT).normalized())), 0.0), 0.45, 0.55)
+    facing = calculate("MINIMUM", calculate("ABSOLUTE", dot(normal, shape.outputs["Incoming"])),
+                       1.0)
+    edge = calculate("POWER", calculate("SUBTRACT", 1.0, facing), 3.0)
+
+    lit = nodes.new("ShaderNodeVectorMath")
+    lit.operation = "SCALE"
+    lit.inputs[0].default_value = shown(asset_config.linear(colour))
+    links.new(light, lit.inputs["Scale"])
+    mixed = nodes.new("ShaderNodeMix")
+    mixed.data_type = "RGBA"
+    links.new(edge, mixed.inputs["Factor"])
+    links.new(lit.outputs[0], mixed.inputs["A"])
+    mixed.inputs["B"].default_value = (*shown(asset_config.linear(edge_colour)), 1)
+
+    surface, blend = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeMixShader")
+    links.new(mixed.outputs["Result"], surface.inputs["Color"])
+    links.new(calculate("MULTIPLY_ADD", edge, 1.0 - opacity, opacity), blend.inputs[0])
+    links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], blend.inputs[1])
+    links.new(surface.outputs[0], blend.inputs[2])
+    links.new(blend.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    return material
+
+
 def add_camera():
     camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
     bpy.context.scene.collection.objects.link(camera)
@@ -143,6 +210,14 @@ def add_asset(path):
     return objects, max((o.matrix_world @ v.co).length for o in objects for v in o.data.vertices)
 
 
+def draw_as_game(objects, style, values):
+    if values["opacity"] < 1:
+        glass = game_glass("game glass", values["colour"], values["opacity"],
+                           style["glass"]["glass"]["edgeColour"])
+        for obj in objects:
+            tools.set_material(obj, glass)
+
+
 def render(path, size):
     render_settings = bpy.context.scene.render
     render_settings.resolution_x, render_settings.resolution_y = size
@@ -169,11 +244,12 @@ def require_colour(path, x, y, colour):
                  f"but the image shows {found}")
 
 
-def angle_views(name, source, out, values, samples):
+def angle_views(name, source, out, style, values, samples):
     tools.clear_scene()
     set_up_render(samples, values["opacity"] < 1)
     set_up_light(values["glow"], (0.4, 0.6, -1))
-    _, radius = add_asset(source)
+    objects, radius = add_asset(source)
+    draw_as_game(objects, style, values)
 
     camera = add_camera()
     camera.data.lens_unit, camera.data.angle = "FOV", math.radians(30)
@@ -242,6 +318,7 @@ def shaft_view(name, source, out, style, values, world, distance, samples):
     set_up_light(values["glow"], (0.3, 0.5, -1))
     shaft_radius = add_shaft(style, world)
     objects, radius = add_asset(source)
+    draw_as_game(objects, style, values)
     beside = SMALL_ASSET_OFFSET_M if radius < shaft_radius / 2 else 0
     for obj in objects:
         obj.location += Vector((beside, 0, -distance))
@@ -289,7 +366,7 @@ def main():
         own_world = re.match(r"w\d\d(?=_)", name)
         world = args.world or (own_world[0] if own_world else "w01")
         if not args.shaft_only:
-            angle_views(name, source, args.out, values, args.samples)
+            angle_views(name, source, args.out, style, values, args.samples)
         shaft_view(name, source, args.out, style, values, world, args.distance, args.samples)
 
 

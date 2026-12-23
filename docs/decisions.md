@@ -35,6 +35,10 @@ Agents use the default until the owner answers.
 | 2026-12-23 | Shader bundles are committed and rebuilt with `tools/build_shaders.sh` after a shader change or Flutter upgrade. `check.sh` fails if they are out of date, and it needs a computer that can run Flutter GPU | The engine rejects bundles made for another bundle format |
 | 2026-12-23 | Open, judge at gate 1: jagged edges | flame_3d 0.3.2 has no anti-aliasing setting |
 | 2026-12-23 | Shaft previews show the asset 10 m below the camera | No game camera distance is specified. 10 m is 2.5 s of falling in world 1 (rule R1) |
+| 2026-12-23 | Shards have their origin at the area centre of their outline, halfway through the glass. This replaces "centre of volume" for shards below | The JSON and GLB must agree, and the bevel moves the centre of volume by up to 7 mm |
+| 2026-12-23 | Open, settle in T004b: glass edges come from the shape, not the viewing angle | Seen from above, the current shader gives the bevel only about 2.5% white. `asset-checker` preferred the trial with edges by shape |
+| 2026-12-23 | `preview.py` draws see-through assets with the game's shader formula, so change both together | Blender's own glass would show a look the game does not have |
+| 2026-12-23 | Asset review of the light walls: a shader change alone cannot make glass clear in w07, and a 40% mix towards dark may not be enough there. Judge it on a whole pane | Pure white on the current w07 wall has a contrast of only 1.18 |
 | 2026-12-23 | Gems and shards have their centre point at the centre of volume, and the amber pyramid points up at the camera | They spin evenly, and the specs give no direction |
 | 2026-12-23 | The ball is a rounded cube of 300 triangles | It stays under 320 with a more even outline than a sphere with poles. `check.py` rejects a plain UV sphere, so a fallback ball needs the same kind of shape |
 | 2026-12-23 | Default roughness is 0.5, in `asset_config.py` | The style file gives a value only for the ball |

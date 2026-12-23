@@ -37,14 +37,16 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T003b Glass shard cutting** · glass-maker · needs T002 · assets, style, gameplay
   - Accept: all 4 flat patterns pass the shard limits in `test_shards.py`. Owns `lib/shards.py` and its test.
   - Result: 18 to 22 shards per pattern, 98.86% fill, and a centre hit clears the camera path in all 4. 36 tests pass. No GLB made yet.
-- [~] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
+- [x] **T003c Flat pane assets** · glass-maker · needs T003a, T003b · assets, style
   - Accept: a flat pane and one broken pane with its JSON pass `check.py` and have preview images.
-- [ ] **T003d First asset review** · asset-checker · needs T003c · assets, style
+  - Result: whole pane 140 triangles, broken pane 22 shards; both pass `check.py`, as do the other 3 flat patterns. 70 check tests pass. Not yet loaded in flame_3d.
+- [x] **T003d First asset review** · asset-checker · needs T003c · assets, style
   - Accept: all four assets are passed, or replaced by a listed fallback.
+  - Result: all four models passed, no fallbacks. White glass edges do not show from above with the current shader (T004b), and glass is too faint on the w07 wall (T024a).
 - [x] **T004a flame_3d proof without assets** · renderer · needs T001 · architecture
   - Accept: all four unknowns have an answer from the source or a run, with evidence. Owns `lib/render/` and Android config.
   - Result: GLB loads, glass works with our own shader, and Flutter GPU runs in a release APK on an Android 11 emulator. 12 GPU tests pass on the PC. Later fixes not yet run on Android; no phone used.
-- [ ] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
+- [~] **T004b flame_3d proof with real assets** · renderer · needs T003d, T004a · architecture
   - Accept: the pane, gem and ball draw correctly, and `docs/decisions.md` answers all four unknowns with evidence.
 - [ ] **T005 Engine test scene** · renderer · needs T004 · architecture, testing
   - Accept: one shaft, 10 panes and 60 flying shards repeat for 5 minutes, with the performance display and text export, in a release-mode APK.
