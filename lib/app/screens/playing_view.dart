@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// One run on the screen: the well, with the counters above it. Writes how the
-/// run went, and how fast it was drawn, to the phone's log.
+/// One run on the screen: the well, with the counters above it. Plays its
+/// sounds and vibrations. Writes how the run went, and how fast it was drawn,
+/// to the phone's log.
 class PlayingView extends StatefulWidget {
   const PlayingView({
     required this.sim,
     required this.name,
     required this.lowBalls,
+    required this.feedback,
     required this.onEvents,
     required this.onFailed,
     this.renderer,
@@ -24,6 +27,9 @@ class PlayingView extends StatefulWidget {
   /// Tells this run from others in the log.
   final String name;
   final int lowBalls;
+
+  /// Outlives this view. An error in it does not stop the run.
+  final FeedbackService feedback;
   final void Function(List<GameEvent>) onEvents;
   final VoidCallback onFailed;
 
@@ -40,9 +46,36 @@ class PlayingView extends StatefulWidget {
 
 class _PlayingViewState extends State<PlayingView> {
   late final RunLog _log = RunLog(widget.name, write: widget.writeLog);
+  bool _ended = false;
 
-  void _onEvents(List<GameEvent> events) {
-    if (events.last is RunEnded) _log.end('ended', widget.sim.state);
+  /// A run never depends on its sounds, so an error in them is only reported.
+  static void _guard(VoidCallback useFeedback) {
+    try {
+      useFeedback();
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'smashwell feedback',
+        ),
+      );
+    }
+  }
+
+  void _onEvents(List<GameEvent> events, int stepBegan) {
+    // First, because saving the end of a run takes time.
+    _guard(
+      () => widget.feedback.onEvents(
+        events,
+        widget.sim.state,
+        stepBegan: stepBegan,
+      ),
+    );
+    if (events.last is RunEnded) {
+      _ended = true;
+      _log.end('ended', widget.sim.state);
+    }
     widget.onEvents(events);
   }
 
@@ -53,6 +86,7 @@ class _PlayingViewState extends State<PlayingView> {
 
   @override
   void dispose() {
+    _guard(() => widget.feedback.leaveRun(ended: _ended));
     // Does nothing if the run is over already.
     _log.end('left', widget.sim.state);
     super.dispose();

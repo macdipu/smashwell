@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_android/path_provider_android.dart';
 import 'package:smashwell/app/app.dart';
+import 'package:smashwell/app/audio/android_feedback.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/orientation.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
@@ -19,18 +21,33 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///     flutter build apk --release --dart-define=SEED=123
 const _fixedSeed = int.fromEnvironment('SEED', defaultValue: -1);
 
+/// The start screen waits no longer than this for sounds. A run without them
+/// is better than no run.
+const _soundLimit = Duration(seconds: 1);
+
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   await lockPortrait();
   final balance = Balance.parse(
     await rootBundle.loadString('assets/config/balance.json'),
   );
+  // Never disposed: it lasts as long as the app, and Android frees the sounds
+  // with the engine.
+  final android = AndroidFeedback();
+  final feedback = FeedbackService(
+    player: android,
+    vibrator: android,
+    lowBalls: balance.lowBalls,
+  );
+  // Beside the other files, so that it hardly makes the start longer.
+  final sounds = feedback.preload().timeout(_soundLimit, onTimeout: () {});
   final runs = await RoomRuns.load(
     rootBundle,
     balance,
     await WellModels.loadFlatShards(rootBundle),
   );
   final folder = await PathProviderAndroid().getApplicationSupportPath();
+  await sounds;
   runApp(
     App(
       save: SaveStore.open(Directory(folder!)),
@@ -43,6 +60,7 @@ Future<void> main() async {
         sim: sim,
         name: 'seed ${runs.seedOf(sim)}',
         lowBalls: balance.lowBalls,
+        feedback: feedback,
         onEvents: onEvents,
         onFailed: onFailed,
       ),

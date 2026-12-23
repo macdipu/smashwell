@@ -24,11 +24,39 @@ If `aud` cannot make a sound well, calculate the samples in the same Blender Pyt
 
 ### Measuring the delay
 
-1. Run `adb shell setprop log.tag.SmashwellSound DEBUG`. It works in release builds and lasts until the phone restarts.
-2. Play, then run `adb logcat -d -s SmashwellSound`. The first time in each line runs from the start of the simulation step to Android's play call returning. Ignore heartbeats.
-3. While sounds play, run `adb shell dumpsys media.audio_flinger`. On the output thread with the game's active tracks, read `Latency`, preferring rows marked `t`, and work out one period: HAL frame count divided by sample rate.
-4. The delay is the 95th percentile from point 2, plus the latency, plus one period. An `F` in a track's type means the fast path is used.
-5. This leaves out the speaker, Bluetooth and the vibration motor. A slow-motion video with sound shows the whole delay.
+The commands work in PowerShell, cmd and Git Bash. Use a release build on the lowest-spec phone.
+
+**Prepare**
+
+1. `adb shell setprop log.tag.SmashwellSound DEBUG`. It works in release builds and lasts until the phone restarts.
+2. `adb logcat -G 8M`, then `adb logcat -c`.
+3. `adb shell am force-stop com.chowdhuryelab.smashwell`, then `adb shell am start -n com.chowdhuryelab.smashwell/.MainActivity`. Tap Play at once.
+4. Play several runs, one of them with Play again. Crash about 20 times.
+
+**While a run plays and sounds are heard**
+
+5. `adb shell "dumpsys media.audio_flinger | grep -E 'Output thread|HAL frame count|Sample rate:|Latency| yes '"`. On the output thread with the game's active tracks, read `Latency`, preferring rows marked `t`, and work out one period: HAL frame count divided by sample rate. An `F` in a track's type means the fast path is used.
+6. `adb shell "dumpsys SurfaceFlinger --list | grep SurfaceView | grep BLAST"`. The name goes up to and including the `#` and its number. Leave out `RequestedLayerState{` in front, which newer Android versions add.
+7. `adb shell "dumpsys SurfaceFlinger --latency '<name>' | awk 'BEGIN{while((getline l)>0){split(l,a);if(a[2]>a[1]&&a[2]<9e18)print (a[2]-a[1])/1000000}}' | sort -n"`. These are the milliseconds from handing over each of the last pictures to showing it.
+
+**After the last game over, wait 2 s**
+
+8. Sound, in microseconds: `adb shell "logcat -d -s SmashwellSound | grep 'sound .* after it began' | sed -E 's/.*, ([0-9]+) us after it began.*/\1/' | sort -n"`
+9. Vibration, in microseconds: the same with `vibration` for `sound`.
+10. Shake, in milliseconds: `adb shell "logcat -d -s flutter | grep 'shake drawn' | sed -E 's/.*drawn ([0-9.]+) ms.*/\1/' | sort -n"`
+11. Loading: `adb shell "logcat -d -v time -s flutter SmashwellSound | grep -E 'copies: true|SMASHWELL RUN'"`
+
+**Work out**
+
+The lists are sorted. The 95th percentile of n lines is the line n/20 + 1 from the end, rounded down. Each of these must be at most 50 ms:
+
+- Sound: the percentile from 8, plus the latency, plus one period. Leave out heartbeats if there were any.
+- Vibration: the percentile from 9.
+- Shake: the percentile from 10, plus the percentile from 7.
+
+All times start at the beginning of the simulation step. Sound and vibration end when Android's call returns, and the shake when the first picture that shows it is drawn. This leaves out the speaker, Bluetooth, the vibration motor and how fast the screen lights up. A slow-motion video with sound shows the whole delay.
+
+To see whether loading sounds slows the game, compare "lowest in the first 10 s" of the first run, while the copies at other pitches load, with the same number after Play again, when nothing loads.
 
 ## Music (13 loops)
 

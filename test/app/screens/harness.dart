@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
@@ -15,6 +16,7 @@ import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_renderer.dart';
+import '../audio/fakes.dart' show FakePlayer, FakeVibrator;
 
 final l10n = AppLocalizationsEn();
 
@@ -47,6 +49,10 @@ class TestApp {
 
   /// The renderer of [launchGame].
   FakeRenderer renderer = FakeRenderer();
+
+  /// What [launchGame] plays its sounds and vibrations with.
+  FakePlayer player = FakePlayer();
+  final vibrator = FakeVibrator();
 
   File get saveFile => File('${folder.path}/save.json');
 
@@ -95,14 +101,24 @@ class TestApp {
   /// Starts the app with the game's own view. Only the drawing is not real.
   Future<void> launchGame({
     void Function(List<GameEvent>)? alsoOnEvents,
+    Map<Sfx, int> soundFiles = shippedFiles,
   }) async {
     // A file cached in one test never arrives in the next one.
     rootBundle.clear();
+    final feedback = FeedbackService(
+      player: player,
+      vibrator: vibrator,
+      lowBalls: loadBalance().lowBalls,
+      files: soundFiles,
+    );
+    addTearDown(feedback.dispose);
+    await feedback.preload();
     await launch(
       buildView: (sim, onEvents, onFailed) => PlayingView(
         sim: sim,
         name: 'test',
         lowBalls: loadBalance().lowBalls,
+        feedback: feedback,
         renderer: renderer,
         writeLog: logLines.add,
         onEvents: (events) {

@@ -545,6 +545,35 @@ void main() {
     }
   });
 
+  test('the first picture after a crash shows the shake', () {
+    const crash = Crashed(
+      paneId: 1,
+      type: PaneType.flat,
+      ballsLost: 8,
+      ballsLeft: 22,
+    );
+    for (final alpha in [0.0, 0.3, 0.99]) {
+      scene.restart();
+      final sim = FakeSim(
+        (state) => state.step == 3 ? const [crash] : const [],
+      );
+      for (var i = 0; i < 2; i++) {
+        step(sim);
+        scene.draw(sim.state, alpha);
+        expect(scene.shaking, isFalse);
+      }
+      step(sim);
+      scene.draw(sim.state, alpha);
+      expect(scene.shaking, isTrue);
+      final tilt = math.max(renderer.tiltX.abs(), renderer.tiltZ.abs());
+      expect(tilt, greaterThan(0.015), reason: 'alpha $alpha');
+    }
+    scene
+      ..reducedMotion = true
+      ..draw(FakeState(), 0.5);
+    expect(scene.shaking, isFalse);
+  });
+
   test('a new world changes the walls and the fog', () {
     final state = FakeState();
     for (final world in [1, 2]) {

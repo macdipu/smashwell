@@ -71,7 +71,7 @@ void main() {
           key: ObjectKey(sim),
           sim: sim,
           renderer: renderer,
-          onEvents: (_) {},
+          onEvents: (_, _) {},
           onFailed: onFailed,
         ),
       ),

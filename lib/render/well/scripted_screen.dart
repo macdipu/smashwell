@@ -120,7 +120,7 @@ class _ScriptedScreenState extends State<ScriptedScreen> {
     );
   }
 
-  void _onEvents(List<GameEvent> events) {
+  void _onEvents(List<GameEvent> events, int _) {
     if (events.last is! RunEnded) return;
     _updateNumbers();
     final start = _start;

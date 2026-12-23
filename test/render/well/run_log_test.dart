@@ -6,6 +6,13 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 import 'fake_sim.dart';
 
+const _crash = Crashed(
+  paneId: 1,
+  type: PaneType.flat,
+  ballsLost: 8,
+  ballsLeft: 20,
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -21,7 +28,7 @@ void main() {
     clock = 5000000;
   });
 
-  void play(int from, int to) {
+  void play(int from, int to, {bool shaking = false}) {
     for (var number = from; number < to; number++) {
       state
         ..step = state.step + 1
@@ -31,6 +38,7 @@ void main() {
         state: state,
         stats: SceneStats()..drawCalls = number,
         liveShards: 3,
+        shaking: shaking,
       );
     }
   }
@@ -68,6 +76,18 @@ void main() {
     expect(log.line('ended'), contains('first second 14'));
   });
 
+  test('the lowest of the first 10 seconds is apart from the rest', () {
+    play(100, 1000);
+    time(100, 200);
+    time(200, 201, gap: 100000);
+    time(201, 900);
+    time(900, 910, gap: 100000);
+    time(910, 1000);
+    final line = log.line('ended');
+    expect(line, contains('lowest in the first 10 s 54,'));
+    expect(line, contains('lowest 10,'));
+  });
+
   test('frames outside the run and pauses do not count', () {
     play(100, 200);
     log.paused();
@@ -87,8 +107,8 @@ void main() {
       BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 29),
       BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 28),
       GemMissed(gemId: 1, kind: GemKind.amber),
-      Crashed(paneId: 1, type: PaneType.flat, ballsLost: 8, ballsLeft: 20),
-    ]);
+      _crash,
+    ], stepBegan: 0);
     expect(
       log.line('ended'),
       allOf(
@@ -96,6 +116,54 @@ void main() {
         endsWith('no frame times'),
       ),
     );
+  });
+
+  group('the shake of a crash', () {
+    Iterable<String> shakes() => lines.where((line) => line.contains('shake'));
+
+    test('is measured to the end of the first frame that shows it', () {
+      play(1, 100);
+      log.events(const [_crash], stepBegan: 7000000);
+      play(100, 120, shaking: true);
+      time(1, 100);
+      expect(shakes(), isEmpty);
+      clock = 7000000;
+      time(100, 101, gap: 23400);
+      time(101, 120);
+      expect(shakes(), [
+        'SMASHWELL RUN seed 7: shake drawn 23.4 ms after its step began',
+      ]);
+    });
+
+    test('counts from the first crash of a frame', () {
+      log
+        ..events(const [_crash], stepBegan: 5000000)
+        ..events(const [_crash], stepBegan: 5001000);
+      play(1, 3, shaking: true);
+      time(1, 3, gap: 10000);
+      expect(shakes().single, contains('10.0 ms'));
+    });
+
+    testWidgets('is measured for a crash that ends the run, before its line', (
+      tester,
+    ) async {
+      play(1, 100);
+      log
+        ..events(const [_crash], stepBegan: 5000000)
+        ..end('ended', state);
+      play(99, 100, shaking: true);
+      time(99, 100, gap: 12000);
+      expect(shakes().single, contains('12.0 ms'));
+      expect(lines.last, contains('ended at'));
+    });
+
+    test('is not in the log when there is none', () {
+      log.events(const [_crash], stepBegan: 5000000);
+      play(1, 3);
+      play(3, 5, shaking: true);
+      time(1, 5);
+      expect(shakes(), isEmpty);
+    });
   });
 
   testWidgets('writes one line, after the last frame times are in', (

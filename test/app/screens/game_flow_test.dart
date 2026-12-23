@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:developer' show Timeline;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/render/well/well_view.dart';
@@ -10,6 +13,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_renderer.dart';
 import '../../render/well/fake_sim.dart';
+import '../audio/fakes.dart' show FakePlayer;
 import 'harness.dart';
 
 void main() {
@@ -81,8 +85,10 @@ void main() {
     Future<TestApp> crash(
       WidgetTester tester, {
       void Function(List<GameEvent>)? alsoOnEvents,
+      FakePlayer? player,
     }) async {
       final app = TestApp(tester)..makeSim = crashSim;
+      if (player != null) app.player = player;
       await app.launchGame(alsoOnEvents: alsoOnEvents);
       await app.startGame(l10n.play);
       while (app.sims.last.state.phase != RunPhase.ended) {
@@ -113,6 +119,38 @@ void main() {
       expect(find.byType(GameOverScreen), findsOneWidget);
       expect(find.text(l10n.depthMetres(2)), findsOneWidget);
       expect(heard, [Crashed, PaneBroken, RunEnded]);
+    });
+
+    testWidgets('it is heard and felt once, and plays out at game over', (
+      tester,
+    ) async {
+      final app = await crash(tester);
+      expect(app.player.files.single, startsWith('sfx_crash_'));
+      expect(app.vibrator.felt, [Vibration.strong]);
+      final stops = app.player.stops;
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.player.stops, stops);
+      await tester.pump(GameOverScreen.tapGuard);
+      app.renderer = FakeRenderer();
+      await app.startGame(l10n.playAgain);
+      await app.frames(10);
+      expect(app.player.files, hasLength(2), reason: 'the next run too');
+      expect(app.player.stops, stops, reason: 'over the end of the last one');
+    });
+
+    testWidgets('it ends the same without any sound', (tester) async {
+      final missing = {
+        for (final MapEntry(key: sfx, value: count) in shippedFiles.entries)
+          for (var number = 1; number <= count; number++) sfx.file(number),
+      };
+      final app = await crash(tester, player: FakePlayer(missing: missing));
+      expect(app.player.files, isEmpty);
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
     });
 
     testWidgets('taps neither throw nor press Play again', (tester) async {
@@ -176,6 +214,124 @@ void main() {
     });
   });
 
+  testWidgets('sounds are measured from the start of their step', (
+    tester,
+  ) async {
+    late int inStep;
+    final app = TestApp(tester)
+      ..makeSim = () => FakeSim((state) {
+        if (state.step != 5) return const [];
+        inStep = Timeline.now;
+        // A slow step, so that a time taken after it is clearly later.
+        while (Timeline.now < inStep + 1000) {}
+        return const [BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 29)];
+      });
+    await app.launchGame();
+    await app.startGame(l10n.play);
+    await app.frames(10);
+    expect(app.player.from.single.at.inMicroseconds, lessThanOrEqualTo(inStep));
+  });
+
+  testWidgets('a run that is left stops its sounds', (tester) async {
+    final app = TestApp(tester);
+    await app.launchGame();
+    await app.startGame(l10n.play);
+    await app.frames(5);
+    final stops = app.player.stops;
+    await tester.pumpWidget(const SizedBox());
+    expect(app.player.stops, stops + 1);
+    await tester.pump(const Duration(seconds: 2));
+    expect(app.logLines.last, contains('left at'));
+  });
+
+  group('when sounds throw', () {
+    /// Throws a ball in step 5, and ends in step 20.
+    GameSim shortSim() => FakeSim((state) {
+      if (state.step == 5) {
+        return const [BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 29)];
+      }
+      if (state.step != 20) return const [];
+      state.phase = RunPhase.ended;
+      return [
+        const Crashed(
+          paneId: 1,
+          type: PaneType.flat,
+          ballsLost: 8,
+          ballsLeft: 0,
+        ),
+        runEnded(2),
+      ];
+    });
+
+    Future<TestApp> start(WidgetTester tester) async {
+      final app = TestApp(tester)..makeSim = shortSim;
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      return app;
+    }
+
+    Future<void> stepTo(TestApp app, int step) async {
+      for (var i = 0; i < 60 && app.sims.last.state.step < step; i++) {
+        await app.frames(1);
+      }
+      expect(app.sims.last.state.step, step, reason: 'the run goes on');
+    }
+
+    /// The run ends as any other, and Play again after it is a replay.
+    Future<void> expectCounts(WidgetTester tester, TestApp app) async {
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.savedBroken, [0]);
+      await tester.pump(GameOverScreen.tapGuard + const Duration(seconds: 1));
+      expect(app.logLines.where((l) => l.contains('ended at')), hasLength(1));
+      app.renderer = FakeRenderer();
+      await app.startGame(l10n.playAgain);
+      await app.frames(3);
+      expect(app.sims, hasLength(2));
+      expect(app.savedReplays, [1]);
+      // Counted only for a player who finished a run.
+      await app.launch();
+      await app.play();
+      expect(app.savedReopened, [1]);
+    }
+
+    testWidgets('on an ordinary step, the run goes on', (tester) async {
+      final app = await start(tester);
+      app.player.fails = true;
+      await stepTo(app, 6);
+      expect(tester.takeException(), isStateError);
+      app.player.fails = false;
+      await stepTo(app, 20);
+      expect(app.player.files.single, startsWith('sfx_crash_'));
+      await expectCounts(tester, app);
+    });
+
+    testWidgets('on the last step, the run still counts', (tester) async {
+      final app = await start(tester);
+      await stepTo(app, 10);
+      app.player.fails = true;
+      await stepTo(app, 20);
+      expect(tester.takeException(), isStateError);
+      app.player.fails = false;
+      await expectCounts(tester, app);
+    });
+
+    testWidgets('when the view goes away, the log is still written', (
+      tester,
+    ) async {
+      final app = await start(tester);
+      await stepTo(app, 10);
+      app.player.fails = true;
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isStateError);
+      app.player.fails = false;
+      await tester.pump(const Duration(seconds: 2));
+      expect(app.logLines.last, contains('left at'));
+      expect(app.savedBroken, [0]);
+    });
+  });
+
   group('a broken run', () {
     testWidgets('is counted, but playing again after it is no replay', (
       tester,
@@ -196,6 +352,26 @@ void main() {
       expect(app.savedBroken, [5]);
       expect(app.logLines, hasLength(5));
       expect(app.logLines, everyElement(contains('FAILED at 0.0 m')));
+    });
+
+    testWidgets('leaves no heartbeat behind', (tester) async {
+      final app = TestApp(tester)
+        ..makeSim = () => FakeSim((state) {
+          state.ballCount = 3;
+          return const [BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 3)];
+        });
+      await app.launchGame(soundFiles: {Sfx.low: 1});
+      await app.startGame(l10n.play);
+      await app.frames(70);
+      expect(app.player.files, hasLength(2));
+      final stops = app.player.stops;
+      app.renderer.onDrawFailed!();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.player.stops, stops + 1);
+      await tester.pump(const Duration(seconds: 3));
+      expect(app.player.files, hasLength(2));
     });
 
     testWidgets('leaves replays after good runs as they are', (tester) async {
