@@ -69,8 +69,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: release circle, unsupported shards and the camera's gap are tested on real shard shapes. The reviewer's own geometry agreed on about 225,000 breaks. Reviewed. T013 adds a few tests the review asked for.
 - [~] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
   - Accept: every event row and every edge case row except power-ups, Feather and continue has a test.
-- [~] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
+- [x] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
   - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.
+  - Result: the scripted run draws in 3D with smooth motion at 60, 90, 120 and 144 Hz in tests, with all four flat patterns. On an Android 17 emulator it averaged about 57 fps and fell to 9 in the first second, cause unknown. Reviewed twice. Patterns 2 to 4 and the pausing are tested on the PC only, and nothing has run on a real phone.
 - [ ] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
 - [~] **T015 First sounds** · sound-maker · needs T002 · audio, assets
