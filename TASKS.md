@@ -91,8 +91,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T018a Light, metal and glow** · renderer · needs T014b · style, architecture
   - Accept: balls, glass, gems and distance meet the quality bar in `docs/style.md`, shown in before and after pictures, with no more draw calls than before. Owns `shaders/`, `lib/render/flame3d/` and `tools/assets/preview.py`.
   - Measure the frame rate on the lowest-spec phone before gate 2.
-- [~] **T018b Look of the screens** · app-ui · needs T017a · ui, style
+- [x] **T018b Look of the screens** · app-ui · needs T017a · ui, style
   - Accept: the start screen, counters and game over follow "Look of the screens" in `docs/ui.md`, fit at 130% font size, and keep every tap guard and replay count rule.
+  - Result: start, counters, game over and the replay counts share one cut-glass style. Every tap guard and count rule is unchanged, and nothing overflows full screen from 320x480 up, at 100%, 130% and 200% font size. Reviewed. In split screen under about 330 dp high, the depth can go behind Play again. Not run on a phone.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
 - [ ] **GATE 2** · owner · needs T017 · testing
