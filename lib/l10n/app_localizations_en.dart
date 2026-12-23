@@ -38,6 +38,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String ballCount(int count) {
+    return '$count';
+  }
+
+  @override
   String get replayCountsTitle => 'Replays';
 
   @override
