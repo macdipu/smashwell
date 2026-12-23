@@ -64,6 +64,9 @@ class ShardLayout {
 
   ConvexOutline outlineOf(int id) => _shards[id].outline;
 
+  /// The shards that have not fallen.
+  int remaining(int released) => _all & ~released;
+
   /// The shards not in [released] that touch the circle around ([x], [z]), edge
   /// included.
   int touching(
@@ -91,7 +94,7 @@ class ShardLayout {
     required double radius,
   }) {
     final hit = touching(released, x: x, z: z, radius: radius);
-    final left = _all & ~released & ~hit;
+    final left = remaining(released) & ~hit;
     return hit | (left & ~_held(left));
   }
 

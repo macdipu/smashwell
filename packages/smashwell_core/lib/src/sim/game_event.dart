@@ -107,6 +107,8 @@ final class PaneBroken extends GameEvent {
   final PaneType type;
 
   /// A crash also releases every remaining shard, right after its [Crashed].
+  /// Glass that the camera meets just after a crash shatters in the same way,
+  /// but without a [Crashed], because it costs nothing.
   final BreakCause cause;
 
   /// Only the shards released now, by their ID in the shard file.

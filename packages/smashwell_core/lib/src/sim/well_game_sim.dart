@@ -21,30 +21,39 @@ class PanePlacement {
   final double depth;
 }
 
-/// Where a gem is, and its size.
+/// Where a gem is. Its size comes from the balance.
 class GemPlacement {
   const GemPlacement({
     required this.kind,
     required this.x,
     required this.depth,
     required this.z,
-    required this.radius,
   });
 
   final GemKind kind;
   final double x;
   final double depth;
   final double z;
-  final double radius;
 }
 
-/// The real rules.
+/// The real rules of a run, for one room in world 1.
 ///
-/// So far: falling, throwing and moving balls (T011), and breaking glass
-/// (T012). Balls bounce off gems, gems pay nothing and the camera falls through
-/// everything. T013 changes [_hitGem], and adds what the camera meets after the
-/// balls have moved in [step]. [MutablePane.blocks] tells it whether a pane is
-/// in the way.
+/// To make a run, load the files and say where things are:
+///
+/// ```dart
+/// final sim = WellGameSim(
+///   Balance.parse(balanceText),
+///   seed: 7,
+///   glass: [for (final text in shardTexts) ShardLayout.parse(text)],
+///   panes: const [PanePlacement(type: PaneType.flat, depth: 16)],
+///   gems: const [GemPlacement(kind: GemKind.amber, x: 0.8, depth: 20, z: 0)],
+/// );
+/// sim.throwBall(Aim(x: 0.1, depth: 1, z: 0));
+/// final events = sim.step(); // 60 times a second
+/// ```
+///
+/// Not there yet: more rooms (after the first one the shaft goes on, empty),
+/// power-ups and going on after an ad.
 class WellGameSim implements GameSim {
   /// The same [seed], placements and input always give the same run. [glass]
   /// has the break patterns of every type of pane used.
@@ -75,6 +84,9 @@ class WellGameSim implements GameSim {
   int _tapCount = 0;
   int _nextBallId = 0;
 
+  /// Until this step, a crash does not count.
+  int _graceEnd = 0;
+
   /// Panes and gems never share an ID.
   int _nextThingId = 1;
 
@@ -102,6 +114,10 @@ class WellGameSim implements GameSim {
 
   @override
   List<GameEvent> step() {
+    if (_state.phase == RunPhase.ended) {
+      _state.previousCameraDepth = _state.cameraDepth;
+      return const [];
+    }
     _removePassed();
     _state.step++;
     if (_state.step == 1) {
@@ -117,6 +133,9 @@ class WellGameSim implements GameSim {
       if (ball.active) _moveBall(ball);
     }
     _throwBalls();
+    _passGems();
+    _passPanes();
+    _endIfOver();
     if (_events.isEmpty) return const [];
     final happened = List<GameEvent>.unmodifiable(_events);
     _events.clear();
@@ -188,23 +207,25 @@ class WellGameSim implements GameSim {
           x: gem.x,
           depth: gem.depth,
           z: gem.z,
-          radius: gem.radius,
         ),
       );
     }
     _state.liveGems.sort((a, b) => a.depth.compareTo(b.depth));
   }
 
-  /// Drops what the camera reached in an earlier step. It had to stay listed
-  /// until the caller had seen its events.
+  /// Drops what broke or what the camera reached in an earlier step. It had to
+  /// stay listed until the caller had seen its events. A broken pane stays
+  /// until the camera reaches it.
   void _removePassed() {
     final panes = _state.livePanes;
     while (panes.isNotEmpty && panes.first.depth <= _state.cameraDepth) {
       panes.removeAt(0);
     }
     final gems = _state.liveGems;
-    while (gems.isNotEmpty && gems.first.depth <= _state.cameraDepth) {
-      gems.removeAt(0);
+    for (var i = gems.length - 1; i >= 0; i--) {
+      if (gems[i].isBroken || gems[i].depth <= _state.cameraDepth) {
+        gems.removeAt(i);
+      }
     }
   }
 
@@ -213,6 +234,74 @@ class WellGameSim implements GameSim {
       step *
       _balance.roomDepth(_state.world) /
       (_balance.roomSeconds * stepsPerSecond);
+
+  /// Handles gems that the camera has reached. They were not hit in time.
+  void _passGems() {
+    final gems = _state.liveGems;
+    for (var i = 0; i < gems.length; i++) {
+      final gem = gems[i];
+      if (gem.depth > _state.cameraDepth) return;
+      if (gem.isBroken) continue;
+      _events.add(GemMissed(gemId: gem.id, kind: gem.kind));
+      _setStreak(0);
+    }
+  }
+
+  /// Handles panes that the camera has reached. Glass in its way always
+  /// shatters, but costs nothing just after a crash.
+  void _passPanes() {
+    final panes = _state.livePanes;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (pane.depth > _state.cameraDepth) return;
+      if (!pane.blocks(0, 0, _physics.cameraRadius)) continue;
+      final counts = _state.step >= _graceEnd;
+      if (counts) {
+        _graceEnd = _state.step + stepsIn(_balance.crashGraceSeconds);
+        final lost = math.min(_state.ballCount, _balance.crashCost);
+        _state.ballCount -= lost;
+        _events.add(
+          Crashed(
+            paneId: pane.id,
+            type: pane.type,
+            ballsLost: lost,
+            ballsLeft: _state.ballCount,
+          ),
+        );
+      }
+      final shards = pane.glass!.remaining(pane.released);
+      _release(pane, shards, BreakCause.crash, 0, 0);
+      if (counts) _setStreak(0);
+    }
+  }
+
+  void _setStreak(int streak) {
+    _state.streak = streak;
+    final level = _balance.streakLevel(streak);
+    if (level == _state.streakLevel) return;
+    _state.streakLevel = level;
+    _events.add(
+      StreakLevelChanged(level: level, ballsPerThrow: _state.ballsPerThrow),
+    );
+  }
+
+  /// The run is over with no balls left and none in the air, because a flying
+  /// ball could still hit a gem.
+  void _endIfOver() {
+    if (_state.ballCount > 0) return;
+    for (var i = 0; i < maxLiveBalls; i++) {
+      if (_state.balls[i].active) return;
+    }
+    _state.phase = RunPhase.ended;
+    _events.add(
+      RunEnded(
+        depth: _state.cameraDepth,
+        world: _state.world,
+        room: _state.room,
+        steps: _state.step,
+      ),
+    );
+  }
 
   /// Makes the throws asked for, as far as the rules allow. The rest are
   /// forgotten.
@@ -325,7 +414,7 @@ class WellGameSim implements GameSim {
         vx: ball.velocityX,
         vDepth: ball.velocityDepth,
         vz: ball.velocityZ,
-        reach: gem.radius + radius,
+        reach: _physics.gemRadius + radius,
       );
       if (time < first) {
         first = time;
@@ -450,11 +539,7 @@ class WellGameSim implements GameSim {
       radius: _physics.breakRadius,
     );
     _release(pane, fallen, BreakCause.ball, x, z);
-    final kept = _physics.ballSpeedKept;
-    ball
-      ..velocityX *= kept
-      ..velocityDepth *= kept
-      ..velocityZ *= kept;
+    _slowAfterBreak(ball);
   }
 
   /// Drops the shards of a bit mask. ([x], [z]) is the hit point on the glass,
@@ -466,7 +551,9 @@ class WellGameSim implements GameSim {
     double x,
     double z,
   ) {
-    pane.releaseAll(shards);
+    pane
+      ..releaseAll(shards)
+      ..hitsLeft = 0;
     _events.add(
       PaneBroken(
         paneId: pane.id,
@@ -483,8 +570,34 @@ class WellGameSim implements GameSim {
     );
   }
 
-  void _hitGem(MutableBall ball, MutableGem gem) =>
-      _bounce(ball, ball.x - gem.x, ball.depth - gem.depth, ball.z - gem.z);
+  /// Breaks a gem and pays for it. The ball flies on, as through glass.
+  void _hitGem(MutableBall ball, MutableGem gem) {
+    gem.isBroken = true;
+    final gained = _balance.gemBalls(gem.kind);
+    _state.ballCount += gained;
+    _events.add(
+      GemBroken(
+        gemId: gem.id,
+        kind: gem.kind,
+        ballsGained: gained,
+        ballsLeft: _state.ballCount,
+        streak: _state.streak + 1,
+        x: gem.x,
+        depth: gem.depth,
+        z: gem.z,
+      ),
+    );
+    _setStreak(_state.streak + 1);
+    _slowAfterBreak(ball);
+  }
+
+  void _slowAfterBreak(MutableBall ball) {
+    final kept = _physics.ballSpeedKept;
+    ball
+      ..velocityX *= kept
+      ..velocityDepth *= kept
+      ..velocityZ *= kept;
+  }
 
   /// Mirrors the movement at a surface that faces ([nx], [nDepth], [nz]), of
   /// any length but 0, and slows it.

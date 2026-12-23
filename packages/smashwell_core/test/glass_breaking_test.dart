@@ -2,9 +2,7 @@ import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:smashwell_core/src/sim/sweep.dart';
-import 'package:smashwell_core/src/sim/well_game_sim.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
@@ -130,7 +128,8 @@ void main() {
       final sim = wellOf([cross()], [_flat6])..step();
       throwNow(sim, straightDown);
       final id = (untilHit(sim).single as PaneBroken).paneId;
-      while (sim.state.previousCameraDepth < 6) {
+      while (sim.state.phase == RunPhase.playing &&
+          sim.state.previousCameraDepth < 6) {
         expect(sim.state.panes.single.id, id);
         sim.step();
       }
@@ -154,7 +153,7 @@ void main() {
       expect(ball.velocityX, closeTo(vx * kept, _tiny));
       expect(ball.velocityDepth, closeTo(vDepth * kept, _tiny));
       expect(ball.velocityZ, closeTo(vz * kept, _tiny));
-      while (ball.depth < 7) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 7) {
         final before = ball.depth;
         expect(sim.step(), isEmpty);
         expect(ball.depth, greaterThan(before));
@@ -285,7 +284,7 @@ void main() {
       throwNow(sim, straightDown);
       final ball = inside(sim).balls.first;
       final before = _speed(ball);
-      while (ball.depth < 8) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 8) {
         expect(sim.step(), isEmpty);
       }
       expect(_speed(ball), before);
@@ -318,7 +317,7 @@ void main() {
       final sim = wellOf([cross()], [_flat6])..step();
       final pane = inside(sim).livePanes.single..release(0);
       final ball = ballAt(sim, pane, 0.849, 0.2, vDepth: 30);
-      while (ball.depth < 8) {
+      while (sim.state.phase == RunPhase.playing && ball.depth < 8) {
         expect(sim.step(), isEmpty);
       }
     });

@@ -292,10 +292,7 @@ class MutableGem implements GemState {
     required this.x,
     required this.depth,
     required this.z,
-    this.radius = 0,
   });
-
-  final double radius;
 
   @override
   final int id;

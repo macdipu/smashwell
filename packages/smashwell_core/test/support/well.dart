@@ -1,7 +1,5 @@
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
-import 'package:smashwell_core/src/sim/well_game_sim.dart';
 
 import 'balance_file.dart';
 import 'glass.dart';

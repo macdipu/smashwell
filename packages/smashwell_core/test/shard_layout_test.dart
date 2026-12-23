@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
-import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:test/test.dart';
 
 import 'support/glass.dart';
