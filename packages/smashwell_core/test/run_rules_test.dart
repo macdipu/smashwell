@@ -8,8 +8,9 @@ import 'support/glass.dart';
 import 'support/shard_geometry.dart';
 import 'support/well.dart';
 
-/// Where the camera is after a number of steps in world 1.
-double _depthAt(int step) => step * 120 / 1800;
+/// Where the camera is after a number of steps, in rooms of world 1. Each is
+/// 120 m deep and lasts 1,800 steps.
+double _depthAt(int step) => step ~/ 1800 * 120 + step % 1800 * 120 / 1800;
 
 GemPlacement _gem(
   double depth, {
@@ -36,8 +37,7 @@ void main() {
     rules ?? balance,
     seed: 1,
     glass: [glass ?? cross()],
-    panes: panes,
-    gems: gems,
+    rooms: oneRoom(rules ?? balance, panes: panes, gems: gems),
   );
 
   Balance startingWith(int balls) => balanceWith(top: {'startBalls': balls});
@@ -527,16 +527,19 @@ void main() {
         balance,
         seed: glassSeed,
         glass: glass,
-        panes: [for (var d = 12.0; d < 120; d += 9) _pane(d)],
-        gems: [
-          for (var d = 14.0; d < 120; d += 5)
-            _gem(
-              d,
-              kind: GemKind.values[random.nextInt(3)],
-              x: across(1.2),
-              z: across(1.2),
-            ),
-        ],
+        rooms: oneRoom(
+          balance,
+          panes: [for (var d = 12.0; d < 120; d += 9) _pane(d)],
+          gems: [
+            for (var d = 14.0; d < 120; d += 5)
+              _gem(
+                d,
+                kind: GemKind.values[random.nextInt(3)],
+                x: across(1.2),
+                z: across(1.2),
+              ),
+          ],
+        ),
       );
       final all = <GameEvent>[];
       while (sim.state.phase == RunPhase.playing) {

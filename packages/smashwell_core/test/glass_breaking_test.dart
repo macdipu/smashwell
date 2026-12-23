@@ -36,7 +36,12 @@ void main() {
     Iterable<PanePlacement> panes, {
     Balance? rules,
     int seed = 1,
-  }) => WellGameSim(rules ?? floating, seed: seed, glass: glass, panes: panes);
+  }) => WellGameSim(
+    rules ?? floating,
+    seed: seed,
+    glass: glass,
+    rooms: oneRoom(rules ?? floating, panes: panes),
+  );
 
   /// Steps on until something happens to a pane.
   List<GameEvent> untilHit(GameSim sim) {

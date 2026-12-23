@@ -20,6 +20,7 @@ export 'src/sim/game_state.dart'
         RunPhase,
         maxLiveBalls;
 export 'src/sim/kinds.dart';
+export 'src/sim/room_plan.dart'
+    show GemPlacement, PanePlacement, RoomPlan, RoomSource;
 export 'src/sim/shard_layout.dart' show ShardDataException, ShardLayout;
-export 'src/sim/well_game_sim.dart'
-    show GemPlacement, PanePlacement, WellGameSim;
+export 'src/sim/well_game_sim.dart' show WellGameSim;
