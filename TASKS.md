@@ -64,9 +64,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
   - Accept: swept tests catch a 30 m/s ball on a thin pane, and the throw limit holds.
   - Result: no ball passed through a pane in the tests or in the reviewer's own comparison of about 203,000 ball steps, and at most 8 throws fit in any 60 steps. 243 core tests pass. Reviewed. T012 adds three tests the review asked for.
-- [~] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
+- [x] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
   - Accept: tests cover release radius, unsupported shards and the camera's gap.
-- [ ] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
+  - Result: release circle, unsupported shards and the camera's gap are tested on real shard shapes. The reviewer's own geometry agreed on about 225,000 breaks. Reviewed. T013 adds a few tests the review asked for.
+- [~] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
   - Accept: every event row and every edge case row except power-ups, Feather and continue has a test.
 - [~] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
   - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.

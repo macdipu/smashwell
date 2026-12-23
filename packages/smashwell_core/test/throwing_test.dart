@@ -11,7 +11,7 @@ void main() {
   final balance = Balance.parse(balanceText());
   final physics = balance.physics;
 
-  WellGameSim newRun([Balance? other]) => WellGameSim(other ?? balance);
+  WellGameSim newRun([Balance? other]) => newWell(other ?? balance);
 
   group('start of run', () {
     test('gives the starting balls and enters world 1, room 1', () {
@@ -256,12 +256,16 @@ void main() {
     });
 
     test('same seed and same inputs give the same run', () {
-      (List<GameEvent>, List<double>) play(int seed) {
+      (List<GameEvent>, List<double>) play(int seed, int glassSeed) {
         final random = SeededRandom(seed);
         double across() => random.nextDouble() * 4 - 2;
-        final sim = WellGameSim(
+        final sim = newWell(
           balance,
-          panes: [for (var d = 12.0; d < 110; d += 13) paneAt(d)],
+          seed: glassSeed,
+          panes: [
+            for (var d = 12.0; d < 110; d += 13)
+              PanePlacement(type: PaneType.flat, depth: d),
+          ],
           gems: [
             for (var d = 8.0; d < 110; d += 7)
               GemPlacement(
@@ -287,11 +291,14 @@ void main() {
         return (events, places);
       }
 
-      final (events, places) = play(5);
+      final (events, places) = play(5, 1);
       expect(events.whereType<BallThrown>(), hasLength(30));
-      expect(play(5).$1, events);
-      expect(play(5).$2, places);
-      expect(play(6).$2, isNot(places));
+      expect(events.whereType<PaneBroken>(), isNotEmpty);
+      expect(play(5, 1).$1, events);
+      expect(play(5, 1).$2, places);
+      // Other inputs, and the same inputs with other glass.
+      expect(play(6, 1).$2, isNot(places));
+      expect(play(5, 2).$1, isNot(events));
     });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:smashwell_core/src/json/repeated_field.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 
@@ -33,7 +34,9 @@ class Balance {
     if (json is! Map<String, dynamic>) {
       throw const BalanceException('', 'must be an object');
     }
-    _refuseRepeats(text);
+    if (repeatedField(text) case final field?) {
+      throw BalanceException(field, 'repeated field');
+    }
     return Balance.fromJson(json);
   }
 
@@ -335,61 +338,5 @@ class _Fields {
       for (final (i, value) in values.indexed)
         _checkNumber('$key[$i]', value, above: 0),
     ]);
-  }
-}
-
-/// Refuses an object that has the same field twice. `jsonDecode` would silently
-/// keep the last one. [text] must already be known to be valid JSON.
-void _refuseRepeats(String text) {
-  final open = <_Container>[];
-  for (final match in _jsonToken.allMatches(text)) {
-    final token = match[0]!;
-    switch (token) {
-      case '{' || '[':
-        open.add(
-          _Container(open.isEmpty ? '' : open.last.path, isList: token == '['),
-        );
-      case '}' || ']':
-        open.removeLast();
-      case ',':
-        open.last.next();
-      default:
-        final object = open.lastOrNull;
-        if (object == null || object.isList || object.key != null) continue;
-        final key = jsonDecode(token) as String;
-        object.key = key;
-        if (!object.seen.add(key)) {
-          throw BalanceException(object.path, 'repeated field');
-        }
-    }
-  }
-}
-
-/// Text, or a mark that changes where we are. Text comes first, so that marks
-/// inside it do not count.
-final _jsonToken = RegExp(r'"(?:[^"\\]|\\.)*"|[{}\[\],]');
-
-/// An object or list being read by [_refuseRepeats].
-class _Container {
-  _Container(this._parent, {required this.isList});
-
-  final String _parent;
-  final bool isList;
-  final Set<String> seen = {};
-  int _index = 0;
-
-  /// The field being read, or null when the next text is a field name.
-  String? key;
-
-  /// The path of the current entry.
-  String get path => isList
-      ? '$_parent[$_index]'
-      : _parent.isEmpty
-      ? key!
-      : '$_parent.$key';
-
-  void next() {
-    _index++;
-    key = null;
   }
 }

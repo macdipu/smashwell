@@ -1,8 +1,11 @@
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
+import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:smashwell_core/src/sim/well_game_sim.dart';
 
 import 'balance_file.dart';
+import 'glass.dart';
+import 'shard_geometry.dart';
 
 final straightDown = Aim(x: 0, depth: 1, z: 0);
 
@@ -16,9 +19,35 @@ Balance balanceWith({
   return Balance.fromJson(json);
 }
 
-/// The thinnest glass there can be, unless a test says otherwise.
-PanePlacement paneAt(double depth, {double thickness = 0}) =>
-    PanePlacement(type: PaneType.flat, depth: depth, thickness: thickness);
+/// A pane that only cracks, however often it is hit. See [newWell].
+PanePlacement paneAt(double depth) =>
+    PanePlacement(type: PaneType.thick, depth: depth);
+
+/// A run with the real rules. Panes from [paneAt] never break in it, so that a
+/// test can follow a ball that only bounces. They are almost without thickness,
+/// unless [thickness] is given.
+WellGameSim newWell(
+  Balance balance, {
+  int seed = 1,
+  Iterable<PanePlacement> panes = const [],
+  Iterable<GemPlacement> gems = const [],
+  double thickness = 1e-10,
+}) {
+  final sim = WellGameSim(
+    balance,
+    seed: seed,
+    glass: [
+      ShardLayout.parse(flatShardText(1)),
+      cross(type: 'thick', thickness: thickness),
+    ],
+    panes: panes,
+    gems: gems,
+  );
+  for (final pane in inside(sim).livePanes) {
+    if (pane.type == PaneType.thick) pane.hitsLeft = 1 << 30;
+  }
+  return sim;
+}
 
 /// The rules' own view of the state, so a test can set what later tasks will.
 MutableGameState inside(WellGameSim sim) => sim.state as MutableGameState;

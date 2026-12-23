@@ -34,7 +34,7 @@ void main() {
 
   group('flight', () {
     test('a ball flies along the aim at 30 m/s as seen from the camera', () {
-      final sim = WellGameSim(floating)..step();
+      final sim = newWell(floating)..step();
       final aim = Aim(x: 0.15, depth: 1, z: -0.1);
       throwNow(sim, aim);
       for (var n = 1; n <= 20; n++) {
@@ -51,7 +51,7 @@ void main() {
     });
 
     test('gravity adds half g t squared', () {
-      final sim = WellGameSim(balance)..step();
+      final sim = newWell(balance)..step();
       throwNow(sim, straightDown);
       for (var n = 1; n <= 60; n++) {
         sim.step();
@@ -68,7 +68,7 @@ void main() {
     });
 
     test('previous positions are those of the step before', () {
-      final sim = WellGameSim(balance)..step();
+      final sim = newWell(balance)..step();
       throwNow(sim, Aim(x: 0.4, depth: 1, z: 0.2));
       for (var n = 0; n < 60; n++) {
         final ball = liveBalls(sim).single;
@@ -79,7 +79,7 @@ void main() {
     });
 
     test('a ball lives for 3 seconds', () {
-      final sim = WellGameSim(balance)..step();
+      final sim = newWell(balance)..step();
       throwNow(sim, straightDown);
       final life = stepsIn(physics.ballLifeSeconds);
       for (var n = 1; n < life; n++) {
@@ -91,7 +91,7 @@ void main() {
     });
 
     test('a ball is gone once it is wholly above the camera', () {
-      final sim = WellGameSim(balance, panes: [paneAt(6)])..step();
+      final sim = newWell(balance, panes: [paneAt(6)])..step();
       throwNow(sim, straightDown);
       final ball = liveBalls(sim).single;
       var steps = 0;
@@ -110,7 +110,7 @@ void main() {
       // 0.5 m per step, so these depths cover every place in a step.
       for (var i = 0; i < 200; i++) {
         final depth = 5 + i * 0.005;
-        final sim = WellGameSim(balance, panes: [paneAt(depth)])..step();
+        final sim = newWell(balance, panes: [paneAt(depth)])..step();
         throwNow(sim, straightDown);
         final ball = liveBalls(sim).single;
         var deepest = 0.0;
@@ -132,7 +132,7 @@ void main() {
           );
           for (var i = 0; i < 25; i++) {
             final depth = 4 + random.nextDouble();
-            final sim = WellGameSim(rules, panes: [paneAt(depth)])..step();
+            final sim = newWell(rules, panes: [paneAt(depth)])..step();
             throwNow(
               sim,
               Aim(
@@ -154,9 +154,10 @@ void main() {
     });
 
     test('stops a ball at its upper face, half its thickness higher', () {
-      final sim = WellGameSim(
+      final sim = newWell(
         balanceWith(physics: {'ballBounce': 0}),
-        panes: [paneAt(6, thickness: 0.05)],
+        panes: [paneAt(6)],
+        thickness: 0.05,
       )..step();
       throwNow(sim, straightDown);
       for (var i = 0; i < 20; i++) {
@@ -165,10 +166,23 @@ void main() {
       expect(liveBalls(sim).single.depth, closeTo(6 - 0.025 - radius, _tiny));
     });
 
+    test('stops a rising ball at its lower face, half its thickness lower', () {
+      final rules = balanceWith(physics: {'ballGravity': 0, 'ballBounce': 0});
+      final sim = newWell(rules, panes: [paneAt(6)], thickness: 0.05)..step();
+      throwNow(sim, straightDown);
+      final ball = inside(sim).balls.first
+        ..depth = 7
+        ..velocityDepth = -30;
+      for (var n = 0; n < 5; n++) {
+        sim.step();
+      }
+      expect(ball.depth, closeTo(6 + 0.025 + radius, _tiny));
+    });
+
     test('stops a ball that comes back up', () {
       // Bounces off the lower pane at full speed and meets the upper one.
       final rules = balanceWith(physics: {'ballGravity': 0, 'ballBounce': 1});
-      final sim = WellGameSim(rules, panes: [paneAt(6), paneAt(8)])..step();
+      final sim = newWell(rules, panes: [paneAt(6), paneAt(8)])..step();
       throwNow(sim, straightDown);
       final ball = liveBalls(sim).single;
       inside(sim).balls.first.depth = 7;
@@ -184,7 +198,7 @@ void main() {
 
   test('a bounce keeps 40% of the speed', () {
     for (final aim in [straightDown, Aim(x: 0.3, depth: 1, z: 0.1)]) {
-      final sim = WellGameSim(floating, panes: [paneAt(5)])..step();
+      final sim = newWell(floating, panes: [paneAt(5)])..step();
       throwNow(sim, aim);
       final ball = liveBalls(sim).single;
       sim.step();
@@ -203,7 +217,7 @@ void main() {
       final random = SeededRandom(22);
       for (var i = 0; i < 100; i++) {
         final angle = random.nextDouble() * 2 * math.pi;
-        final sim = WellGameSim(balance)..step();
+        final sim = newWell(balance)..step();
         inside(sim).streakLevel = 3;
         throwNow(sim, Aim(x: math.cos(angle), depth: 1, z: math.sin(angle)));
         var turned = 0;
@@ -222,10 +236,28 @@ void main() {
       }
     });
 
+    test('a bounce keeps 40% of the whole speed, the downward part too', () {
+      final sim = newWell(floating)..step();
+      throwNow(sim, Aim(x: 0.6, depth: 1, z: 0.3));
+      final ball = inside(sim).balls.first;
+      final (vx, vDepth, vz) = (
+        ball.velocityX,
+        ball.velocityDepth,
+        ball.velocityZ,
+      );
+      for (var n = 0; n < 30 && ball.velocityX > 0; n++) {
+        sim.step();
+      }
+      final kept = physics.ballBounce;
+      expect(ball.velocityX, closeTo(-vx * kept, _tiny));
+      expect(ball.velocityDepth, closeTo(vDepth * kept, _tiny));
+      expect(ball.velocityZ, closeTo(-vz * kept, _tiny));
+    });
+
     test('a ball moving along the wall stays inside', () {
       // Rounding can leave a ball a hair inside or outside the wall.
       for (final hair in [-1e-12, 0.0, 1e-12]) {
-        final sim = WellGameSim(balance)..step();
+        final sim = newWell(balance)..step();
         throwNow(sim, straightDown);
         final ball = inside(sim).balls.first
           ..x = reach + hair
@@ -239,7 +271,7 @@ void main() {
 
     test('extra balls wider than the shaft start inside it', () {
       final rules = balanceWith(physics: {'extraBallSpread': 2.95});
-      final sim = WellGameSim(rules)..step();
+      final sim = newWell(rules)..step();
       inside(sim).streakLevel = 3;
       throwNow(sim, straightDown);
       for (final ball in liveBalls(sim)) {
@@ -259,7 +291,7 @@ void main() {
       for (final shift in [-0.05, 0.0, 0.05]) {
         final start = fall * 2 * _dt;
         final depth = start + corner + radius + shift;
-        final sim = WellGameSim(floating, panes: [paneAt(depth)])..step();
+        final sim = newWell(floating, panes: [paneAt(depth)])..step();
         throwNow(sim, aim);
         final ball = liveBalls(sim).single;
         for (var n = 0; n < (flight / _dt).ceil() + 1; n++) {
@@ -284,8 +316,7 @@ void main() {
       );
       // 0.1 m to move in, at 50 m per step.
       final (top, bottom) = (6.0, 6.0 + 2 * radius + 0.1);
-      final sim = WellGameSim(rules, panes: [paneAt(top), paneAt(bottom)])
-        ..step();
+      final sim = newWell(rules, panes: [paneAt(top), paneAt(bottom)])..step();
       throwNow(sim, Aim(x: 0.2, depth: 1, z: 0));
       final ball = inside(sim).balls.first..depth = top + radius + 0.05;
       for (var n = 0; n < 60; n++) {
@@ -305,7 +336,7 @@ void main() {
         [5.6, 5.7],
         [5.7, 5.6],
       ]) {
-        final sim = WellGameSim(still, panes: depths.map(paneAt))..step();
+        final sim = newWell(still, panes: depths.map(paneAt))..step();
         throwNow(sim, straightDown);
         final ball = liveBalls(sim).single;
         for (var n = 0; n < 60; n++) {
@@ -315,8 +346,47 @@ void main() {
       }
     });
 
+    test('a pane just in front of a gem is hit first', () {
+      final still = balanceWith(physics: {'ballBounce': 0});
+      // Every place in a step, so both are often reached in the same one.
+      for (var i = 0; i < 50; i++) {
+        final depth = 5 + i * 0.01;
+        final sim = newWell(
+          still,
+          panes: [paneAt(depth)],
+          gems: [gemAt(depth + 0.45 + 0.05)],
+        )..step();
+        throwNow(sim, straightDown);
+        final ball = liveBalls(sim).single;
+        for (var n = 0; n < 20; n++) {
+          sim.step();
+        }
+        expect(ball.depth, closeTo(depth - radius, _tiny));
+      }
+    });
+
+    test('a wedged ball without gravity stays put and finite', () {
+      for (final spare in [0.0, 1e-12]) {
+        final (top, bottom) = (6.0, 6.0 + 2 * radius + spare);
+        final sim = newWell(floating, panes: [paneAt(top), paneAt(bottom)])
+          ..step();
+        throwNow(sim, Aim(x: 0.2, depth: 1, z: 0.1));
+        final ball = inside(sim).balls.first..depth = top + radius;
+        final life = stepsIn(physics.ballLifeSeconds);
+        for (var n = 0; n < life; n++) {
+          if (!ball.active) break;
+          sim.step();
+          expect(ball.depth, closeTo(top + radius, _tiny), reason: 'step $n');
+          expect(_across(ball), lessThanOrEqualTo(reach + _tiny));
+          expect(ball.velocityX.isFinite, isTrue);
+          expect(ball.velocityDepth.isFinite, isTrue);
+          expect(ball.velocityZ.isFinite, isTrue);
+        }
+      }
+    });
+
     test('the nearest thing is hit first, whatever the order', () {
-      final sim = WellGameSim(
+      final sim = newWell(
         balance,
         panes: [paneAt(5.9), paneAt(5.6)],
         gems: [gemAt(5.5)],
@@ -334,7 +404,7 @@ void main() {
     test('is not passed through wherever it is within a step', () {
       for (var i = 0; i < 200; i++) {
         final depth = 5 + i * 0.005;
-        final sim = WellGameSim(balance, gems: [gemAt(depth)])..step();
+        final sim = newWell(balance, gems: [gemAt(depth)])..step();
         throwNow(sim, straightDown);
         final ball = liveBalls(sim).single;
         while (ball.active) {
@@ -345,7 +415,7 @@ void main() {
     });
 
     test('turns a ball that only clips its side', () {
-      final sim = WellGameSim(floating, gems: [gemAt(6, x: 0.55)])..step();
+      final sim = newWell(floating, gems: [gemAt(6, x: 0.55)])..step();
       throwNow(sim, straightDown);
       for (var n = 0; n < 20; n++) {
         sim.step();
@@ -353,8 +423,18 @@ void main() {
       expect(liveBalls(sim).single.x, lessThan(0));
     });
 
+    test('no longer stops a ball once it is broken', () {
+      final sim = newWell(floating, gems: [gemAt(6)])..step();
+      inside(sim).liveGems.single.isBroken = true;
+      throwNow(sim, straightDown);
+      for (var n = 0; n < 20; n++) {
+        sim.step();
+      }
+      expect(liveBalls(sim).single.depth, greaterThan(7));
+    });
+
     test('is missed by a ball that passes beside it', () {
-      final sim = WellGameSim(floating, gems: [gemAt(6, x: 0.61)])..step();
+      final sim = newWell(floating, gems: [gemAt(6, x: 0.61)])..step();
       throwNow(sim, straightDown);
       for (var n = 0; n < 20; n++) {
         sim.step();
@@ -374,7 +454,7 @@ void main() {
     test('a ball thrown while touching a pane does not pass it', () {
       for (final gap in [0.001, 0.05, 0.149, 0.15, 0.151]) {
         final depth = start + gap;
-        final sim = WellGameSim(balance, panes: [paneAt(depth)])..step();
+        final sim = newWell(balance, panes: [paneAt(depth)])..step();
         throwNow(sim, Aim(x: 0.3, depth: 1, z: 0));
         final ball = liveBalls(sim).single;
         while (ball.active) {
@@ -386,7 +466,7 @@ void main() {
 
     test('a ball thrown while touching a gem does not pass it', () {
       for (final gap in [0.3, 0.5, 0.6]) {
-        final sim = WellGameSim(balance, gems: [gemAt(start + gap)])..step();
+        final sim = newWell(balance, gems: [gemAt(start + gap)])..step();
         throwNow(sim, straightDown);
         final ball = liveBalls(sim).single;
         while (ball.active) {
@@ -398,7 +478,7 @@ void main() {
   });
 
   test('panes and gems leave the list only after the camera has passed', () {
-    final sim = WellGameSim(
+    final sim = newWell(
       balance,
       panes: [paneAt(3), paneAt(1)],
       gems: [gemAt(2, x: 1), gemAt(1.5, x: 1)],
