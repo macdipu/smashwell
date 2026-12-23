@@ -78,10 +78,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
   - Result: 18 sounds pass the audio checks and `asset-checker`, and rebuild byte for byte. Nobody has listened to them yet: the owner does that before gate 2.
-- [~] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
+- [x] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
   - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
+  - Result: the whole scripted run is checked step by step, and 220 app and 12 Kotlin tests pass. On an emulator, a call, other apps' audio, quick pauses and overlapping loads all behaved. Reviewed twice. Not run on a real phone, and nobody has listened yet.
 - [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
+  - Measure on the lowest-spec phone as in `docs/audio.md`, "Measuring the delay". Also check the frame rate while pitch copies load in the first seconds.
 - [x] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
   - Accept: a simple game over with Play again works on the scripted fake, and the replay count survives a restart. Owns `lib/app/screens/` and `lib/app/save/`.
   - Result: Play again works on the scripted run, and the count survived a force-stop on an Android 17 emulator. Tapping straight through the end of a run counts nothing. Reviewed twice. The last small fix was tested on the PC only, and nothing has run on a real phone.
@@ -155,6 +157,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
 - [ ] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
+  - List the new files in `shippedFiles` in `feedback_service.dart`. Also stop the one stray heartbeat when a run is left while paused with few balls.
   - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.

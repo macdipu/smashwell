@@ -22,7 +22,18 @@ If `aud` cannot make a sound well, calculate the samples in the same Blender Pyt
 
 **Playback:** vary pitch by up to 6% each time, except for gem chimes and streak chords, which must stay in tune. Never play the same break file twice in a row, and play at most 8 sounds at once. Gem chimes use a pentatonic scale in the current music's key.
 
+### Measuring the delay
+
+1. Run `adb shell setprop log.tag.SmashwellSound DEBUG`. It works in release builds and lasts until the phone restarts.
+2. Play, then run `adb logcat -d -s SmashwellSound`. The first time in each line runs from the start of the simulation step to Android's play call returning. Ignore heartbeats.
+3. While sounds play, run `adb shell dumpsys media.audio_flinger`. On the output thread with the game's active tracks, read `Latency`, preferring rows marked `t`, and work out one period: HAL frame count divided by sample rate.
+4. The delay is the 95th percentile from point 2, plus the latency, plus one period. An `F` in a track's type means the fast path is used.
+5. This leaves out the speaker, Bluetooth and the vibration motor. A slow-motion video with sound shows the whole delay.
+
 ## Music (13 loops)
+
+Music must use Android's game audio type, not media. Otherwise the game takes its own music for another app's.
+
 
 - 96 BPM, 4 beats per bar, 24 bars, exactly 60 seconds. A 30-second room is 48 beats.
 - Soft pads, plucks and light percussion, which suit generated tones.

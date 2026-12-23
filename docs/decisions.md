@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Sounds play through our own small Android SoundPool code, not a package | `soundpool` and `oboe` are discontinued. The others add 20 to 30 packages, and we need our own rules for priority and audio focus |
+| 2026-12-23 | Three fixed pitches, 0.94, 1.0 and 1.06, are made while loading. The first file of each sound loads first, then the rest, then the pitch copies | Changing pitch while playing loses Android's fast path. The first sounds are ready in under 1 s on the emulator |
+| 2026-12-23 | At most one sound of each kind and one vibration, the strongest, per step. Cracks and breaks within 40 ms are joined. Throws in different steps are not | Many hits at once would only be loud. One throw is one sound |
+| 2026-12-23 | When 8 sounds are playing, the least important gives way: throw, low balls, crack, break, gem, streak, power-up, crash | The crash must always be heard |
+| 2026-12-23 | A silent loop runs while the game may play sound | The next sound does not wait for the output to wake. Its battery use is not measured yet |
+| 2026-12-23 | The player's own music keeps playing under the game. The game is quiet in a call and in a short interruption. After another app takes the sound for good, the game plays on and no longer notices short interruptions until the next pause | A game that stays silent looks broken |
+| 2026-12-23 | Game sounds follow the media volume, so a phone on silent still plays them. The owner may change this | This is usual for Android games |
+| 2026-12-23 | The Kotlin tests are run by hand after an Android build: `./gradlew :app:testDebugUnitTest` in `android/`. They are not in `check.sh` | They would add an Android build to every check |
 | 2026-12-23 | Each repeat of the gate 2 room has one gem fewer, down to 4. Both numbers are in the room's data file | Simulated runs with human-like players then last about 71 s (weak), 96 s (average) and 154 s (good). Without it a good player hardly ever loses. The players' skills are guesses, so judge by real play |
 | 2026-12-23 | A room must be 1 to 10,000 m deep and last 1 second to 1 hour. Every gem must be wholly inside the shaft | Smaller rooms would need too many rooms ahead, and larger ones lose exactness. Real rooms are far inside these limits |
 | 2026-12-23 | If the next room cannot be had, the step fails before anything moves, and the next step asks for the same room again | No room is skipped and the state stays valid |
