@@ -230,7 +230,11 @@ class SceneBatch extends Object3D {
     _measure(_seeThrough, context.cameraPosition, seeThrough: true);
     _seeThrough.sort((a, b) => b.distance.compareTo(a.distance));
     for (final entry in _seeThrough) {
-      _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
+      // Glass shows only its near side. The far side would hide more of what is
+      // behind it, and draw every pixel twice.
+      if (entry.unit.look.finish != SceneFinish.glass) {
+        _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
+      }
       _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: true);
     }
   }
@@ -278,8 +282,12 @@ class SceneBatch extends Object3D {
         material.color.setColor(unit.look.color, unit.look.color.a * part.fade);
       case MergedUnit(parts: final list):
         material = _merged;
-        // The near faces come right after the far ones, with the same places.
-        if (!seeThrough || cull == CullMode.frontFace) {
+        // Near faces that come right after far ones have the same places.
+        final placed =
+            seeThrough &&
+            cull == CullMode.backFace &&
+            unit.look.finish != SceneFinish.glass;
+        if (!placed) {
           for (var i = 0; i < list.length; i++) {
             // Parts of the other pass shrink to nothing here.
             final drawn = unit.draws(list[i], seeThrough: seeThrough);

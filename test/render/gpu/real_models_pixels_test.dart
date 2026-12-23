@@ -89,8 +89,6 @@ void main() {
     edgeColor: style.glassEdge,
     edgeStrength: 1,
   );
-  // One layer of glass over blue, then the second. The first is the far face,
-  // whose light is weaker, so only a range is checked where both matter.
   final shards = _readShards();
 
   gpuTest('each shard is drawn inside its JSON outline', () async {
@@ -157,9 +155,9 @@ void main() {
       );
       expect(_whiteNear(image, p), isTrue, reason: 'side $i');
     }
-    // Two faces at 25% leave 56% of the blue background's emptiness in red.
+    // One layer at 25%, of a red that is 0.9 in this light.
     final flat = _at(image, _project(1, 1));
-    expect(flat[0], inInclusiveRange(75, 101), reason: 'got $flat');
+    expect(flat[0], inInclusiveRange(50, 60), reason: 'got $flat');
     expect(flat[2], greaterThan(235), reason: 'got $flat');
   });
 

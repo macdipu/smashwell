@@ -11,6 +11,7 @@ import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
+import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -314,6 +315,188 @@ void main() {
     });
   });
 
+  group('glints', () {
+    PaneBroken hit(
+      int id, {
+      double x = 0,
+      double z = 0,
+      double depth = 20,
+      BreakCause cause = BreakCause.ball,
+    }) => PaneBroken(
+      paneId: id,
+      type: PaneType.flat,
+      cause: cause,
+      releasedShards: const [],
+      x: x,
+      depth: depth,
+      z: z,
+    );
+
+    /// Hits one pane in each of the first steps.
+    FakeSim hits(List<PaneBroken> events) {
+      final sim = FakeSim(
+        (state) =>
+            state.step <= events.length ? [events[state.step - 1]] : const [],
+      );
+      for (final event in events) {
+        sim.state.panes.add(FakePane(id: event.paneId, depth: event.depth));
+      }
+      return sim;
+    }
+
+    test('start at the hit, fly out fast, fade and are gone after 0.3 s', () {
+      final sim = hits([hit(1, x: 0.5, z: -1)]);
+      step(sim);
+      scene.draw(sim.state, 1);
+      expect(renderer.glints, hasLength(12));
+      for (final part in renderer.glints) {
+        expect(placeOf(part).distanceTo(Vector3(0.5, 20, -1)), lessThan(1e-3));
+        expect(part.fade, 1);
+      }
+      final part = renderer.glints.first;
+      var lastWay = double.infinity;
+      for (var i = 1; i < 18; i++) {
+        final (from, fade) = (placeOf(part), part.fade);
+        step(sim);
+        scene.draw(sim.state, 1);
+        final way = placeOf(part).distanceTo(from);
+        expect(way, lessThan(lastWay));
+        expect(part.fade, lessThan(fade));
+        lastWay = way;
+      }
+      for (final part in renderer.glints) {
+        final way = placeOf(part) - Vector3(0.5, 20, -1);
+        expect(math.sqrt(way.x * way.x + way.z * way.z), greaterThan(0.6));
+        // Towards the camera, so the glass still in place does not hide it.
+        expect(way.y, lessThan(0));
+      }
+      step(sim);
+      scene.draw(sim.state, 1);
+      expect(renderer.glints, isEmpty);
+      expect(scene.liveGlints, 0);
+    });
+
+    test('point the way they fly', () {
+      final sim = hits([hit(1)]);
+      for (var i = 0; i < 6; i++) {
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      for (final part in renderer.glints) {
+        final at = placeOf(part);
+        final nose = part.matrix.transformed3(Vector3(1, 0, 0));
+        final way = Vector3(at.x, 0, at.z)..normalize();
+        expect(nose.x - at.x, closeTo(way.x, 1e-3));
+        expect(nose.z - at.z, closeTo(way.z, 1e-3));
+      }
+    });
+
+    test('stay inside the shaft', () {
+      final sim = hits([hit(1, x: 2.7), hit(2, x: -1.9, z: 1.9)]);
+      for (var i = 0; i < 18; i++) {
+        step(sim);
+        scene.draw(sim.state, 1);
+        for (final part in renderer.glints) {
+          final at = placeOf(part);
+          expect(math.sqrt(at.x * at.x + at.z * at.z), lessThan(2.9));
+        }
+      }
+    });
+
+    test('are the same however many pictures were drawn before', () {
+      List<Object> after(List<double> alphas) {
+        scene.restart();
+        final sim = hits([hit(1), hit(2, x: 1), hit(3, z: 1)]);
+        for (var i = 0; i < 9; i++) {
+          step(sim);
+          for (final alpha in alphas) {
+            scene.draw(sim.state, alpha);
+          }
+        }
+        scene.draw(sim.state, 0.4);
+        return [
+          for (final part in renderer.glints)
+            (part.fade, '${placeOf(part)}', '${part.matrix}'),
+        ]..sort((a, b) => '$a'.compareTo('$b'));
+      }
+
+      final once = after(const []);
+      expect(once, hasLength(Glints.capacity));
+      expect(after(const [1]), once);
+      expect(after(const [0, 0.3, 0.9]), once);
+    });
+
+    test('never more than the pool, and it makes no new parts', () {
+      final built = renderer.batched.length;
+      final sim = hits([for (var id = 0; id < 6; id++) hit(id)]);
+      for (var i = 0; i < 6; i++) {
+        step(sim);
+        scene.draw(sim.state, 1);
+        expect(scene.liveGlints, math.min(Glints.capacity, 12 * (i + 1)));
+        expect(renderer.glints, hasLength(scene.liveGlints));
+      }
+      expect(renderer.batched, hasLength(built));
+    });
+
+    test('of a crash fly ahead of the falling camera', () {
+      final sim = hits([hit(1, cause: BreakCause.crash)]);
+      sim.state.fallSpeed = 12;
+      var seen = 0;
+      for (var i = 0; i < 18; i++) {
+        step(sim);
+        sim.state
+          ..previousCameraDepth = sim.state.cameraDepth
+          ..cameraDepth = 20 + 12 * i / 60;
+        scene.draw(sim.state, 1);
+        for (final part in renderer.glints) {
+          expect(placeOf(part).y - sim.state.cameraDepth, greaterThan(1.5));
+        }
+        seen = math.max(seen, renderer.glints.length);
+      }
+      expect(seen, 24);
+    });
+
+    test('are hidden close to the camera, then fade in', () {
+      final sim = hits([hit(1)]);
+      step(sim);
+      void cameraAt(double depth) {
+        sim.state
+          ..cameraDepth = depth
+          ..previousCameraDepth = depth;
+        scene.draw(sim.state, 1);
+      }
+
+      cameraAt(18.6);
+      expect(renderer.glints, isEmpty);
+      cameraAt(17.75);
+      expect(renderer.glints.first.fade, closeTo(0.5, 0.01));
+      cameraAt(10);
+      expect(renderer.glints.first.fade, 1);
+    });
+
+    test('are left out with reduced motion, and cleared by a restart', () {
+      final sim = hits([hit(1), hit(2)]);
+      step(sim);
+      scene.draw(sim.state, 1);
+      expect(renderer.glints, isNotEmpty);
+      scene.reducedMotion = true;
+      expect(renderer.glints, isEmpty);
+      step(sim);
+      scene.draw(sim.state, 1);
+      expect(renderer.glints, isEmpty);
+
+      scene
+        ..reducedMotion = false
+        ..restart();
+      final again = hits([hit(1)]);
+      step(again);
+      scene.draw(again.state, 1);
+      expect(renderer.glints, isNotEmpty);
+      scene.restart();
+      expect(renderer.glints, isEmpty);
+    });
+  });
+
   test('a shard right in front of the camera is hidden, then fades in', () {
     final sim = FakeSim((state) {
       if (state.step > 1) return const [];
@@ -438,9 +621,9 @@ void main() {
     final merged = [
       for (final r in [renderer, again]) ...r.units.whereType<MergedUnit>(),
     ];
-    // 3 sets each of 4 flat patterns and 1 thick one, twice.
-    expect(merged, hasLength(2 * 3 * 5));
-    expect(merged.map((unit) => unit.surface).toSet(), hasLength(4));
+    // 3 sets each of 4 flat patterns and 1 thick one, and the glints, twice.
+    expect(merged, hasLength(2 * (3 * 5 + 1)));
+    expect(merged.map((unit) => unit.surface).toSet(), hasLength(4 + 1));
   });
 
   group('balls', () {
