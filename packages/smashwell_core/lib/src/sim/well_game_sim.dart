@@ -40,15 +40,14 @@ import 'package:smashwell_core/src/sim/throw_limit.dart';
 ///
 /// Not there yet: power-ups and going on after an ad.
 class WellGameSim implements GameSim {
-  /// The same [seed], [rooms] and input always give the same run. [glass] has
+  /// The same seed, [rooms] and input always give the same run. [glass] has
   /// the break patterns of every type of pane used.
   WellGameSim(
     this._balance, {
-    required int seed,
+    required this._seed,
     required Iterable<ShardLayout> glass,
     required RoomSource rooms,
   }) : _roomSource = rooms,
-       _random = SeededRandom(seed, stream: _glassStream),
        _limit = ThrowLimit(_balance.maxThrowsPerSecond),
        _taps = List.filled(_balance.maxThrowsPerSecond, null) {
     _sortGlass(glass);
@@ -61,9 +60,8 @@ class WellGameSim implements GameSim {
   final Balance _balance;
   final RoomSource _roomSource;
 
-  /// Decides how panes look. It is used only when a room is added, and rooms
-  /// are added in order, so nothing the player does can change the outcome.
-  final SeededRandom _random;
+  /// Decides how panes look.
+  final int _seed;
 
   /// The break patterns of each type of pane, by number.
   final Map<PaneType, List<ShardLayout>> _glass = {};
@@ -123,6 +121,10 @@ class WellGameSim implements GameSim {
       _state.previousCameraDepth = _state.cameraDepth;
       return const [];
     }
+    // First, because it can throw. Nothing has moved then, so the caller can
+    // try again. A ball does not move in the step in which it is thrown, so
+    // this is also in time for the balls of the step before.
+    _addRoomsAhead();
     _removePassed();
     _state.step++;
     if (_state.step == 1) {
@@ -139,7 +141,6 @@ class WellGameSim implements GameSim {
     _state
       ..previousCameraDepth = _state.cameraDepth
       ..cameraDepth = _cameraDepthAt(_state.step);
-    _addRoomsAhead();
     for (var i = 0; i < maxLiveBalls; i++) {
       final ball = _state.balls[i];
       if (ball.active) _moveBall(ball);
@@ -207,10 +208,19 @@ class WellGameSim implements GameSim {
   /// Asks for one more room and puts its things in the state. They are deeper
   /// than all before them, so the lists stay in order.
   void _addRoom() {
-    final room = _roomSource(_roomsAdded++)..check();
-    (room.panes.toList()..sort((a, b) => a.depth.compareTo(b.depth))).forEach(
-      _addPane,
-    );
+    final index = _roomsAdded;
+    final room = _roomSource(index)..check();
+    _checkFits(room, index);
+    // Nothing below can fail, so a room is added wholly or not at all.
+    _roomsAdded++;
+    // A stream for each room, and two numbers for each pane, so that a pane's
+    // look depends only on the seed, its room and its place there.
+    final random = SeededRandom(_seed, stream: _glassStreams + index);
+    final panes = room.panes.toList()
+      ..sort((a, b) => a.depth.compareTo(b.depth));
+    for (final pane in panes) {
+      _addPane(pane, random);
+    }
     final gems = room.gems.toList()..sort((a, b) => a.depth.compareTo(b.depth));
     for (final gem in gems) {
       _state.liveGems.add(
@@ -227,20 +237,40 @@ class WellGameSim implements GameSim {
     _addedDepth += room.depth;
   }
 
-  /// Gives a pane its pattern and turn.
-  void _addPane(PanePlacement pane) {
-    final choices = _glass[pane.type];
-    if (choices == null) {
-      throw ArgumentError('No shard file for ${pane.type.name} glass');
+  /// Refuses a room with glass that has no shard file, or with a gem that is
+  /// not wholly inside the shaft.
+  void _checkFits(RoomPlan room, int index) {
+    for (final (i, pane) in room.panes.indexed) {
+      if (!_glass.containsKey(pane.type)) {
+        throw ArgumentError(
+          'room $index, pane $i: type is ${pane.type.name}, but this run was '
+          'given no shard file for ${pane.type.name} glass',
+        );
+      }
     }
-    final layout = choices[_random.nextInt(choices.length)];
+    final reach = _physics.shaftRadius - _physics.gemRadius + _rounding;
+    for (final (i, gem) in room.gems.indexed) {
+      if (gem.x * gem.x + gem.z * gem.z > reach * reach) {
+        throw ArgumentError(
+          'room $index, gem $i: x ${gem.x} and z ${gem.z} put it partly or '
+          'wholly outside the shaft',
+        );
+      }
+    }
+  }
+
+  /// Gives a pane its pattern and turn.
+  void _addPane(PanePlacement pane, SeededRandom random) {
+    final choices = _glass[pane.type]!;
+    // Not nextInt, which can use more than one number.
+    final layout = choices[(random.nextDouble() * choices.length).floor()];
     _state.livePanes.add(
       MutablePane(
         id: _nextThingId++,
         type: pane.type,
         depth: _addedDepth + pane.depth,
         pattern: layout.pattern,
-        angle: _random.nextDouble() * 2 * math.pi,
+        angle: random.nextDouble() * 2 * math.pi,
         hitsLeft: switch (pane.type) {
           PaneType.flat => 1,
           PaneType.thick => _balance.thickPaneHits,
@@ -655,5 +685,10 @@ class WellGameSim implements GameSim {
 /// than this waits at its last contact until the next step.
 const _maxContacts = 8;
 
-/// Keeps the look of the glass apart from other uses of the seed.
-const _glassStream = 1;
+/// Metres. A gem that exactly touches the wall is inside, however its place was
+/// rounded.
+const _rounding = 1e-9;
+
+/// The look of the glass in room n uses stream 2^31 + n. This keeps it apart
+/// from other uses of the seed, which must stay below 2^31.
+const _glassStreams = 0x80000000;

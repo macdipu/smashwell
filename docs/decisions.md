@@ -22,6 +22,20 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | Each repeat of the gate 2 room has one gem fewer, down to 4. Both numbers are in the room's data file | Simulated runs with human-like players then last about 71 s (weak), 96 s (average) and 154 s (good). Without it a good player hardly ever loses. The players' skills are guesses, so judge by real play |
+| 2026-12-23 | A room must be 1 to 10,000 m deep and last 1 second to 1 hour. Every gem must be wholly inside the shaft | Smaller rooms would need too many rooms ahead, and larger ones lose exactness. Real rooms are far inside these limits |
+| 2026-12-23 | If the next room cannot be had, the step fails before anything moves, and the next step asks for the same room again | No room is skipped and the state stays valid |
+| 2026-12-23 | A pane's pattern and turn depend only on the seed, the room's index in the run and its place in the room. Room n uses random stream 2^31 + n, so other uses of the seed must stay below 2^31 | Changing one room no longer changes how later rooms look |
+| 2026-12-23 | The gem radius is `physics.gemRadius` in `balance.json`. `style.json` keeps a checked copy under `sharedSizes` | The rules and the models must use the same size |
+| 2026-12-23 | In the gate 2 build the one room repeats until the balls run out. Each repeat falls at the next world's speed, up to world 12, and keeps the look of world 1 | Nothing ends a run at 120 m, and an empty shaft would distort the replay count |
+| 2026-12-23 | Open, tune before gate 2: runs may last too long for a good player | A simple computer player with instant reactions still often lasted 40 rooms with the speed-up. Real players will do worse, so judge by playing first. Fewer gems per repeat is the simplest change |
+| 2026-12-23 | A room's look and its fall speed are given separately, and a room lasts a whole number of steps | Endless can speed up while its look stays. The speed can be off by under 0.1% |
+| 2026-12-23 | A gem is missed when the camera reaches the depth of its middle. A hit in that same step still counts | The spec says only that it leaves the top of the screen |
+| 2026-12-23 | A ball that breaks a gem keeps 60% of its speed, as through glass | The spec says that a ball can hit something else |
+| 2026-12-23 | Glass met in the second after a crash shatters at no cost and sends only `PaneBroken` with cause `crash`. The app then plays a normal break | No second crash counts in that second, but the pane must not break in silence |
+| 2026-12-23 | In one step, a throw comes before a crash, and a missed gem before a crash | A last-moment tap still counts |
+| 2026-12-23 | The run ends in the step where the count is 0 and the last ball has gone. A crash takes only the balls that are left | Follows the edge case table |
+| 2026-12-23 | Measured for the open question on off-centre hits: one hit clears the camera's path always at up to 0.3 m off centre, 95% of the time at 0.5 m and 51% at 0.8 m | 400 simulated throws each. Judge at gate 2 if it feels fair |
 | 2026-12-23 | Sound effects are 48 kHz mono Ogg Vorbis. Loudness targets: throw -30, break -20, gem -18, crash -14 LUFS. The other limits are in `tools/assets/lib/sounds.py` and `check.py` | The spec gives only the peak, the length and a 2 dB range. The owner judges the balance by listening |
 | 2026-12-23 | Gem chimes and streak chords are played without pitch variation | 6% is about one semitone, which would put them out of tune and blur the rising steps |
 | 2026-12-23 | The white gem rim is a slightly larger copy of the gem behind it, 0.06 m wide, turned on per world by the renderer. This settles both rows about the rim below | It costs one draw call per rimmed gem, and each gem keeps one model |
@@ -33,7 +47,7 @@ Agents use the default until the owner answers.
 | 2026-12-23 | Every ball counts as a hit on thick glass, also two balls of one throw, or one ball that bounces and falls back. A ball that only cracks glass bounces. After the first break, what remains breaks at the first hit | The spec says only that the second hit breaks it. Judge thick glass when it first appears (T030), because `docs/levels.md` budgets two throws for it |
 | 2026-12-23 | The hit point is where the ball touches the glass. If it clips an edge, that is the point on the edge | The spec does not say |
 | 2026-12-23 | Break patterns are chosen evenly from the shard files of that pane type, and glass that touches a circle within 1 nanometre counts as touching | Adding a pattern later changes how existing seeds look. The allowance stops rounding from deciding an exact touch |
-| 2026-12-23 | A pane type without a shard file is refused when the run is created | Thick glass has none until T033a, so the T014b room uses flat panes only |
+| 2026-12-23 | A pane type without a shard file is refused when its room is asked for, which for later rooms is during the run | Thick glass has none until T033a, so the T014b room uses flat panes only |
 | 2026-12-23 | A replay is a tap on Play again. Leaving and coming back through Play is counted separately as reopened | Only the first proves a choice to play again. The second can also mean that the owner forgot to tap Next player |
 | 2026-12-23 | Play again needs 0.8 s since the run ended and 0.4 s since the last touch began or ended | Players are often still tapping when a run ends, and that must not count as a replay |
 | 2026-12-23 | The start screen has a Play button until Home exists (T027a) | Without it, a player's first run would start from Play again and be counted |

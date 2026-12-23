@@ -127,7 +127,7 @@ class SameAsTheGame(unittest.TestCase):
         surface = self.shader("surface_color.glsl")
         for line in ("normal = dot(normal, view_dir) < 0.0 ? -normal : normal;",
                      "* max(dot(normal, look.light.xyz), 0.0);",
-                     "float edge = glass_edge * look.edge_color.a;",
+                     "float edge = max(glass_edge * look.edge_color.a, rim);",
                      "vec3 rgb = mix(look.color.rgb * light, look.edge_color.rgb, edge);",
                      "float alpha = mix(look.color.a, 1.0, edge) * fade;",
                      "return vec4(rgb * alpha, alpha);"):

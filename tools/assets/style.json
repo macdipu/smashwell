@@ -58,6 +58,7 @@
     "ballRadiusM": { "value": 0.15, "balanceKey": "physics.ballRadius" },
     "cameraRadiusM": { "value": 0.6, "balanceKey": "physics.cameraRadius" },
     "breakRadiusM": { "value": 0.9, "balanceKey": "physics.breakRadius" },
+    "gemRadiusM": { "value": 0.45, "balanceKey": "physics.gemRadius" },
     "verticalFovDegrees": { "value": 75, "balanceKey": "physics.verticalFovDegrees" }
   },
   "imageSizes": {
@@ -75,7 +76,6 @@
     "wallThicknessM": 0.5,
     "bevelWidthM": 0.03,
     "propMaxSizeM": 1.0,
-    "gemRadiusM": 0.45,
     "powerUpRadiusM": 0.45,
     "doorThicknessM": 0.2,
     "buttonRadiusM": 0.6,

@@ -290,7 +290,7 @@ def points_up(asset):
 def amber_size(style):
     """Works out how big a pyramid with the style's sides, radius and bevel must be."""
     points, _ = geometry.bevelled_pyramid(style["gems"]["amber"]["sides"],
-                                          style["choices"]["gemRadiusM"],
+                                          style["sharedSizes"]["gemRadiusM"]["value"],
                                           style["choices"]["bevelWidthM"])
     return [b - a for a, b in zip(*geometry.bounds(points))]
 
@@ -677,7 +677,7 @@ RULES = {
     "glass_flat_whole": WHOLE_PANE,
     **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
     "gem_amber_whole": [one_object, triangles(320), *COMMON,
-                        radius(lambda style: style["choices"]["gemRadiusM"]),
+                        radius(lambda style: style["sharedSizes"]["gemRadiusM"]["value"]),
                         box(amber_size), flat_normals, points_up],
     "item_ball_01": [one_object, triangles(320), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),

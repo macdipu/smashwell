@@ -30,7 +30,7 @@ import shards  # noqa: E402
 import sounds  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
-GEM_RADIUS = STYLE["choices"]["gemRadiusM"]
+GEM_RADIUS = STYLE["sharedSizes"]["gemRadiusM"]["value"]
 BALL_RADIUS = STYLE["sharedSizes"]["ballRadiusM"]["value"]
 
 
