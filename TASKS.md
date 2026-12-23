@@ -60,9 +60,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
   - Accept: `core` has no Flutter import, the generator matches stored outputs, `balance.json` loads with checks. `GameSim`, `GameState` and every event type exist, with a scripted fake that plays a fixed 30-second run for T014a, T016a and T017a.
   - Result: all 13 event types occur in the scripted run, and the PCG32 generator matches its published outputs. 190 core tests pass. Reviewed. The game rules themselves come in T011 to T013.
-- [~] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
+- [x] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
   - Accept: swept tests catch a 30 m/s ball on a thin pane, and the throw limit holds.
-- [ ] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
+  - Result: no ball passed through a pane in the tests or in the reviewer's own comparison of about 203,000 ball steps, and at most 8 throws fit in any 60 steps. 243 core tests pass. Reviewed. T012 adds three tests the review asked for.
+- [~] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
   - Accept: tests cover release radius, unsupported shards and the camera's gap.
 - [ ] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
   - Accept: every event row and every edge case row except power-ups, Feather and continue has a test.
