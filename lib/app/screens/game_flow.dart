@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/run_feedback.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
@@ -11,10 +12,12 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// While `ending`, the run is over but the player still sees how it ended.
 enum _Stage { start, playing, ending, gameOver }
 
-/// Moves between start, playing and game over, and counts replays.
+/// Moves between start, playing and game over, counts replays, and turns the
+/// sounds on for each run.
 class GameFlow extends StatefulWidget {
   const GameFlow({
     required this.save,
+    required this.feedback,
     required this.newSim,
     required this.buildPlayingView,
     super.key,
@@ -24,6 +27,7 @@ class GameFlow extends StatefulWidget {
   static const endHold = Duration(milliseconds: 800);
 
   final SaveStore save;
+  final RunFeedback feedback;
 
   /// Makes the simulation for one run.
   final GameSim Function() newSim;
@@ -61,15 +65,19 @@ class _GameFlowState extends State<GameFlow> {
     _startRun(sim);
   }
 
-  void _startRun(GameSim sim) => setState(() {
-    _sim = sim;
-    _broken = false;
-    _stage = _Stage.playing;
-  });
+  void _startRun(GameSim sim) {
+    widget.feedback.runStarted();
+    setState(() {
+      _sim = widget.feedback.around(sim);
+      _broken = false;
+      _stage = _Stage.playing;
+    });
+  }
 
   @override
   void dispose() {
     _endTimer?.cancel();
+    widget.feedback.stop();
     super.dispose();
   }
 
@@ -104,6 +112,7 @@ class _GameFlowState extends State<GameFlow> {
 
   void _showGameOver() {
     _endTimer?.cancel();
+    widget.feedback.runOver();
     setState(() => _stage = _Stage.gameOver);
   }
 

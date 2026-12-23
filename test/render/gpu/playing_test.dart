@@ -20,8 +20,10 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_view.dart';
+import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../well/fake_sim.dart';
 import 'harness.dart';
 
 /// Cannot be drawn.
@@ -62,8 +64,9 @@ void main() {
     WidgetTester tester, {
     SceneRenderer? renderer,
     VoidCallback? onFailed,
+    GameSim? sim,
   }) async {
-    final sim = runs.start(3);
+    sim ??= runs.start(3);
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
@@ -188,6 +191,73 @@ void main() {
       }
     });
   }
+
+  testWidgets('a crash shakes the very next picture, and the shaft still fills '
+      'it', (tester) async {
+    const size = Size(360, 780);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    final width = size.width.round();
+    final height = size.height.round();
+
+    /// The picture [later] frames after step 5, which crashes or not.
+    Future<ByteData> after(int later, {required bool crash}) async {
+      final sim = FakeSim(
+        (state) => crash && state.step == 5
+            ? const [
+                Crashed(
+                  paneId: 1,
+                  type: PaneType.flat,
+                  ballsLost: 8,
+                  ballsLeft: 9,
+                ),
+              ]
+            : const [],
+      );
+      await show(tester, sim: sim);
+      while (sim.state.step < 5) {
+        await frames(tester, 1);
+      }
+      await frames(tester, later);
+      return await picture(tester);
+    }
+
+    int changed(ByteData a, ByteData b) {
+      var count = 0;
+      for (var i = 0; i < a.lengthInBytes; i += 4) {
+        for (var c = 0; c < 3; c++) {
+          if ((a.getUint8(i + c) - b.getUint8(i + c)).abs() < 6) continue;
+          count++;
+          break;
+        }
+      }
+      return count;
+    }
+
+    final calm = await after(0, crash: false);
+    final dark = WorldLook.of(world: 1, room: 1).dark;
+    final outside = [
+      for (final part in [dark.r, dark.g, dark.b]) (part * 255).round(),
+      255,
+    ];
+    for (final later in [0, 1, 2, 3, 6]) {
+      final image = await after(later, crash: true);
+      expect(changed(image, calm), greaterThan(1000), reason: '$later later');
+      for (var y = 0; y < height; y++) {
+        for (final x in [0, width - 1]) {
+          expect(pixel(image, x, y, width), isNot(near(outside)));
+        }
+      }
+      for (var x = 0; x < width; x++) {
+        for (final y in [0, height - 1]) {
+          expect(pixel(image, x, y, width), isNot(near(outside)));
+        }
+      }
+    }
+    expect(changed(await after(30, crash: true), calm), 0);
+  });
 
   gpuTest('warming up draws every shape before a run needs it', () async {
     final renderer = Flame3dSceneRenderer();

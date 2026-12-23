@@ -38,7 +38,13 @@ void main() {
   void time(int from, int to, {int gap = 16667}) {
     for (var number = from; number < to; number++) {
       clock += gap;
-      log.addFrame(number: number, finish: clock, build: 2000, raster: 8000);
+      log.addFrame(
+        number: number,
+        built: clock - 9000,
+        finish: clock,
+        build: 2000,
+        raster: 8000,
+      );
     }
   }
 
@@ -146,6 +152,49 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(seconds: 3));
     expect(lines, hasLength(1));
+  });
+
+  group('the first picture of a shake', () {
+    test('is timed from the start of its step', () {
+      play(1, 10);
+      lines.clear();
+      // The two frames before it finish after the step began, but were built
+      // before.
+      log.shaken(step: 9, stepBegan: clock - 5000, now: clock - 4000);
+      time(1, 3, gap: 2000);
+      expect(lines, isEmpty);
+      time(3, 4, gap: 12400);
+      time(4, 9);
+      expect(
+        lines.single,
+        'SMASHWELL SHAKE seed 7: step 9, drawn 21.4 ms after the step began',
+      );
+    });
+
+    testWidgets('comes before the line of a run that it ended', (tester) async {
+      play(1, 10);
+      lines.clear();
+      log
+        ..shaken(step: 9, stepBegan: clock + 149000, now: clock + 150000)
+        ..end('ended', state);
+      // After frame 9, the last that counts, and in frame 10.
+      time(1, 11);
+      expect(lines, [
+        startsWith('SMASHWELL SHAKE seed 7: step 9, drawn'),
+        startsWith('SMASHWELL RUN seed 7: ended'),
+      ]);
+    });
+
+    testWidgets('is reported if its time never came', (tester) async {
+      play(1, 10);
+      lines.clear();
+      log
+        ..shaken(step: 9, stepBegan: clock, now: clock)
+        ..end('ended', state);
+      await tester.pump(const Duration(seconds: 2));
+      expect(lines.first, 'SMASHWELL SHAKE seed 7: step 9, not timed');
+      expect(lines, hasLength(2));
+    });
   });
 
   test('a run without a picture is written at once', () {

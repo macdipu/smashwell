@@ -19,6 +19,13 @@ import 'watched_renderer.dart';
 
 /// Without a GPU, the fog has nowhere to go.
 class _Renderer extends WatchedRenderer {
+  /// There is no view on the screen that has a size, so a test gives a camera.
+  late WellCamera Function() cameraNow;
+
+  @override
+  ({double x, double z}) slopeAt(Offset point) =>
+      cameraNow().slopeAt(point.dx, point.dy);
+
   @override
   void setFog({
     required Color color,
@@ -58,13 +65,15 @@ void main() {
     final space = SceneSpace()..follow(renderer.cameraDepth);
     return WellCamera(space)
       ..viewport.size = Vector2(_screen.width, _screen.height)
-      ..tiltX = renderer.tiltX
-      ..tiltZ = renderer.tiltZ
+      ..tiltX = renderer.drawnTiltX
+      ..tiltZ = renderer.drawnTiltZ
       ..placeAt(
         depth: renderer.cameraDepth,
         fieldOfView: balance.physics.verticalFovDegrees,
       );
   }
+
+  setUp(() => renderer.cameraNow = camera);
 
   Offset onScreen(PlacedPart part) {
     final middle = Vector3.zero();
@@ -141,6 +150,64 @@ void main() {
       expect(seen, greaterThan(5));
     });
   }
+
+  group('while a crash shakes the picture', () {
+    /// Falls without a throw until the first crash, and calls [onShake] with
+    /// each shaken picture.
+    void shake(void Function(GameSim sim) onShake) {
+      final sim = runs.start(3);
+      var shaken = 0;
+      playFrames(
+        sim,
+        1500,
+        micros: 11111,
+        onFrame: (_) {
+          if (!scene.isShaking) return;
+          shaken++;
+          onShake(sim);
+        },
+      );
+      expect(shaken, greaterThan(30));
+    }
+
+    test('a tap aims as if it did not, and the picture stays', () {
+      const taps = [Offset(196, 425), Offset(20, 60), Offset(300, 700)];
+      scene.draw(runs.start(3).state, 0);
+      final calm = [for (final tap in taps) camera().slopeAt(tap.dx, tap.dy)];
+      shake((_) {
+        final tilt = (renderer.drawnTiltX, renderer.drawnTiltZ);
+        for (final (i, tap) in taps.indexed) {
+          final slope = scene.slopeAt(tap);
+          expect(slope.x, closeTo(calm[i].x, 1e-5));
+          expect(slope.z, closeTo(calm[i].z, 1e-5));
+        }
+        expect((renderer.drawnTiltX, renderer.drawnTiltZ), tilt);
+      });
+    });
+
+    test('nothing outside of the shaft comes into view', () {
+      shake((_) {
+        final walls = renderer.showing(models.wall);
+        // Each is 6 m high, around its own middle.
+        final top = walls.map((wall) => placeOf(wall).y).reduce(math.min) - 3;
+        for (final corner in [
+          Offset.zero,
+          Offset(_screen.width, 0),
+          Offset(0, _screen.height),
+          Offset(_screen.width, _screen.height),
+        ]) {
+          final slope = camera().slopeAt(corner.dx, corner.dy);
+          final sideways = math.sqrt(slope.x * slope.x + slope.z * slope.z);
+          // Tilted too far, a line would go up, and its slope change sign.
+          expect(slope.x.sign, corner.dx == 0 ? -1 : 1);
+          expect(slope.z.sign, corner.dy == 0 ? -1 : 1);
+          final hit =
+              renderer.cameraDepth + balance.physics.shaftRadius / sideways;
+          expect(hit, greaterThan(top));
+        }
+      });
+    });
+  });
 
   test('a new ball never flashes, whatever ball had its place before', () {
     final sim = runs.start(3);

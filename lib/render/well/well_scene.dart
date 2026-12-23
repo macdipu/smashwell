@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -42,6 +43,9 @@ class WellScene {
   // How it looks, chosen by eye.
   static const _gemTurnsPerSecond = 0.25;
   static const _shakeSeconds = 0.4;
+
+  /// Metres sideways for each metre down, so 2 degrees. It is the strongest
+  /// tilt each way, at the crash, and fades from there.
   static const _shakeTilt = 0.035;
 
   /// A ball starts at the camera and would fill the screen, so it is not drawn
@@ -72,6 +76,11 @@ class WellScene {
   bool _still = false;
   double _crashedAt = double.negativeInfinity;
 
+  /// Where the last picture was drawn from.
+  double _cameraDepth = 0;
+  double _tiltX = 0;
+  double _tiltZ = 0;
+
   /// The ball in each place after the last step, and whether it was new.
   final List<int> _ballIds = List.filled(maxLiveBalls, -1);
   final List<bool> _newBalls = List.filled(maxLiveBalls, false);
@@ -81,6 +90,9 @@ class WellScene {
 
   /// What there was too much of in this run.
   final Set<String> _tooMany = {};
+
+  /// Whether the last picture was drawn tilted by a crash.
+  bool get isShaking => _tiltX != 0 || _tiltZ != 0;
 
   int get liveShards => _shards.live;
 
@@ -152,11 +164,9 @@ class WellScene {
     final mix = _still ? 1.0 : alpha;
     final now = math.max<double>(0, (_steps - 1 + alpha) / stepsPerSecond);
     final camera = _mix(state.previousCameraDepth, state.cameraDepth, mix);
-    _renderer.placeCamera(
-      depth: camera,
-      fieldOfView: _balance.physics.verticalFovDegrees,
-    );
+    _cameraDepth = camera;
     _shake(now);
+    _placeCamera(_tiltX, _tiltZ);
     _drawWalls(state, camera);
     _drawPanes(state, camera);
     _drawGems(state, camera, now);
@@ -169,17 +179,38 @@ class WellScene {
       from + (to - from) * mix;
 
   void _shake(double now) {
-    final age = now - _crashedAt;
-    if (reducedMotion || age < 0 || age >= _shakeSeconds) {
-      _renderer.tiltCamera(x: 0, z: 0);
+    // The first picture may lie a little before the step of the crash. It
+    // already shakes, at full strength, because a crash must be felt at once.
+    final age = math.max(0, now - _crashedAt);
+    if (reducedMotion || age >= _shakeSeconds) {
+      _tiltX = _tiltZ = 0;
       return;
     }
     final left = 1 - age / _shakeSeconds;
     final tilt = _shakeTilt * left * left;
-    _renderer.tiltCamera(
-      x: tilt * math.sin(age * 70),
-      z: tilt * math.sin(age * 55),
+    _tiltX = tilt * math.sin(age * 70);
+    _tiltZ = tilt * math.cos(age * 55);
+  }
+
+  /// The tilt goes first, because placing the camera is what takes it up.
+  void _placeCamera(double tiltX, double tiltZ) => _renderer
+    ..tiltCamera(x: tiltX, z: tiltZ)
+    ..placeCamera(
+      depth: _cameraDepth,
+      fieldOfView: _balance.physics.verticalFovDegrees,
     );
+
+  /// Where a tap at [point] aims, in metres sideways for each metre down: at
+  /// what would be drawn there without the shake.
+  ///
+  /// The shake turns around faster than a finger can follow, and the player
+  /// sees it a few frames late. So the middle of it is what a player aims at.
+  ({double x, double z}) slopeAt(Offset point) {
+    if (!isShaking) return _renderer.slopeAt(point);
+    _placeCamera(0, 0);
+    final slope = _renderer.slopeAt(point);
+    _placeCamera(_tiltX, _tiltZ);
+    return slope;
   }
 
   void _drawWalls(GameState state, double camera) {

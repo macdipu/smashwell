@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:developer';
 import 'dart:math';
 
@@ -74,6 +75,10 @@ class FeedbackService {
   static const Set<Sfx> _joined = {Sfx.crack, Sfx.breakGlass};
   static const _heartbeat = Duration(seconds: 1);
 
+  /// How long sounds may go on after [endRun]. The longest sound takes 1.45 s
+  /// at its lowest pitch.
+  static const ringOut = Duration(milliseconds: 1500);
+
   final SoundPlayer _player;
   final Vibrator _vibrator;
   final int _lowBalls;
@@ -85,6 +90,10 @@ class FeedbackService {
   late final AppLifecycleListener _lifecycle;
 
   final Set<SoundClip> _loaded = {};
+
+  /// The other pitches of each file that are still to be loaded.
+  final Queue<List<SoundClip>> _copies = Queue();
+  bool _loadingCopies = false;
   final Map<Sfx, Duration> _playedAt = {};
   final Map<Sfx, int> _lastNumber = {};
   Vibration? _vibration;
@@ -92,6 +101,7 @@ class FeedbackService {
   StepTime _step = (step: 0, at: Duration.zero);
   Timer? _heartbeatTimer;
   bool _ballsLow = false;
+  Timer? _ringOut;
 
   bool _inFront = true;
   bool _soundOn = true;
@@ -106,11 +116,22 @@ class FeedbackService {
     _update();
   }
 
-  /// Set while the run is paused. Ends all sounds.
+  /// Set while no run is played, or it is paused. Ends all sounds.
   bool get paused => _paused;
   set paused(bool value) {
+    _ringOut?.cancel();
     _paused = value;
     _update();
+  }
+
+  /// Call when a run is over. The sounds that play now go on to their end, and
+  /// then the service is [paused].
+  void endRun() {
+    if (_disposed) return;
+    _ballsLow = false;
+    _updateHeartbeat();
+    _ringOut?.cancel();
+    _ringOut = Timer(ringOut, () => paused = true);
   }
 
   bool get _active => _inFront && !_paused && !_disposed;
@@ -119,8 +140,8 @@ class FeedbackService {
   /// Loads the first file of each sound. Wait for this before the first run.
   /// It never throws: a file that does not load is only silent.
   ///
-  /// The other files follow in the background, and then the other pitches.
-  /// All of them together take a few times as long.
+  /// The other files follow in the background. The other pitches are work for
+  /// the phone, so they load only while [paused], when no frame can be late.
   Future<void> preload() async {
     await _load([
       for (final MapEntry(key: sfx, value: count) in _files.entries)
@@ -139,14 +160,27 @@ class FeedbackService {
     ]);
     if (_disposed) return;
     _update();
-    await _load([
+    _copies.addAll([
       for (final MapEntry(key: sfx, value: count) in _files.entries)
         if (!sfx.tuned)
           for (var number = 1; number <= count; number++)
             if (_loaded.contains((file: sfx.file(number), pitch: 1.0)))
-              for (final pitch in _pitches)
-                if (pitch != 1) (file: sfx.file(number), pitch: pitch),
+              [
+                for (final pitch in _pitches)
+                  if (pitch != 1) (file: sfx.file(number), pitch: pitch),
+              ],
     ]);
+    await _loadCopies();
+  }
+
+  /// One file at a time, so that little is left to do when a run starts.
+  Future<void> _loadCopies() async {
+    if (_loadingCopies) return;
+    _loadingCopies = true;
+    while (_copies.isNotEmpty && _paused && _inFront && !_disposed) {
+      await _load(_copies.removeFirst());
+    }
+    _loadingCopies = false;
   }
 
   Future<void> _load(List<SoundClip> clips) async {
@@ -279,6 +313,7 @@ class FeedbackService {
       _player.stop();
     }
     _updateHeartbeat();
+    unawaited(_loadCopies());
   }
 
   void _updateHeartbeat() {
@@ -298,6 +333,7 @@ class FeedbackService {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _ringOut?.cancel();
     _lifecycle.dispose();
     _update();
   }

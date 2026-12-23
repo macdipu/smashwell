@@ -19,6 +19,12 @@ class FakePlayer implements SoundPlayer {
   final loads = <List<SoundClip>>[];
   int stops = 0;
 
+  /// Playing, starting and stopping throw.
+  bool breaks = false;
+  void _mayBreak() {
+    if (breaks) throw StateError('sound');
+  }
+
   List<String> get files => [for (final sound in played) sound.clip.file];
 
   @override
@@ -31,16 +37,21 @@ class FakePlayer implements SoundPlayer {
   }
 
   @override
-  void start() => started = true;
+  void start() {
+    _mayBreak();
+    started = true;
+  }
 
   @override
   void stop() {
+    _mayBreak();
     started = false;
     stops++;
   }
 
   @override
   void play(SoundClip clip, {required int priority, required StepTime from}) {
+    _mayBreak();
     played.add((clip: clip, priority: priority));
     this.from.add(from);
   }

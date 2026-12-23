@@ -176,6 +176,121 @@ void main() {
     });
   });
 
+  group('sounds', () {
+    /// Goes on without a sound until something stops the output.
+    Future<Duration> untilQuiet(WidgetTester tester, TestApp app) async {
+      var waited = Duration.zero;
+      while (app.player.started) {
+        await tester.pump(const Duration(milliseconds: 10));
+        waited += const Duration(milliseconds: 10);
+        expect(waited, lessThan(const Duration(seconds: 10)));
+      }
+      return waited;
+    }
+
+    testWidgets('play in a run and not on the start screen', (tester) async {
+      final app = TestApp(tester);
+      await app.launchGame();
+      expect(app.player.loaded, isNotEmpty);
+      expect(app.player.started, isFalse);
+      await app.startGame(l10n.play);
+      expect(app.player.started, isTrue);
+      await app.frames(205);
+      final kinds = [
+        for (final file in app.player.files) file.substring(4, file.length - 3),
+      ];
+      expect(kinds, ['throw', 'gem', 'throw', 'break']);
+      expect(app.player.from.map((from) => from.step), [120, 134, 180, 194]);
+      // The test is faster than a vibration lasts, so two may be one.
+      expect(app.vibrator.felt, isNotEmpty);
+    });
+
+    testWidgets('of the last crash end by themselves, also in game over', (
+      tester,
+    ) async {
+      final app = TestApp(tester)
+        ..makeSim = () => FakeSim((state) {
+          if (state.step != 5) return const [];
+          state
+            ..ballCount = 0
+            ..phase = RunPhase.ended;
+          return [
+            const Crashed(
+              paneId: 1,
+              type: PaneType.flat,
+              ballsLost: 8,
+              ballsLeft: 0,
+            ),
+            runEnded(2),
+          ];
+        });
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      final stops = app.player.stops;
+      for (var i = 0; i < 20 && app.player.played.isEmpty; i++) {
+        await app.frames(1);
+      }
+      expect(app.player.files.single, startsWith('sfx_crash_'));
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.player.started, isTrue);
+      expect(app.player.stops, stops);
+      // The longest crash sound takes 1.45 s at its lowest pitch.
+      final rest = await untilQuiet(tester, app);
+      expect(
+        rest + GameFlow.endHold,
+        greaterThan(const Duration(milliseconds: 1450)),
+      );
+      expect(rest, lessThan(const Duration(seconds: 2)));
+
+      app.renderer = FakeRenderer();
+      await app.startGame(l10n.playAgain);
+      expect(app.player.started, isTrue);
+    });
+
+    testWidgets('of a run started at once are not cut off', (tester) async {
+      final app = TestApp(tester);
+      await app.launch();
+      await app.play();
+      await app.reachGameOver();
+      await app.playAgain();
+      await tester.pump(const Duration(seconds: 5));
+      expect(app.player.started, isTrue);
+    });
+
+    testWidgets('end after a run that broke down', (tester) async {
+      final app = TestApp(tester);
+      await app.launch();
+      await app.play();
+      app.sendFailure();
+      await untilQuiet(tester, app);
+      expect(find.byType(GameOverScreen), findsOneWidget);
+    });
+
+    testWidgets('stop while another app is in front', (tester) async {
+      final app = TestApp(tester);
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(app.player.started, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(app.player.started, isTrue);
+    });
+
+    testWidgets('that fail do not end a run or stop a new one', (tester) async {
+      final app = TestApp(tester);
+      await app.launchGame();
+      app.player.breaks = true;
+      await app.startGame(l10n.play);
+      await app.frames(260);
+      expect(app.sims.last.state.step, greaterThan(200));
+      expect(find.byType(GameOverScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+      app.player.breaks = false;
+    });
+  });
+
   group('a broken run', () {
     testWidgets('is counted, but playing again after it is no replay', (
       tester,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' show Timeline;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
@@ -21,7 +22,8 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// [onFailed] is called, but a new [sim] still starts. It shakes at a crash
 /// unless [MediaQueryData.disableAnimations] is on.
 ///
-/// Every tap throws a ball at what is drawn under the finger.
+/// Every tap throws a ball at what is drawn under the finger, or would be if
+/// the picture did not shake.
 class WellView extends StatefulWidget {
   const WellView({
     required this.sim,
@@ -89,6 +91,9 @@ class _WellViewState extends State<WellView>
   bool _broken = false;
   bool _loadFailed = false;
 
+  /// A crash whose shake is not drawn yet, for the log.
+  ({int step, int began})? _crash;
+
   @override
   void initState() {
     super.initState();
@@ -140,6 +145,7 @@ class _WellViewState extends State<WellView>
     _clock.reset();
     _lastTick = null;
     _broken = false;
+    _crash = null;
     try {
       scene
         ..restart()
@@ -220,7 +226,7 @@ class _WellViewState extends State<WellView>
   /// over are ignored.
   void _throwAt(Offset point) {
     if (!_ticker.isActive || widget.sim.state.phase == RunPhase.ended) return;
-    final slope = _renderer.slopeAt(point);
+    final slope = _scene!.slopeAt(point);
     widget.sim.throwBall(Aim(x: slope.x, depth: 1, z: slope.z));
   }
 
@@ -243,13 +249,21 @@ class _WellViewState extends State<WellView>
     final sim = widget.sim;
     final scene = _scene!;
     for (var i = 0; i < steps; i++) {
+      final began = Timeline.now;
       final events = sim.step();
       scene.afterStep(sim.state, events);
       if (events.isEmpty) continue;
+      if (events.any((event) => event is Crashed)) {
+        _crash = (step: sim.state.step, began: began);
+      }
       widget.log?.events(events);
       widget.onEvents(events);
     }
     scene.draw(sim.state, _clock.alpha);
+    if (_crash case (:final step, :final began) when scene.isShaking) {
+      widget.log?.shaken(step: step, stepBegan: began, now: Timeline.now);
+      _crash = null;
+    }
     widget.log?.frame(
       number: WidgetsBinding.instance.platformDispatcher.frameData.frameNumber,
       state: sim.state,

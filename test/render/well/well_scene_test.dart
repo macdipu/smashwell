@@ -527,7 +527,13 @@ void main() {
     for (var i = 0; i < 40; i++) {
       step(sim);
       scene.draw(sim.state, 0.5);
-      final tilt = math.max(renderer.tiltX.abs(), renderer.tiltZ.abs());
+      final tilt = math.max(
+        renderer.drawnTiltX.abs(),
+        renderer.drawnTiltZ.abs(),
+      );
+      // A player must see it at once, so not only in the second picture.
+      if (i == 0) expect(tilt, greaterThan(0.02));
+      expect(scene.isShaking, tilt > 0);
       if (i < 25) most = math.max(most, tilt);
       if (i >= 25) expect(tilt, 0);
     }
@@ -540,8 +546,9 @@ void main() {
     for (var i = 0; i < 10; i++) {
       step(again);
       scene.draw(again.state, 0.5);
-      expect(renderer.tiltX, 0);
-      expect(renderer.tiltZ, 0);
+      expect(renderer.drawnTiltX, 0);
+      expect(renderer.drawnTiltZ, 0);
+      expect(scene.isShaking, isFalse);
     }
   });
 

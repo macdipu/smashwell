@@ -1,4 +1,5 @@
 // The widget with a fake renderer: time, background and new runs.
+import 'dart:developer' show Timeline;
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
@@ -431,7 +432,13 @@ void main() {
     // Frames have no numbers and no times in a test.
     final number = tester.binding.platformDispatcher.frameData.frameNumber;
     for (var i = 1; i <= 2; i++) {
-      log.addFrame(number: number, finish: i * 16667, build: 1, raster: 1);
+      log.addFrame(
+        number: number,
+        built: 0,
+        finish: i * 16667,
+        build: 1,
+        raster: 1,
+      );
     }
     expect(log.line('ended'), endsWith('1 pauses'));
   });
@@ -616,6 +623,87 @@ void main() {
       expect(sim.state.step, greaterThan(2));
     });
   }
+
+  group('the shake of a crash', () {
+    /// Crashes in step 5.
+    FakeSim crashSim() => FakeSim(
+      (state) => state.step == 5
+          ? const [
+              Crashed(
+                paneId: 1,
+                type: PaneType.flat,
+                ballsLost: 8,
+                ballsLeft: 9,
+              ),
+            ]
+          : const [],
+    );
+
+    Future<FakeSim> crash(WidgetTester tester, {RunLog? log}) async {
+      final sim = crashSim();
+      await show(tester, sim, log: log);
+      for (var i = 0; i < 20 && sim.state.step < 5; i++) {
+        await frames(tester, 1);
+      }
+      return sim;
+    }
+
+    testWidgets('does not move the aim of a tap', (tester) async {
+      final sim = await crash(tester);
+      await frames(tester, 3);
+      final tilt = renderer.placedTilt;
+      expect(tilt, isNot(0));
+      await tester.tapAt(const Offset(100, 200));
+      final aim = sim.aims.single;
+      expect(aim.x / aim.depth, closeTo(100, 1e-9));
+      expect(renderer.placedTilt, tilt, reason: 'the picture stays');
+    });
+
+    testWidgets('stands still in a pause and then ends', (tester) async {
+      await crash(tester);
+      await frames(tester, 3);
+      final tilt = renderer.placedTilt;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await frames(tester, 60);
+      expect(renderer.placedTilt, tilt);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await frames(tester, 5);
+      expect(renderer.placedTilt, isNot(anyOf(0, tilt)));
+      await frames(tester, 30);
+      expect(renderer.placedTilt, 0);
+    });
+
+    testWidgets('is in the log, from the step to its first picture', (
+      tester,
+    ) async {
+      final lines = <String>[];
+      final log = RunLog('seed 7', write: lines.add);
+      final before = Timeline.now;
+      final sim = await crash(tester, log: log);
+      final after = Timeline.now;
+      lines.clear();
+      void frame(int built) => log.addFrame(
+        number: 1,
+        built: built,
+        finish: after,
+        build: 1,
+        raster: 1,
+      );
+      frame(before);
+      expect(lines, isEmpty);
+      frame(after);
+      final said = RegExp(
+        r'^SMASHWELL SHAKE seed 7: step 5, drawn (\d+\.\d) ms after the step '
+        r'began$',
+      ).firstMatch(lines.single)!;
+      expect(
+        double.parse(said[1]!) * 1000,
+        inInclusiveRange(0, after - before + 50),
+      );
+      log.end('ended', sim.state);
+      await tester.pump(const Duration(seconds: 2));
+    });
+  });
 
   testWidgets('does not shake when animations are turned off', (tester) async {
     const crash = Crashed(

@@ -37,7 +37,11 @@ class FakeRenderer implements SceneRenderer {
   /// Never gets ready.
   bool hangs = false;
   double camera = -1;
+
+  /// The strongest so far, and the one that the camera was last placed with.
   double tilt = 0;
+  double placedTilt = 0;
+  double _tiltX = 0;
   int cleared = 0;
 
   @override
@@ -52,12 +56,12 @@ class FakeRenderer implements SceneRenderer {
   @override
   void warmUp() => warmUps++;
 
-  /// Where taps were looked up. A point is also its own slope.
+  /// Where taps were looked up. A point is also its own slope, plus the tilt.
   final List<Offset> lookedAt = [];
   @override
   ({double x, double z}) slopeAt(Offset point) {
     lookedAt.add(point);
-    return (x: point.dx, z: point.dy);
+    return (x: point.dx + placedTilt, z: point.dy);
   }
 
   @override
@@ -96,11 +100,17 @@ class FakeRenderer implements SceneRenderer {
   @override
   void clear() => cleared++;
   @override
-  void placeCamera({required double depth, double fieldOfView = 60}) =>
-      camera = depth;
+  void placeCamera({required double depth, double fieldOfView = 60}) {
+    camera = depth;
+    placedTilt = _tiltX;
+  }
+
   @override
-  void tiltCamera({required double x, required double z}) =>
-      tilt = tilt > x.abs() ? tilt : x.abs();
+  void tiltCamera({required double x, required double z}) {
+    _tiltX = x;
+    if (x.abs() > tilt) tilt = x.abs();
+  }
+
   @override
   void setFog({
     required Color color,

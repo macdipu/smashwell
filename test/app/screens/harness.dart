@@ -4,6 +4,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/run_feedback.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
@@ -15,6 +17,7 @@ import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_renderer.dart';
+import '../audio/fakes.dart';
 
 final l10n = AppLocalizationsEn();
 
@@ -66,6 +69,10 @@ class TestApp {
     for (final player in SaveStore.open(folder).players) player.broken,
   ];
 
+  /// The sounds and vibrations of the app that was launched last.
+  FakePlayer player = FakePlayer();
+  FakeVibrator vibrator = FakeVibrator();
+
   /// What [launchGame] writes to the phone's log.
   final logLines = <String>[];
 
@@ -73,8 +80,17 @@ class TestApp {
   Future<void> launch({PlayingViewBuilder? buildView}) async {
     await tester.pumpWidget(const SizedBox());
     final balance = loadBalance();
+    final service = FeedbackService(
+      player: player,
+      vibrator: vibrator,
+      lowBalls: balance.lowBalls,
+    );
+    addTearDown(service.dispose);
+    final feedback = RunFeedback(service);
+    await feedback.load();
     await tester.pumpWidget(
       App(
+        feedback: feedback,
         save: SaveStore.open(folder),
         newSim: () {
           sims.add(makeSim?.call() ?? ScriptedGameSim(balance));

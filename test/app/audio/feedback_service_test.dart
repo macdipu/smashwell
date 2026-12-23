@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,8 @@ final Map<Sfx, int> _allFiles = {
   Sfx.power: 3,
   Sfx.low: 1,
 };
+
+const _ms = Duration(milliseconds: 1);
 
 const _throw = BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 20);
 const _crash = Crashed(
@@ -104,9 +107,12 @@ void main() {
     Set<String> missing = const {},
     int seed = 1,
   }) async {
-    final rig = _Rig(files: files, missing: missing, seed: seed);
+    // Paused as before a run, or the other pitches would not load.
+    final rig = _Rig(files: files, missing: missing, seed: seed)
+      ..service.paused = true;
     await rig.service.preload();
     await settle();
+    rig.service.paused = false;
     return rig;
   }
 
@@ -415,12 +421,134 @@ void main() {
     expect(rig.player.loads.last.map((clip) => clip.pitch).toSet(), {1.0});
     rig.player.loading!.complete();
     await settle();
-    expect(rig.player.loads.last, hasLength(20));
+    expect(rig.player.loaded, hasLength(18), reason: 'no copies in a run');
+    rig.service.paused = true;
+    await settle();
+    rig.service.paused = false;
     expect(rig.player.loaded, hasLength(38));
     for (var i = 0; i < 100; i++) {
       rig.send([_break()]);
     }
     expect({for (final s in rig.player.played) s.clip.pitch}, hasLength(3));
+  });
+
+  test(
+    'the other pitches load only between runs, one file at a time',
+    () async {
+      final rig = _Rig()..service.paused = true;
+      await rig.service.preload();
+      rig.player.loading = Completer();
+      await settle();
+      expect(rig.player.loads, hasLength(3));
+      expect(rig.player.loads.last, [
+        (file: 'sfx_throw_01', pitch: 0.94),
+        (file: 'sfx_throw_01', pitch: 1.06),
+      ]);
+
+      // A run begins while the first file loads. The second one waits.
+      rig.service.paused = false;
+      rig.player.loading!.complete();
+      await settle();
+      expect(rig.player.loads, hasLength(3));
+      expect(rig.player.loaded, hasLength(20));
+
+      rig.service.endRun();
+      await settle();
+      expect(rig.player.loads, hasLength(3), reason: 'the run still sounds');
+      rig.service.paused = true;
+      await settle();
+      expect(rig.player.loads, hasLength(12));
+      expect(rig.player.loaded, hasLength(38));
+      rig.service
+        ..paused = false
+        ..paused = true;
+      await settle();
+      expect(rig.player.loads, hasLength(12), reason: 'each only once');
+    },
+  );
+
+  testWidgets('the other pitches do not load behind another app', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    final rig = _Rig()..service.paused = true;
+    await rig.service.preload();
+    await settle();
+    expect(rig.player.loaded, hasLength(18));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle();
+    expect(rig.player.loaded, hasLength(38));
+  });
+
+  group('the end of a run', () {
+    testWidgets('lets the last sounds end before the output sleeps', (
+      tester,
+    ) async {
+      final rig = await ready();
+      rig.send([_crash]);
+      final stops = rig.player.stops;
+      rig.service.endRun();
+      await tester.pump(FeedbackService.ringOut - _ms);
+      expect(rig.player.started, isTrue);
+      expect(rig.player.stops, stops);
+      await tester.pump(_ms);
+      expect(rig.player.started, isFalse);
+      expect(rig.service.paused, isTrue);
+    });
+
+    testWidgets('does not end the sounds of the next run', (tester) async {
+      final rig = await ready()
+        ..service.endRun();
+      await tester.pump(FeedbackService.ringOut ~/ 2);
+      rig.service.paused = false;
+      await tester.pump(FeedbackService.ringOut * 2);
+      expect(rig.player.started, isTrue);
+    });
+
+    testWidgets('after dispose does nothing', (tester) async {
+      final rig = await ready()
+        ..service.endRun()
+        ..service.dispose();
+      final stops = rig.player.stops;
+      await tester.pump(FeedbackService.ringOut * 2);
+      expect(rig.player.stops, stops);
+    });
+
+    // A run that broke down did not say that it ended.
+    testWidgets('ends the heartbeat, also for the next run', (tester) async {
+      final rig = await ready(files: _allFiles);
+      rig.send([_throw], balls: 3);
+      final played = rig.player.played.length;
+      rig.service.endRun();
+      rig.time += const Duration(seconds: 3);
+      await tester.pump(const Duration(seconds: 3));
+      rig.service.paused = false;
+      rig.time += const Duration(seconds: 3);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.player.played, hasLength(played));
+      rig.service.dispose();
+    });
+
+    test('waits longer than any sound lasts at its lowest pitch', () {
+      for (final file in Directory('assets/audio').listSync()) {
+        if (!file.path.contains('/sfx_')) continue;
+        final bytes = (file as File).readAsBytesSync();
+        // The last page of an Ogg file holds the number of samples in it.
+        var page = bytes.length - 4;
+        while (String.fromCharCodes(bytes, page, page + 4) != 'OggS') {
+          page--;
+        }
+        final samples = ByteData.sublistView(bytes)
+            .getInt64(page + 6, Endian.little);
+        final seconds = samples / 48000 / 0.94;
+        expect(seconds, greaterThan(0.05), reason: file.path);
+        expect(
+          seconds * 1000,
+          lessThan(FeedbackService.ringOut.inMilliseconds),
+          reason: file.path,
+        );
+      }
+    });
   });
 
   test('disposed while loading the rest, it loads no more', () async {

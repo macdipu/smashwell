@@ -13,6 +13,10 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   double tiltX = 0;
   double tiltZ = 0;
 
+  /// The tilt that the camera was last placed with. Only this one is drawn.
+  double drawnTiltX = 0;
+  double drawnTiltZ = 0;
+
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) {
     final added = super.addSlots(count, model, look);
@@ -37,6 +41,8 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) {
     cameraDepth = depth;
+    drawnTiltX = tiltX;
+    drawnTiltZ = tiltZ;
     super.placeCamera(depth: depth, fieldOfView: fieldOfView);
   }
 

@@ -9,8 +9,9 @@ import 'package:smashwell/render/engine_test/frame_log.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Measures one run, and writes a line to the phone's log when it is over. It
-/// works in release builds and shows nothing on the screen.
+/// Measures one run, and writes a line to the phone's log when it is over, and
+/// one for each shake. It works in release builds and shows nothing on the
+/// screen.
 ///
 /// Time in which the run stood still is left out. Read the lines with
 ///
@@ -48,6 +49,10 @@ class RunLog {
 
   /// The frames around each pause: the last before it and the first after it.
   final List<(int, int)> _pauses = [];
+
+  /// Shakes whose first frame has no time yet: the step of the crash, when it
+  /// began, and when the frame was made.
+  final List<({int step, int began, int made})> _shakes = [];
   bool _isPaused = false;
   int _start = 0;
 
@@ -116,6 +121,13 @@ class RunLog {
     }
   }
 
+  /// Call while the first frame that shows the shake of a crash is made, at
+  /// the time [now]. The crash's [step] began at [stepBegan]. Both times are
+  /// from `Timeline.now`, which is the clock of the frame times.
+  void shaken({required int step, required int stepBegan, required int now}) {
+    if (!_written) _shakes.add((step: step, began: stepBegan, made: now));
+  }
+
   void paused() => _isPaused = _firstFrame != null;
 
   void _onTimings(List<FrameTiming> timings) {
@@ -123,6 +135,7 @@ class RunLog {
       if (_written) return;
       addFrame(
         number: timing.frameNumber,
+        built: timing.timestampInMicroseconds(FramePhase.buildFinish),
         finish: timing.timestampInMicroseconds(FramePhase.rasterFinish),
         build: timing.buildDuration.inMicroseconds,
         raster: timing.rasterDuration.inMicroseconds,
@@ -131,18 +144,34 @@ class RunLog {
   }
 
   /// Adds the times of one frame, in microseconds, if the run played in it.
-  /// Writes the line if the run is over and this was its last frame.
+  /// [built] is when it was made, and [finish] when it was drawn.
+  /// Writes the line if the run is over and this was its last frame,
+  /// once every shake has its time.
   @visibleForTesting
   void addFrame({
     required int number,
+    required int built,
     required int finish,
     required int build,
     required int raster,
   }) {
     _lastTimed = number;
+    _timeShakes(built, finish);
     _add(number: number, finish: finish, build: build, raster: raster);
-    if (_over && number >= _lastFrame) _finish();
+    if (_over && number >= _lastFrame && _shakes.isEmpty) _finish();
   }
+
+  /// Goes by time, not by number: while a ticker runs, Flutter still gives the
+  /// number of the frame before.
+  void _timeShakes(int built, int finish) => _shakes.removeWhere((shake) {
+    if (built < shake.made) return false;
+    final ms = (finish - shake.began) / 1000;
+    write(
+      'SMASHWELL SHAKE $name: step ${shake.step}, drawn '
+      '${ms.toStringAsFixed(1)} ms after the step began',
+    );
+    return true;
+  });
 
   void _add({
     required int number,
@@ -199,6 +228,9 @@ class RunLog {
     _flush?.cancel();
     _leaving?.dispose();
     WidgetsBinding.instance.removeTimingsCallback(_onTimings);
+    for (final shake in _shakes) {
+      write('SMASHWELL SHAKE $name: step ${shake.step}, not timed');
+    }
     write(line(_ending));
   }
 
