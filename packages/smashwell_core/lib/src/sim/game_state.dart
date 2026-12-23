@@ -1,6 +1,8 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:smashwell_core/src/sim/kinds.dart';
+import 'package:smashwell_core/src/sim/shard_layout.dart';
 
 /// Size of the ball pool.
 const maxLiveBalls = 24;
@@ -225,10 +227,14 @@ class MutablePane implements PaneState {
     required this.pattern,
     required this.angle,
     required this.hitsLeft,
-    this.thickness = 0,
-  });
+    this.glass,
+  }) : _cos = math.cos(angle),
+       _sin = math.sin(angle);
 
-  final double thickness;
+  /// The pieces it breaks into. The scripted run has none.
+  final ShardLayout? glass;
+  final double _cos;
+  final double _sin;
 
   @override
   final int id;
@@ -245,6 +251,7 @@ class MutablePane implements PaneState {
 
   /// One bit per shard. A pane has at most 24.
   int _released = 0;
+  int get released => _released;
 
   @override
   bool get isWhole => _released == 0;
@@ -253,6 +260,29 @@ class MutablePane implements PaneState {
   bool isReleased(int shardId) => _released & (1 << shardId) != 0;
 
   void release(int shardId) => _released |= 1 << shardId;
+
+  /// Releases every shard of a bit mask.
+  void releaseAll(int shards) => _released |= shards;
+
+  /// Turns a place or a movement in the shaft to the axes of the shard file,
+  /// the opposite of [angle].
+  double glassX(double x, double z) => x * _cos + z * _sin;
+  double glassZ(double x, double z) => z * _cos - x * _sin;
+
+  /// Turns it back, as [angle] says.
+  double shaftX(double x, double z) => x * _cos - z * _sin;
+  double shaftZ(double x, double z) => x * _sin + z * _cos;
+
+  /// Whether glass is left that touches the circle of [radius] around
+  /// ([x], [z]) in the shaft, edge included. For the camera, that is a crash.
+  bool blocks(double x, double z, double radius) =>
+      glass!.touching(
+        _released,
+        x: glassX(x, z),
+        z: glassZ(x, z),
+        radius: radius,
+      ) !=
+      0;
 }
 
 class MutableGem implements GemState {

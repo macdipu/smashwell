@@ -8,6 +8,8 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:smashwell_core/src/sim/convex_outline.dart';
+
 /// The time when nothing is met.
 const double noContact = double.infinity;
 
@@ -62,3 +64,52 @@ double timeToSphere({
   final root = b * b - a * c;
   return root < 0 ? noContact : c / (math.sqrt(root) - b);
 }
+
+/// Time until a ball is [reach] from a shard: a flat piece of glass with this
+/// [outline]. The position is measured from the middle of the pane, halfway
+/// through the glass, and [reach] must be above 0. Contacts after [seconds] may
+/// be left out.
+double timeToShard({
+  required ConvexOutline outline,
+  required double x,
+  required double depth,
+  required double z,
+  required double vx,
+  required double vDepth,
+  required double vz,
+  required double halfThickness,
+  required double reach,
+  required double seconds,
+}) {
+  // A shard is convex, so along a straight line the distance to it falls, then
+  // rises, and curves up all the way. Newton's method from the start therefore
+  // closes in on the first contact and never goes past it.
+  var time = 0.0;
+  for (var i = 0; i < _maxTries; i++) {
+    final px = x + vx * time;
+    final pz = z + vz * time;
+    final pDepth = depth + vDepth * time;
+    final edge = outline.nearestEdge(px, pz);
+    final dx = edge < 0 ? 0.0 : px - outline.nearestX(edge, px, pz);
+    final dz = edge < 0 ? 0.0 : pz - outline.nearestZ(edge, px, pz);
+    final dDepth = pDepth - pDepth.clamp(-halfThickness, halfThickness);
+    final distance = math.sqrt(dx * dx + dDepth * dDepth + dz * dz);
+    if (distance == 0) {
+      // Its middle is in the glass. It leaves by the nearer face.
+      return (pDepth <= 0 ? vDepth > 0 : vDepth < 0) ? time : noContact;
+    }
+    final closing = -(dx * vx + dDepth * vDepth + dz * vz) / distance;
+    if (closing <= 0) return noContact;
+    final gap = distance - reach;
+    if (gap <= _closeEnough) return time;
+    time += gap / closing;
+    if (time > seconds) return noContact;
+  }
+  return time;
+}
+
+/// Metres from contact that count as contact. Far below what can be seen.
+const _closeEnough = 1e-12;
+
+/// Most paths need fewer than 10. A path that only just touches needs more.
+const _maxTries = 64;

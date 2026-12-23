@@ -8,8 +8,24 @@ typedef _Shard = ({
   bool touchesRim,
 });
 
-/// The shard file of a broken pane, with just enough geometry to judge a
-/// scripted run. The game's own version belongs to T012.
+/// Where the shard files are. Another folder can be tried before its files are
+/// approved: `GLASS_FOLDER=/some/folder dart test`.
+final String _folder =
+    Platform.environment['GLASS_FOLDER'] ?? '../../assets/models';
+
+String _path(int pattern) =>
+    '$_folder/glass_flat_break_${'$pattern'.padLeft(2, '0')}.json';
+
+/// The flat break patterns made so far.
+final List<int> flatPatterns = [
+  for (var pattern = 1; pattern <= 4; pattern++)
+    if (File(_path(pattern)).existsSync()) pattern,
+];
+
+String flatShardText(int pattern) => File(_path(pattern)).readAsStringSync();
+
+/// The shard file of a broken pane, with just enough geometry to judge a run.
+/// Written apart from the rules' own version, so that each can check the other.
 class ShardGeometry {
   ShardGeometry.load(int pattern) : _shards = _read(pattern);
 
@@ -18,10 +34,7 @@ class ShardGeometry {
   int get count => _shards.length;
 
   static List<_Shard> _read(int pattern) {
-    final name = 'glass_flat_break_${'$pattern'.padLeft(2, '0')}.json';
-    final json = jsonDecode(
-      File('../../assets/models/$name').readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final json = jsonDecode(flatShardText(pattern)) as Map<String, dynamic>;
     return [
       for (final shard in (json['shards'] as List).cast<Map<String, dynamic>>())
         (
@@ -67,11 +80,17 @@ class ShardGeometry {
   }
 
   /// The shards a hit releases: those within [radius], then those left with no
-  /// path to the rim.
-  Set<int> released(double x, double z, double angle, double radius) {
+  /// path to the rim. Those in [already] fell before and are not listed.
+  Set<int> released(
+    double x,
+    double z,
+    double angle,
+    double radius, {
+    Set<int> already = const {},
+  }) {
     final hit = {
       for (var id = 0; id < count; id++)
-        if (distance(id, x, z, angle) <= radius) id,
+        if (already.contains(id) || distance(id, x, z, angle) <= radius) id,
     };
     final held = {
       for (var id = 0; id < count; id++)
@@ -85,7 +104,7 @@ class ShardGeometry {
     }
     return {
       for (var id = 0; id < count; id++)
-        if (!held.contains(id)) id,
+        if (!held.contains(id) && !already.contains(id)) id,
     };
   }
 }
