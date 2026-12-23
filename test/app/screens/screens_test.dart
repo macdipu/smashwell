@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 
 import 'harness.dart';
 
@@ -25,14 +26,15 @@ void main() {
         final app = TestApp(tester);
         await app.launchGame();
         await app.startGame(l10n.play);
+        final panel = tester.getRect(find.byType(GlassPanel));
+        expect(panel.center.dx, closeTo(160, 0.5));
         final count = tester.getRect(
-          find.text(l10n.ballsLeft(loadBalance().startBalls)),
+          find.text(l10n.ballCount(loadBalance().startBalls)),
         );
-        expect(count.center.dx, closeTo(160, 0.5));
         expect(count.bottom, lessThan(568 / 4));
         expectFits(tester, [
           l10n.depthMetres(0),
-          l10n.ballsLeft(loadBalance().startBalls),
+          l10n.ballCount(loadBalance().startBalls),
         ]);
       });
 
@@ -74,7 +76,10 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         expectFits(tester, [l10n.playerCounts(1, 0, 0, 0)]);
-        for (final button in find.byType(TextButton).evaluate()) {
+        for (final button in [
+          ...find.byType(TextButton).evaluate(),
+          ...find.byType(FilledButton).evaluate(),
+        ]) {
           expect(button.size!.height, greaterThanOrEqualTo(48));
         }
 

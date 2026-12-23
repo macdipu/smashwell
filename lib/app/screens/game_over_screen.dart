@@ -4,6 +4,8 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
@@ -78,48 +80,31 @@ class _GameOverScreenState extends State<GameOverScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
     final ready = _guardOver && _quiet;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                PressGate(
-                  ready: ready,
-                  builder: ({required enabled}) => OwnerHold(
-                    onHeld: enabled ? widget.onShowReplayCounts : null,
-                    child: Text(
-                      l10n.gameOver,
-                      style: text.headlineMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    l10n.depthMetres(wholeMetres(widget.depth)),
-                    style: text.displayLarge,
-                  ),
-                ),
-                const SizedBox(height: 48),
-                PressGate(
-                  ready: ready,
-                  builder: ({required enabled}) => FilledButton(
-                    onPressed: enabled ? widget.onPlayAgain : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(88),
-                      textStyle: text.headlineSmall,
-                    ),
-                    child: Text(l10n.playAgain, textAlign: TextAlign.center),
-                  ),
-                ),
-              ],
+      body: WellScreen(
+        broken: true,
+        title: PressGate(
+          ready: ready,
+          builder: ({required enabled}) => OwnerHold(
+            onHeld: enabled ? widget.onShowReplayCounts : null,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(l10n.gameOver, style: boldText(context, 36)),
             ),
+          ),
+        ),
+        middle: Text(
+          l10n.depthMetres(wholeMetres(widget.depth)),
+          style: boldText(context, 80),
+        ),
+        button: PressGate(
+          ready: ready,
+          builder: ({required enabled}) => MainButton(
+            label: l10n.playAgain,
+            onPressed: enabled ? widget.onPlayAgain : null,
+            height: 88,
+            fontSize: 30,
           ),
         ),
       ),

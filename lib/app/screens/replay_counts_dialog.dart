@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// For the owner during the fun test: the counts per player, newest first.
@@ -47,9 +48,8 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
           ),
         ),
     ];
-    return AlertDialog(
-      scrollable: true,
-      title: Text(l10n.replayCountsTitle),
+    return _GlassDialog(
+      title: l10n.replayCountsTitle,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -62,13 +62,13 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        MainButton(
+          label: l10n.nextPlayer,
           onPressed: () => unawaited(_nextPlayer()),
-          child: Text(l10n.nextPlayer),
         ),
-        TextButton(
+        QuietButton(
+          label: l10n.close,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.close),
         ),
       ],
     );
@@ -83,20 +83,46 @@ class _NextPlayerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      scrollable: true,
-      title: Text(l10n.startPlayerTitle(player)),
+    return _GlassDialog(
+      title: l10n.startPlayerTitle(player),
       content: Text(l10n.startPlayerDetails(player - 1)),
       actions: [
-        TextButton(
+        QuietButton(
+          label: l10n.cancel,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.cancel),
         ),
-        TextButton(
+        MainButton(
+          label: l10n.startPlayer(player),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.startPlayer(player)),
         ),
       ],
     );
   }
+}
+
+class _GlassDialog extends StatelessWidget {
+  const _GlassDialog({
+    required this.title,
+    required this.content,
+    required this.actions,
+  });
+
+  final String title;
+  final Widget content;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    backgroundColor: ScreenColors.dialog,
+    surfaceTintColor: Colors.transparent,
+    elevation: 0,
+    shape: const GlassEdge(cut: 18),
+    title: Text(title, style: boldText(context, 26)),
+    contentTextStyle: Theme.of(context).textTheme.bodyLarge!
+        .copyWith(color: ScreenColors.text),
+    content: content,
+    actions: actions,
+    actionsOverflowButtonSpacing: 12,
+  );
 }

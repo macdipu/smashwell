@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// Stands in until the Home screen is built (T027a). A run needs a start that
@@ -19,33 +21,21 @@ class StartScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final text = Theme.of(context).textTheme;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                OwnerHold(
-                  onHeld: onShowReplayCounts,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(l10n.appTitle, style: text.displayMedium),
-                  ),
-                ),
-                const SizedBox(height: 48),
-                FilledButton(
-                  onPressed: onPlay,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(72),
-                    textStyle: text.headlineSmall,
-                  ),
-                  child: Text(l10n.play),
-                ),
-              ],
-            ),
+      body: WellScreen(
+        broken: false,
+        title: OwnerHold(
+          onHeld: onShowReplayCounts,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(l10n.appTitle, style: boldText(context, 64)),
           ),
+        ),
+        button: MainButton(
+          label: l10n.play,
+          onPressed: onPlay,
+          height: 72,
+          fontSize: 28,
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -36,7 +37,7 @@ void main() {
     ),
   );
 
-  Finder balls(FakeState state) => find.text(l10n.ballsLeft(state.ballCount));
+  Finder balls(FakeState state) => find.text(l10n.ballCount(state.ballCount));
   Color? colorOf(WidgetTester tester, Finder text) =>
       tester.widget<Text>(text).style?.color;
 
@@ -62,24 +63,24 @@ void main() {
       ..cameraDepth = 45.9;
     await tester.pump();
     await tester.pump();
-    expect(find.text('12 balls'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
     expect(find.text('45 m'), findsOneWidget);
   });
 
   testWidgets('the count is red and pulses at 5 or fewer', (tester) async {
     final state = FakeState()..ballCount = 6;
     await show(tester, state);
-    expect(colorOf(tester, balls(state)), RunCounters.textColor);
+    expect(colorOf(tester, balls(state)), ScreenColors.text);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
     state.ballCount = 5;
     await tester.pump();
     await tester.pump();
-    expect(colorOf(tester, balls(state)), RunCounters.lowColor);
+    expect(colorOf(tester, balls(state)), ScreenColors.low);
     expect(await largest(tester, balls(state)), greaterThan(1.1));
     state.ballCount = 8;
     await tester.pump();
     await tester.pump();
-    expect(colorOf(tester, balls(state)), RunCounters.textColor);
+    expect(colorOf(tester, balls(state)), ScreenColors.text);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
   });
 
@@ -88,7 +89,7 @@ void main() {
   ) async {
     final state = FakeState()..ballCount = 3;
     await show(tester, state, still: true);
-    expect(colorOf(tester, balls(state)), RunCounters.lowColor);
+    expect(colorOf(tester, balls(state)), ScreenColors.low);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
   });
 
@@ -102,10 +103,10 @@ void main() {
 
   test('the text has a contrast of 4.5:1, even on white glass', () {
     final behind = Color.alphaBlend(
-      RunCounters.shade,
+      ScreenColors.shade,
       const Color(0xFFFFFFFF),
     ).computeLuminance();
-    for (final color in [RunCounters.textColor, RunCounters.lowColor]) {
+    for (final color in [ScreenColors.text, ScreenColors.low]) {
       expect(
         (color.computeLuminance() + 0.05) / (behind + 0.05),
         greaterThanOrEqualTo(4.5),
