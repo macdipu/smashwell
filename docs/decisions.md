@@ -78,3 +78,4 @@ Agents use the default until the owner answers.
 
 | Gate | Date | Device or players | Measured result | Passed |
 | --- | --- | --- | --- | --- |
+| 1 | 2026-12-23 | Xiaomi 2201117TG, Snapdragon 680 (SM6225), Android 13, 60 Hz, unplugged, APK `82b3fbf`, look w03 | Valid 5-minute run: average 59.8 fps, lowest 56 in any second, slowest frame 36.0 ms, 34 of 17,937 frames over 22 ms, UI 9.1 ms, raster 10.9 ms, 163 MB, no heat warning, no errors. Blender models load | Not yet: the owner must confirm that this is the cheapest phone and that the glass looks right |
