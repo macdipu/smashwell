@@ -24,5 +24,9 @@ abstract interface class GameSim {
   ///
   /// The list cannot be changed and is safe to keep. After [RunEnded] nothing
   /// moves and the list is empty, until [continueRun].
+  ///
+  /// Every pane, gem or power-up named by an event is still in [state] when
+  /// this returns, already marked as broken or collected. It leaves in a later
+  /// step at the earliest, so look it up before the next [step].
   List<GameEvent> step();
 }

@@ -48,9 +48,12 @@ abstract interface class GameState {
   /// Always [maxLiveBalls] places. Skip those that are not active.
   List<BallState> get balls;
 
-  /// What lies ahead, nearest first. A pane stays listed after it breaks, until
-  /// the camera reaches it. A gem or power-up goes when it is hit or missed.
-  /// Panes, gems and power-ups never share an ID.
+  /// What lies ahead, nearest first. Panes, gems and power-ups never share an
+  /// ID.
+  ///
+  /// A pane stays listed after it breaks, until the camera reaches it. A gem or
+  /// power-up stays until it is hit or missed. Each is still listed after the
+  /// step in which that happens, and leaves in a later one.
   List<PaneState> get panes;
   List<GemState> get gems;
   List<PowerUpState> get powerUps;
@@ -95,6 +98,9 @@ abstract interface class PaneState {
 abstract interface class GemState {
   int get id;
   GemKind get kind;
+
+  /// True once hit. A missed gem stays unbroken.
+  bool get isBroken;
   double get x;
   double get depth;
   double get z;
@@ -103,6 +109,7 @@ abstract interface class GemState {
 abstract interface class PowerUpState {
   int get id;
   PowerUpKind get kind;
+  bool get isCollected;
   double get x;
   double get depth;
   double get z;
@@ -149,8 +156,8 @@ class MutableGameState implements GameState {
   ]);
 
   final List<MutablePane> livePanes = [];
-  final List<PlacedGem> liveGems = [];
-  final List<PlacedPowerUp> livePowerUps = [];
+  final List<MutableGem> liveGems = [];
+  final List<MutablePowerUp> livePowerUps = [];
 
   @override
   late final List<PaneState> panes = UnmodifiableListView(livePanes);
@@ -237,8 +244,8 @@ class MutablePane implements PaneState {
   void release(int shardId) => _released |= 1 << shardId;
 }
 
-class PlacedGem implements GemState {
-  const PlacedGem({
+class MutableGem implements GemState {
+  MutableGem({
     required this.id,
     required this.kind,
     required this.x,
@@ -251,6 +258,8 @@ class PlacedGem implements GemState {
   @override
   final GemKind kind;
   @override
+  bool isBroken = false;
+  @override
   final double x;
   @override
   final double depth;
@@ -258,8 +267,8 @@ class PlacedGem implements GemState {
   final double z;
 }
 
-class PlacedPowerUp implements PowerUpState {
-  const PlacedPowerUp({
+class MutablePowerUp implements PowerUpState {
+  MutablePowerUp({
     required this.id,
     required this.kind,
     required this.x,
@@ -271,6 +280,8 @@ class PlacedPowerUp implements PowerUpState {
   final int id;
   @override
   final PowerUpKind kind;
+  @override
+  bool isCollected = false;
   @override
   final double x;
   @override

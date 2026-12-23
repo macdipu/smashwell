@@ -1,6 +1,7 @@
 {
   "startBalls": 30,
   "lowBalls": 5,
+  "throwCost": 1,
   "crashCost": 8,
   "crashGraceSeconds": 1.0,
   "gems": { "amber": 3, "jade": 6, "star": 12 },

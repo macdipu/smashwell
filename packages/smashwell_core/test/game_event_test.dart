@@ -20,6 +20,9 @@ void main() {
       const PowerUpUsed(kind: PowerUpKind.rain),
       isNot(const PowerUpEnded(kind: PowerUpKind.rain)),
     );
+    const missed = GemMissed(gemId: 1, kind: GemKind.amber);
+    expect(missed, isNot(const GemMissed(gemId: 1, kind: GemKind.jade)));
+    expect(missed, isNot(const GemMissed(gemId: 2, kind: GemKind.amber)));
   });
 
   test('an aim always has length 1 and points down', () {

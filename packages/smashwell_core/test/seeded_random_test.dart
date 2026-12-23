@@ -80,6 +80,29 @@ void main() {
     expect(SeededRandom(42, stream: 54).nextInt(4294967296), 0xa15c02b7);
   });
 
+  // Worked out by hand from the published outputs above. With this limit
+  // 2^32 mod limit is 0x7fffffff, so the second output, 0x7b47f409, is dropped.
+  test('nextInt drops the outputs that would favour small results', () {
+    final random = SeededRandom(42, stream: 54);
+    expect(
+      [for (var i = 0; i < 5; i++) random.nextInt(0x80000001)],
+      [
+        0xa15c02b7 - 0x80000001,
+        0xba1d3330 - 0x80000001,
+        0x83d2f293 - 0x80000001,
+        0xbfa4784b - 0x80000001,
+        0xcbed606e - 0x80000001,
+      ],
+    );
+  });
+
+  // Here 2^32 mod limit is exactly the second output, 0x7b47f409.
+  test('nextInt keeps the lowest output that is fair', () {
+    final random = SeededRandom(42, stream: 54);
+    expect(random.nextInt(0x84b80bf7), 0xa15c02b7 - 0x84b80bf7);
+    expect(random.nextInt(0x84b80bf7), 0x7b47f409);
+  });
+
   test('numbers that do not fit in 32 bits are refused', () {
     expect(() => SeededRandom(-1), throwsRangeError);
     expect(() => SeededRandom(4294967296), throwsRangeError);

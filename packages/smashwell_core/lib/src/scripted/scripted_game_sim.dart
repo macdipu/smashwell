@@ -50,6 +50,7 @@ class ScriptedGameSim implements GameSim {
       _state.previousCameraDepth = _state.cameraDepth;
       return const [];
     }
+    _removePassed();
     _state.step++;
     if (_state.step == 1) {
       _events
@@ -59,7 +60,7 @@ class ScriptedGameSim implements GameSim {
     _updatePowerUp();
     _state
       ..previousCameraDepth = _state.cameraDepth
-      ..cameraDepth += _state.fallSpeed / stepsPerSecond;
+      ..cameraDepth = _cameraDepthAt(_state.step);
     _moveBalls();
     _throwBalls();
     _passThings();
@@ -70,12 +71,27 @@ class ScriptedGameSim implements GameSim {
     return happened;
   }
 
-  /// The camera's depth after [step], with Feather used on time.
+  /// Drops what was hit, missed or reached in an earlier step. It had to stay
+  /// listed until the caller had seen its events.
+  void _removePassed() {
+    final depth = _state.cameraDepth;
+    _state
+      ..livePanes.removeWhere((pane) => pane.depth <= depth)
+      ..liveGems.removeWhere((gem) => gem.isBroken || gem.depth <= depth)
+      ..livePowerUps.removeWhere(
+        (item) => item.isCollected || item.depth <= depth,
+      );
+  }
+
+  /// The camera's depth after [step], with Feather used on time. Worked out
+  /// from the step count, because adding up steps would drift.
   double _cameraDepthAt(int step) {
     final feather = stepsIn(_balance.powerUpSeconds(PowerUpKind.feather));
     final slowSteps = (step - _useFeatherStep + 1).clamp(0, feather);
     final slowed = slowSteps * (1 - _balance.featherSpeedFactor);
-    return (step - slowed) * _balance.worldSpeed(1) / stepsPerSecond;
+    return (step - slowed) *
+        _balance.roomDepth(_state.world) /
+        (_balance.roomSeconds * stepsPerSecond);
   }
 
   void _placeEverything() {
@@ -94,7 +110,7 @@ class ScriptedGameSim implements GameSim {
     }
     for (final gem in _gems) {
       _state.liveGems.add(
-        PlacedGem(
+        MutableGem(
           id: id++,
           kind: gem.kind,
           x: gem.x,
@@ -104,7 +120,7 @@ class ScriptedGameSim implements GameSim {
       );
     }
     _state.livePowerUps.add(
-      PlacedPowerUp(
+      MutablePowerUp(
         id: id,
         kind: PowerUpKind.feather,
         x: _feather.x,
@@ -152,7 +168,7 @@ class ScriptedGameSim implements GameSim {
             _state.livePanes.firstWhere((p) => p.id == shot.number).depth -
             _physics.ballRadius;
       case _Target.nextGem:
-        final gem = _state.liveGems.first;
+        final gem = _nextGem;
         (x, depth, z) = (gem.x, gem.depth, gem.z);
       case _Target.powerUp:
         final item = _state.livePowerUps.first;
@@ -187,9 +203,13 @@ class ScriptedGameSim implements GameSim {
         dz: z / flightSteps,
       );
     }
-    _state.ballCount--;
+    _state.ballCount -= _balance.throwCost;
     _events.add(
-      BallThrown(ballsInThrow: count, cost: 1, ballsLeft: _state.ballCount),
+      BallThrown(
+        ballsInThrow: count,
+        cost: _balance.throwCost,
+        ballsLeft: _state.ballCount,
+      ),
     );
   }
 
@@ -204,6 +224,8 @@ class ScriptedGameSim implements GameSim {
     final c = x * x + z * z + down * down;
     return (math.sqrt(b * b + a * c) - b) / a;
   }
+
+  MutableGem get _nextGem => _state.liveGems.firstWhere((g) => !g.isBroken);
 
   /// An unused place in the pool, or the one with the oldest ball.
   int _freePlace() {
@@ -289,7 +311,7 @@ class ScriptedGameSim implements GameSim {
         _break(pane, shot.released, BreakCause.ball, ball.x, ball.z);
       case _Target.nextGem:
         if (shot == null) return true;
-        final gem = _state.liveGems.removeAt(0);
+        final gem = _nextGem..isBroken = true;
         final gained = _balance.gemBalls(gem.kind);
         _state
           ..ballCount += gained
@@ -309,7 +331,7 @@ class ScriptedGameSim implements GameSim {
         _updateStreakLevel();
       case _Target.powerUp:
         if (shot == null) return true;
-        final item = _state.livePowerUps.removeAt(0);
+        final item = _state.livePowerUps.first..isCollected = true;
         _state.heldPowerUp = item.kind;
         _events.add(
           PowerUpCollected(
@@ -347,19 +369,14 @@ class ScriptedGameSim implements GameSim {
 
   /// Handles what the camera reaches in this step.
   void _passThings() {
-    for (final (i, gem) in _gems.indexed) {
-      if (gem.arrives != _state.step) continue;
-      final id = _panes.length + 1 + i;
-      if (_state.liveGems.isEmpty || _state.liveGems.first.id != id) continue;
-      _state.liveGems.removeAt(0);
-      _events.add(GemMissed(gemId: id, kind: gem.kind));
+    for (final gem in _state.liveGems) {
+      if (gem.isBroken || gem.depth > _state.cameraDepth) continue;
+      _events.add(GemMissed(gemId: gem.id, kind: gem.kind));
       _resetStreak();
     }
     for (final (i, script) in _panes.indexed) {
-      if (script.arrives != _state.step) continue;
-      final pane = _state.livePanes.removeAt(0);
-      assert(pane.id == i + 1, 'Panes must be listed by arrival.');
-      if (!script.crash) continue;
+      if (!script.crash || script.arrives != _state.step) continue;
+      final pane = _state.livePanes.firstWhere((p) => p.id == i + 1);
       final before = _state.ballCount;
       _state.ballCount = math.max(0, before - _balance.crashCost);
       _events.add(

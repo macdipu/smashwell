@@ -10,6 +10,9 @@ import 'package:smashwell_core/src/sim/kinds.dart';
 ///
 /// Positions are metres: `x` and `z` from the middle of the shaft, `depth`
 /// from the top of the well.
+///
+/// The pane, gem or power-up an event names can be looked up by its ID in the
+/// game state until the next step.
 sealed class GameEvent {
   const GameEvent();
 

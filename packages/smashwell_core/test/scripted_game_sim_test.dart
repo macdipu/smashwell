@@ -94,6 +94,36 @@ void main() {
     expect(log.whereType<StreakLevelChanged>().map((e) => e.level), [1, 0]);
   });
 
+  test('the first step enters the world, then the room', () {
+    final sim = newRun();
+    expect(sim.step(), const [
+      WorldEntered(world: 1),
+      RoomEntered(world: 1, room: 1),
+    ]);
+  });
+
+  test('the score of a 110 m run is exactly 110', () {
+    final end = play().last.$2 as RunEnded;
+    // 25 s at 4 m/s and 5 s at half that.
+    expect(end.depth, 110);
+    expect(end.depth.floor(), 110);
+  });
+
+  test('a throw costs what the balance says', () {
+    final json = balanceJson()
+      ..['throwCost'] = 2
+      ..['startBalls'] = 100;
+    final sim = ScriptedGameSim(Balance.fromJson(json));
+    while (true) {
+      final thrown = sim.step().whereType<BallThrown>();
+      if (thrown.isEmpty) continue;
+      expect(thrown.single.cost, 2);
+      expect(thrown.single.ballsLeft, 98);
+      expect(sim.state.ballCount, 98);
+      break;
+    }
+  });
+
   test('two runs are identical, and input changes nothing', () {
     final aim = Aim(x: 0, depth: 1, z: 0);
     expect(
@@ -116,8 +146,8 @@ void main() {
         for (final event in events) {
           switch (event) {
             case BallThrown():
-              count -= 1;
-              expect(event.cost, 1);
+              count -= balance.throwCost;
+              expect(event.cost, balance.throwCost);
               expect(event.ballsLeft, count);
               expect(event.ballsInThrow, balance.streakLevel(streak) + 1);
             case GemBroken():
@@ -353,7 +383,7 @@ void main() {
     );
   });
 
-  test('things are listed by depth until the camera reaches them', () {
+  test('things are listed by depth until the camera has reached them', () {
     final seen = <int>{};
     play(
       onStep: (state, _) {
@@ -363,7 +393,7 @@ void main() {
           [for (final item in state.powerUps) item.depth],
         ]) {
           expect(depths, orderedEquals([...depths]..sort()));
-          expect(depths, everyElement(greaterThan(state.cameraDepth)));
+          expect(depths, everyElement(greaterThanOrEqualTo(state.cameraDepth)));
         }
         seen.addAll([
           for (final pane in state.panes) pane.id,
@@ -378,6 +408,93 @@ void main() {
       seen,
       hasLength(start.panes.length + start.gems.length + start.powerUps.length),
     );
+  });
+
+  test('whatever an event names is still listed after that step', () {
+    final named = <int>{};
+    var previous = <int>{};
+    play(
+      onStep: (state, events) {
+        PaneState pane(int id) => state.panes.singleWhere((p) => p.id == id);
+        GemState gem(int id) => state.gems.singleWhere((g) => g.id == id);
+        final now = <int>{};
+        for (final event in events) {
+          switch (event) {
+            case PaneCracked():
+              final listed = pane(event.paneId);
+              expect(listed.isWhole, isTrue);
+              expect(listed.type, event.type);
+              expect(listed.depth, event.depth);
+              expect(listed.hitsLeft, event.hitsLeft);
+              expect(event.hitsLeft, balance.thickPaneHits - 1);
+              now.add(event.paneId);
+            case PaneBroken():
+              final listed = pane(event.paneId);
+              expect(listed.isWhole, isFalse);
+              expect(listed.type, event.type);
+              expect(listed.depth, event.depth);
+              for (final id in event.releasedShards) {
+                expect(listed.isReleased(id), isTrue);
+              }
+              now.add(event.paneId);
+            case Crashed():
+              expect(pane(event.paneId).type, event.type);
+              expect(pane(event.paneId).depth, state.cameraDepth);
+              now.add(event.paneId);
+            case GemBroken():
+              final listed = gem(event.gemId);
+              expect(listed.isBroken, isTrue);
+              expect(listed.kind, event.kind);
+              expect(
+                [listed.x, listed.depth, listed.z],
+                [event.x, event.depth, event.z],
+              );
+              now.add(event.gemId);
+            case GemMissed():
+              final listed = gem(event.gemId);
+              expect(listed.isBroken, isFalse);
+              expect(listed.kind, event.kind);
+              expect(listed.depth, state.cameraDepth);
+              now.add(event.gemId);
+            case PowerUpCollected():
+              final listed = state.powerUps.singleWhere(
+                (item) => item.id == event.powerUpId,
+              );
+              expect(listed.isCollected, isTrue);
+              expect(listed.kind, event.kind);
+              expect(
+                [listed.x, listed.depth, listed.z],
+                [event.x, event.depth, event.z],
+              );
+              now.add(event.powerUpId);
+            case BallThrown() ||
+                StreakLevelChanged() ||
+                PowerUpUsed() ||
+                PowerUpEnded() ||
+                RoomEntered() ||
+                WorldEntered() ||
+                RunEnded():
+          }
+        }
+        // Broken, missed and collected things go in the very next step.
+        for (final gem in state.gems) {
+          expect(previous, isNot(contains(gem.id)));
+          if (gem.isBroken) expect(now, contains(gem.id));
+        }
+        for (final item in state.powerUps) {
+          expect(previous, isNot(contains(item.id)));
+          expect(item.isCollected, now.contains(item.id));
+        }
+        named.addAll(now);
+        previous = now;
+      },
+    );
+    final start = newRun().state;
+    expect(named, {
+      for (final pane in start.panes) pane.id,
+      for (final gem in start.gems) gem.id,
+      for (final item in start.powerUps) item.id,
+    });
   });
 
   test('nothing blocks the first 3 s, and everything is in view for 2.5 s', () {
@@ -405,10 +522,20 @@ void main() {
     expect(sim.state.previousCameraDepth, depth);
   });
 
+  test('no list of events can be changed', () {
+    play(onStep: (_, events) => expect(events.clear, throwsUnsupportedError));
+  });
+
   test('readers cannot change the state lists or a quiet step', () {
     final sim = newRun();
     expect(sim.state.panes.clear, throwsUnsupportedError);
     expect(sim.state.gems.clear, throwsUnsupportedError);
+    expect(sim.state.powerUps.clear, throwsUnsupportedError);
+    expect(sim.state.balls.clear, throwsUnsupportedError);
+    expect(
+      () => sim.state.balls[0] = sim.state.balls[1],
+      throwsUnsupportedError,
+    );
     sim.step();
     final quiet = sim.step();
     expect(quiet, isEmpty);

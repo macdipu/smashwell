@@ -18,8 +18,8 @@ class BalanceException implements Exception {
 
 /// Every number that tunes the game, from `assets/config/balance.json`.
 ///
-/// Loading refuses a field that is missing, unknown, of the wrong type or out
-/// of range.
+/// Loading refuses a field that is missing, unknown, repeated, of the wrong
+/// type or out of range.
 class Balance {
   /// Reads the text of the file. The caller loads it, because this package has
   /// no file access.
@@ -33,17 +33,21 @@ class Balance {
     if (json is! Map<String, dynamic>) {
       throw const BalanceException('', 'must be an object');
     }
+    _refuseRepeats(text);
     return Balance.fromJson(json);
   }
 
+  /// Reads a decoded file. Repeated fields are already lost by then, so only
+  /// [Balance.parse] can refuse them.
   factory Balance.fromJson(Map<String, Object?> json) =>
       _Fields(json).readAll(Balance._);
 
   Balance._(_Fields root)
     : startBalls = root.count('startBalls'),
       lowBalls = root.count('lowBalls'),
+      throwCost = root.count('throwCost'),
       crashCost = root.count('crashCost'),
-      crashGraceSeconds = root.number('crashGraceSeconds'),
+      crashGraceSeconds = root.seconds('crashGraceSeconds', orNone: true),
       _gemBalls = root.group(
         'gems',
         (gems) => [for (final kind in GemKind.values) gems.count(kind.name)],
@@ -56,9 +60,9 @@ class Balance {
         most: stepsPerSecond,
       ),
       continueBalls = root.count('continueBalls'),
-      continueWaitSeconds = root.number('continueWaitSeconds'),
-      continueClearSeconds = root.number('continueClearSeconds'),
-      roomSeconds = root.number('roomSeconds', above: 0),
+      continueWaitSeconds = root.seconds('continueWaitSeconds', orNone: true),
+      continueClearSeconds = root.seconds('continueClearSeconds', orNone: true),
+      roomSeconds = root.seconds('roomSeconds'),
       _worldRoomDepths = root.positives('worldRoomDepths', worldCount),
       endlessStartSpeed = root.number('endlessStartSpeed', above: 0),
       endlessSpeedStep = root.number('endlessSpeedStep'),
@@ -70,7 +74,7 @@ class Balance {
         'powerUps',
         (powerUps) => [
           for (final kind in PowerUpKind.values)
-            powerUps.group(kind.name, (p) => p.number('seconds', above: 0)),
+            powerUps.group(kind.name, (p) => p.seconds('seconds')),
         ],
       ),
       featherSpeedFactor = root.group(
@@ -93,6 +97,9 @@ class Balance {
 
   /// At this count or fewer, the player is warned.
   final int lowBalls;
+
+  /// Balls paid for one throw, however many balls it throws.
+  final int throwCost;
   final int crashCost;
   final double crashGraceSeconds;
   final List<int> _gemBalls;
@@ -155,7 +162,7 @@ class PhysicsBalance {
       ballGravity = physics.number('ballGravity'),
       ballBounce = physics.number('ballBounce', most: 1),
       ballSpeedKept = physics.number('ballSpeedKept', above: 0, most: 1),
-      ballLifeSeconds = physics.number('ballLifeSeconds', above: 0),
+      ballLifeSeconds = physics.seconds('ballLifeSeconds'),
       extraBallSpread = physics.insideShaft('extraBallSpread'),
       cameraRadius = physics.insideShaft('cameraRadius'),
       breakRadius = physics.number(
@@ -282,6 +289,19 @@ class _Fields {
     return value.toDouble();
   }
 
+  /// A duration of at least one step, because a shorter one could round to
+  /// nothing. With [orNone] it may also be 0.
+  double seconds(String key, {bool orNone = false}) {
+    final value = number(key);
+    if (value * stepsPerSecond < 1 && !(orNone && value == 0)) {
+      _fail(
+        key,
+        'must last one step (1/$stepsPerSecond s) or more, not $value',
+      );
+    }
+    return value;
+  }
+
   /// A size that must be smaller than the shaft.
   double insideShaft(String key) =>
       number(key, above: 0, below: number('shaftRadius', above: 0));
@@ -315,5 +335,61 @@ class _Fields {
       for (final (i, value) in values.indexed)
         _checkNumber('$key[$i]', value, above: 0),
     ]);
+  }
+}
+
+/// Refuses an object that has the same field twice. `jsonDecode` would silently
+/// keep the last one. [text] must already be known to be valid JSON.
+void _refuseRepeats(String text) {
+  final open = <_Container>[];
+  for (final match in _jsonToken.allMatches(text)) {
+    final token = match[0]!;
+    switch (token) {
+      case '{' || '[':
+        open.add(
+          _Container(open.isEmpty ? '' : open.last.path, isList: token == '['),
+        );
+      case '}' || ']':
+        open.removeLast();
+      case ',':
+        open.last.next();
+      default:
+        final object = open.lastOrNull;
+        if (object == null || object.isList || object.key != null) continue;
+        final key = jsonDecode(token) as String;
+        object.key = key;
+        if (!object.seen.add(key)) {
+          throw BalanceException(object.path, 'repeated field');
+        }
+    }
+  }
+}
+
+/// Text, or a mark that changes where we are. Text comes first, so that marks
+/// inside it do not count.
+final _jsonToken = RegExp(r'"(?:[^"\\]|\\.)*"|[{}\[\],]');
+
+/// An object or list being read by [_refuseRepeats].
+class _Container {
+  _Container(this._parent, {required this.isList});
+
+  final String _parent;
+  final bool isList;
+  final Set<String> seen = {};
+  int _index = 0;
+
+  /// The field being read, or null when the next text is a field name.
+  String? key;
+
+  /// The path of the current entry.
+  String get path => isList
+      ? '$_parent[$_index]'
+      : _parent.isEmpty
+      ? key!
+      : '$_parent.$key';
+
+  void next() {
+    _index++;
+    key = null;
   }
 }

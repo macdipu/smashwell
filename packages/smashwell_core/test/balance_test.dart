@@ -100,6 +100,7 @@ void main() {
   test('every value reaches its own field', () {
     final balance = Balance.fromJson(balanceJson());
     expect(balance.startBalls, 30);
+    expect(balance.throwCost, 1);
     expect(balance.crashCost, 8);
     expect(balance.crashGraceSeconds, 1);
     expect(
@@ -200,6 +201,65 @@ void main() {
           expect(() => Balance.fromJson(_with(path, value)), _refuses(path));
         });
       }
+    }
+  });
+
+  test('a repeated field is refused by name, at any depth', () {
+    void refused(String from, String to, String field) {
+      final text = balanceText().replaceFirst(from, to);
+      expect(text, isNot(balanceText()));
+      expect(() => Balance.parse(text), _refuses(field, 'repeated'));
+    }
+
+    refused('"startBalls"', '"startBalls": 30, "startBalls"', 'startBalls');
+    refused('"amber"', '"amber": 3, "amber"', 'gems.amber');
+    refused(
+      '"speedFactor"',
+      '"speedFactor": 0.5, "speedFactor"',
+      'powerUps.feather.speedFactor',
+    );
+    refused('"gems"', '"gems": {}, "gems"', 'gems');
+    // The same key, written with an escape.
+    refused('"jade"', r'"jade": 6, "j\u0061de"', 'gems.jade');
+    // Refused even in a field that is not known, inside a list.
+    refused('"gems"', '"x": [1, {"y": 1, "y": 2}], "gems"', 'x[1].y');
+  });
+
+  test('brackets and quotes inside text are not taken for fields', () {
+    // Not a repeat, so it gets as far as the first missing field.
+    expect(
+      () => Balance.parse(r'{"a": "{\"a\": 1, [", "b": {"a": 1}}'),
+      _refuses('startBalls', 'missing'),
+    );
+  });
+
+  test('a duration shorter than one step is refused by name', () {
+    for (final path in [
+      'roomSeconds',
+      'crashGraceSeconds',
+      'continueWaitSeconds',
+      'continueClearSeconds',
+      'powerUps.feather.seconds',
+      'powerUps.burst.seconds',
+      'powerUps.rain.seconds',
+      'physics.ballLifeSeconds',
+    ]) {
+      expect(
+        () => Balance.fromJson(_with(path, 0.0166)),
+        _refuses(path, 'one step'),
+        reason: path,
+      );
+      Balance.fromJson(_with(path, 0.0167));
+    }
+  });
+
+  test('a wait may be 0, which turns it off', () {
+    for (final path in [
+      'crashGraceSeconds',
+      'continueWaitSeconds',
+      'continueClearSeconds',
+    ]) {
+      Balance.fromJson(_with(path, 0));
     }
   });
 
