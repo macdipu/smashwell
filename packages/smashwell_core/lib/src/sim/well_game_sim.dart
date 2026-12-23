@@ -1,30 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:smashwell_core/src/balance/balance.dart';
+import 'package:smashwell_core/src/random/seeded_random.dart';
 import 'package:smashwell_core/src/sim/aim.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
 import 'package:smashwell_core/src/sim/game_event.dart';
 import 'package:smashwell_core/src/sim/game_sim.dart';
 import 'package:smashwell_core/src/sim/game_state.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
+import 'package:smashwell_core/src/sim/shard_layout.dart';
 import 'package:smashwell_core/src/sim/sweep.dart';
 import 'package:smashwell_core/src/sim/throw_limit.dart';
 
-/// Where a pane is, and its size. Its [depth] is halfway through the glass.
+/// Where a pane is. Its [depth] is halfway through the glass. The rest comes
+/// from the shard files and the seed.
 class PanePlacement {
-  const PanePlacement({
-    required this.type,
-    required this.depth,
-    required this.thickness,
-    this.pattern = 1,
-    this.angle = 0,
-  });
+  const PanePlacement({required this.type, required this.depth});
 
   final PaneType type;
   final double depth;
-  final double thickness;
-  final int pattern;
-  final double angle;
 }
 
 /// Where a gem is, and its size.
@@ -46,13 +40,18 @@ class GemPlacement {
 
 /// The real rules.
 ///
-/// So far: falling, throwing and moving balls (T011). Every ball bounces off
-/// all it meets. Glass does not break, gems pay nothing and the camera falls
-/// through everything. T012 changes [_hitPane], T013 changes [_hitGem], and
-/// both add what the camera meets after the balls have moved in [step].
+/// So far: falling, throwing and moving balls (T011), and breaking glass
+/// (T012). Balls bounce off gems, gems pay nothing and the camera falls through
+/// everything. T013 changes [_hitGem], and adds what the camera meets after the
+/// balls have moved in [step]. [MutablePane.blocks] tells it whether a pane is
+/// in the way.
 class WellGameSim implements GameSim {
+  /// The same [seed], placements and input always give the same run. [glass]
+  /// has the break patterns of every type of pane used.
   WellGameSim(
     this._balance, {
+    required int seed,
+    Iterable<ShardLayout> glass = const [],
     Iterable<PanePlacement> panes = const [],
     Iterable<GemPlacement> gems = const [],
   }) : _limit = ThrowLimit(_balance.maxThrowsPerSecond),
@@ -61,7 +60,8 @@ class WellGameSim implements GameSim {
       ..ballCount = _balance.startBalls
       ..fallSpeed = _balance.worldSpeed(_state.world)
       ..roomEndDepth = _balance.roomDepth(_state.world);
-    _place(panes, gems);
+    _placePanes(panes, glass, SeededRandom(seed, stream: _glassStream));
+    _placeGems(gems);
   }
 
   final Balance _balance;
@@ -74,6 +74,12 @@ class WellGameSim implements GameSim {
   final List<Aim?> _taps;
   int _tapCount = 0;
   int _nextBallId = 0;
+
+  /// Panes and gems never share an ID.
+  int _nextThingId = 1;
+
+  /// The shard found by the last [_timeToPane], or -1 for a whole pane.
+  int _shardFound = -1;
 
   PhysicsBalance get _physics => _balance.physics;
 
@@ -117,28 +123,57 @@ class WellGameSim implements GameSim {
     return happened;
   }
 
-  void _place(Iterable<PanePlacement> panes, Iterable<GemPlacement> gems) {
-    var id = 1;
-    for (final pane in panes) {
+  /// Gives every pane a pattern and a turn. Panes are taken from the top down,
+  /// so the order they are given in does not matter.
+  void _placePanes(
+    Iterable<PanePlacement> panes,
+    Iterable<ShardLayout> glass,
+    SeededRandom random,
+  ) {
+    for (final layout in glass) {
+      if (layout.radius != _physics.shaftRadius) {
+        throw ArgumentError(
+          'The ${layout.type.name} glass has radius ${layout.radius}, but the '
+          'shaft has ${_physics.shaftRadius}',
+        );
+      }
+    }
+    final patterns = {
+      for (final type in PaneType.values)
+        type: [
+          for (final layout in glass)
+            if (layout.type == type) layout,
+        ]..sort((a, b) => a.pattern.compareTo(b.pattern)),
+    };
+    final ordered = panes.toList()..sort((a, b) => a.depth.compareTo(b.depth));
+    for (final pane in ordered) {
+      final choices = patterns[pane.type]!;
+      if (choices.isEmpty) {
+        throw ArgumentError('No shard file for ${pane.type.name} glass');
+      }
+      final layout = choices[random.nextInt(choices.length)];
       _state.livePanes.add(
         MutablePane(
-          id: id++,
+          id: _nextThingId++,
           type: pane.type,
           depth: pane.depth,
-          thickness: pane.thickness,
-          pattern: pane.pattern,
-          angle: pane.angle,
+          pattern: layout.pattern,
+          angle: random.nextDouble() * 2 * math.pi,
           hitsLeft: switch (pane.type) {
             PaneType.flat => 1,
             PaneType.thick => _balance.thickPaneHits,
           },
+          glass: layout,
         ),
       );
     }
+  }
+
+  void _placeGems(Iterable<GemPlacement> gems) {
     for (final gem in gems) {
       _state.liveGems.add(
         MutableGem(
-          id: id++,
+          id: _nextThingId++,
           kind: gem.kind,
           x: gem.x,
           depth: gem.depth,
@@ -147,7 +182,6 @@ class WellGameSim implements GameSim {
         ),
       );
     }
-    _state.livePanes.sort((a, b) => a.depth.compareTo(b.depth));
     _state.liveGems.sort((a, b) => a.depth.compareTo(b.depth));
   }
 
@@ -258,19 +292,16 @@ class WellGameSim implements GameSim {
       reach: _reach,
     );
     MutablePane? hitPane;
+    var hitShard = -1;
     MutableGem? hitGem;
     final panes = _state.livePanes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
-      final time = timeToFaces(
-        depth: ball.depth,
-        speed: ball.velocityDepth,
-        top: pane.depth - pane.thickness / 2 - radius,
-        bottom: pane.depth + pane.thickness / 2 + radius,
-      );
+      final time = _timeToPane(ball, pane, seconds);
       if (time < first) {
         first = time;
         hitPane = pane;
+        hitShard = _shardFound;
       }
     }
     final gems = _state.liveGems;
@@ -303,11 +334,59 @@ class WellGameSim implements GameSim {
     if (hitGem != null) {
       _hitGem(ball, hitGem);
     } else if (hitPane != null) {
-      _hitPane(ball, hitPane);
+      _hitPane(ball, hitPane, hitShard);
     } else {
       _hitWall(ball);
     }
     return used;
+  }
+
+  /// Time until a ball meets what is left of a pane. Contacts after [seconds]
+  /// may be left out.
+  double _timeToPane(MutableBall ball, MutablePane pane, double seconds) {
+    final glass = pane.glass!;
+    final half = glass.thickness / 2;
+    final reach = half + _physics.ballRadius;
+    _shardFound = -1;
+    if (pane.isWhole) {
+      // It fills the shaft, so only its faces can be met.
+      return timeToFaces(
+        depth: ball.depth,
+        speed: ball.velocityDepth,
+        top: pane.depth - reach,
+        bottom: pane.depth + reach,
+      );
+    }
+    final depth = ball.depth - pane.depth;
+    final end = depth + ball.velocityDepth * seconds;
+    if (math.min(depth, end) > reach || math.max(depth, end) < -reach) {
+      return noContact;
+    }
+    final x = pane.glassX(ball.x, ball.z);
+    final z = pane.glassZ(ball.x, ball.z);
+    final vx = pane.glassX(ball.velocityX, ball.velocityZ);
+    final vz = pane.glassZ(ball.velocityX, ball.velocityZ);
+    var first = noContact;
+    for (var id = 0; id < glass.count; id++) {
+      if (pane.isReleased(id)) continue;
+      final time = timeToShard(
+        outline: glass.outlineOf(id),
+        x: x,
+        depth: depth,
+        z: z,
+        vx: vx,
+        vDepth: ball.velocityDepth,
+        vz: vz,
+        halfThickness: half,
+        reach: _physics.ballRadius,
+        seconds: seconds,
+      );
+      if (time < first) {
+        first = time;
+        _shardFound = id;
+      }
+    }
+    return first;
   }
 
   /// Takes back what rounding, or sliding exactly along the wall, moved a ball
@@ -323,15 +402,82 @@ class WellGameSim implements GameSim {
 
   void _hitWall(MutableBall ball) => _bounce(ball, -ball.x, 0, -ball.z);
 
-  /// The face that is hit always faces the ball, from above or below.
-  void _hitPane(MutableBall ball, MutablePane pane) =>
-      _bounce(ball, 0, -ball.velocityDepth, 0);
+  /// Cracks or breaks a pane. [shard] is the one that was met, or -1 if the
+  /// pane was whole.
+  void _hitPane(MutableBall ball, MutablePane pane, int shard) {
+    if (pane.hitsLeft > 0) pane.hitsLeft--;
+    if (pane.hitsLeft > 0) {
+      _events.add(
+        PaneCracked(
+          paneId: pane.id,
+          type: pane.type,
+          hitsLeft: pane.hitsLeft,
+          x: ball.x,
+          depth: pane.depth,
+          z: ball.z,
+        ),
+      );
+      // The face that is hit always faces the ball, from above or below. Only
+      // the sign is used, because the square of a very small speed is 0.
+      _bounce(ball, 0, -ball.velocityDepth.sign, 0);
+      return;
+    }
+    final glass = pane.glass!;
+    var x = pane.glassX(ball.x, ball.z);
+    var z = pane.glassZ(ball.x, ball.z);
+    if (shard >= 0) {
+      // The ball can touch the edge of a shard while its middle is beside it.
+      final outline = glass.outlineOf(shard);
+      final edge = outline.nearestEdge(x, z);
+      if (edge >= 0) {
+        (x, z) = (outline.nearestX(edge, x, z), outline.nearestZ(edge, x, z));
+      }
+    }
+    final fallen = glass.releasedBy(
+      pane.released,
+      x: x,
+      z: z,
+      radius: _physics.breakRadius,
+    );
+    _release(pane, fallen, BreakCause.ball, x, z);
+    final kept = _physics.ballSpeedKept;
+    ball
+      ..velocityX *= kept
+      ..velocityDepth *= kept
+      ..velocityZ *= kept;
+  }
+
+  /// Drops the shards of a bit mask. ([x], [z]) is the hit point on the glass,
+  /// before the pane was turned.
+  void _release(
+    MutablePane pane,
+    int shards,
+    BreakCause cause,
+    double x,
+    double z,
+  ) {
+    pane.releaseAll(shards);
+    _events.add(
+      PaneBroken(
+        paneId: pane.id,
+        type: pane.type,
+        cause: cause,
+        releasedShards: List.unmodifiable([
+          for (var id = 0; id < pane.glass!.count; id++)
+            if (shards & (1 << id) != 0) id,
+        ]),
+        x: pane.shaftX(x, z),
+        depth: pane.depth,
+        z: pane.shaftZ(x, z),
+      ),
+    );
+  }
 
   void _hitGem(MutableBall ball, MutableGem gem) =>
       _bounce(ball, ball.x - gem.x, ball.depth - gem.depth, ball.z - gem.z);
 
   /// Mirrors the movement at a surface that faces ([nx], [nDepth], [nz]), of
-  /// any length, and slows it.
+  /// any length but 0, and slows it.
   void _bounce(MutableBall ball, double nx, double nDepth, double nz) {
     final square = nx * nx + nDepth * nDepth + nz * nz;
     final into =
@@ -348,3 +494,6 @@ class WellGameSim implements GameSim {
 /// Contacts handled for one ball in one step. A ball that is wedged in tighter
 /// than this waits at its last contact until the next step.
 const _maxContacts = 8;
+
+/// Keeps the look of the glass apart from other uses of the seed.
+const _glassStream = 1;
