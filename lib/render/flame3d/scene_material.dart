@@ -30,7 +30,14 @@ class SceneMaterial extends Material {
 
   final Vector4 color = Vector4.all(1);
   final Vector4 edgeColor = Vector4.zero();
+
+  /// The fourth value is [rim].
   final Vector4 fogColor = Vector4.zero();
+
+  /// Whether every face is drawn in plain [edgeColor], for a gem's rim.
+  // Only ever written, like the vectors around it.
+  // ignore: avoid_setters_without_getters
+  set rim(bool value) => fogColor.w = value ? 1 : 0;
 
   /// Camera position, then fog start.
   final Vector4 camera = Vector4.zero();

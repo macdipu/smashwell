@@ -102,4 +102,11 @@ void main() {
       expect(p.length, closeTo(0.15, 1e-3));
     }
   });
+
+  test('a second renderer gets the models that are already loaded', () async {
+    const path = 'assets/models/glass_flat_break_01.glb';
+    final first = await Flame3dSceneRenderer().loadModel(path);
+    final second = await Flame3dSceneRenderer().loadModel(path);
+    expect(second, same(first));
+  });
 }

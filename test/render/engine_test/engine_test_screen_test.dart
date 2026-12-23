@@ -31,6 +31,8 @@ class _Model implements SceneModel {
   final List<String> partNames;
   @override
   int get triangleCount => 1;
+  @override
+  ({double x, double z}) originOf(int part) => (x: 0, z: 0);
 }
 
 class _Renderer implements SceneRenderer {
@@ -65,7 +67,12 @@ class _Renderer implements SceneRenderer {
     int copies = 1,
   }) => throw UnimplementedError();
   @override
+  List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
+      throw UnimplementedError();
+  @override
   void clear() {}
+  @override
+  void tiltCamera({required double x, required double z}) {}
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) =>
       cameraDepths.add(depth);

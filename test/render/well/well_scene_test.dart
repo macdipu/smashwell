@@ -1,0 +1,539 @@
+// What is placed where, with real models and no GPU.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show Color;
+
+import 'package:flame_3d/core.dart' show Vector3;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/well/flying_shards.dart';
+import 'package:smashwell/render/well/frame_clock.dart';
+import 'package:smashwell/render/well/well_models.dart';
+import 'package:smashwell/render/well/well_scene.dart';
+import 'package:smashwell/render/well/world_look.dart';
+import 'package:smashwell_core/scripted.dart';
+import 'package:smashwell_core/smashwell_core.dart';
+
+import 'fake_sim.dart';
+import 'watched_renderer.dart';
+
+/// Without a GPU, the fog has nowhere to go.
+class _Renderer extends WatchedRenderer {
+  Color? fog;
+
+  @override
+  void setFog({
+    required Color color,
+    required double start,
+    required double end,
+  }) => fog = color;
+}
+
+typedef _Point = ({double x, double z});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final balance = Balance.parse(
+    File('assets/config/balance.json').readAsStringSync(),
+  );
+  final outlines = [
+    for (final shard
+        in ((jsonDecode(
+                  File('assets/models/glass_flat_break_01.json')
+                      .readAsStringSync(),
+                ) as Map<String, dynamic>)['shards']
+                as List)
+            .cast<Map<String, dynamic>>())
+      <_Point>[
+        for (final corner in (shard['outline'] as List).cast<List<dynamic>>())
+          (x: (corner[0] as num).toDouble(), z: (corner[1] as num).toDouble()),
+      ],
+  ];
+
+  late _Renderer renderer;
+  late WellModels models;
+  late WellScene scene;
+
+  setUp(() async {
+    renderer = _Renderer();
+    models = await WellModels.load(renderer);
+    scene = WellScene(renderer, models, balance);
+  });
+
+  void step(GameSim sim) => scene.afterStep(sim.state, sim.step());
+
+  List<SlotPart> balls() => renderer.showing(models.ball);
+  List<SlotPart> flying() =>
+      renderer.showing(models.brokenPane(PaneType.flat, 1));
+
+  /// Checks every corner of a shard against the formula in [PaneState.angle].
+  void expectShardAt(PlacedPart part, int shard, double angle, double depth) {
+    final positions = part.shape.surface.positions;
+    final points = [
+      for (var i = 0; i < positions.length; i += 3)
+        part.matrix.transformed3(
+          Vector3(positions[i], positions[i + 1], positions[i + 2]),
+        ),
+    ];
+    for (final corner in outlines[shard]) {
+      final x = corner.x * math.cos(angle) - corner.z * math.sin(angle);
+      final z = corner.x * math.sin(angle) + corner.z * math.cos(angle);
+      final gap = points
+          .map((p) => math.sqrt(math.pow(p.x - x, 2) + math.pow(p.z - z, 2)))
+          .reduce(math.min);
+      expect(gap, lessThan(2e-4), reason: 'shard $shard');
+    }
+    final middle = Vector3.zero();
+    part.writeCenter(middle);
+    expect(-middle.y, closeTo(depth, 0.03), reason: 'shard $shard');
+  }
+
+  group('glass', () {
+    test('a whole pane is one part, turned like the state', () {
+      final state = FakeState()
+        ..panes.add(FakePane(id: 1, depth: 9, angle: 0.13));
+      scene.draw(state, 1);
+      final pane = renderer.showing(models.pane(PaneType.flat)).single;
+      expect(renderer.inPlace, isEmpty);
+      expect(placeOf(pane), Vector3(0, 9, 0));
+      // The first corner of the rim is on +x before the turn.
+      final corner = pane.matrix.transformed3(Vector3(3, 0, 0));
+      expect(corner.x, closeTo(3 * math.cos(0.13), 1e-5));
+      expect(corner.z, closeTo(3 * math.sin(0.13), 1e-5));
+    });
+
+    test('shards in place follow the state exactly', () {
+      final pane = FakePane(id: 1, depth: 9, angle: 1.2)
+        ..released.addAll([0, 1, 2, 3, 4, 5, 6, 7, 8, 11]);
+      scene.draw(FakeState()..panes.add(pane), 1);
+      expect(renderer.showing(models.pane(PaneType.flat)), isEmpty);
+      final parts = renderer.inPlace;
+      expect(parts.map((p) => p.name), [
+        for (final id in [9, 10, for (var i = 12; i < 22; i++) i])
+          'shard_${'$id'.padLeft(2, '0')}',
+      ]);
+      for (final part in parts) {
+        expectShardAt(part, int.parse(part.name.substring(6)), 1.2, 9);
+      }
+    });
+
+    test('thick glass shows its shards once it is cracked', () {
+      final pane = FakePane(
+        id: 1,
+        depth: 9,
+        type: PaneType.thick,
+        hitsLeft: balance.thickPaneHits,
+      );
+      final state = FakeState()..panes.add(pane);
+      scene.draw(state, 1);
+      final whole = renderer.showing(models.pane(PaneType.thick)).single;
+      expect(whole.look, ItemLooks.thickGlass);
+      expect(renderer.inPlace, isEmpty);
+      pane.hitsLeft--;
+      scene.draw(state, 1);
+      expect(renderer.showing(models.pane(PaneType.thick)), isEmpty);
+      expect(renderer.inPlace, hasLength(22));
+    });
+
+    test('released shards start exactly where they were', () {
+      const released = [0, 3, 9, 21];
+      final sim = FakeSim((state) {
+        state.panes.single.released.addAll(released);
+        return const [
+          PaneBroken(
+            paneId: 1,
+            type: PaneType.flat,
+            cause: BreakCause.ball,
+            releasedShards: released,
+            x: 0.2,
+            depth: 9,
+            z: 0,
+          ),
+        ];
+      });
+      sim.state.panes.add(FakePane(id: 1, depth: 9, angle: 2.5));
+      step(sim);
+      for (final alpha in [0.0, 0.7, 1.0]) {
+        scene.draw(sim.state, alpha);
+        expect(renderer.inPlace, hasLength(18));
+        expect(flying(), hasLength(4));
+        for (final (i, part) in flying().indexed) {
+          expectShardAt(part, released[i], 2.5, 9);
+          expect(part.fade, 1);
+        }
+      }
+    });
+
+    test('many broken panes at once are all drawn', () {
+      final state = FakeState();
+      for (var i = 0; i < 8; i++) {
+        state.panes.add(FakePane(id: i, depth: 5.0 + i)..released.add(0));
+      }
+      scene.draw(state, 1);
+      expect(renderer.inPlace, hasLength(8 * 21));
+      state.panes.clear();
+      scene.draw(state, 1);
+      expect(renderer.inPlace, isEmpty);
+    });
+  });
+
+  group('flying shards', () {
+    FakeSim breaker() => FakeSim((state) {
+      if (state.step > 5) return const [];
+      final id = state.step;
+      state.panes.add(
+        FakePane(id: id, depth: 20)
+          ..released.addAll([for (var i = 0; i < 22; i++) i]),
+      );
+      return [
+        PaneBroken(
+          paneId: id,
+          type: PaneType.flat,
+          cause: BreakCause.ball,
+          releasedShards: [for (var i = 0; i < 22; i++) i],
+          x: 0,
+          depth: 20,
+          z: 0,
+        ),
+      ];
+    });
+
+    test('never more than 60, and the oldest make room', () {
+      final sim = breaker();
+      for (var i = 0; i < 5; i++) {
+        step(sim);
+        scene.draw(sim.state, 1);
+        expect(scene.liveShards, math.min(60, 22 * (i + 1)));
+        expect(flying(), hasLength(scene.liveShards));
+      }
+    });
+
+    test('fall, fade and are gone after 1.5 s', () {
+      final sim = breaker();
+      while (sim.state.step < 5) {
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      // The last place filled: 110 shards went into 60 places.
+      final part = flying()[49];
+      final from = placeOf(part).y;
+      while (sim.state.step < 5 + 89) {
+        final fade = part.fade;
+        step(sim);
+        scene.draw(sim.state, 1);
+        expect(part.fade, lessThan(fade));
+      }
+      expect(part.visible, isTrue);
+      expect(placeOf(part).y, greaterThan(from + 4));
+      step(sim);
+      scene.draw(sim.state, 1);
+      expect(scene.liveShards, 0);
+      expect(flying(), isEmpty);
+      expect(FlyingShards.lifeSeconds, 1.5);
+    });
+  });
+
+  group('balls', () {
+    FakeSim oneBall() => FakeSim((state) {
+      state.balls[3]
+        ..active = true
+        ..previousX = -1
+        ..previousDepth = 20
+        ..x = 1
+        ..depth = 22
+        // From the third step on, another ball is in the same place.
+        ..id = state.step < 3 ? 7 : 8;
+      return const [];
+    });
+
+    test('are drawn between two steps', () {
+      final sim = oneBall();
+      step(sim);
+      step(sim);
+      scene.draw(sim.state, 0.25);
+      expect(placeOf(balls().single), Vector3(-0.5, 20.5, 0));
+    });
+
+    test('a reused place does not streak, even with an old position in it', () {
+      final sim = oneBall();
+      step(sim);
+      scene.draw(sim.state, 0.25);
+      expect(placeOf(balls().single), Vector3(1, 22, 0));
+      step(sim);
+      step(sim);
+      scene.draw(sim.state, 0.25);
+      expect(placeOf(balls().single), Vector3(1, 22, 0));
+      step(sim);
+      scene.draw(sim.state, 0.25);
+      expect(placeOf(balls().single), Vector3(-0.5, 20.5, 0));
+    });
+
+    test('are not drawn once removed, or on top of the camera', () {
+      final sim = oneBall();
+      step(sim);
+      sim.state.balls[3].active = false;
+      scene.draw(sim.state, 0.5);
+      expect(balls(), isEmpty);
+      sim.state.balls[3].active = true;
+      scene.draw(sim.state, 1);
+      expect(balls(), hasLength(1));
+      sim.state
+        ..cameraDepth = 21.9
+        ..previousCameraDepth = 21.9;
+      scene.draw(sim.state, 1);
+      expect(balls(), isEmpty);
+    });
+  });
+
+  test('broken gems are hidden at once, others stay', () {
+    final state = FakeState()
+      ..gems.addAll([
+        FakeGem(id: 1, depth: 5, x: 1),
+        FakeGem(id: 2, depth: 7, x: -1, kind: GemKind.star),
+      ]);
+    scene.draw(state, 1);
+    expect(renderer.showing(models.gem(GemKind.amber)), hasLength(2));
+    state.gems.first.isBroken = true;
+    scene.draw(state, 1);
+    final left = renderer.showing(models.gem(GemKind.star)).single;
+    expect(left.look.color, ItemLooks.gemColors[GemKind.star.index]);
+    expect(placeOf(left), Vector3(-1, 7, 0));
+  });
+
+  test('a crash shakes the camera for a short time only', () {
+    final sim = FakeSim(
+      (state) => state.step == 1
+          ? const [
+              Crashed(
+                paneId: 1,
+                type: PaneType.flat,
+                ballsLost: 8,
+                ballsLeft: 22,
+              ),
+            ]
+          : const [],
+    );
+    var most = 0.0;
+    for (var i = 0; i < 40; i++) {
+      step(sim);
+      scene.draw(sim.state, 0.5);
+      final tilt = math.max(renderer.tiltX.abs(), renderer.tiltZ.abs());
+      if (i < 25) most = math.max(most, tilt);
+      if (i >= 25) expect(tilt, 0);
+    }
+    expect(most, inInclusiveRange(0.01, 0.05));
+
+    scene
+      ..restart()
+      ..reducedMotion = true;
+    final again = FakeSim(sim.onStep);
+    for (var i = 0; i < 10; i++) {
+      step(again);
+      scene.draw(again.state, 0.5);
+      expect(renderer.tiltX, 0);
+      expect(renderer.tiltZ, 0);
+    }
+  });
+
+  test('a new world changes the walls and the fog', () {
+    final state = FakeState();
+    for (final world in [1, 2]) {
+      state.world = world;
+      scene.draw(state, 1);
+      final look = WorldLook.of(world: world, room: 1);
+      expect(renderer.fog, look.dark);
+      final walls = renderer.showing(models.wall);
+      expect(walls.map((w) => w.look).toSet(), {look.wall});
+    }
+  });
+
+  test('the shaft has no gaps, and scene numbers stay small', () {
+    final state = FakeState()
+      ..panes.add(FakePane(id: 1, depth: 1006)..released.add(0));
+    for (final camera in [0.0, 5.99, 6.0, 998.0, 1001.0, 9990.0]) {
+      state
+        ..cameraDepth = camera
+        ..previousCameraDepth = camera;
+      scene.draw(state, 1);
+      final origin = (camera / 1000).floor() * 1000;
+      final tops = [
+        for (final wall in renderer.showing(models.wall))
+          origin + placeOf(wall).y - 3,
+      ]..sort();
+      expect(tops.first, lessThanOrEqualTo(camera));
+      expect(tops.last + 6, greaterThanOrEqualTo(camera + WellScene.fogEnd));
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i] - tops[i - 1], closeTo(6, 1e-3));
+      }
+      // Glass that was placed before the origin moved has moved with it.
+      for (final part in renderer.inPlace) {
+        expect(placeOf(part).y, closeTo(1006 - origin, 1e-3));
+      }
+      expect(
+        renderer.inPlace,
+        hasLength(camera > 900 && camera < 1006 ? 21 : 0),
+      );
+    }
+  });
+
+  group('the scripted run', () {
+    for (final (name, frames) in [
+      ('60 Hz', [16667]),
+      ('90 Hz', [11111]),
+      ('uneven frames', [16667, 9000, 33400, 11111, 25000, 400, 83000]),
+    ]) {
+      test('is smooth at $name', () {
+        final sim = ScriptedGameSim(balance);
+        final clock = FrameClock();
+        final lastPlace = <SlotPart, Vector3>{};
+        final lastBall = <SlotPart, int>{};
+        double? lastCamera;
+        var lastSpeeds = {sim.state.fallSpeed};
+        var ballFrames = 0;
+        var shardFrames = 0;
+        final slots = renderer.slots;
+        final ballSlots = slots.sublist(16 + 12 + 20 + 4).take(maxLiveBalls);
+
+        for (var i = 0; sim.state.phase == RunPhase.playing; i++) {
+          final frame = frames[i % frames.length];
+          final speeds = {sim.state.fallSpeed};
+          for (
+            var s = clock.advance(Duration(microseconds: frame));
+            s > 0;
+            s--
+          ) {
+            step(sim);
+            speeds.add(sim.state.fallSpeed);
+          }
+          scene.draw(sim.state, clock.alpha);
+          final seconds = frame / 1e6;
+
+          // At a steady speed the camera moves exactly with time.
+          final camera = renderer.cameraDepth;
+          if (lastCamera != null &&
+              i > 5 &&
+              speeds.length == 1 &&
+              lastSpeeds.length == 1 &&
+              sim.state.phase == RunPhase.playing) {
+            expect(
+              camera - lastCamera,
+              closeTo(speeds.single * seconds, 1e-6),
+              reason: 'camera at step ${sim.state.step}',
+            );
+          }
+          lastCamera = camera;
+          lastSpeeds = speeds;
+
+          for (final (b, slot) in ballSlots.indexed) {
+            final ball = sim.state.balls[b];
+            if (!slot.visible) {
+              lastPlace.remove(slot);
+              continue;
+            }
+            final place = placeOf(slot);
+            final before = lastPlace[slot];
+            if (before != null && lastBall[slot] == ball.id) {
+              // 30 m/s from the camera's view, on top of its own fall.
+              expect(
+                place.distanceTo(before),
+                lessThan(35 * seconds + 1e-3),
+                reason: 'ball ${ball.id} at step ${sim.state.step}',
+              );
+              ballFrames++;
+            } else {
+              // A ball new on the screen is one the camera just threw.
+              expect(
+                place.y - camera,
+                lessThan(0.75 + 35 * (seconds + 1 / 60)),
+                reason: 'new ball ${ball.id} at step ${sim.state.step}',
+              );
+            }
+            lastPlace[slot] = place;
+            lastBall[slot] = ball.id;
+          }
+          shardFrames += flying().length;
+        }
+        expect(ballFrames, greaterThan(500));
+        expect(shardFrames, greaterThan(1000));
+      });
+    }
+
+    test('every shard named in an event flies, at 5 steps a frame', () {
+      final sim = ScriptedGameSim(balance);
+      var most = 0;
+      while (sim.state.phase == RunPhase.playing) {
+        var released = 0;
+        final before = scene.liveShards;
+        for (var s = 0; s < 5; s++) {
+          final events = sim.step();
+          scene.afterStep(sim.state, events);
+          for (final event in events.whereType<PaneBroken>()) {
+            released += event.releasedShards.length;
+          }
+        }
+        if (released > 0) {
+          expect(scene.liveShards, math.min(60, before + released));
+        }
+        scene.draw(sim.state, 0);
+        most = math.max(most, scene.liveShards);
+        // Broken glass matches the state after the last of the 5 steps.
+        final ahead = sim.state.panes.where(
+          (p) =>
+              !p.isWhole &&
+              p.depth >= renderer.cameraDepth &&
+              p.depth - renderer.cameraDepth < WellScene.fogEnd,
+        );
+        final inPlace = [
+          for (final pane in ahead)
+            for (var id = 0; id < 22; id++)
+              if (!pane.isReleased(id)) id,
+        ];
+        final cracked = sim.state.panes.where(
+          (p) => p.isWhole && p.type == PaneType.thick && p.hitsLeft == 1,
+        );
+        expect(
+          renderer.inPlace,
+          hasLength(inPlace.length + 22 * cracked.length),
+        );
+      }
+      // 17 of the crash at step 1320 and 8 of the next pane.
+      expect(most, 25);
+    });
+
+    test('the picture stands still after the end, but shards still fall', () {
+      final sim = ScriptedGameSim(balance);
+      while (sim.state.phase == RunPhase.playing) {
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      expect(scene.liveShards, 22);
+      final camera = renderer.cameraDepth;
+      for (var i = 0; i < 90; i++) {
+        step(sim);
+        scene.draw(sim.state, i % 7 / 7);
+        expect(renderer.cameraDepth, camera);
+      }
+      scene.draw(sim.state, 1);
+      expect(scene.liveShards, 0);
+    });
+
+    test('a restart leaves nothing of the old run', () {
+      final sim = ScriptedGameSim(balance);
+      while (sim.state.step < 720) {
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      expect(scene.liveShards, greaterThan(0));
+      scene
+        ..restart()
+        ..draw(ScriptedGameSim(balance).state, 0);
+      expect(scene.liveShards, 0);
+      expect(flying(), isEmpty);
+      expect(renderer.inPlace, isEmpty);
+      expect(balls(), isEmpty);
+      expect(renderer.cameraDepth, 0);
+    });
+  });
+}

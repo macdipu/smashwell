@@ -24,7 +24,10 @@ class Flame3dSceneRenderer implements SceneRenderer {
 
   final SceneSpace _space = SceneSpace();
   final SceneBatch _batch = SceneBatch();
-  final Map<String, LoadedModel> _models = {};
+
+  /// Shared by every renderer, so a new view of the well does not read and
+  /// parse the files again. A model does not depend on its renderer.
+  static final Map<String, LoadedModel> _models = {};
 
   late final WellCamera _camera = WellCamera(_space);
 
@@ -118,11 +121,32 @@ class Flame3dSceneRenderer implements SceneRenderer {
   ];
 
   @override
+  List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) {
+    final shape = (model as LoadedModel).shapes.first;
+    final slots = [
+      for (var i = 0; i < count; i++) SlotPart(shape, _space, look),
+    ];
+    for (final slot in slots) {
+      _batch.addUnit(SlotUnit(slot));
+    }
+    return slots;
+  }
+
+  @override
   void clear() => _batch.clearUnits();
 
   @override
-  void placeCamera({required double depth, double fieldOfView = 60}) =>
-      _camera.placeAt(depth: depth, fieldOfView: fieldOfView);
+  void placeCamera({required double depth, double fieldOfView = 60}) {
+    _space.follow(depth);
+    _camera.placeAt(depth: depth, fieldOfView: fieldOfView);
+  }
+
+  @override
+  void tiltCamera({required double x, required double z}) {
+    _camera
+      ..tiltX = x
+      ..tiltZ = z;
+  }
 
   @override
   void setFog({

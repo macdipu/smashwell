@@ -1,0 +1,118 @@
+import 'dart:math' as math;
+
+import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/well_models.dart';
+import 'package:smashwell/render/well/world_look.dart';
+import 'package:smashwell_core/smashwell_core.dart';
+
+/// The shards of one pane that are still in place.
+class _Remains {
+  _Remains(this.type, this.pattern, this.model, this.parts);
+
+  final PaneType type;
+  final int pattern;
+  final SceneModel model;
+  final List<ScenePart> parts;
+
+  /// The pane shown, or null if this set is free.
+  int? pane;
+  bool seen = false;
+
+  void take(PaneState state) {
+    pane = state.id;
+    final cos = math.cos(state.angle);
+    final sin = math.sin(state.angle);
+    for (var i = 0; i < parts.length; i++) {
+      final origin = model.originOf(i);
+      parts[i]
+        ..moveTo(
+          x: origin.x * cos - origin.z * sin - origin.x,
+          depth: state.depth,
+          z: origin.x * sin + origin.z * cos - origin.z,
+        )
+        // The state turns from +x towards +z, the renderer the other way.
+        ..turnTo(x: 0, y: -state.angle, z: 0);
+    }
+  }
+
+  void free() {
+    pane = null;
+    for (final part in parts) {
+      part.visible = false;
+    }
+  }
+}
+
+/// Draws panes that are cracked or have lost shards.
+///
+/// Shards in place lie side by side and never overlap, so the shards of one
+/// pane can share draw calls.
+class PaneRemains {
+  PaneRemains(this._renderer, this._models) {
+    for (final type in PaneType.values) {
+      for (var i = 0; i < _setsAtStart; i++) {
+        _add(type, 1);
+      }
+    }
+  }
+
+  static const _setsAtStart = 3;
+
+  final SceneRenderer _renderer;
+  final WellModels _models;
+  final List<_Remains> _sets = [];
+
+  _Remains _add(PaneType type, int pattern) {
+    final model = _models.brokenPane(type, pattern);
+    final set = _Remains(
+      type,
+      pattern,
+      model,
+      _renderer.addBatched(model, ItemLooks.glass(type)),
+    )..free();
+    _sets.add(set);
+    return set;
+  }
+
+  void clear() {
+    for (final set in _sets) {
+      set.free();
+    }
+  }
+
+  /// Call before the [show]s of a frame.
+  void begin() {
+    for (final set in _sets) {
+      set.seen = false;
+    }
+  }
+
+  void show(PaneState pane) {
+    final set = _setFor(pane)..seen = true;
+    for (var i = 0; i < set.parts.length; i++) {
+      set.parts[i].visible = !pane.isReleased(i);
+    }
+  }
+
+  /// Frees the panes that were not shown in this frame.
+  void end() {
+    for (final set in _sets) {
+      if (!set.seen && set.pane != null) set.free();
+    }
+  }
+
+  _Remains _setFor(PaneState pane) {
+    _Remains? free;
+    for (final set in _sets) {
+      if (set.pane == pane.id) return set;
+      if (set.pane == null &&
+          set.type == pane.type &&
+          set.pattern == pane.pattern) {
+        free ??= set;
+      }
+    }
+    // Rarely more are needed. Adding one is better than losing glass that the
+    // player can crash into.
+    return (free ?? _add(pane.type, pane.pattern))..take(pane);
+  }
+}

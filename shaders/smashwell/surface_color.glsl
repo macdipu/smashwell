@@ -7,7 +7,7 @@
 uniform SurfaceLook {
   vec4 color;       // rgb, opacity
   vec4 edge_color;  // rgb, strength (0 turns the bright edge off)
-  vec4 fog_color;   // rgb, unused
+  vec4 fog_color;   // rgb, 1 to draw only a gem's rim
   vec4 camera;      // xyz, fog start in metres
   vec4 light;       // xyz direction towards the light, fog end in metres
 } look;
@@ -26,7 +26,9 @@ vec4 surfaceColor(
   normal = dot(normal, view_dir) < 0.0 ? -normal : normal;
 
   float light = 0.55 + 0.45 * max(dot(normal, look.light.xyz), 0.0);
-  float edge = glass_edge * look.edge_color.a;
+  // The rim is a larger copy of the gem behind it, all in edge_color.
+  float rim = look.fog_color.a;
+  float edge = max(glass_edge * look.edge_color.a, rim);
 
   vec3 rgb = mix(look.color.rgb * light, look.edge_color.rgb, edge);
   float alpha = mix(look.color.a, 1.0, edge) * fade;

@@ -9,10 +9,14 @@ class WellCamera extends CameraComponent3D {
 
   final SceneSpace _space;
 
+  /// Metres sideways for each metre down.
+  double tiltX = 0;
+  double tiltZ = 0;
+
   void placeAt({required double depth, required double fieldOfView}) {
     final y = _space.yFromDepth(depth);
     fovY = fieldOfView;
     position.setValues(0, y, 0);
-    target.setValues(0, y - 1, 0);
+    target.setValues(tiltX, y - 1, tiltZ);
   }
 }
