@@ -20,6 +20,8 @@ class StyleColors {
     return _hex(glass['colour'], (glass['opacity'] as num).toDouble());
   }
 
+  Color world(String key, String name) => _hex(_entry('worlds', key)[name]);
+
   Color get glassEdge => _hex(_entry('glass', 'glass')['edgeColour']);
 
   Color get amber => _hex(_entry('gems', 'amber')['colour']);

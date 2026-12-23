@@ -12,6 +12,10 @@ abstract interface class SceneRenderer {
 
   Widget buildView();
 
+  /// While true, the view keeps its last picture and costs nothing.
+  bool get paused;
+  set paused(bool value);
+
   /// Loads a GLB file. [assetPath] is the full asset key.
   Future<SceneModel> loadModel(String assetPath);
 

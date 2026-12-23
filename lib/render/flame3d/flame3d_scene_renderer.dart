@@ -53,6 +53,12 @@ class Flame3dSceneRenderer implements SceneRenderer {
   }
 
   @override
+  bool get paused => _game.paused;
+
+  @override
+  set paused(bool value) => _game.paused = value;
+
+  @override
   Future<SceneModel> loadModel(String assetPath) async {
     return _models[assetPath] ??= await _parse(assetPath);
   }

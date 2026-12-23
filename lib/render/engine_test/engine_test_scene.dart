@@ -72,9 +72,10 @@ class EngineTestModels {
 /// Everything follows from the time alone, so slow phones see the same scene
 /// with fewer frames. The scene repeats every [loopMetres].
 ///
-/// It is harder than a real room on purpose: the fall is at the highest speed
+/// It is meant to be harder than a real room: the fall is at the highest speed
 /// in the specs, a pane breaks every half second, and all of its shards come
-/// loose at once. That keeps the pool of 60 full.
+/// loose at once. That keeps the pool of 60 full. It is easier in one way: no
+/// glass comes closer than 7 m, so none fills the screen.
 class EngineTestScene {
   EngineTestScene(this._renderer, this._models, this.world) {
     _build();
@@ -98,13 +99,19 @@ class EngineTestScene {
   static const paneCount = 10;
   static const double loopMetres = paneCount * sectionMetres;
 
-  /// How far ahead of the camera a pane breaks.
-  static const breakDistance = 12.0;
+  /// How far ahead of the camera a pane breaks. The closer the glass, the more
+  /// pixels it covers. Any closer and a narrow screen would cut off shards.
+  static const breakDistance = 9.0;
 
-  /// Shards start downwards at this speed and stay 10 to 12 m ahead of the
+  /// Shards start downwards at this speed and stay 7 to 9 m ahead of the
   /// camera while they live. Slower ones would be off screen, and so cost
   /// nothing, for much of their life.
   static const shardSpeed = 8.0;
+
+  /// How much closer to the middle a shard gets each second, as a part of its
+  /// distance. Without this, shards from the rim turn through the wall and
+  /// disappear behind it.
+  static const shardPull = 0.25;
   static const fogStart = 36.0;
   static const fogEnd = 60.0;
   static const _wallSections = 12;
@@ -136,6 +143,9 @@ class EngineTestScene {
   int _nextPane = 0;
 
   int get liveShards => _pool.live;
+
+  /// Whole panes ahead of the camera. The same 10 parts are used over again.
+  int get panes => _panes.length;
 
   void _build() {
     List<ScenePart> many(int count, SceneModel model, SceneLook look) => [
@@ -260,7 +270,7 @@ class EngineTestScene {
       final shape = shard.id % shapes;
       final (x, z) = _models.shardCentres[shape];
       final age = time - shard.born;
-      final drift = age * 0.4;
+      final drift = -shardPull * age;
       // From 2 to 5 radians per second, different for each shard.
       final spin =
           2 + (shard.pane % paneCount * shapes + shape) * 0.618 % 1 * 3;
