@@ -148,8 +148,10 @@ class FakeSim implements GameSim {
     return onStep?.call(state) ?? const [];
   }
 
+  final List<Aim> aims = [];
+
   @override
-  void throwBall(Aim aim) {}
+  void throwBall(Aim aim) => aims.add(aim);
   @override
   void usePowerUp() {}
   @override

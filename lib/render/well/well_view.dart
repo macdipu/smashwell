@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
+import 'package:smashwell/render/well/run_log.dart';
+import 'package:smashwell/render/well/throw_area.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -15,17 +17,35 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///
 /// Give it a new [sim] to start a new run. The run waits while the models load,
 /// while the app has no focus, and inside a [TickerMode] that is off.
-/// Time spent waiting is not caught up. After an error the run stays still, but
-/// a new [sim] still starts. It shakes at a crash unless
-/// [MediaQueryData.disableAnimations] is on.
+/// Time spent waiting is not caught up. After an error the run stays still and
+/// [onFailed] is called, but a new [sim] still starts. It shakes at a crash
+/// unless [MediaQueryData.disableAnimations] is on.
+///
+/// Every tap throws a ball at what is drawn under the finger.
 class WellView extends StatefulWidget {
   const WellView({
     required this.sim,
     required this.onEvents,
+    this.onFailed,
     this.renderer,
     this.onFrame,
+    this.log,
     super.key,
   });
+
+  /// Loads the models and shaders that a run needs, and draws each once. Call
+  /// it before the first run, or that run starts late. It is quick after the
+  /// first time.
+  static Future<WellModels> prepare(SceneRenderer renderer) async {
+    await renderer.initialize();
+    final models = await WellModels.load(renderer);
+    renderer.warmUp();
+    return models;
+  }
+
+  /// A load that takes longer than this counts as failed. A cheap phone needs
+  /// a few seconds at most.
+  static const loadLimit = Duration(seconds: 10);
 
   final GameSim sim;
 
@@ -33,6 +53,14 @@ class WellView extends StatefulWidget {
   /// step, so what the events name can still be looked up in the state. Never
   /// called while widgets are building, so it may call `setState`.
   final void Function(List<GameEvent> events) onEvents;
+
+  /// Called once if this run can never go on, whether [onEvents], the rules,
+  /// loading or drawing failed. The error is already reported. Never called
+  /// while widgets are building.
+  final VoidCallback? onFailed;
+
+  /// Measures the run, if given.
+  final RunLog? log;
 
   /// Only read once. The view makes its own if this is null.
   final SceneRenderer? renderer;
@@ -71,6 +99,7 @@ class _WellViewState extends State<WellView>
         _update();
       },
     );
+    _renderer.onDrawFailed = _onDrawFailed;
     unawaited(_load());
   }
 
@@ -85,8 +114,8 @@ class _WellViewState extends State<WellView>
       final balance = Balance.parse(
         await rootBundle.loadString('assets/config/balance.json'),
       );
-      await _renderer.initialize();
-      final models = await WellModels.load(_renderer);
+      final models = await WellView.prepare(_renderer)
+          .timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
         _scene = WellScene(_renderer, models, balance)
@@ -95,7 +124,9 @@ class _WellViewState extends State<WellView>
       _begin();
     } on Object catch (error, stack) {
       _loadFailed = true;
+      if (error is TimeoutException) _renderer.abandonLoading();
       _report(error, stack, 'while loading the well');
+      _tellFailed();
     }
   }
 
@@ -116,8 +147,27 @@ class _WellViewState extends State<WellView>
     } on Object catch (error, stack) {
       _broken = true;
       _report(error, stack, 'while starting a run');
+      _tellFailed();
     }
     _update();
+  }
+
+  /// The callback may rebuild the screen, so it waits until this frame is done.
+  void _tellFailed() {
+    final sim = widget.sim;
+    scheduleMicrotask(() {
+      if (mounted && identical(sim, widget.sim)) widget.onFailed?.call();
+    });
+  }
+
+  void _onDrawFailed() {
+    if (_broken) return;
+    _broken = true;
+    // Not while painting.
+    scheduleMicrotask(() {
+      if (mounted) _update();
+    });
+    _tellFailed();
   }
 
   static void _report(Object error, StackTrace stack, String when) =>
@@ -162,7 +212,16 @@ class _WellViewState extends State<WellView>
       _ticker.start();
     } else {
       _ticker.stop();
+      widget.log?.paused();
     }
+  }
+
+  /// A tap counts from the next step. Taps on a run that stands still or is
+  /// over are ignored.
+  void _throwAt(Offset point) {
+    if (!_ticker.isActive || widget.sim.state.phase == RunPhase.ended) return;
+    final slope = _renderer.slopeAt(point);
+    widget.sim.throwBall(Aim(x: slope.x, depth: 1, z: slope.z));
   }
 
   void _onTick(Duration elapsed) {
@@ -173,6 +232,7 @@ class _WellViewState extends State<WellView>
       // active. Stopped properly, it can start again for the next run.
       _broken = true;
       _update();
+      _tellFailed();
       rethrow;
     }
   }
@@ -185,9 +245,17 @@ class _WellViewState extends State<WellView>
     for (var i = 0; i < steps; i++) {
       final events = sim.step();
       scene.afterStep(sim.state, events);
-      if (events.isNotEmpty) widget.onEvents(events);
+      if (events.isEmpty) continue;
+      widget.log?.events(events);
+      widget.onEvents(events);
     }
     scene.draw(sim.state, _clock.alpha);
+    widget.log?.frame(
+      number: WidgetsBinding.instance.platformDispatcher.frameData.frameNumber,
+      state: sim.state,
+      stats: _renderer.stats,
+      liveShards: scene.liveShards,
+    );
     widget.onFrame?.call(scene.liveShards);
   }
 
@@ -200,6 +268,9 @@ class _WellViewState extends State<WellView>
         child: const SizedBox.expand(),
       );
     }
-    return RepaintBoundary(child: _renderer.buildView());
+    return ThrowArea(
+      onThrow: _throwAt,
+      child: RepaintBoundary(child: _renderer.buildView()),
+    );
   }
 }

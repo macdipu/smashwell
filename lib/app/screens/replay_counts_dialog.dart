@@ -38,7 +38,14 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
     final save = widget.save;
     final players = [
       for (final (index, player) in save.players.indexed)
-        Text(l10n.playerCounts(index + 1, player.replays, player.reopened)),
+        Text(
+          l10n.playerCounts(
+            index + 1,
+            player.replays,
+            player.reopened,
+            player.broken,
+          ),
+        ),
     ];
     return AlertDialog(
       scrollable: true,

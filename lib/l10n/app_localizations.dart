@@ -118,13 +118,13 @@ abstract class AppLocalizations {
   /// **'Play again'**
   String get playAgain;
 
-  /// Depth reached in the well, in whole metres. It is the score.
+  /// Depth reached in the well, in whole metres. It is the score. Shown while playing and at game over.
   ///
   /// In en, this message translates to:
   /// **'{depth} m'**
   String depthMetres(int depth);
 
-  /// Balls the player has left, while playing.
+  /// Balls the player has left. Shown large at the top while playing.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 ball} other{{count} balls}}'**
@@ -136,11 +136,11 @@ abstract class AppLocalizations {
   /// **'Replays'**
   String get replayCountsTitle;
 
-  /// How often one test player chose Play again, and how often they came back and tapped Play after finishing a run.
+  /// How often one test player chose Play again, and how often they came back and tapped Play after finishing a run. Broken is the number of runs that ended because something failed.
   ///
   /// In en, this message translates to:
-  /// **'Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened'**
-  String playerCounts(int player, int replays, int reopened);
+  /// **'Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened, {broken} broken'**
+  String playerCounts(int player, int replays, int reopened, int broken);
 
   /// Button in the hidden list. Asks before it starts a new count for the next test player.
   ///

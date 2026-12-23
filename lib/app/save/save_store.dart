@@ -5,8 +5,14 @@ import 'dart:io';
 ///
 /// `replays` are taps on Play again. `reopened` are runs started with Play
 /// after `finishedRun`: the player came back, or the owner forgot to start the
-/// next player. So the two are never added up.
-typedef PlayerCounts = ({int replays, int reopened, bool finishedRun});
+/// next player. So the two are never added up. `broken` are runs that ended
+/// because something failed. Play again after one of them is not a replay.
+typedef PlayerCounts = ({
+  int replays,
+  int reopened,
+  int broken,
+  bool finishedRun,
+});
 
 /// The save file, `save.json`.
 ///
@@ -41,11 +47,12 @@ class SaveStore {
 
   /// Raise this when the file's shape changes, and convert older files in
   /// [_read].
-  static const _version = 2;
+  static const _version = 3;
 
   static const PlayerCounts _newPlayer = (
     replays: 0,
     reopened: 0,
+    broken: 0,
     finishedRun: false,
   );
 
@@ -76,6 +83,17 @@ class SaveStore {
     _setCurrent((
       replays: now.replays + 1,
       reopened: now.reopened,
+      broken: now.broken,
+      finishedRun: now.finishedRun,
+    ));
+  }
+
+  void addBroken() {
+    final now = _players.last;
+    _setCurrent((
+      replays: now.replays,
+      reopened: now.reopened,
+      broken: now.broken + 1,
       finishedRun: now.finishedRun,
     ));
   }
@@ -85,6 +103,7 @@ class SaveStore {
     _setCurrent((
       replays: now.replays,
       reopened: now.reopened + 1,
+      broken: now.broken,
       finishedRun: now.finishedRun,
     ));
   }
@@ -95,6 +114,7 @@ class SaveStore {
     _setCurrent((
       replays: now.replays,
       reopened: now.reopened,
+      broken: now.broken,
       finishedRun: true,
     ));
   }
@@ -126,6 +146,20 @@ class SaveStore {
         players = saved.map(_readPlayer).toList();
         lost = countsLost;
       case {
+        'version': 2,
+        'players': final List<Object?> saved,
+        'countsLost': final bool countsLost,
+      }:
+        players = [
+          for (final player in saved)
+            _readPlayer(
+              player is Map<String, Object?>
+                  ? {...player, 'broken': 0}
+                  : player,
+            ),
+        ];
+        lost = countsLost;
+      case {
         'version': 1,
         'replaysByPlayer': final List<Object?> replays,
         'countsLost': final bool countsLost,
@@ -135,6 +169,7 @@ class SaveStore {
             _readPlayer({
               'replays': count,
               'reopened': 0,
+              'broken': 0,
               // A replay follows a finished run. Without one it is not known.
               'finishedRun': count != 0,
             }),
@@ -152,10 +187,16 @@ class SaveStore {
     {
       'replays': final int replays,
       'reopened': final int reopened,
+      'broken': final int broken,
       'finishedRun': final bool finishedRun,
     }
-        when replays >= 0 && reopened >= 0 =>
-      (replays: replays, reopened: reopened, finishedRun: finishedRun),
+        when replays >= 0 && reopened >= 0 && broken >= 0 =>
+      (
+        replays: replays,
+        reopened: reopened,
+        broken: broken,
+        finishedRun: finishedRun,
+      ),
     _ => throw const FormatException('Not a player'),
   };
 
@@ -175,6 +216,7 @@ class SaveStore {
                 {
                   'replays': player.replays,
                   'reopened': player.reopened,
+                  'broken': player.broken,
                   'finishedRun': player.finishedRun,
                 },
             ],

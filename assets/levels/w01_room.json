@@ -1,0 +1,105 @@
+{
+  "id": "w01_room",
+  "world": 1,
+  "repeat": { "fewerGems": 1, "leastGems": 4 },
+  "segments": [
+    {
+      "id": "w01_spacer",
+      "depth": 12,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": []
+    },
+    {
+      "id": "w01_first_gems",
+      "depth": 13,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": 0.0, "y": 3, "z": -0.2 },
+        { "type": "gem", "kind": "amber", "x": 0.3, "y": 7.5, "z": 0.1 },
+        { "type": "gem", "kind": "amber", "x": -0.35, "y": 12, "z": 0.25 }
+      ]
+    },
+    {
+      "id": "w01_first_pane",
+      "depth": 10,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "flatPane", "y": 5 }
+      ]
+    },
+    {
+      "id": "w01_gem_then_pane",
+      "depth": 13,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": 0.15, "y": 2, "z": -0.45 },
+        { "type": "flatPane", "y": 7 }
+      ]
+    },
+    {
+      "id": "w01_gem_pair",
+      "depth": 15,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": -0.4, "y": 1, "z": -0.2 },
+        { "type": "gem", "kind": "amber", "x": 0.4, "y": 4, "z": 0.2 },
+        { "type": "flatPane", "y": 8 }
+      ]
+    },
+    {
+      "id": "w01_gem_between",
+      "depth": 14,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": 0.0, "y": 1, "z": 0.5 },
+        { "type": "flatPane", "y": 4 },
+        { "type": "gem", "kind": "amber", "x": 0.1, "y": 10, "z": -0.1 }
+      ]
+    },
+    {
+      "id": "w01_quick_panes",
+      "depth": 14,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "flatPane", "y": 3 },
+        { "type": "flatPane", "y": 13 }
+      ]
+    },
+    {
+      "id": "w01_side_gem",
+      "depth": 15,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": -0.55, "y": 6, "z": 0.1 },
+        { "type": "flatPane", "y": 13 }
+      ]
+    },
+    {
+      "id": "w01_last_pane",
+      "depth": 14,
+      "minWorld": 1,
+      "weight": 1,
+      "maxPerRoom": 1,
+      "items": [
+        { "type": "gem", "kind": "amber", "x": 0.3, "y": 4, "z": -0.4 },
+        { "type": "flatPane", "y": 10 }
+      ]
+    }
+  ]
+}

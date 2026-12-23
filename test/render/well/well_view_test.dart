@@ -5,89 +5,20 @@ import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import 'fake_renderer.dart';
 import 'fake_sim.dart';
-
-class _Part implements SceneSlot {
-  @override
-  String get name => '';
-  @override
-  bool visible = false;
-  @override
-  double fade = 1;
-  @override
-  void moveTo({required double x, required double depth, required double z}) {}
-  @override
-  void turnTo({required double x, required double y, required double z}) {}
-  @override
-  void show(SceneModel model, SceneLook look, {int part = 0}) {}
-}
-
-class _Model implements SceneModel {
-  @override
-  List<String> get partNames => const [];
-  @override
-  int get triangleCount => 0;
-  @override
-  ({double x, double z}) originOf(int part) => (x: 0, z: 0);
-}
-
-class _Renderer implements SceneRenderer {
-  bool fails = false;
-  double camera = -1;
-  double tilt = 0;
-  int cleared = 0;
-
-  @override
-  bool paused = false;
-  @override
-  final SceneStats stats = SceneStats();
-  @override
-  Future<void> initialize() async {
-    if (fails) throw StateError('no GPU');
-  }
-
-  @override
-  Widget buildView() => const Text('well', textDirection: TextDirection.ltr);
-  @override
-  Future<SceneModel> loadModel(String assetPath) async => _Model();
-  @override
-  List<ScenePart> add(SceneModel model, SceneLook look) => [_Part()];
-  @override
-  List<ScenePart> addBatched(
-    SceneModel model,
-    SceneLook look, {
-    int copies = 1,
-  }) => List.generate(22, (_) => _Part());
-  @override
-  List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
-      List.generate(count, (_) => _Part());
-  @override
-  void clear() => cleared++;
-  @override
-  void placeCamera({required double depth, double fieldOfView = 60}) =>
-      camera = depth;
-  @override
-  void tiltCamera({required double x, required double z}) =>
-      tilt = tilt > x.abs() ? tilt : x.abs();
-  @override
-  void setFog({
-    required Color color,
-    required double start,
-    required double end,
-  }) {}
-}
 
 const _frame = Duration(microseconds: 16667);
 
 void main() {
-  late _Renderer renderer;
+  late FakeRenderer renderer;
   setUp(() {
-    renderer = _Renderer();
+    renderer = FakeRenderer();
     // A file cached in one test never arrives in the next one.
     rootBundle.clear();
   });
@@ -99,16 +30,23 @@ void main() {
     bool ticking = true,
     bool still = false,
     void Function(int liveShards)? onFrame,
+    VoidCallback? onFailed,
+    RunLog? log,
   }) async {
     await tester.pumpWidget(
       MediaQuery(
-        data: MediaQueryData(disableAnimations: still),
+        data: MediaQueryData(
+          size: const Size(800, 600),
+          disableAnimations: still,
+        ),
         child: TickerMode(
           enabled: ticking,
           child: WellView(
             sim: sim,
             onEvents: onEvents ?? (_) {},
             onFrame: onFrame,
+            onFailed: onFailed,
+            log: log,
             renderer: renderer,
           ),
         ),
@@ -388,9 +326,139 @@ void main() {
     expect(next.state.step, 1);
   });
 
+  group('a tap', () {
+    Future<TestGesture> touch(WidgetTester tester, Offset place, int finger) =>
+        tester.startGesture(place, pointer: finger);
+
+    testWidgets('throws once at the place touched, for every finger', (
+      tester,
+    ) async {
+      final sim = FakeSim();
+      await show(tester, sim);
+      await frames(tester, 3);
+      final a = await touch(tester, const Offset(100, 200), 1);
+      // Before either finger lifts.
+      final b = await touch(tester, const Offset(300, 400), 2);
+      expect(renderer.lookedAt, const [Offset(100, 200), Offset(300, 400)]);
+      expect(sim.aims, hasLength(2));
+      final aim = sim.aims.first;
+      expect(aim.x / aim.depth, closeTo(100, 1e-9));
+      expect(aim.z / aim.depth, closeTo(200, 1e-9));
+      await a.moveBy(const Offset(50, 50));
+      await a.up();
+      await b.up();
+      await frames(tester, 3);
+      expect(sim.aims, hasLength(2));
+    });
+
+    testWidgets('does nothing while the run waits or is broken', (
+      tester,
+    ) async {
+      const place = Offset(100, 200);
+      final sim = FakeSim(
+        (state) => state.step == 20 ? throw StateError('rules') : const [],
+      );
+      await show(tester, sim, ticking: false);
+      await tester.tapAt(place);
+      expect(sim.aims, isEmpty);
+      await show(tester, sim);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.tapAt(place);
+      expect(sim.aims, isEmpty);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.tapAt(place);
+      expect(sim.aims, hasLength(1));
+      await frames(tester, 25);
+      expect(tester.takeException(), isStateError);
+      await tester.tapAt(place);
+      expect(sim.aims, hasLength(1));
+    });
+  });
+
+  testWidgets('after the end the glass goes on falling and taps do nothing', (
+    tester,
+  ) async {
+    final live = <int>[];
+    final sim = FakeSim((state) {
+      if (state.step == 1) state.panes.add(FakePane(id: 1, depth: 2));
+      if (state.step != 5) return const [];
+      state.panes.single.released.addAll([0, 1]);
+      state
+        ..previousCameraDepth = 1.9
+        ..cameraDepth = 2
+        ..phase = RunPhase.ended;
+      return const [
+        PaneBroken(
+          paneId: 1,
+          type: PaneType.flat,
+          releasedShards: [0, 1],
+          cause: BreakCause.crash,
+          depth: 2,
+          x: 0,
+          z: 0,
+        ),
+      ];
+    });
+    await show(tester, sim, onFrame: live.add);
+    await frames(tester, 8);
+    live.clear();
+    // The walls are deeper, or above the camera.
+    final shards = [
+      for (final slot in renderer.slots)
+        if (slot.visible && slot.depth >= 2 && slot.depth < 2.95)
+          (slot, slot.depth),
+    ];
+    expect(shards, hasLength(2));
+    await frames(tester, 48);
+    expect(live, List.filled(48, 2));
+    expect(renderer.camera, 2);
+    for (final (slot, depth) in shards) {
+      expect(slot.visible, isTrue);
+      expect(slot.depth, greaterThan(depth + 3), reason: 'it fell');
+    }
+    await tester.tapAt(const Offset(400, 300));
+    expect(sim.aims, isEmpty);
+  });
+
+  testWidgets('a pause is in the log of the run', (tester) async {
+    final log = RunLog('test', write: (_) {});
+    await show(tester, FakeSim(), log: log);
+    await frames(tester, 5);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await frames(tester, 5);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await frames(tester, 5);
+    // Frames have no numbers and no times in a test.
+    final number = tester.binding.platformDispatcher.frameData.frameNumber;
+    for (var i = 1; i <= 2; i++) {
+      log.addFrame(number: number, finish: i * 16667, build: 1, raster: 1);
+    }
+    expect(log.line('ended'), endsWith('1 pauses'));
+  });
+
+  testWidgets('warms up before the first picture', (tester) async {
+    await show(tester, FakeSim());
+    expect(renderer.warmUps, 1);
+  });
+
   group('after an error a new sim starts cleanly:', () {
+    var failures = 0;
+    SchedulerPhase? phase;
+    setUp(() => failures = 0);
+
+    void failed() {
+      failures++;
+      phase = TestWidgetsFlutterBinding.instance.schedulerPhase;
+    }
+
     /// Steps, draws and passes on events, like any run.
     Future<void> expectPlays(WidgetTester tester) async {
+      expect(failures, 1, reason: 'the app is told once');
+      expect(
+        phase,
+        isNot(SchedulerPhase.persistentCallbacks),
+        reason: 'must be allowed to rebuild the screen',
+      );
       var events = 0;
       var frame = 0;
       final next = FakeSim((state) {
@@ -434,7 +502,12 @@ void main() {
             ? const [PowerUpUsed(kind: PowerUpKind.rain)]
             : const [],
       );
-      await show(tester, sim, onEvents: (_) => throw StateError('app'));
+      await show(
+        tester,
+        sim,
+        onEvents: (_) => throw StateError('app'),
+        onFailed: failed,
+      );
       await frames(tester, 10);
       expect(tester.takeException(), isStateError);
       expect(sim.state.step, 5);
@@ -449,7 +522,7 @@ void main() {
         }
         return const [];
       });
-      await show(tester, sim);
+      await show(tester, sim, onFailed: failed);
       await frames(tester, 10);
       expect(tester.takeException(), isStateError);
       expect(sim.state.step, 5);
@@ -460,8 +533,19 @@ void main() {
     testWidgets('the first run could not be drawn at all', (tester) async {
       final sim = FakeSim();
       sim.state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
-      await show(tester, sim);
+      await show(tester, sim, onFailed: failed);
       expect(tester.takeException(), isStateError);
+      await expectStopped(tester, sim);
+      await expectPlays(tester);
+    });
+
+    testWidgets('a picture could not be drawn', (tester) async {
+      final sim = FakeSim();
+      await show(tester, sim, onFailed: failed);
+      await frames(tester, 5);
+      renderer.onDrawFailed!();
+      renderer.onDrawFailed!();
+      await tester.pump();
       await expectStopped(tester, sim);
       await expectPlays(tester);
     });
@@ -471,7 +555,7 @@ void main() {
       await frames(tester, 5);
       final sim = FakeSim();
       sim.state.panes.add(FakePane(id: 1, depth: 50, pattern: 9));
-      await show(tester, sim);
+      await show(tester, sim, onFailed: failed);
       expect(tester.takeException(), isStateError);
       await expectStopped(tester, sim);
       await expectPlays(tester);
@@ -479,7 +563,7 @@ void main() {
 
     testWidgets('loading failed', (tester) async {
       renderer.fails = true;
-      await show(tester, FakeSim());
+      await show(tester, FakeSim(), onFailed: failed);
       expect(tester.takeException(), isStateError);
       renderer.fails = false;
       await expectPlays(tester);

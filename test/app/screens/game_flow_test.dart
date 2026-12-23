@@ -1,39 +1,364 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/sim_stand_in.dart';
+import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../../render/well/fake_renderer.dart';
+import '../../render/well/fake_sim.dart';
 import 'harness.dart';
 
 void main() {
   testWidgets('a whole scripted run ends at 110 m, and Play again starts a '
       'new one', (tester) async {
     final app = TestApp(tester);
-    await app.launch(buildView: SimStandIn.new);
-    // The stand-in never settles, so pump single frames.
-    await tester.tap(find.text(l10n.play));
-    await tester.pump();
+    await app.launchGame();
+    // The game never settles, so pump single frames.
+    await app.startGame(l10n.play);
     expect(find.text(l10n.depthMetres(0)), findsOneWidget);
     expect(find.text(l10n.ballsLeft(loadBalance().startBalls)), findsOneWidget);
 
     var frames = 0;
     while (find.byType(GameOverScreen).evaluate().isEmpty) {
       await tester.pump(const Duration(microseconds: 16667));
-      expect(++frames, lessThan(1850), reason: 'the run never ended');
+      expect(++frames, lessThan(1900), reason: 'the run never ended');
     }
-    expect(frames, inInclusiveRange(1795, 1805), reason: '60 steps a second');
+    // 1800 steps, and then the end is held for 48 frames.
+    expect(frames, inInclusiveRange(1843, 1853), reason: '60 steps a second');
     expect(find.text(l10n.depthMetres(110)), findsOneWidget);
     expect(app.savedReplays, [0]);
 
     await tester.pump(GameOverScreen.tapGuard);
-    await tester.tap(find.text(l10n.playAgain));
-    await tester.pump();
+    app.renderer = FakeRenderer();
+    await app.startGame(l10n.playAgain);
     expect(find.byType(GameOverScreen), findsNothing);
     expect(find.text(l10n.depthMetres(0)), findsOneWidget);
     expect(app.sims, hasLength(2));
     expect(app.savedReplays, [1]);
+    await app.frames(60);
+    expect(app.sims.last.state.step, inInclusiveRange(55, 61));
+    // The numbers are those of the very end, not of the frame before it.
+    expect(
+      app.logLines.where((line) => line.contains('ended at')).single,
+      contains('ended at 110.0 m, room 1, 30.0 s'),
+    );
+  });
+
+  group('when a crash ends the run', () {
+    /// Shatters the glass and ends in step 5.
+    GameSim crashSim() => FakeSim((state) {
+      if (state.step == 1) state.panes.add(FakePane(id: 1, depth: 2));
+      if (state.step != 5) return const [];
+      state.panes.single.released.addAll([0, 1, 2]);
+      state
+        ..cameraDepth = 2
+        ..ballCount = 0
+        ..phase = RunPhase.ended;
+      return [
+        const Crashed(
+          paneId: 1,
+          type: PaneType.flat,
+          ballsLost: 8,
+          ballsLeft: 0,
+        ),
+        const PaneBroken(
+          paneId: 1,
+          type: PaneType.flat,
+          releasedShards: [0, 1, 2],
+          cause: BreakCause.crash,
+          depth: 2,
+          x: 0,
+          z: 0,
+        ),
+        runEnded(2),
+      ];
+    });
+
+    Future<TestApp> crash(
+      WidgetTester tester, {
+      void Function(List<GameEvent>)? alsoOnEvents,
+    }) async {
+      final app = TestApp(tester)..makeSim = crashSim;
+      await app.launchGame(alsoOnEvents: alsoOnEvents);
+      await app.startGame(l10n.play);
+      while (app.sims.last.state.phase != RunPhase.ended) {
+        await app.frames(1);
+      }
+      return app;
+    }
+
+    testWidgets('it is seen before game over, and its events come once', (
+      tester,
+    ) async {
+      final heard = <Type>[];
+      await crash(
+        tester,
+        alsoOnEvents: (events) =>
+            heard.addAll(events.map((event) => event.runtimeType)),
+      );
+      expect(heard, [Crashed, PaneBroken, RunEnded], reason: 'at once');
+      await tester.pump(const Duration(milliseconds: 16));
+      for (var i = 0; i < 7; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(WellView), findsOneWidget);
+        expect(find.text(l10n.ballsLeft(0)), findsOneWidget);
+        expect(find.byType(GameOverScreen), findsNothing);
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(find.text(l10n.depthMetres(2)), findsOneWidget);
+      expect(heard, [Crashed, PaneBroken, RunEnded]);
+    });
+
+    testWidgets('taps neither throw nor press Play again', (tester) async {
+      final app = await crash(tester);
+      const centre = Offset(400, 300);
+      final sim = app.sims.last as FakeSim;
+      for (var i = 0; i < 7; i++) {
+        await tester.tapAt(centre);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      // Lifted on the button.
+      final late = await tester.startGesture(centre);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump();
+      final button = tester.getCenter(find.text(l10n.playAgain));
+      await late.moveTo(button);
+      await late.up();
+      await tester.tapAt(button);
+      await tester.pump();
+      expect(sim.aims, isEmpty);
+      expect(app.sims, hasLength(1));
+      expect(app.savedReplays, [0]);
+      await tester.pump(GameOverScreen.tapGuard);
+    });
+
+    testWidgets('the run is saved as finished at once', (tester) async {
+      final app = await crash(tester);
+      await app.launch();
+      await app.play();
+      expect(app.savedReopened, [1]);
+    });
+
+    testWidgets('a failure then goes straight to game over, and the run still '
+        'counts as finished', (tester) async {
+      final app = await crash(tester);
+      app.renderer.onDrawFailed!();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(find.text(l10n.depthMetres(2)), findsOneWidget);
+      expect(app.savedBroken, [0]);
+      await tester.pump(GameFlow.endHold + GameOverScreen.tapGuard);
+      await app.playAgain();
+      expect(app.savedReplays, [1]);
+    });
+
+    testWidgets('leaving the app then still leads to game over', (
+      tester,
+    ) async {
+      await crash(tester);
+      final binding = tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(const Duration(seconds: 5));
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
+    });
+  });
+
+  group('a broken run', () {
+    testWidgets('is counted, but playing again after it is no replay', (
+      tester,
+    ) async {
+      final app = TestApp(tester)..renderer.fails = true;
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      for (var broken = 1; broken <= 4; broken++) {
+        expect(tester.takeException(), isStateError);
+        await tester.pump();
+        expect(app.savedBroken, [broken]);
+        await tester.pump(GameOverScreen.tapGuard);
+        await tester.pump();
+        await app.startGame(l10n.playAgain);
+      }
+      expect(tester.takeException(), isStateError);
+      expect(app.savedReplays, [0]);
+      expect(app.savedBroken, [5]);
+      expect(app.logLines, hasLength(5));
+      expect(app.logLines, everyElement(contains('FAILED at 0.0 m')));
+    });
+
+    testWidgets('leaves replays after good runs as they are', (tester) async {
+      final app = TestApp(tester);
+      await app.launch();
+      await app.play();
+      await app.reachGameOver();
+      await app.playAgain();
+      expect(app.savedReplays, [1]);
+      app.sendFailure();
+      await tester.pumpAndSettle();
+      await tester.pump(GameOverScreen.tapGuard);
+      await app.playAgain();
+      expect(app.savedReplays, [1], reason: 'after the broken run');
+      await app.reachGameOver();
+      await app.playAgain();
+      expect(app.savedReplays, [2]);
+      expect(app.savedBroken, [1]);
+      await app.launch();
+      await app.openReplayCounts(l10n.appTitle);
+      expect(
+        find.text('Player 1: 2 replays, 0 reopened, 1 broken'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('does not make the next Play a reopening', (tester) async {
+      final app = TestApp(tester);
+      await app.launch();
+      await app.play();
+      app.sendFailure();
+      await tester.pumpAndSettle();
+      await tester.pump(GameOverScreen.tapGuard);
+      await app.launch();
+      await app.play();
+      expect(app.savedReopened, [0]);
+      expect(app.savedBroken, [1]);
+    });
+  });
+
+  group('the player gets to game over and can play again when', () {
+    Future<void> expectPlayAgain(WidgetTester tester, TestApp app) async {
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      final depth = app.sims.last.state.cameraDepth;
+      expect(find.text(l10n.depthMetres(depth.floor())), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
+      await tester.pump();
+      app.renderer = FakeRenderer();
+      final before = app.sims.length;
+      await app.startGame(l10n.playAgain);
+      await app.frames(5);
+      expect(app.sims, hasLength(before + 1));
+      expect(app.sims.last.state.step, greaterThan(0));
+    }
+
+    testWidgets('something that listens to events fails', (tester) async {
+      final app = TestApp(tester);
+      var fails = true;
+      await app.launchGame(
+        alsoOnEvents: (events) {
+          if (fails && app.sims.last.state.step > 60) {
+            throw StateError('sound');
+          }
+        },
+      );
+      await app.startGame(l10n.play);
+      while (tester.takeException() == null) {
+        await app.frames(1);
+        expect(app.sims.last.state.step, lessThan(400));
+      }
+      fails = false;
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('a picture cannot be drawn', (tester) async {
+      final app = TestApp(tester);
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      await app.frames(30);
+      app.renderer.onDrawFailed!();
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('the rules refuse the next room in the middle of a run', (
+      tester,
+    ) async {
+      final balance = loadBalance();
+      RoomPlan room(int index) => RoomPlan(
+        world: 1,
+        // The third room is far too deep.
+        depth: index < 2 ? 60 : 20000,
+        speed: 4,
+      );
+      final app = TestApp(tester)
+        ..makeSim = () =>
+            WellGameSim(balance, seed: 1, glass: const [], rooms: room);
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      Object? error;
+      for (var i = 0; i < 1000 && error == null; i++) {
+        await app.frames(1);
+        error = tester.takeException();
+      }
+      expect(error, isArgumentError);
+      expect(app.sims.last.state.step, greaterThan(0));
+      app.makeSim = null;
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('loading never answers', (tester) async {
+      final app = TestApp(tester);
+      final stuck = app.renderer..hangs = true;
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      await tester.pump(WellView.loadLimit - const Duration(seconds: 1));
+      expect(find.byType(GameOverScreen), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isA<TimeoutException>());
+      expect(stuck.abandoned, 1);
+      await expectPlayAgain(tester, app);
+      expect(app.savedBroken, [1]);
+      expect(app.savedReplays, [0]);
+    });
+
+    testWidgets('the models cannot be loaded', (tester) async {
+      final app = TestApp(tester)..renderer.fails = true;
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      expect(tester.takeException(), isStateError);
+      await expectPlayAgain(tester, app);
+    });
+  });
+
+  testWidgets('a run that cannot be made counts nothing and can be tried '
+      'again', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    await app.reachGameOver();
+    app.makeSim = () => throw ArgumentError('bad room');
+    await app.playAgain();
+    expect(tester.takeException(), isArgumentError);
+    expect(find.byType(GameOverScreen), findsOneWidget);
+    expect(app.savedReplays, [0]);
+    app.makeSim = null;
+    await app.playAgain();
+    expect(find.byType(GameOverScreen), findsNothing);
+    expect(app.savedReplays, [1]);
+  });
+
+  testWidgets('a failure of an old run does not end the new one', (
+    tester,
+  ) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    final oldFailure = app.sendFailure;
+    await app.reachGameOver();
+    await app.playAgain();
+    oldFailure();
+    await tester.pumpAndSettle();
+    expect(find.byType(GameOverScreen), findsNothing);
   });
 
   testWidgets('the replay count survives a restart', (tester) async {
@@ -47,7 +372,7 @@ void main() {
 
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.playerCounts(1, 2, 0)), findsOneWidget);
+    expect(find.text(l10n.playerCounts(1, 2, 0, 0)), findsOneWidget);
   });
 
   testWidgets('a later Play by a player who finished a run is a reopening', (
@@ -67,8 +392,11 @@ void main() {
     expect(app.savedReopened, [1]);
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.playerCounts(1, 1, 1)), findsOneWidget);
-    expect(find.text('Player 1: 1 replay, 1 reopened'), findsOneWidget);
+    expect(find.text(l10n.playerCounts(1, 1, 1, 0)), findsOneWidget);
+    expect(
+      find.text('Player 1: 1 replay, 1 reopened, 0 broken'),
+      findsOneWidget,
+    );
     await app.startNextPlayer(2);
     await app.play();
     expect(app.savedReopened, [1, 0]);
@@ -249,6 +577,7 @@ void main() {
     await app.play();
     app.sendEvents.last([runEnded(), runEnded(50)]);
     app.sendEvents.last([runEnded(60)]);
+    await tester.pump(GameFlow.endHold);
     await tester.pumpAndSettle();
     expect(find.byType(GameOverScreen), findsOneWidget);
     expect(find.text(l10n.depthMetres(110)), findsOneWidget);
@@ -256,6 +585,7 @@ void main() {
     await tester.pump(GameOverScreen.tapGuard);
     await app.playAgain();
     app.sendEvents.first([runEnded(70)]);
+    await tester.pump(GameFlow.endHold);
     await tester.pumpAndSettle();
     expect(find.byType(GameOverScreen), findsNothing);
   });
@@ -327,13 +657,9 @@ void main() {
     tester,
   ) async {
     final app = TestApp(tester);
-    await app.launch(buildView: SimStandIn.new);
-    await tester.tap(find.text(l10n.play));
-    Future<void> frames(int count) async {
-      for (var i = 0; i < count; i++) {
-        await tester.pump(const Duration(microseconds: 16667));
-      }
-    }
+    await app.launchGame();
+    await app.startGame(l10n.play);
+    final frames = app.frames;
 
     await frames(60);
     final state = app.sims.single.state;
@@ -347,9 +673,9 @@ void main() {
     expect(state.step, step);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    // The first frame only starts the clock again. The second sees all the time
-    // that has passed.
-    await frames(2);
+    // The first two frames only start the clock again. The third would see all
+    // the time that has passed.
+    await frames(3);
     expect(state.step, inInclusiveRange(step + 1, step + 5));
     await frames(60);
     expect(state.step, inInclusiveRange(step + 55, step + 66));

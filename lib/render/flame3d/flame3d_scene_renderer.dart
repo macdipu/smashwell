@@ -1,4 +1,5 @@
-import 'dart:ui' show BlendMode, Canvas, Color;
+import 'dart:async';
+import 'dart:ui' show BlendMode, Canvas, Color, Offset, Size;
 
 import 'package:flame/flame.dart';
 import 'package:flame/game.dart' show GameWidget;
@@ -7,8 +8,8 @@ import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
-import 'package:flutter/widgets.dart'
-    show Builder, MediaQuery, Widget, visibleForTesting;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -30,22 +31,29 @@ class Flame3dSceneRenderer implements SceneRenderer {
   /// parse the files again. A model does not depend on its renderer.
   static final Map<String, LoadedModel> _models = {};
 
+  /// Models that are being read now, so that none is read twice.
+  static final Map<String, Future<LoadedModel>> _loading = {};
+
   late final WellCamera _camera = WellCamera(_space);
 
   late final _WellGame _game = _WellGame(
+    onDrawFailed: () => onDrawFailed?.call(),
     world: World3D(children: [_batch]),
     camera: _camera,
   );
 
   /// The one start of flame_3d's backend, shared by every renderer.
   static Future<void>? _started;
+  static bool _ready = false;
 
   /// Every call to flame_3d's own function puts a new global backend in place,
   /// without shaders until it is done. A second view would break the first.
   @override
   Future<void> initialize() async {
+    if (_ready) return;
     try {
       await (_started ??= GpuBackend.initialize());
+      _ready = true;
     } on Object {
       _started = null;
       rethrow;
@@ -76,7 +84,14 @@ class Flame3dSceneRenderer implements SceneRenderer {
 
   @override
   Future<SceneModel> loadModel(String assetPath) async {
-    return _models[assetPath] ??= await _parse(assetPath);
+    if (_models[assetPath] case final model?) return model;
+    try {
+      return _models[assetPath] = await (_loading[assetPath] ??= _parse(
+        assetPath,
+      ));
+    } finally {
+      unawaited(_loading.remove(assetPath));
+    }
   }
 
   Future<LoadedModel> _parse(String assetPath) async {
@@ -97,6 +112,64 @@ class Flame3dSceneRenderer implements SceneRenderer {
             restTransform: placed[key]!.combinedTransform,
           ),
     ]);
+  }
+
+  @override
+  void abandonLoading() {
+    if (!_ready) _started = null;
+    _loading.clear();
+  }
+
+  /// Draw calls of the last [warmUp] that drew something.
+  @visibleForTesting
+  int warmUpDraws = 0;
+
+  /// OpenGL ES builds a shader program at its first draw, once for each way of
+  /// culling. A solid with a rim and glass in one batch use all of them.
+  @override
+  void warmUp() {
+    final cold = _models.values.where((model) => !model.warm).toList();
+    if (cold.isEmpty) return;
+    const solid = SceneLook(color: Color(0xFFFFFFFF), rimWidth: 0.1);
+    const glass = SceneLook(color: Color(0x80FFFFFF));
+    const metresAway = 10.0;
+    final space = SceneSpace();
+    final batch = SceneBatch();
+    for (final model in cold) {
+      final parts = [
+        for (final shape in model.shapes)
+          PlacedPart(shape, space)..moveTo(x: 0, depth: metresAway, z: 0),
+      ];
+      for (final part in parts) {
+        batch.addUnit(SingleUnit(part, solid));
+      }
+      if (parts.length > 1 && parts.length <= SceneMaterial.maxParts) {
+        final joined = model.joined ??= MergedUnit.merge(parts);
+        batch.addUnit(MergedUnit(parts, glass, surface: joined));
+      }
+    }
+    final camera = WellCamera(space)..placeAt(depth: 0, fieldOfView: 90);
+    final device = GraphicsDevice();
+    final context = RenderContext3D(device)
+      ..setCamera(
+        camera.viewMatrix,
+        Matrix4.zero()..setAsPerspective(
+          camera.fovY,
+          1,
+          CameraComponent3D.distanceNear,
+          CameraComponent3D.distanceFar,
+        ),
+      );
+    device
+      ..begin()
+      ..beginPass(const Size.square(64));
+    batch.draw(context);
+    warmUpDraws = batch.stats.drawCalls;
+    device.endPass().dispose();
+    device.end();
+    for (final model in cold) {
+      model.warm = true;
+    }
   }
 
   @override
@@ -170,6 +243,13 @@ class Flame3dSceneRenderer implements SceneRenderer {
   }
 
   @override
+  ({double x, double z}) slopeAt(Offset point) =>
+      _camera.slopeAt(point.dx, point.dy);
+
+  @override
+  void Function()? onDrawFailed;
+
+  @override
   void setFog({
     required Color color,
     required double start,
@@ -187,14 +267,34 @@ class Flame3dSceneRenderer implements SceneRenderer {
 }
 
 class _WellGame extends FlameGame3D<World3D, CameraComponent3D> {
-  _WellGame({super.world, super.camera});
+  _WellGame({required this.onDrawFailed, super.world, super.camera});
 
   /// Fills the pixels that no shape covers, so far shapes fade into it.
   Color background = const Color(0xFF000000);
 
+  final void Function() onDrawFailed;
+  bool _failed = false;
+
   @override
   void render(Canvas canvas) {
     canvas.drawColor(background, BlendMode.src);
-    super.render(canvas);
+    // flame_3d cannot go on after an error in the middle of a picture.
+    if (_failed) return;
+    final saves = canvas.getSaveCount();
+    try {
+      super.render(canvas);
+    } on Object catch (error, stack) {
+      _failed = true;
+      canvas.restoreToCount(saves);
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'smashwell render',
+          context: ErrorDescription('while drawing the well'),
+        ),
+      );
+      onDrawFailed();
+    }
   }
 }

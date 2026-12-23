@@ -1,4 +1,4 @@
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/widgets.dart' show Widget;
 
@@ -9,6 +9,15 @@ import 'package:flutter/widgets.dart' show Widget;
 abstract interface class SceneRenderer {
   /// Loads shaders. Call once, before anything else.
   Future<void> initialize();
+
+  /// Draws every loaded model once where nobody sees it. The first use of a
+  /// shader is slow, and would freeze the first run. Holds up the app while it
+  /// works, and does nothing for models that were drawn this way before.
+  void warmUp();
+
+  /// Forgets what is still loading, so that the next try starts it again. For
+  /// a load that does not answer.
+  void abandonLoading();
 
   Widget buildView();
 
@@ -39,6 +48,15 @@ abstract interface class SceneRenderer {
   /// Leans the camera away from straight down, in metres sideways for each
   /// metre down. Used for shaking. Stays until it is changed.
   void tiltCamera({required double x, required double z});
+
+  /// What the camera sees at [point], in logical pixels from the top left
+  /// corner of the view: metres sideways for each metre down. The view must be
+  /// on the screen.
+  ({double x, double z}) slopeAt(Offset point);
+
+  /// Called when a picture could not be drawn, while painting. The error is
+  /// already reported. This renderer may not draw again after that.
+  abstract void Function()? onDrawFailed;
 
   void setFog({
     required Color color,

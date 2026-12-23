@@ -152,9 +152,11 @@ class SceneBatch extends Object3D {
   final List<_Entry> _seeThrough = [];
   final SceneStats stats = SceneStats();
 
-  // Made on first use, because shaders must be loaded first.
-  late final SceneMaterial _single = SceneMaterial.single();
-  late final SceneMaterial _merged = SceneMaterial.batched();
+  // Made on first use, because shaders must be loaded first. Shared by every
+  // batch, because the first use of each is slow. All their values are set
+  // again before each draw.
+  static final SceneMaterial _single = SceneMaterial.single();
+  static final SceneMaterial _merged = SceneMaterial.batched();
 
   final Matrix4 _viewProjection = Matrix4.zero();
   final Vector4 _fade = Vector4.zero();

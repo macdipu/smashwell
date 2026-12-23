@@ -13,4 +13,7 @@ class SceneSpace {
       originDepth = (depth / originStep).floorToDouble() * originStep;
 
   double yFromDepth(double depth) => originDepth - depth;
+
+  /// Turns a direction's part along y into metres going down.
+  static double downFromY(double y) => -y;
 }

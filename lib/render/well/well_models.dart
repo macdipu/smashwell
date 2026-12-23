@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show AssetBundle;
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -19,7 +20,7 @@ class WellModels {
         renderer.loadModel('assets/models/$name.glb');
     final flat = {
       for (final pattern in flatPatterns)
-        pattern: await model('glass_flat_break_${'$pattern'.padLeft(2, '0')}'),
+        pattern: await model(_brokenName(pattern)),
     };
     return WellModels._(
       wall: await model('test_wall'),
@@ -38,6 +39,18 @@ class WellModels {
   /// The break patterns of flat glass that have a model. To add one, export its
   /// `glass_flat_break_<number>` files and add the number here.
   static const flatPatterns = [1, 2, 3, 4];
+
+  /// How each of [flatPatterns] breaks, for the rules.
+  static Future<List<ShardLayout>> loadFlatShards(AssetBundle bundle) =>
+      Future.wait([
+        for (final pattern in flatPatterns)
+          bundle
+              .loadString('assets/models/${_brokenName(pattern)}.json')
+              .then(ShardLayout.parse),
+      ]);
+
+  static String _brokenName(int pattern) =>
+      'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
 
   /// One 6 m section, with its middle at its origin.
   final SceneModel wall;
