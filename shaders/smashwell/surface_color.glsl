@@ -62,17 +62,20 @@ vec4 surfaceColor(
 
   vec3 rgb = look.color.rgb * light;
   float alpha = look.color.a;
+  // Light on top of the blended colour. It hides nothing that is behind.
+  float gleam = 0.0;
 
   if (isSurface(GLASS)) {
-    // More of the light above shows at flat angles, and in one soft stripe,
-    // like the reflection of a window.
+    // More of the light above shows at flat angles. One soft stripe, like the
+    // reflection of a window, adds light and leaves the opacity alone.
     float slant = 1.0 - facing;
     vec3 mirrored = 2.0 * facing * normal - view_dir;
     float stripe = max(
       1.0 - abs(dot(mirrored.xz, vec2(0.8, 0.6)) - 0.24) * 14.0, 0.0);
-    float shine = min(slant * (0.25 + 0.6 * slant) + 0.3 * stripe, 1.0);
+    float shine = slant * (0.25 + 0.6 * slant);
     float edge = glass_edge * look.edge_color.a;
     float bright = max(edge, shine);
+    gleam = 0.1 * stripe * (1.0 - edge) * (1.0 - fog);
     rgb = mix(rgb, look.edge_color.rgb, bright);
     alpha = mix(alpha, 1.0, bright);
   } else if (isSurface(METAL)) {
@@ -107,7 +110,7 @@ vec4 surfaceColor(
 
   rgb = mix(min(rgb, 1.0), look.fog_color.rgb, fog);
   alpha *= fade;
-  return vec4(rgb * alpha, alpha);
+  return vec4(rgb * alpha + look.edge_color.rgb * (gleam * fade), alpha);
 }
 
 #endif

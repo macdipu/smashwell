@@ -84,7 +84,11 @@ class MergedUnit extends DrawUnit {
   /// Give [surface] if [merge] was already called for the same shapes.
   MergedUnit(this.parts, this.look, {Surface? surface})
     : surface = surface ?? merge(parts),
-      assert(parts.length <= SceneMaterial.maxParts, 'too many parts');
+      assert(parts.length <= SceneMaterial.maxParts, 'too many parts'),
+      assert(
+        look.finish != SceneFinish.gem,
+        'the glow of a gem needs the middle of each part',
+      );
 
   final List<PlacedPart> parts;
 

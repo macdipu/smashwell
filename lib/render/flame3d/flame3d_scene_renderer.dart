@@ -125,13 +125,18 @@ class Flame3dSceneRenderer implements SceneRenderer {
   int warmUpDraws = 0;
 
   /// OpenGL ES builds a shader program at its first draw, once for each way of
-  /// culling. A solid with a rim and glass in one batch use all of them.
+  /// culling. A solid with a rim and glass in one batch use all of them. Some
+  /// drivers may build another for each finish, so every finish is drawn too:
+  /// all of them alone, and glass, the only one that is batched, in a batch.
   @override
   void warmUp() {
     final cold = _models.values.where((model) => !model.warm).toList();
     if (cold.isEmpty) return;
     const solid = SceneLook(color: Color(0xFFFFFFFF), rimWidth: 0.1);
-    const glass = SceneLook(color: Color(0x80FFFFFF));
+    const glass = SceneLook(
+      color: Color(0x80FFFFFF),
+      finish: SceneFinish.glass,
+    );
     const metresAway = 10.0;
     final space = SceneSpace();
     final batch = SceneBatch();
@@ -147,6 +152,25 @@ class Flame3dSceneRenderer implements SceneRenderer {
         final joined = model.joined ??= MergedUnit.merge(parts);
         batch.addUnit(MergedUnit(parts, glass, surface: joined));
       }
+    }
+    for (final finish in SceneFinish.values) {
+      // Side by side and in front, so that none of them is hidden.
+      final sample = PlacedPart(cold.first.shapes.first, space)
+        ..moveTo(x: 2.0 * finish.index - 4, depth: metresAway / 2, z: 0);
+      batch
+        ..addUnit(
+          SingleUnit(
+            sample,
+            SceneLook(color: const Color(0xFFFFFFFF), finish: finish),
+          ),
+        )
+        // Things that fade are drawn in the see-through pass.
+        ..addUnit(
+          SingleUnit(
+            sample,
+            SceneLook(color: const Color(0x80FFFFFF), finish: finish),
+          ),
+        );
     }
     final camera = WellCamera(space)..placeAt(depth: 0, fieldOfView: 90);
     final device = GraphicsDevice();

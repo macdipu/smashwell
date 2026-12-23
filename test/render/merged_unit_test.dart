@@ -31,4 +31,17 @@ void main() {
     expect(unit.surface.vertexCount, 65535);
     expect(() => MergedUnit([half, half], look), throwsStateError);
   });
+
+  test('a merged batch refuses the gem finish', () {
+    MergedUnit make(SceneFinish finish) => MergedUnit([
+      _partWith(3),
+    ], SceneLook(color: const Color(0xFFFFFFFF), finish: finish));
+    for (final finish in SceneFinish.values) {
+      if (finish == SceneFinish.gem) {
+        expect(() => make(finish), throwsAssertionError);
+      } else {
+        expect(make(finish).look.finish, finish);
+      }
+    }
+  });
 }

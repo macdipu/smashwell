@@ -213,14 +213,15 @@ void main() {
     }
   });
 
-  gpuTest('warming up draws rims too', () async {
+  gpuTest('warming up draws rims and every finish too', () async {
     final renderer = Flame3dSceneRenderer();
     await WellView.prepare(renderer);
     final models = [
       for (final name in ['item_ball_01', 'glass_flat_break_01'])
         await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
     ];
-    var draws = 0;
+    // Every finish as a solid, and see-through from both sides.
+    var draws = SceneFinish.values.length * 3;
     for (final model in models) {
       model.warm = false;
       // Each shape with its rim, and all together from both sides.

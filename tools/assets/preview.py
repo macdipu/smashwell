@@ -50,7 +50,7 @@ GAME_LIGHT = (0.3, -0.3, 0.9)  # lightDirection in lib/render/flame3d/scene_batc
 LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45
 SLANT_LEAST, SLANT_SHARE = 0.25, 0.6
 STRIPE_TOWARDS = (0.8, -0.6, 0.0)  # The shader's x and z, in Blender's x and y.
-STRIPE_AT, STRIPE_SHARPNESS, STRIPE_STRENGTH = 0.24, 14.0, 0.3
+STRIPE_AT, STRIPE_SHARPNESS, STRIPE_STRENGTH = 0.24, 14.0, 0.1
 EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
 
 
@@ -135,10 +135,11 @@ def game_glass(name, colour, opacity, edge_colour):
         slant = 1 - facing, where facing = normal . direction to the camera
         mirrored = 2 * facing * normal - direction to the camera
         stripe = max(1 - |mirrored . stripe direction - 0.24| * 14, 0)
-        shine = min(slant * (0.25 + 0.6 * slant) + 0.3 * stripe, 1)
+        shine = slant * (0.25 + 0.6 * slant)
         edge = 1 if |model normal . up| < 0.99, otherwise 0
         bright = max(edge, shine)
         colour = mix(colour * light, edge colour, bright), opacity = mix(opacity, 1, bright)
+        added after blending = edge colour * 0.1 * stripe * (1 - edge)
 
     The model normal is the one before the object turns, so a shard keeps its edges as it spins.
     """
@@ -189,9 +190,10 @@ def game_glass(name, colour, opacity, edge_colour):
     off_stripe = calculate("ABSOLUTE", calculate("SUBTRACT", mirrored, STRIPE_AT))
     stripe = calculate("MAXIMUM", calculate("SUBTRACT", 1.0, calculate(
         "MULTIPLY", off_stripe, STRIPE_SHARPNESS)), 0.0)
-    shine = calculate("MINIMUM", calculate("ADD", calculate(
-        "MULTIPLY", slant, calculate("MULTIPLY_ADD", slant, SLANT_SHARE, SLANT_LEAST)),
-        calculate("MULTIPLY", stripe, STRIPE_STRENGTH)), 1.0)
+    gleam = calculate("MULTIPLY", calculate("MULTIPLY", stripe, STRIPE_STRENGTH),
+                      calculate("SUBTRACT", 1.0, edge))
+    shine = calculate("MULTIPLY", slant,
+                      calculate("MULTIPLY_ADD", slant, SLANT_SHARE, SLANT_LEAST))
     bright = calculate("MAXIMUM", edge, shine)
 
     lit = nodes.new("ShaderNodeVectorMath")
@@ -209,7 +211,12 @@ def game_glass(name, colour, opacity, edge_colour):
     links.new(calculate("MULTIPLY_ADD", bright, 1.0 - opacity, opacity), blend.inputs[0])
     links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], blend.inputs[1])
     links.new(surface.outputs[0], blend.inputs[2])
-    links.new(blend.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    added, total = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeAddShader")
+    added.inputs["Color"].default_value = (*shown(asset_config.linear(edge_colour)), 1)
+    links.new(gleam, added.inputs["Strength"])
+    links.new(blend.outputs[0], total.inputs[0])
+    links.new(added.outputs[0], total.inputs[1])
+    links.new(total.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
     return material
 
 

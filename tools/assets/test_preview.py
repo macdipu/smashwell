@@ -41,11 +41,12 @@ def by_hand(normal, layers=2):
     # In the game's axes, z is Blender's -y.
     mirrored = 2 * facing * (0.8 * normal[0] - 0.6 * normal[1])
     stripe = max(1 - abs(mirrored - 0.24) * 14, 0)
-    shine = min((1 - facing) * (0.25 + 0.6 * (1 - facing)) + 0.3 * stripe, 1)
+    shine = (1 - facing) * (0.25 + 0.6 * (1 - facing))
     opacity = GLASS["opacity"] + (1 - GLASS["opacity"]) * shine
     seen = rgb(preview.BACKGROUND)
     for _ in range(layers):
         seen = [back * (1 - opacity) + (own * light * (1 - shine) + edge * shine) * opacity
+                + edge * 0.1 * stripe
                 for back, own, edge in zip(seen, rgb(GLASS["colour"]), rgb(GLASS["edgeColour"]))]
     return seen
 
@@ -93,7 +94,7 @@ class Pixels(unittest.TestCase):
             normal = Euler((0, math.radians(turn), 0)).to_matrix() @ Vector((0, 0, 1))
             colours[turn] = self.look((0, turn, 0))(0, 0)
             self.assertColour(colours[turn], by_hand(normal))
-        self.assertGreater(colours[8.5][0], colours[-8.5][0] + 25)
+        self.assertGreater(colours[8.5][0], colours[-8.5][0] + 25)  # About 43 of 255.
 
     def test_flat_angles_are_brighter(self):
         """The dark background shows less through a pane that is seen from the side.
@@ -140,10 +141,12 @@ class SameAsTheGame(unittest.TestCase):
         light = re.search(r"float light = ([\d.]+) \+ ([\d.]+) \* max", surface)
         self.assertEqual([float(v) for v in light.groups()],
                          [preview.LIGHT_LEAST, preview.LIGHT_SHARE])
-        shine = re.search(r"slant \* \(([\d.]+) \+ ([\d.]+) \* slant\) \+ ([\d.]+) \* stripe",
-                          surface)
+        shine = re.search(r"slant \* \(([\d.]+) \+ ([\d.]+) \* slant\);", surface)
         self.assertEqual([float(v) for v in shine.groups()],
-                         [preview.SLANT_LEAST, preview.SLANT_SHARE, preview.STRIPE_STRENGTH])
+                         [preview.SLANT_LEAST, preview.SLANT_SHARE])
+        gleam = re.search(r"gleam = ([\d.]+) \* stripe \* \(1\.0 - edge\) \* \(1\.0 - fog\);",
+                          surface)
+        self.assertEqual(float(gleam[1]), preview.STRIPE_STRENGTH)
         stripe = re.search(r"mirrored\.xz, vec2\(([\d.]+), ([\d.]+)\)\) - ([\d.]+)\) "
                            r"\* ([\d.]+), 0\.0\)", surface)
         x, z, at, sharpness = (float(v) for v in stripe.groups())
@@ -167,10 +170,11 @@ class SameAsTheGame(unittest.TestCase):
                      "float slant = 1.0 - facing; "
                      "vec3 mirrored = 2.0 * facing * normal - view_dir;",
                      "float edge = glass_edge * look.edge_color.a; "
-                     "float bright = max(edge, shine); "
+                     "float bright = max(edge, shine);",
                      "rgb = mix(rgb, look.edge_color.rgb, bright); "
                      "alpha = mix(alpha, 1.0, bright);",
-                     "alpha *= fade; return vec4(rgb * alpha, alpha);"):
+                     "alpha *= fade; "
+                     "return vec4(rgb * alpha + look.edge_color.rgb * (gleam * fade), alpha);"):
             with self.subTest(line):
                 self.assertTrue(line in surface, "surface_color.glsl has no such line")
 

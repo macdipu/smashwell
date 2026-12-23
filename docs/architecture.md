@@ -89,7 +89,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | --- | --- |
 | `matte` | Own colour times the light, then linear fog. The default |
 | `wall` | From the main colour to the dark colour by `light × (1 - distance / fog end)²`. Shadows take the dark colour, not black. It ignores the start of the fog |
-| `glass` | Matte, plus white and opacity by `slant × (0.25 + 0.6 × slant)`, where slant is 1 minus the cosine of the viewing angle, plus one soft stripe like a window's reflection. Edges stay solid white. The default when edge strength is over 0 |
+| `glass` | Matte, plus white and opacity by `slant × (0.25 + 0.6 × slant)`, where slant is 1 minus the cosine of the viewing angle, plus one soft stripe like a window's reflection. The stripe adds up to 0.1 of light per face and no opacity, so one pane still lets about 55% through. Edges stay solid white. The default when edge strength is over 0 |
 | `metal` | Mirrors a made-up bright sky, a dark band and `mirrorColor`, with a small highlight |
 | `gem` | Brightest where the line of sight passes nearest to its middle. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
 

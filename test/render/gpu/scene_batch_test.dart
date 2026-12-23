@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
@@ -216,9 +217,48 @@ void main() {
       final off = pixel(await draw(glass, turn: turn));
       // Only the stripe adds green. This pixel's middle is half a pixel beside
       // the middle of the view, where the stripe has 0.91 of its strength. So
-      // 0.276 of white at 0.457 opacity, twice.
-      expect(on[1], closeTo(50, 4), reason: 'got $on');
+      // 0.093 of light, and 0.748 of the same behind it.
+      expect(on[1], closeTo(41, 3), reason: 'got $on');
       expect(off[1], lessThan(4), reason: 'got $off');
+    });
+
+    gpuTest('the stripe of a pane hides nothing behind it', () async {
+      const glass = SceneLook(color: ui.Color(0x40E6F7FF), edgeStrength: 1);
+      final turn = -math.asin(0.3) / 2;
+      Future<int> over(int back, {required bool pane}) async {
+        final look = SceneLook(color: ui.Color(back));
+        final p = await middle([
+          SingleUnit(place(_box()), look),
+          if (pane)
+            SingleUnit(
+              place(_box(), depth: -1)..turnTo(x: 0, y: 0, z: turn),
+              glass,
+            ),
+        ]);
+        return p[0];
+      }
+
+      const grey = 0xFF808080;
+      const black = 0xFF000000;
+      final open =
+          await over(grey, pane: false) - await over(black, pane: false);
+      final seen = await over(grey, pane: true) - await over(black, pane: true);
+      debugPrint('one pane lets ${seen / open} through at its stripe');
+      // 0.75 for each of its two faces, a little less because it leans.
+      expect(seen / open, closeTo(0.56, 0.02));
+    });
+
+    gpuTest('fog hides the rim of a gem as late as the gem', () async {
+      const gem = SceneLook(
+        color: ui.Color(0xFF000000),
+        finish: SceneFinish.gem,
+        rimWidth: 0.5,
+      );
+      // The rim is a copy 1.35 times as large. 1.16 m to the right it is
+      // 5.166 m away, which is half way into this fog.
+      final image = await draw(gem, fogStart: 1, fogEnd: 9.331);
+      final rim = pixel(image, 64 + 25);
+      expect(rim, near([191, 191, 255, 255]), reason: 'got $rim');
     });
 
     gpuTest('metal mirrors a bright sky, a dark band and walls', () async {
