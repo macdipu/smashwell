@@ -72,14 +72,15 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.
 - [ ] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
-- [ ] **T015 First sounds** · sound-maker · needs T002 · audio, assets
+- [~] **T015 First sounds** · sound-maker · needs T002 · audio, assets
   - Accept: throw, 6 breaks, 8 gem chimes and 2 crashes pass the audio checks.
 - [ ] **T016a Sound and vibration service** · app-ui · needs T010, T015 · audio, ui
   - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
 - [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
-- [~] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
+- [x] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
   - Accept: a simple game over with Play again works on the scripted fake, and the replay count survives a restart. Owns `lib/app/screens/` and `lib/app/save/`.
+  - Result: Play again works on the scripted run, and the count survived a force-stop on an Android 17 emulator. Tapping straight through the end of a run counts nothing. Reviewed twice. The last small fix was tested on the PC only, and nothing has run on a real phone.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
 - [ ] **GATE 2** · owner · needs T017 · testing

@@ -100,11 +100,101 @@ abstract class AppLocalizations {
   /// **'Smashwell'**
   String get appTitle;
 
-  /// Shown under the title until the Home screen exists.
+  /// Button that starts the first run.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get placeholderMessage;
+  /// **'Play'**
+  String get play;
+
+  /// Title shown when a run has ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Game over'**
+  String get gameOver;
+
+  /// Button on the game over screen that starts a new run.
+  ///
+  /// In en, this message translates to:
+  /// **'Play again'**
+  String get playAgain;
+
+  /// Depth reached in the well, in whole metres. It is the score.
+  ///
+  /// In en, this message translates to:
+  /// **'{depth} m'**
+  String depthMetres(int depth);
+
+  /// Balls the player has left, while playing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 ball} other{{count} balls}}'**
+  String ballsLeft(int count);
+
+  /// Title of the hidden list for the person running the fun test.
+  ///
+  /// In en, this message translates to:
+  /// **'Replays'**
+  String get replayCountsTitle;
+
+  /// How often one test player chose Play again, and how often they came back and tapped Play after finishing a run.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened'**
+  String playerCounts(int player, int replays, int reopened);
+
+  /// Button in the hidden list. Asks before it starts a new count for the next test player.
+  ///
+  /// In en, this message translates to:
+  /// **'Next player'**
+  String get nextPlayer;
+
+  /// Title of the question before a new count starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Start player {player}?'**
+  String startPlayerTitle(int player);
+
+  /// Text of the question before a new count starts. Names the player so far.
+  ///
+  /// In en, this message translates to:
+  /// **'The counts of player {player} are kept.'**
+  String startPlayerDetails(int player);
+
+  /// Button that starts a new count for this test player.
+  ///
+  /// In en, this message translates to:
+  /// **'Start player {player}'**
+  String startPlayer(int player);
+
+  /// Button that closes the question and changes nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// Button that closes the hidden list.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// Warning in the hidden list.
+  ///
+  /// In en, this message translates to:
+  /// **'The save file was damaged. Earlier counts are lost.'**
+  String get countsLost;
+
+  /// Warning in the hidden list. The counts shown do not include the ones in the file.
+  ///
+  /// In en, this message translates to:
+  /// **'The save file could not be read. Nothing is being saved. Close the app and open it again.'**
+  String get saveUnreadable;
+
+  /// Warning in the hidden list, for example when the phone is full.
+  ///
+  /// In en, this message translates to:
+  /// **'The last change could not be saved. Write these counts down.'**
+  String get countNotSaved;
 }
 
 class _AppLocalizationsDelegate
