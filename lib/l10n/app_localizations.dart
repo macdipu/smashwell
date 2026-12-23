@@ -124,11 +124,17 @@ abstract class AppLocalizations {
   /// **'{depth} m'**
   String depthMetres(int depth);
 
-  /// Balls the player has left. Shown large at the top while playing.
+  /// Balls the player has left. Read aloud by a screen reader in place of ballCount.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 ball} other{{count} balls}}'**
   String ballsLeft(int count);
+
+  /// Balls the player has left. Shown large beside a drawn ball while playing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String ballCount(int count);
 
   /// Title of the hidden list for the person running the fun test.
   ///

@@ -20,7 +20,7 @@ void main() {
     // The game never settles, so pump single frames.
     await app.startGame(l10n.play);
     expect(find.text(l10n.depthMetres(0)), findsOneWidget);
-    expect(find.text(l10n.ballsLeft(loadBalance().startBalls)), findsOneWidget);
+    expect(find.text(l10n.ballCount(loadBalance().startBalls)), findsOneWidget);
 
     var frames = 0;
     while (find.byType(GameOverScreen).evaluate().isEmpty) {
@@ -105,7 +105,7 @@ void main() {
       for (var i = 0; i < 7; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byType(WellView), findsOneWidget);
-        expect(find.text(l10n.ballsLeft(0)), findsOneWidget);
+        expect(find.text(l10n.ballCount(0)), findsOneWidget);
         expect(find.byType(GameOverScreen), findsNothing);
       }
       await tester.pump(const Duration(milliseconds: 100));

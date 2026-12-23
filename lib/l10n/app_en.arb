@@ -25,7 +25,14 @@
   },
   "ballsLeft": "{count, plural, =1{1 ball} other{{count} balls}}",
   "@ballsLeft": {
-    "description": "Balls the player has left. Shown large at the top while playing.",
+    "description": "Balls the player has left. Read aloud by a screen reader in place of ballCount.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ballCount": "{count}",
+  "@ballCount": {
+    "description": "Balls the player has left. Shown large beside a drawn ball while playing.",
     "placeholders": {
       "count": { "type": "int" }
     }
