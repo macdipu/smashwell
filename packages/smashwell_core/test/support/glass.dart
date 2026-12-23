@@ -12,16 +12,28 @@ Json shardJson(
   bool touchesRim = false,
 }) => {
   'id': id,
-  'centre': [
-    outline.map((p) => p.$1).reduce((a, b) => a + b) / outline.length,
-    outline.map((p) => p.$2).reduce((a, b) => a + b) / outline.length,
-  ],
+  'centre': _areaCentre(outline),
   'outline': [
     for (final (x, z) in outline) [x, z],
   ],
   'neighbours': neighbours,
   'touchesRim': touchesRim,
 };
+
+List<double> _areaCentre(List<(double, double)> outline) {
+  // Weighs triangles from the first corner, by twice their area.
+  final (ax, az) = outline.first;
+  var (total, x, z) = (0.0, 0.0, 0.0);
+  for (var i = 1; i + 1 < outline.length; i++) {
+    final (bx, bz) = outline[i];
+    final (cx, cz) = outline[i + 1];
+    final area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    total += area;
+    x += area * (ax + bx + cx) / 3;
+    z += area * (az + bz + cz) / 3;
+  }
+  return [x / total, z / total];
+}
 
 /// A box from ([x0], [z0]) to ([x1], [z1]).
 List<(double, double)> box(double x0, double z0, double x1, double z1) => [

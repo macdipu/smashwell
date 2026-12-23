@@ -145,6 +145,16 @@ class WellGameSim implements GameSim {
             if (layout.type == type) layout,
         ]..sort((a, b) => a.pattern.compareTo(b.pattern)),
     };
+    for (final MapEntry(key: type, value: layouts) in patterns.entries) {
+      for (var i = 1; i < layouts.length; i++) {
+        if (layouts[i].pattern == layouts[i - 1].pattern) {
+          throw ArgumentError(
+            'Two shard files for ${type.name} glass, pattern '
+            '${layouts[i].pattern}',
+          );
+        }
+      }
+    }
     final ordered = panes.toList()..sort((a, b) => a.depth.compareTo(b.depth));
     for (final pane in ordered) {
       final choices = patterns[pane.type]!;
