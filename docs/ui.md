@@ -26,6 +26,14 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 
 A first-time player reaches the first throw in one tap. There are no tutorial text screens.
 
+## Look of the screens
+
+- Nothing on screen looks like a default Android control. Buttons, counters and panels share one style: see-through glass shapes with a thin bright edge.
+- Colours come from the current world: its dark colour behind, its main colour on panels and its accent for the main button.
+- While playing, only the ball count is large. The depth is smaller, and nothing sits in the middle of the screen.
+- Numbers are bold and can be read at a glance. A change is shown by a short movement, under 0.2 s, which reduced motion turns off.
+- Each screen has one main button. Everything else is quieter.
+
 ## Display rules
 
 - Portrait only. Text and buttons stay inside the safe area.
