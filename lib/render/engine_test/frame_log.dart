@@ -25,6 +25,9 @@ class FrameSummary {
 
   /// 99% of frames took this long or less.
   final double onePercentWorstMs;
+
+  /// The longest wait for a frame, including a wait that began in this stretch
+  /// and ended after it.
   final double worstMs;
 
   /// 22 ms is one frame at 45 fps, the lowest rate gate 1 allows.
@@ -124,6 +127,10 @@ class FrameLog {
       if (gap > _slowUs) over++;
     }
     gaps.sort();
+    var worst = gaps.isEmpty ? 0 : gaps.last;
+    if (end > 0 && end < _length) {
+      worst = math.max(worst, _finish[end] - _finish[end - 1]);
+    }
     var build = 0;
     var raster = 0;
     for (var i = first; i < end; i++) {
@@ -138,7 +145,7 @@ class FrameLog {
       onePercentWorstMs: gaps.isEmpty
           ? 0
           : gaps[(gaps.length * 0.99).ceil() - 1] / 1000,
-      worstMs: gaps.isEmpty ? 0 : gaps.last / 1000,
+      worstMs: worst / 1000,
       framesOver22Ms: over,
       averageBuildMs: frames == 0 ? 0 : build / frames / 1000,
       averageRasterMs: frames == 0 ? 0 : raster / frames / 1000,

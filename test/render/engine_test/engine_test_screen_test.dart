@@ -1,5 +1,5 @@
 // The whole test app with a fake phone and a fake renderer.
-import 'dart:ui' show AppLifecycleState, FrameTiming;
+import 'dart:ui' show AppLifecycleState, FrameTiming, PlatformDispatcher;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +40,9 @@ class _Renderer implements SceneRenderer {
   @override
   bool paused = false;
   @override
-  final SceneStats stats = SceneStats();
+  final SceneStats stats = SceneStats()
+    ..drawCalls = 190
+    ..triangles = 50000;
 
   @override
   Future<void> initialize() async {
@@ -78,7 +80,10 @@ class _Renderer implements SceneRenderer {
 class _Device implements TestDevice {
   final List<bool> screenOn = [];
   final List<String> shared = [];
-  int statusCalls = 0;
+  double celsius = 30;
+  bool batterySaver = false;
+  bool charging = false;
+  bool sharesScreen = false;
   int memoryCalls = 0;
 
   @override
@@ -94,14 +99,16 @@ class _Device implements TestDevice {
   );
   @override
   Future<DeviceStatus> status() async {
-    statusCalls++;
     return DeviceStatus(
       refreshRate: 60,
       heat: 'none',
-      batteryCelsius: 30.0 + statusCalls,
+      batteryCelsius: celsius,
       batteryPercent: 70,
-      charging: false,
-      batterySaver: false,
+      charging: charging,
+      batterySaver: batterySaver,
+      displayWidth: 720,
+      displayHeight: 1600,
+      sharesScreen: sharesScreen,
     );
   }
 
@@ -138,6 +145,7 @@ void main() {
         home: EngineTestScreen(
           renderer: renderer,
           device: device,
+          commit: 'abc1234',
           newRun: () => EngineTestRun(warmUpSeconds: 2, measureSeconds: 120),
         ),
       ),
@@ -155,10 +163,11 @@ void main() {
         FrameTiming(
           vsyncStart: now,
           buildStart: now,
+          // Each phase differs in its own way, so that a wrong one shows.
           buildFinish: now + 2000,
-          rasterStart: now + 2000,
-          rasterFinish: now + 7000,
-          rasterFinishWallTime: now + 7000,
+          rasterStart: now + 3000,
+          rasterFinish: now + 7000 + i % 5 * 1000,
+          rasterFinishWallTime: now + 7000 + i % 3 * 5000,
         ),
       ]);
     }
@@ -187,26 +196,38 @@ void main() {
     expect(shows('Lowest fps: 20'), findsOneWidget);
     expect(shows('Live shards: 60'), findsOneWidget);
     expect(find.textContaining(RegExp(r'Memory: [1-9]\d* MB')), findsOneWidget);
+    device.celsius = 32;
     expect(device.memoryCalls, 0, reason: 'slow, so not while measuring');
-    await play(tester, 62);
+    await play(tester, 2);
+    device.celsius = 33;
+    await play(tester, 60);
     await tester.pumpAndSettle();
 
     expect(find.text('Test finished'), findsOneWidget);
     expect(renderer.paused, isTrue);
     expect(device.screenOn, [true, false]);
-    // At the start, after minute 1 and after minute 2.
-    expect(device.statusCalls, 3);
 
     await tester.tap(find.text('Share'));
     final text = device.shared.single;
     expect(text, contains('World look: w01, light'));
     expect(text, contains('Average fps: 20.0'));
     expect(text, contains('120 s measured'));
+    // Finish times alternate by 1 ms: four steps up, then one back.
+    expect(text, contains('Slowest frame: 51.0 ms'));
+    expect(text, contains('Average work: UI 2.0 ms, raster 6.0 ms'));
+    expect(text, contains('190 to 190 draw calls, up to 50000 triangles'));
+    expect(text, contains('- shorter than 5 minutes'));
+    expect(text, isNot(contains('errors while running')));
+    expect(text, isNot(contains('covered the app while')));
     expect(text, contains('Picture: 720 x 1600 px'));
     expect(text, contains('at least 60 live shards'));
     expect(
       text,
-      contains(RegExp(r'\n1 \| 20\.0 .*\| 32\n2 \| 20\.0 .*\| 33\n')),
+      contains(
+        RegExp(
+          r'\n1 \| 20\.0 .*\| 32 \| 60 \| no\n2 \| 20\.0 .*\| 33 \| 60 \| no\n',
+        ),
+      ),
     );
 
     String? copied;
@@ -252,7 +273,82 @@ void main() {
     await tester.tap(find.text('Share'));
     expect(device.shared.single, contains('leaving the app: 1'));
     expect(device.shared.single, contains('Average fps: 20.0'));
-    expect(device.shared.single, contains('Slowest frame: 50.0 ms'));
+    expect(device.shared.single, contains('Slowest frame: 51.0 ms'));
+  });
+
+  Future<String> finishAndShare(WidgetTester tester) async {
+    await play(tester, 124);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    return device.shared.single;
+  }
+
+  testWidgets('something over the app is counted and spoils the run', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start'));
+    await play(tester, 10);
+    lifecycle(tester, [AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    final text = await finishAndShare(tester);
+    expect(text, contains('Covered by something while measuring: 1'));
+    expect(text, contains('- something covered the app while measuring'));
+    expect(text, contains('leaving the app: 0'));
+  });
+
+  testWidgets('errors while running are in the report', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Start'));
+    await play(tester, 5);
+    FlutterError.reportError(
+      FlutterErrorDetails(exception: StateError('drawing broke')),
+    );
+    expect(tester.takeException(), isStateError);
+    final onError = PlatformDispatcher.instance.onError!;
+    expect(onError(StateError('nobody waited'), StackTrace.empty), isFalse);
+    final text = await finishAndShare(tester);
+    expect(text, contains('- errors while running'));
+    expect(text, contains('Errors: 2\n'));
+    expect(text, contains('drawing broke'));
+    expect(text, contains('nobody waited'));
+  });
+
+  testWidgets('the start page warns about what would spoil a run', (
+    tester,
+  ) async {
+    device
+      ..batterySaver = true
+      ..charging = true
+      ..sharesScreen = true;
+    await open(tester);
+    expect(shows('A run now would not count'), findsOneWidget);
+    expect(shows('- battery saver on'), findsOneWidget);
+    expect(shows('- charger connected'), findsOneWidget);
+    expect(shows('- not using the full screen'), findsOneWidget);
+    expect(find.text('Start anyway'), findsOneWidget);
+    // It notices when the owner puts things right.
+    device
+      ..batterySaver = false
+      ..charging = false
+      ..sharesScreen = false;
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(shows('would not count'), findsNothing);
+    expect(find.text('Start'), findsOneWidget);
+  });
+
+  testWidgets('split screen for a moment is found in the report', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start'));
+    await play(tester, 70);
+    tester.view.physicalSize = const Size(720, 800);
+    await play(tester, 3);
+    tester.view.physicalSize = const Size(720, 1600);
+    final text = await finishAndShare(tester);
+    expect(text, contains('Picture: 720 x 800 px'));
+    expect(text, contains('- not using the full screen'));
   });
 
   testWidgets('a phone that cannot start the test shows why', (tester) async {

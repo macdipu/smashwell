@@ -97,6 +97,43 @@ void main() {
     expect(summary.framesOver22Ms, 0);
   });
 
+  test('a wait counts as slow from just over 22 ms', () {
+    final log = FrameLog();
+    var time = 0;
+    for (final gap in [10000, 21999, 22000, 22001, 30000]) {
+      time += gap;
+      log.add(finish: time, build: 0, raster: 0);
+    }
+    expect(log.summary(0, time).framesOver22Ms, 2);
+  });
+
+  test('99% of frames are within the 99% time, and 1% are not', () {
+    double onePercentWorst({required int slow}) {
+      final log = FrameLog()..add(finish: 0, build: 0, raster: 0);
+      var time = 0;
+      for (var i = 0; i < 1000; i++) {
+        time += i < slow ? 40000 : 16000;
+        log.add(finish: time, build: 0, raster: 0);
+      }
+      return log.summary(0, time).onePercentWorstMs;
+    }
+
+    expect(onePercentWorst(slow: 10), 16);
+    expect(onePercentWorst(slow: 11), 40);
+  });
+
+  test('a freeze across the end counts as the slowest frame', () {
+    final log = FrameLog();
+    _steady(log, from: 0, to: 2 * _second);
+    log.add(finish: 5 * _second, build: 0, raster: 0);
+    final summary = log.summary(0, 3 * _second);
+    expect(summary.worstMs, 3000);
+    // It finished later, so it is not one of this stretch's frames.
+    expect(summary.frames, 120);
+    expect(summary.framesOver22Ms, 0);
+    expect(log.summary(3 * _second, 5 * _second).worstMs, 3000);
+  });
+
   test('empty and short stretches do not fail', () {
     final log = FrameLog();
     expect(log.lastFinish, isNull);

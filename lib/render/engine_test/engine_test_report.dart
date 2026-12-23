@@ -1,5 +1,31 @@
+import 'package:smashwell/render/engine_test/engine_test_run.dart';
+import 'package:smashwell/render/engine_test/engine_test_scene.dart';
 import 'package:smashwell/render/engine_test/frame_log.dart';
 import 'package:smashwell/render/engine_test/test_device.dart';
+
+/// The length of gate 1.
+const gateSeconds = 300;
+
+/// What would spoil a run on a phone in this state. [width] and [height] are
+/// the size of the picture.
+List<String> phoneProblems(
+  DeviceStatus status, {
+  required int width,
+  required int height,
+}) {
+  final display = [status.displayWidth, status.displayHeight]..sort();
+  final picture = [width, height]..sort();
+  // Before Android 15 the picture stops at the system bars, and it can stop at
+  // a cut-out: at most about 150 of at least 640 dp, and never at the sides.
+  final cut =
+      picture.first < display.first * 0.98 ||
+      picture.last < display.last * 0.75;
+  return [
+    if (status.batterySaver) 'battery saver on',
+    if (status.charging) 'charger connected',
+    if (status.sharesScreen || cut) 'not using the full screen',
+  ];
+}
 
 /// Everything the owner sends back after a run, as plain text.
 class EngineTestReport {
@@ -16,9 +42,8 @@ class EngineTestReport {
     required this.interruptions,
     required this.focusLosses,
     required this.panes,
-    required this.fewestShards,
-    required this.drawCalls,
-    required this.triangles,
+    required this.scene,
+    required this.sceneByMinute,
     required this.total,
     required this.minutes,
     required this.memoryByMinute,
@@ -29,6 +54,8 @@ class EngineTestReport {
 
   final DateTime finishedAt;
   final String buildMode;
+
+  /// Empty if the build was not given one.
   final String commit;
 
   /// Runs since the app was opened. A later run starts on a warmer phone.
@@ -36,16 +63,15 @@ class EngineTestReport {
   final String world;
   final DeviceInfo device;
 
-  /// Size of the drawn picture in pixels.
+  /// The smallest size of the picture during the run, in pixels.
   final int width;
   final int height;
   final int warmUpSeconds;
   final int interruptions;
   final int focusLosses;
   final int panes;
-  final int? fewestShards;
-  final int drawCalls;
-  final int triangles;
+  final SceneCount scene;
+  final List<SceneCount> sceneByMinute;
   final FrameSummary total;
   final List<FrameSummary> minutes;
 
@@ -59,17 +85,27 @@ class EngineTestReport {
   final MemoryTotals? memory;
   final List<String> errors;
 
-  /// Why this run says nothing about gate 1. Empty if it may count.
-  List<String> get notForGate => [
+  /// Why this run says nothing about gate 1. Empty if it may count, which does
+  /// not mean that the gate passed.
+  List<String> get problems => {
     if (device.isEmulator) 'emulator, not a phone',
     if (buildMode != 'release') '$buildMode build, not release',
-    if (total.seconds < 300) 'shorter than 5 minutes',
+    if (commit.isEmpty) 'the build does not say its commit',
+    if (total.seconds < gateSeconds) 'shorter than 5 minutes',
     if (errors.isNotEmpty) 'errors while running',
-  ];
+    if (focusLosses > 0) 'something covered the app while measuring',
+    if ((scene.fewestShards ?? 0) < EngineTestScene.poolSize)
+      'fewer than ${EngineTestScene.poolSize} live shards',
+    if ((scene.fewestDrawCalls ?? 0) == 0) 'nothing was drawn',
+    if (statuses.isEmpty || statuses.contains(null))
+      'the phone did not always answer about battery and screen',
+    for (final status in statuses.nonNulls)
+      ...phoneProblems(status, width: width, height: height),
+  }.toList();
 
   @override
   String toString() {
-    final notes = notForGate;
+    final reasons = problems;
     final first = statuses.firstOrNull;
     final last = statuses.lastOrNull;
     final display = _change(first, last, (s) => _short(s.refreshRate));
@@ -77,6 +113,11 @@ class EngineTestReport {
     final celsius = _change(first, last, (s) => _short(s.batteryCelsius));
     final charging = _change(first, last, (s) => _yes(s.charging));
     final saver = _change(first, last, (s) => _yes(s.batterySaver));
+    final size = _change(
+      first,
+      last,
+      (s) => '${s.displayWidth} x ${s.displayHeight}',
+    );
     final offers = device.refreshRates.map(_short).join(', ');
     final afterRun = switch (memory) {
       (:final total, :final graphics) =>
@@ -84,19 +125,28 @@ class EngineTestReport {
       null => 'unknown',
     };
     final text = StringBuffer()..writeln('SMASHWELL ENGINE TEST');
-    if (notes.isNotEmpty) {
-      text.writeln('DOES NOT COUNT FOR GATE 1: ${notes.join(', ')}');
+    if (reasons.isEmpty) {
+      text
+        ..writeln('Valid run for gate 1: yes')
+        ..writeln('(Valid means it may be judged, not that the gate passed.)');
+    } else {
+      text.writeln('Valid run for gate 1: NO');
+      for (final reason in reasons) {
+        text.writeln('- $reason');
+      }
     }
     text
       ..writeln('Finished: ${finishedAt.toIso8601String().substring(0, 19)}')
-      ..writeln('Build: $buildMode, commit $commit')
+      ..writeln(
+        'Build: $buildMode, commit ${commit.isEmpty ? 'not given' : commit}',
+      )
       ..writeln('Phone: ${device.model}')
       ..writeln('System: ${device.system}')
       ..writeln('Chip: ${device.chip}, ${device.memoryMb} MB memory')
       ..writeln('GPU: ${device.gpu}')
       ..writeln('Graphics: ${device.backend}')
       ..writeln('Picture: $width x $height px')
-      ..writeln('Display: $display Hz (offers $offers)')
+      ..writeln('Display: $size px, $display Hz (offers $offers)')
       ..writeln('World look: $world')
       ..writeln(
         'Run: $runNumber since the app opened, $warmUpSeconds s warm-up, '
@@ -108,8 +158,9 @@ class EngineTestReport {
         'Battery: $percent%, $celsius C, charging $charging, saver $saver',
       )
       ..writeln(
-        'Scene: $panes panes, at least ${fewestShards ?? '?'} live shards, '
-        '$drawCalls draw calls, $triangles triangles',
+        'Scene: $panes panes, at least ${scene.fewestShards ?? '?'} live '
+        'shards, ${scene.fewestDrawCalls ?? '?'} to ${scene.mostDrawCalls} '
+        'draw calls, up to ${scene.mostTriangles} triangles',
       )
       ..writeln()
       ..writeln('RESULT')
@@ -126,8 +177,9 @@ class EngineTestReport {
       ..writeln()
       ..writeln('BY MINUTE')
       ..writeln(
-        'min | avg fps | lowest | 99% ms | worst ms | over 22 ms | process MB '
-        '| heat | battery C',
+        'min | avg fps | lowest | 99% ms | worst ms | over 22 ms | UI ms '
+        '| raster ms | shards | draws | process MB | heat | battery C | Hz '
+        '| saver',
       );
     for (final (i, minute) in minutes.indexed) {
       final status = statuses.elementAtOrNull(i + 1);
@@ -139,9 +191,15 @@ class EngineTestReport {
           _ms(minute.onePercentWorstMs),
           _ms(minute.worstMs),
           minute.framesOver22Ms,
+          _ms(minute.averageBuildMs),
+          _ms(minute.averageRasterMs),
+          sceneByMinute[i].fewestShards ?? '?',
+          sceneByMinute[i].mostDrawCalls,
           memoryByMinute[i] ~/ (1024 * 1024),
           status?.heat ?? '?',
           if (status == null) '?' else _short(status.batteryCelsius),
+          if (status == null) '?' else _short(status.refreshRate),
+          if (status == null) '?' else _yes(status.batterySaver),
         ].join(' | '),
       );
     }

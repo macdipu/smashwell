@@ -112,6 +112,14 @@ void main() {
     expect(EngineTestScene.sectionMetres, choices['wallSectionHeightM']);
   });
 
+  test('fog starts beyond 30 m, as the specs ask', () {
+    expect(
+      File('docs/style.md').readAsStringSync(),
+      contains('starts beyond 30 m'),
+    );
+    expect(EngineTestScene.fogStart, greaterThan(30));
+  });
+
   test('colours match the style file', () {
     final style = StyleColors();
     for (final world in TestWorld.values) {
@@ -172,6 +180,12 @@ void main() {
         panes.map((pane) => _below(renderer, pane)).reduce(math.min),
         greaterThan(EngineTestScene.breakDistance - 1e-6),
       );
+      // Fog leaves at least a tenth of the colour of the farthest one.
+      const fogLength = EngineTestScene.fogEnd - EngineTestScene.fogStart;
+      expect(
+        panes.map((pane) => _below(renderer, pane)).reduce(math.max),
+        lessThan(EngineTestScene.fogEnd - fogLength / 10),
+      );
     }
   });
 
@@ -224,7 +238,7 @@ void main() {
         expect(walls[i] - walls[i - 1], closeTo(6, 1e-4));
       }
       expect(renderer.partsOf(models.gem), hasLength(10));
-      expect(renderer.partsOf(models.ring), hasLength(24));
+      expect(renderer.partsOf(models.ring), hasLength(30));
     }
     var balls = 0;
     for (var step = 0; step < 300; step++) {

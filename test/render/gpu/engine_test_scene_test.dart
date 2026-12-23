@@ -8,11 +8,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/engine_test/engine_test_scene.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/scene_renderer.dart';
 
 import 'harness.dart';
 
 const _width = 360;
 const _height = 780;
+
+/// 60 shards, 10 panes and every wall, ring, gem and ball on the screen.
+const _partsAt3_1 = 127;
 
 void main() {
   if (!setUpGpuTests('engine test scene')) return;
@@ -23,7 +28,7 @@ void main() {
         ..physicalSize = const Size(360, 780)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final renderer = Flame3dSceneRenderer();
+      final renderer = _WatchedRenderer();
       final key = GlobalKey();
       late EngineTestScene scene;
       await tester.runAsync(() async {
@@ -51,7 +56,11 @@ void main() {
       }
 
       final image = await draw(3.1);
-      expect(renderer.stats.parts, greaterThan(60 + 10 + 12));
+      // A see-through part takes two calls and a solid one takes one, so the
+      // difference is the glass that was really sent to the GPU.
+      final stats = renderer.stats;
+      expect(stats.drawCalls - stats.parts, 60 + 10);
+      expect(stats.parts, _partsAt3_1);
       expect(renderer.stats.triangles, lessThan(60000));
       debugPrint(
         '${world.name}: ${renderer.stats.parts} parts, '
@@ -86,7 +95,37 @@ void main() {
       expect(_different(image, later), greaterThan(_width * _height ~/ 10));
       final looped = await draw(8.1);
       expect(_different(image, looped), lessThan(_width * _height ~/ 200));
+
+      // The farthest pane is not lost in the fog. The glass in front of it is
+      // taken away, because 9 panes hide it better than fog does.
+      renderer.shards.forEach(_hide);
+      final byDepth = renderer.panes.toList()
+        ..sort((a, b) => _y(a).compareTo(_y(b)));
+      byDepth.skip(1).forEach(_hide);
+      final withPane = await draw(8.1);
+      _hide(byDepth.first);
+      final without = await draw(8.1);
+      expect(_different(withPane, without), greaterThan(300));
     });
+  }
+}
+
+void _hide(PlacedPart part) => part.visible = false;
+
+double _y(PlacedPart part) => part.matrix.getTranslation().y;
+
+/// Gives the test the glass of the scene.
+class _WatchedRenderer extends Flame3dSceneRenderer {
+  final List<PlacedPart> panes = [];
+  final List<PlacedPart> shards = [];
+
+  @override
+  List<ScenePart> add(SceneModel model, SceneLook look) {
+    final parts = super.add(model, look);
+    if (look.isSeeThrough) {
+      (parts.length == 1 ? panes : shards).addAll(parts.cast());
+    }
+    return parts;
   }
 }
 

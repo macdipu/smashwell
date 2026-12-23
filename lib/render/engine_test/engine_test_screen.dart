@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io' show ProcessInfo;
-import 'dart:ui' show FramePhase, FrameTiming;
+import 'dart:math' as math;
+import 'dart:ui'
+    show ErrorCallback, FramePhase, FrameTiming, PlatformDispatcher, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -19,13 +21,15 @@ class EngineTestScreen extends StatefulWidget {
     required this.renderer,
     required this.device,
     required this.newRun,
-    this.commit = 'unknown',
+    required this.commit,
     super.key,
   });
 
   final SceneRenderer renderer;
   final TestDevice device;
   final EngineTestRun Function() newRun;
+
+  /// Empty if the build was not given one.
   final String commit;
 
   @override
@@ -42,12 +46,18 @@ class _EngineTestScreenState extends State<EngineTestScreen>
   );
   final List<String> _errors = [];
   FlutterExceptionHandler? _oldErrorHandler;
+  ErrorCallback? _oldAsyncErrorHandler;
 
   EngineTestModels? _models;
   DeviceInfo _info = DeviceInfo.unknown;
   EngineTestScene? _scene;
   TestWorld _world = TestWorld.w03;
   Timer? _everySecond;
+  Timer? _beforeStart;
+
+  /// What would spoil a run that started now.
+  List<String> _warnings = const [];
+  Size? _smallestPicture;
   int _runNumber = 0;
   List<DeviceStatus?> _statuses = [];
   String? _failure;
@@ -58,8 +68,15 @@ class _EngineTestScreenState extends State<EngineTestScreen>
     super.initState();
     _oldErrorHandler = FlutterError.onError;
     FlutterError.onError = (details) {
-      if (_errors.length < 5) _errors.add(details.exceptionAsString());
+      _addError(details.exceptionAsString());
       _oldErrorHandler?.call(details);
+    };
+    // Errors that no code waited for, which FlutterError never sees.
+    final dispatcher = PlatformDispatcher.instance;
+    _oldAsyncErrorHandler = dispatcher.onError;
+    dispatcher.onError = (error, stack) {
+      _addError('$error');
+      return _oldAsyncErrorHandler?.call(error, stack) ?? false;
     };
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
@@ -83,11 +100,21 @@ class _EngineTestScreenState extends State<EngineTestScreen>
   void dispose() {
     _ticker.dispose();
     _everySecond?.cancel();
+    _beforeStart?.cancel();
     _lifecycle.dispose();
     WidgetsBinding.instance.removeTimingsCallback(_onTimings);
     FlutterError.onError = _oldErrorHandler;
+    PlatformDispatcher.instance.onError = _oldAsyncErrorHandler;
     _numbers.dispose();
     super.dispose();
+  }
+
+  void _addError(String text) {
+    if (_errors.length < 5) {
+      _errors.add(text);
+    } else if (_errors.length == 5) {
+      _errors.add('and more');
+    }
   }
 
   Future<void> _load() async {
@@ -96,7 +123,9 @@ class _EngineTestScreenState extends State<EngineTestScreen>
       await widget.renderer.initialize();
       final models = await EngineTestModels.load(widget.renderer);
       widget.renderer.paused = true;
-      if (mounted) setState(() => _models = models);
+      if (!mounted) return;
+      setState(() => _models = models);
+      _watchPhone();
       // Any failure must reach the owner, because the phone may be the cause.
       // ignore: avoid_catches_without_on_clauses
     } catch (error, stack) {
@@ -109,8 +138,36 @@ class _EngineTestScreenState extends State<EngineTestScreen>
     }
   }
 
+  /// While the start page is open, looks for things that would spoil a run.
+  void _watchPhone() {
+    unawaited(_updateWarnings());
+    _beforeStart = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_updateWarnings()),
+    );
+  }
+
+  Future<void> _updateWarnings() async {
+    List<String> warnings;
+    try {
+      final status = await widget.device.status();
+      if (!mounted) return;
+      final size = View.of(context).physicalSize;
+      warnings = phoneProblems(
+        status,
+        width: size.width.round(),
+        height: size.height.round(),
+      );
+    } on PlatformException catch (error) {
+      warnings = ['the phone did not answer: ${error.message}'];
+    }
+    if (mounted && !listEquals(warnings, _warnings)) {
+      setState(() => _warnings = warnings);
+    }
+  }
+
   void _start() {
-    _errors.clear();
+    _beforeStart?.cancel();
     _runNumber++;
     _scene = EngineTestScene(widget.renderer, _models!, _world);
     _run.start();
@@ -129,6 +186,7 @@ class _EngineTestScreenState extends State<EngineTestScreen>
   void _beginScene() {
     _scene!.restart();
     _statuses = List.filled(_run.minutes + 1, null);
+    _smallestPicture = null;
     unawaited(_readStatus(0));
     _updateNumbers();
   }
@@ -138,7 +196,7 @@ class _EngineTestScreenState extends State<EngineTestScreen>
     try {
       into[index] = await widget.device.status();
     } on PlatformException catch (error) {
-      _errors.add('status: ${error.message}');
+      _addError('status: ${error.message}');
     }
   }
 
@@ -149,7 +207,13 @@ class _EngineTestScreenState extends State<EngineTestScreen>
     );
     if (!_run.isRunning) return;
     _scene!.update(_run.sceneSeconds);
-    _run.countShards(_scene!.liveShards);
+    // These are the numbers of the frame before, which has been drawn.
+    final stats = widget.renderer.stats;
+    _run.countScene(
+      shards: _scene!.liveShards,
+      drawCalls: stats.drawCalls,
+      triangles: stats.triangles,
+    );
   }
 
   void _onTimings(List<FrameTiming> timings) {
@@ -167,6 +231,12 @@ class _EngineTestScreenState extends State<EngineTestScreen>
   void _updateNumbers() {
     final memory = ProcessInfo.currentRss;
     _run.sampleMemory(memory);
+    final size = View.of(context).physicalSize;
+    final smallest = _smallestPicture ?? size;
+    _smallestPicture = Size(
+      math.min(smallest.width, size.width),
+      math.min(smallest.height, size.height),
+    );
     // Minute n ends when minute n + 1 starts. The last one ends in _finish.
     final minute = _run.currentMinute;
     if (minute != null && minute > 0 && _statuses[minute] == null) {
@@ -188,17 +258,14 @@ class _EngineTestScreenState extends State<EngineTestScreen>
   Future<void> _finish() async {
     _ticker.stop();
     _everySecond?.cancel();
-    final stats = widget.renderer.stats;
-    final drawCalls = stats.drawCalls;
-    final triangles = stats.triangles;
     widget.renderer.paused = true;
-    final view = View.of(context);
+    final picture = _smallestPicture!;
     await _readStatus(_run.minutes);
     MemoryTotals? memory;
     try {
       memory = await widget.device.memory();
     } on PlatformException catch (error) {
-      _errors.add('memory: ${error.message}');
+      _addError('memory: ${error.message}');
     }
     final report = EngineTestReport(
       finishedAt: DateTime.now(),
@@ -211,15 +278,14 @@ class _EngineTestScreenState extends State<EngineTestScreen>
       runNumber: _runNumber,
       world: _world.label,
       device: _info,
-      width: view.physicalSize.width.round(),
-      height: view.physicalSize.height.round(),
+      width: picture.width.round(),
+      height: picture.height.round(),
       warmUpSeconds: _run.warmUpSeconds,
       interruptions: _run.interruptions,
       focusLosses: _run.focusLosses,
       panes: _scene!.panes,
-      fewestShards: _run.fewestShards,
-      drawCalls: drawCalls,
-      triangles: triangles,
+      scene: _run.scene,
+      sceneByMinute: _run.sceneByMinute,
       total: _run.summary,
       minutes: _run.summaryByMinute,
       memoryByMinute: _run.peakMemoryByMinute,
@@ -251,10 +317,14 @@ class _EngineTestScreenState extends State<EngineTestScreen>
         title: 'Test finished',
         text: report,
         share: widget.device.share,
-        onAgain: () => setState(() {
-          _report = null;
-          _run.reset();
-        }),
+        onAgain: () {
+          _errors.clear();
+          setState(() {
+            _report = null;
+            _run.reset();
+          });
+          _watchPhone();
+        },
       );
     } else if (_models == null) {
       front = const Center(child: Text('Loading'));
@@ -263,6 +333,7 @@ class _EngineTestScreenState extends State<EngineTestScreen>
         minutes: _run.measureSeconds / 60,
         warmUpSeconds: _run.warmUpSeconds,
         world: _world,
+        warnings: _warnings,
         onWorld: (world) => setState(() => _world = world),
         onStart: _start,
       );
@@ -290,6 +361,7 @@ class _StartPage extends StatelessWidget {
     required this.minutes,
     required this.warmUpSeconds,
     required this.world,
+    required this.warnings,
     required this.onWorld,
     required this.onStart,
   });
@@ -297,6 +369,7 @@ class _StartPage extends StatelessWidget {
   final double minutes;
   final int warmUpSeconds;
   final TestWorld world;
+  final List<String> warnings;
   final ValueChanged<TestWorld> onWorld;
   final VoidCallback onStart;
 
@@ -334,7 +407,16 @@ class _StartPage extends StatelessWidget {
                       : 'Look: ${choice.label}',
                 ),
               ),
-            FilledButton(onPressed: onStart, child: const Text('Start')),
+            if (warnings.isNotEmpty)
+              Text(
+                'A run now would not count:\n'
+                '${warnings.map((warning) => '- $warning').join('\n')}',
+                style: const TextStyle(color: Colors.amber, fontSize: 18),
+              ),
+            FilledButton(
+              onPressed: onStart,
+              child: Text(warnings.isEmpty ? 'Start' : 'Start anyway'),
+            ),
           ],
         ),
       ),

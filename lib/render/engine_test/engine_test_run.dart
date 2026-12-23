@@ -4,6 +4,27 @@ import 'package:smashwell/render/engine_test/frame_log.dart';
 
 enum RunPhase { ready, warmUp, measuring, interrupted, finished }
 
+/// The least and most that was on screen during a stretch.
+class SceneCount {
+  int? fewestShards;
+  int? fewestDrawCalls;
+  int mostDrawCalls = 0;
+  int mostTriangles = 0;
+
+  bool get isEmpty => fewestShards == null;
+
+  void add({
+    required int shards,
+    required int drawCalls,
+    required int triangles,
+  }) {
+    fewestShards = math.min(fewestShards ?? shards, shards);
+    fewestDrawCalls = math.min(fewestDrawCalls ?? drawCalls, drawCalls);
+    mostDrawCalls = math.max(mostDrawCalls, drawCalls);
+    mostTriangles = math.max(mostTriangles, triangles);
+  }
+}
+
 /// Times one engine test: a warm-up, then a measured stretch without a break.
 ///
 /// Leaving the app throws the run away and starts again from the warm-up. A
@@ -56,8 +77,28 @@ class EngineTestRun {
     return seconds ~/ _minute;
   }
 
-  int? _fewestShards;
-  int? get fewestShards => _fewestShards;
+  List<SceneCount> _scenes = const [];
+
+  /// What was on screen in each minute.
+  List<SceneCount> get sceneByMinute => _scenes;
+
+  /// What was on screen in the whole measured stretch.
+  SceneCount get scene => _scenes.fold(SceneCount(), (all, minute) {
+    if (!minute.isEmpty) {
+      all
+        ..add(
+          shards: minute.fewestShards!,
+          drawCalls: minute.fewestDrawCalls!,
+          triangles: minute.mostTriangles,
+        )
+        ..add(
+          shards: minute.fewestShards!,
+          drawCalls: minute.mostDrawCalls,
+          triangles: minute.mostTriangles,
+        );
+    }
+    return all;
+  });
 
   List<int> _peakMemory = const [];
 
@@ -79,9 +120,9 @@ class EngineTestRun {
     log.clear();
     _start = null;
     _now = 0;
-    _fewestShards = null;
     focusLosses = 0;
     _peakMemory = List.filled(minutes, 0);
+    _scenes = List.generate(minutes, (_) => SceneCount());
     _lowestChecked = 0;
     _lowestSoFar = null;
     _phase = RunPhase.warmUp;
@@ -113,9 +154,18 @@ class EngineTestRun {
   }
 
   /// Call after the scene has moved for this frame.
-  void countShards(int live) {
-    if (currentMinute == null) return;
-    _fewestShards = math.min(_fewestShards ?? live, live);
+  void countScene({
+    required int shards,
+    required int drawCalls,
+    required int triangles,
+  }) {
+    final minute = currentMinute;
+    if (minute == null) return;
+    _scenes[minute].add(
+      shards: shards,
+      drawCalls: drawCalls,
+      triangles: triangles,
+    );
   }
 
   void sampleMemory(int bytes) {

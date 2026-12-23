@@ -113,8 +113,11 @@ class EngineTestScene {
   /// disappear behind it.
   static const shardPull = 0.25;
   static const fogStart = 36.0;
-  static const fogEnd = 60.0;
-  static const _wallSections = 12;
+
+  /// Past the last of the 10 panes, which is 63 to 69 m ahead. The specs only
+  /// say where fog starts: beyond 30 m.
+  static const fogEnd = 84.0;
+  static const _wallSections = 15;
   static const _ringsPerSection = 2;
   static const _gemCount = 10;
 

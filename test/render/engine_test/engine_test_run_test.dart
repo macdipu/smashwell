@@ -21,7 +21,7 @@ class _Player {
       now += _second ~/ fps;
       run
         ..tick(now)
-        ..countShards(60)
+        ..countScene(shards: 60, drawCalls: 190, triangles: 50000)
         ..sampleMemory(100);
       _late.add(now + 9000);
       if (_late.length >= fps) report();
@@ -69,7 +69,9 @@ void main() {
     expect(run.summary.lowestFps, greaterThanOrEqualTo(59));
     expect(run.summary.framesOver22Ms, 0);
     expect(run.summaryByMinute, hasLength(2));
-    expect(run.fewestShards, 60);
+    expect(run.scene.fewestShards, 60);
+    expect(run.scene.mostDrawCalls, 190);
+    expect(run.scene.mostTriangles, 50000);
     expect(run.peakMemoryByMinute, [100, 100]);
   });
 
@@ -121,13 +123,52 @@ void main() {
     player.play(1);
     expect(run.phase, RunPhase.warmUp);
     // This one is older than the new start, and must be ignored.
+    player.report();
+    final frames = run.log.length;
+    expect(frames, greaterThan(0));
     run.addFrame(finish: _origin + 2 * _second, build: 0, raster: 0);
+    expect(run.log.length, frames);
     player.play(125);
     expect(run.phase, RunPhase.finished);
     expect(run.interruptions, 1);
     expect(run.summary.averageFps, closeTo(60, 0.1));
     expect(run.summary.lowestFps, greaterThanOrEqualTo(59));
     expect(run.summary.worstMs, lessThan(17));
+  });
+
+  test('one frame with too few shards shows, in its own minute', () {
+    run
+      ..start()
+      ..tick(_origin)
+      // The warm-up does not count.
+      ..countScene(shards: 0, drawCalls: 0, triangles: 0);
+    expect(run.scene.isEmpty, isTrue);
+    player.play(70);
+    run.countScene(shards: 59, drawCalls: 150, triangles: 40000);
+    player.play(60);
+    expect(run.phase, RunPhase.finished);
+    expect(run.scene.fewestShards, 59);
+    expect(run.scene.fewestDrawCalls, 150);
+    expect(run.scene.mostDrawCalls, 190);
+    expect(run.sceneByMinute.map((minute) => minute.fewestShards), [60, 59]);
+  });
+
+  test('a freeze at the end counts, and the length stays the same', () {
+    run.start();
+    player
+      ..play(112)
+      ..report();
+    // Asked early, the time without frames is still part of the stretch.
+    expect(run.summary.seconds, 120);
+    expect(run.summary.averageFps, closeTo(110 * 60 / 120, 0.1));
+    expect(run.summary.lowestFps, 0);
+    player.now += 15 * _second;
+    run.addFrame(finish: player.now, build: 0, raster: 0);
+    expect(run.phase, RunPhase.finished);
+    expect(run.summary.seconds, 120);
+    expect(run.summary.averageFps, closeTo(110 * 60 / 120, 0.1));
+    expect(run.summary.lowestFps, 0);
+    expect(run.summary.worstMs, greaterThan(14900));
   });
 
   test('resume and interrupt do nothing outside a run', () {

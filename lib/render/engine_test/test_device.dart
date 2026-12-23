@@ -38,6 +38,42 @@ class DeviceInfo {
   final bool isEmulator;
 }
 
+/// Whether these facts, as Android's `Build` class gives them, belong to an
+/// emulator or a virtual machine. It must never be true for a real phone, so
+/// it only knows names that no phone has.
+bool looksLikeEmulator({
+  required String hardware,
+  required String product,
+  required String fingerprint,
+  required String model,
+  required String abi,
+  required String gpu,
+}) {
+  final board = hardware.toLowerCase();
+  final name = product.toLowerCase();
+  final driver = gpu.toLowerCase();
+  // No phone with Android 10 or newer has an Intel or AMD processor.
+  return abi.startsWith('x86') ||
+      const ['ranchu', 'goldfish', 'cutf_cvm', 'ttvm_x86'].contains(board) ||
+      board.startsWith('vbox') ||
+      name.startsWith('sdk_') ||
+      name.startsWith('google_sdk') ||
+      name.startsWith('aosp_cf_') ||
+      name.startsWith('vbox') ||
+      name.contains('emulator') ||
+      fingerprint.startsWith('generic') ||
+      model.startsWith('Android SDK built for') ||
+      const [
+        'android emulator',
+        'swiftshader',
+        'llvmpipe',
+        'softpipe',
+        'virgl',
+        'virtualbox',
+        'vmware',
+      ].any(driver.contains);
+}
+
 /// What can change while the phone gets warm.
 class DeviceStatus {
   const DeviceStatus({
@@ -47,6 +83,9 @@ class DeviceStatus {
     required this.batteryPercent,
     required this.charging,
     required this.batterySaver,
+    required this.displayWidth,
+    required this.displayHeight,
+    required this.sharesScreen,
   });
 
   final double refreshRate;
@@ -57,6 +96,13 @@ class DeviceStatus {
   final int batteryPercent;
   final bool charging;
   final bool batterySaver;
+
+  /// The whole display in pixels, system bars and cut-outs included.
+  final int displayWidth;
+  final int displayHeight;
+
+  /// Split screen, or a window of its own.
+  final bool sharesScreen;
 }
 
 /// Total memory as Android counts it, in MB.
@@ -94,7 +140,14 @@ class AndroidTestDevice implements TestDevice {
       gpu: map['gpu']! as String,
       backend: map['backend']! as String,
       refreshRates: (map['refreshRates']! as List).cast<double>(),
-      isEmulator: map['isEmulator']! as bool,
+      isEmulator: looksLikeEmulator(
+        hardware: map['hardware']! as String,
+        product: map['product']! as String,
+        fingerprint: map['fingerprint']! as String,
+        model: map['modelName']! as String,
+        abi: map['abi']! as String,
+        gpu: map['gpu']! as String,
+      ),
     );
   }
 
@@ -108,6 +161,9 @@ class AndroidTestDevice implements TestDevice {
       batteryPercent: map['batteryPercent']! as int,
       charging: map['charging']! as bool,
       batterySaver: map['batterySaver']! as bool,
+      displayWidth: map['displayWidth']! as int,
+      displayHeight: map['displayHeight']! as int,
+      sharesScreen: map['sharesScreen']! as bool,
     );
   }
 

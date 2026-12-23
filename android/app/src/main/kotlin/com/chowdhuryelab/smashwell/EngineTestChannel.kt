@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Point
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.GLES20
@@ -79,7 +80,12 @@ class EngineTestChannel(private val activity: Activity) {
             "backend" to runCatching(::backend).getOrElse { "unknown ($it)" },
             "refreshRates" to display().supportedModes
                 .map { it.refreshRate.toDouble() }.distinct().sorted(),
-            "isEmulator" to (Build.HARDWARE in listOf("ranchu", "goldfish")),
+            // The Dart side decides from these whether this is an emulator.
+            "hardware" to Build.HARDWARE,
+            "product" to Build.PRODUCT,
+            "fingerprint" to Build.FINGERPRINT,
+            "modelName" to Build.MODEL,
+            "abi" to Build.SUPPORTED_ABIS.first(),
         )
     }
 
@@ -91,7 +97,12 @@ class EngineTestChannel(private val activity: Activity) {
         val heat = listOf(
             "none", "light", "moderate", "severe", "critical", "emergency", "shutdown",
         )
+        @Suppress("DEPRECATION") // The new call needs API 30.
+        val size = Point().also { display().getRealSize(it) }
         return mapOf(
+            "displayWidth" to size.x,
+            "displayHeight" to size.y,
+            "sharesScreen" to activity.isInMultiWindowMode,
             "refreshRate" to display().refreshRate.toDouble(),
             "heat" to (heat.getOrNull(power.currentThermalStatus) ?: "unknown"),
             "batteryCelsius" to read(BatteryManager.EXTRA_TEMPERATURE) / 10.0,
