@@ -1,0 +1,83 @@
+# Asset pipeline
+
+Agents make every asset by writing and running Blender Python scripts. No person makes, edits or approves one. Exceptions: the text font (open licence) and store screenshots (captured from the running game).
+
+## Asset list
+
+| Asset | Count | Name | Output |
+| --- | --- | --- | --- |
+| Shaft wall sections | 48 (4 per world) | `w07_wall_03.glb` | GLB |
+| Background props | 36 (3 per world) | `w07_prop_02.glb` | GLB |
+| Wall textures | 12 (1 per world) | `w07_tex_01.png` | PNG, 512 px |
+| Whole panes | 8 types | `glass_gap_whole.glb` | GLB |
+| Broken panes | 32 (4 per type) | `glass_gap_break_02.glb` + `.json` | GLB, JSON |
+| Door, button, rods | 3 | `mech_door_01.glb` | GLB |
+| Gems, whole and broken | 6 | `gem_jade_whole.glb` | GLB |
+| Ball and power-ups | 4 | `item_ball_01.glb` | GLB |
+| Menu and button icons | 20 | `ui_pause_01.png` | PNG, clear background |
+| App icon, feature graphic | 2 | `store_icon.png` | PNG, 512 x 512 and 1024 x 500 |
+| Sound effects | 30 | `sfx_break_04.ogg` | OGG |
+| Music loops | 13 | `music_w07.ogg` | OGG |
+
+Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart.
+
+Each broken pane has a JSON file listing every shard's ID, centre, outline, neighbours and whether it touches the rim. The game rules use it.
+
+## Folders
+
+```
+tools/assets/
+  style.json       colours, shapes, sizes
+  manifest.json    every asset: script, args, seed, status
+  lib/             shared helpers
+  make_*.py        one script per asset group
+  check.py         automatic checks
+  preview.py       preview renders
+  build_all.sh     rebuilds everything
+  fallback/        scripts for plain versions
+build/assets/      output being tested, not committed
+build/previews/    preview images, not committed
+assets/models/ assets/textures/ assets/ui/ assets/audio/   approved files
+```
+
+## Steps for one asset
+
+1. Read `style.json` and the asset's entry in `manifest.json`.
+2. Write or edit the script and run Blender without a window.
+3. Run `check.py`. Fix failures before going on.
+4. Render previews: 4 angles, plus one inside the shaft at game camera distance.
+5. `asset-checker` passes it or rejects it with a reason.
+6. If rejected, go back to step 2, up to 3 times.
+7. After 3 rejections, use the plain fallback, set its status to `fallback`, and continue.
+8. `packager` copies the approved file into `assets/` and records the result.
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_pane.py -- --type gap --seed 42 --out build/assets
+```
+
+## Automatic checks
+
+| Check | Limit |
+| --- | --- |
+| Wall section | 1,500 triangles |
+| Prop | 800 triangles |
+| Whole pane | 200 triangles |
+| Broken pane | 12 to 24 shards, 40 triangles each |
+| Gem or ball | 320 triangles |
+| Shape | No holes, no inside-out faces, size in metres, centre point set, transforms applied |
+| Shard fit | Shards fill at least 98% of the whole pane |
+| Shard data | Every shard has a path to the rim before breaking |
+| Sound effect | Under 1.5 s, no clipping, within 2 dB of the group's loudness |
+| Music | Whole number of beats, no click at the loop point |
+| All assets | 45 MB in total |
+
+## Rules
+
+- Record the Blender version in `manifest.json` and stop if a different one is used.
+- Every random choice uses the manifest seed. The same seed gives the same asset.
+- Blender's Z axis is up. Export GLB with +Y up and check one asset's direction in the game first.
+- Join parts and use one material per asset where possible, to keep drawing fast.
+- Sound tools are in `docs/audio.md`.
+- No downloaded models, textures, samples or music.
+- `build_all.sh` works on a clean machine with one command and ends with a report of passed, failed and fallback assets.

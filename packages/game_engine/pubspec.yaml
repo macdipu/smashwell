@@ -1,0 +1,14 @@
+name: game_engine
+description: Pure Dart game rules, generator, solver and scoring. No Flutter imports.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  equatable: ^3.0.0
+
+dev_dependencies:
+  test: ^1.25.0
+  very_good_analysis: ^11.1.0

@@ -1,0 +1,4 @@
+tags:
+  golden:
+    # Pixel output differs by OS; run on the machine that made the goldens.
+    # See scripts/golden.sh.

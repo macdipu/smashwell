@@ -1,0 +1,47 @@
+# Testing and gates
+
+## Automatic tests
+
+| Test | Method | Pass |
+| --- | --- | --- |
+| Game rules | A unit test for every row of the event and edge case tables | All pass |
+| Random generator | Compare with stored known outputs | Exact match |
+| Room builder | 10,000 rooms per world | No fairness rule broken, under 1% safe rooms used |
+| Ball budget | Simulated player hitting 70% of gems and all needed panes, 1,000 runs | Average net per room within 2 balls of the table |
+| Replay | Same seed and same inputs, run twice | Identical event list |
+| Level files | Load every segment | No errors |
+| Screens | Widget tests for each screen at 130% font size | No overflow |
+| Assets | `tools/assets/check.py` | No failures |
+
+## Phone tests
+
+These need a real phone, so an agent prepares them and the owner runs them.
+
+| Test | Method | Pass |
+| --- | --- | --- |
+| Performance | 15 minutes on low, mid and high phones, in a release build | 60 fps, never below 45 on the low phone |
+| Memory | 30 minutes in the endless well | Under 300 MB, no steady growth |
+| Interruptions | Call, notification, lock, app switch, in play and during an ad | The game pauses and loses nothing |
+| Offline | Full run in airplane mode | No errors, no waiting |
+| Screens | Small, tall, cut-out, tablet | Nothing hidden or cut off |
+
+The app has a hidden performance display (debug and profile builds) showing average fps, lowest fps, memory and live shards. It can export the numbers as text.
+
+## Stage gates
+
+Work on the next stage starts only after the gate is recorded in `docs/decisions.md` with real numbers.
+
+| Gate | Pass | Who |
+| --- | --- | --- |
+| 1. Engine test | Blender models load or the fallback works, glass looks right, 60 fps for 5 minutes on the cheapest phone, never below 45 | Owner runs it |
+| 2. Fun test | 7 of 10 new players choose to play again without being asked | Owner runs it |
+| 3. First two worlds | About half of new players reach world 2 within 5 runs | Owner runs it |
+| 4. Full content | Every Must requirement accepted, all automatic tests pass | Agents, then owner |
+| 5. Closed test | 99.5% crash-free sessions, no blocking bugs | Owner |
+| 6. Release | Crash rate within target at 10%, 50% and 100% | Owner |
+
+If gate 1 fails, stop and ask the owner about Unity or Godot. `core` rules, level files and asset scripts are kept as the reference for the port.
+
+## Reporting
+
+State the command, the device and the measured result. Write "not run" for anything not run.

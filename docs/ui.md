@@ -1,0 +1,39 @@
+# Screens
+
+## Flow
+
+- Home -> Playing, World select, Settings
+- World select -> Playing
+- Playing <-> Paused
+- Playing -> Continue offer, when no balls are left
+- Continue offer -> Playing, when the ad completes
+- Continue offer -> Game over, when declined, already used or timed out
+- Game over -> Playing or Home
+
+Skip the continue offer when ads are off, no ad is loaded, or it was already used in this run.
+
+## Screens
+
+| Screen | Shows | Details |
+| --- | --- | --- |
+| Home | Logo, Play, best depth, World select, Settings | The well moves slowly behind the menu |
+| Playing | Ball count, depth, streak dots, power-up button, pause | Ball count top centre. Power-up button bottom right |
+| Paused | Resume, Restart, Home, sound switches | Resume starts a 3-second countdown |
+| Continue offer | Watch an ad for 15 balls, No thanks | Both buttons visible at once. Closes after 6 s |
+| Game over | Depth, best depth, world reached, Play again, Home | Play again is the largest button, works within 1 s |
+| World select | 12 worlds in a scrolling list, locked or unlocked | Shows each world's start depth and says the run does not count for best depth |
+| Settings | Music, sound, vibration, reduced motion, privacy, credits | Changes apply at once |
+
+A first-time player reaches the first throw in one tap. There are no tutorial text screens.
+
+## Display rules
+
+- Portrait only. Text and buttons stay inside the safe area.
+- Touch targets are at least 48 dp. A tap on a button never throws a ball.
+- The ball count turns red and pulses at 5 or fewer.
+- Gem types differ by shape as well as colour.
+- Text contrast is at least 4.5:1. Put a soft dark shade behind the counters.
+- Layout survives a system font size of 130%.
+- Reduced motion turns off shake and pulsing and slows rotating backgrounds.
+- All text is in `lib/l10n/app_en.arb`. No player-facing text in code.
+- The Android back button pauses during play and goes back elsewhere.

@@ -1,0 +1,53 @@
+# Style
+
+This is the art director's file. Every asset script reads its colours and shapes from `tools/assets/style.json`, which is made from the tables below.
+
+## Look
+
+- Simple solid shapes with small bevels. No detailed textures, faces, logos or writing.
+- One main colour, one dark colour and one accent per world.
+- Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
+- Walls are darker and duller than glass and gems.
+- Fog matches the dark colour and starts beyond 30 m.
+
+## Worlds
+
+| Key | Main | Dark | Accent | Wall shape | Props | Mood |
+| --- | --- | --- | --- | --- | --- | --- |
+| w01 | #A9D3EE | #35566E | #FFD9A0 | Smooth rounded blocks | Small clouds, rings, pebbles | Calm morning |
+| w02 | #7FB069 | #23402B | #F2E8B6 | Uneven stone blocks | Leaves, vines, mushrooms | Quiet garden |
+| w03 | #8A5A3C | #1F1626 | #FFB347 | Wooden beams | Lanterns, ropes, brackets | Warm dark |
+| w04 | #3FA7A3 | #0F3D4C | #F6F1D1 | Round pipes | Bubbles, valves, shells | Under water |
+| w05 | #C8402F | #1C0F12 | #FFC14D | Cracked rock | Coals, chains, vents | Heat |
+| w06 | #7C5CD6 | #170F35 | #F7E27C | Thin floating frames | Stars, rings, crystals | Open space |
+| w07 | #DCEFF8 | #46718A | #7FE3FF | Sharp ice blocks | Icicles, snowflakes, frozen bubbles | Cold and still |
+| w08 | #B98B4B | #33251A | #E8E3D5 | Metal plates with rivets | Gears, pendulums, springs | Busy machine |
+| w09 | #C3CAD3 | #2D3340 | #E68AB8 | Tall flat mirrors | Frames, spheres, prisms | Strange and clean |
+| w10 | #5D6B7A | #14181F | #F4F06B | Twisted panels | Clouds, bolts, torn flags | Danger |
+| w11 | #F07C9B | #16204A | #66F2D5 | Branching coral | Coral fans, sea stars, glowing dots | Night glow |
+| w12 | #F1D9A0 | #6B4A1E | #FFFFFF | Ribs around a core | Rings, sparks, petals | Grand finish |
+
+Endless rooms reuse a random world's look.
+
+## Glass and gems, same in every world
+
+| Item | Colour | Shape |
+| --- | --- | --- |
+| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
+| Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
+| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
+| Amber gem | #FFB000 | Four-sided pyramid |
+| Jade gem | #00B37A | Eight-sided diamond |
+| Star gem | #FF5FA2 | Five-pointed 3D star |
+| Ball | #D9DDE2, metal | Sphere |
+| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
+
+Gems glow softly. If a gem is close to the world's main colour, give it a white rim.
+
+## App icon
+
+A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft. No text. It must read clearly at 48 px.
+
+## Not allowed
+
+Copied layouts, characters, logos or colour schemes from another game, and any image or model from the internet.

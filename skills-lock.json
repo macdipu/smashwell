@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "flutter-flame-games": {
+      "commit": "2a82faa9c54b164d84823c2db06aad14865b14ee",
+      "computedHash": "150d6bb232219a0076eba3030b8f17b26c84d4051e2d398ee36abe13da7fa8c8",
+      "skillPath": "flutter-flame-games/SKILL.md",
+      "source": "mauriciog87/flutter-agent-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

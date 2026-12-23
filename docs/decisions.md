@@ -1,0 +1,33 @@
+# Decisions
+
+Add new entries at the top of the log. Never delete one. If a decision changes, add a new entry that says so.
+
+## Open questions for the owner
+
+Agents use the default until the owner answers.
+
+| # | Question | Default until answered |
+| --- | --- | --- |
+| Q1 | Which phone is the lowest-spec test device? | None. Gate 1 cannot pass without it |
+| Q2 | Are rewarded ads allowed in version 1? | Built, but turned off |
+| Q3 | English only, or English and Bengali? | English, with all text in the translation file |
+| Q4 | If script-made sound fails the fun test, are licensed sounds allowed? | No |
+| Q5 | Which analytics and crash reporting service? | Local file only |
+| Q6 | All 12 worlds at launch, or 6 first and 6 in an update? | All 12, built in order |
+| Q7 | Is there a target release date? | None |
+| Q8 | Has the name Smashwell been cleared? | No. Do not publish |
+
+## Log
+
+| Date | Decision | Reason |
+| --- | --- | --- |
+| 2026-12-22 | Agents make all assets with Blender scripts | Owner's choice |
+| 2026-12-22 | 12 worlds, 48 rooms, then endless | Owner asked for more levels |
+| 2026-12-22 | Gems give 3, 6 and 12 balls | With 2, 4 and 8, an average player ran out in world 1 |
+| 2026-12-22 | Rules kept in a plain Dart package | flame_3d is experimental and may need replacing |
+| 2026-12-22 | Name: Smashwell | Owner's choice |
+
+## Gate results
+
+| Gate | Date | Device or players | Measured result | Passed |
+| --- | --- | --- | --- | --- |
