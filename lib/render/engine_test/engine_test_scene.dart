@@ -81,9 +81,9 @@ class EngineTestScene {
     _build();
   }
 
-  // From docs/gameplay.md and docs/architecture.md. The test scene has its own
-  // copies because assets/config/balance.json does not exist yet, and a test
-  // compares them with the specs.
+  // From docs/gameplay.md and docs/architecture.md. The test scene keeps
+  // its own copies, so that tuning the game does not change what gate 1
+  // measured. A test compares them with the specs.
   static const fallSpeed = 12.0; // endlessMaxSpeed
   static const fieldOfView = 75.0;
   static const ballSpeed = 30.0; // Relative to the camera.

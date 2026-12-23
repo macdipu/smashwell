@@ -22,6 +22,13 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-23 | The random generator is PCG32, not mulberry32 | Its author publishes outputs to test against, and its streams can separate rooms. Mulberry32 was only an example, with no published outputs found |
+| 2026-12-23 | `balance.json` also holds `lowBalls`, `throwCost`, `paneHits`, `worldRoomDepths`, `ballSpeedKept` and `extraBallSpread` | The specs gave these numbers only in prose or tables. World speed is room depth divided by `roomSeconds` |
+| 2026-12-23 | Balls per throw being streak level + 1 is a fixed rule, not a balance value | The streak table is defined by its levels, and their thresholds are in the balance file |
+| 2026-12-23 | A pane, gem or power-up named in an event stays in the state until the next step, already marked. A broken pane stays until the camera reaches it | Drawing and sound can always look it up by ID |
+| 2026-12-23 | A crash sends `Crashed`, then `PaneBroken` with cause `crash` for the remaining shards | Shards have one path. Sound must not also play a normal break |
+| 2026-12-23 | At most 24 balls are live. When the pool is full, a new ball replaces the oldest | It is a performance limit. The rules could ask for 96 at the highest streak, but the oldest balls are then far below the camera. Judge at gate 2 |
+| 2026-12-23 | Open, judge at gate 2: a hit about 0.5 m off centre can leave glass in the camera's path | With pattern 1, glass stays 0.43 to 0.47 m from the middle, inside the 0.6 m camera circle |
 | 2026-12-23 | No edge smoothing for now. This settles the two open rows about jagged edges below | Owner's choice at gate 1, after seeing it on the phone |
 | 2026-12-23 | T004, mesh count: the lowest-spec phone holds 60 fps with about 200 draw calls and 51,000 triangles. This settles the open row below | Gate 1 result. UI takes 9.1 ms and raster 10.9 ms of 16.7 ms, so measure again when game rules, textures and close glass are added |
 | 2026-12-23 | Build and check with Flutter 3.50.1 | The committed shader bundles were made with it. The shader step of `check.sh` fails with 3.50.0 |

@@ -50,7 +50,7 @@ Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and h
 
 ## Random numbers
 
-Write a small seeded generator in `core` (for example, mulberry32) with a test of known outputs. `dart:math` `Random` does not promise the same sequence in future versions.
+Write a small seeded generator in `core` (PCG32) with a test of its published outputs. Seeds are 0 to 2^32 - 1, and a stream number separates uses of the same seed. `dart:math` `Random` does not promise the same sequence in future versions.
 
 ## Performance limits
 

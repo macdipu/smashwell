@@ -57,15 +57,16 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 2: fun test
 
-- [~] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
+- [x] **T010 Core package and random generator** · game-core · needs GATE 1 · architecture, gameplay
   - Accept: `core` has no Flutter import, the generator matches stored outputs, `balance.json` loads with checks. `GameSim`, `GameState` and every event type exist, with a scripted fake that plays a fixed 30-second run for T014a, T016a and T017a.
-- [ ] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
+  - Result: all 13 event types occur in the scripted run, and the PCG32 generator matches its published outputs. 190 core tests pass. Reviewed. The game rules themselves come in T011 to T013.
+- [~] **T011 Throwing and ball movement** · game-core · needs T010 · gameplay, architecture
   - Accept: swept tests catch a 30 m/s ball on a thin pane, and the throw limit holds.
 - [ ] **T012 Glass breaking rules** · game-core · needs T011 · gameplay
   - Accept: tests cover release radius, unsupported shards and the camera's gap.
 - [ ] **T013 Gems, ball count, crash and run end** · game-core · needs T012 · gameplay
   - Accept: every event row and every edge case row except power-ups, Feather and continue has a test.
-- [ ] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
+- [~] **T014a Draw from the scripted fake** · renderer · needs T010 · architecture
   - Accept: the shaft, panes, balls, gems and shards follow a scripted run, with smooth motion between fixed steps.
 - [ ] **T014b Draw the real simulation** · renderer · needs T013, T014a · architecture
   - Accept: one 30-second room is playable, and motion is smooth between fixed steps.
@@ -75,7 +76,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: every event in the scripted fake triggers the right sound and vibration, with a test. Owns `lib/app/audio/`.
 - [ ] **T016b Feedback in the game** · app-ui · needs T014b, T016a · audio, ui
   - Accept: sound, vibration and shake play within 50 ms of the event, measured in a log.
-- [ ] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
+- [~] **T017a Game over and replay counter** · app-ui · needs T010 · testing, ui
   - Accept: a simple game over with Play again works on the scripted fake, and the replay count survives a restart. Owns `lib/app/screens/` and `lib/app/save/`.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
