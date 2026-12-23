@@ -34,17 +34,43 @@
   "@replayCountsTitle": {
     "description": "Title of the hidden list for the person running the fun test."
   },
-  "playerReplays": "Player {player}: {count, plural, =1{1 replay} other{{count} replays}}",
-  "@playerReplays": {
-    "description": "How often one test player chose Play again.",
+  "playerCounts": "Player {player}: {replays, plural, =1{1 replay} other{{replays} replays}}, {reopened} reopened",
+  "@playerCounts": {
+    "description": "How often one test player chose Play again, and how often they came back and tapped Play after finishing a run.",
     "placeholders": {
       "player": { "type": "int" },
-      "count": { "type": "int" }
+      "replays": { "type": "int" },
+      "reopened": { "type": "int" }
     }
   },
   "nextPlayer": "Next player",
   "@nextPlayer": {
-    "description": "Button in the hidden list. Starts a new count for the next test player."
+    "description": "Button in the hidden list. Asks before it starts a new count for the next test player."
+  },
+  "startPlayerTitle": "Start player {player}?",
+  "@startPlayerTitle": {
+    "description": "Title of the question before a new count starts.",
+    "placeholders": {
+      "player": { "type": "int" }
+    }
+  },
+  "startPlayerDetails": "The counts of player {player} are kept.",
+  "@startPlayerDetails": {
+    "description": "Text of the question before a new count starts. Names the player so far.",
+    "placeholders": {
+      "player": { "type": "int" }
+    }
+  },
+  "startPlayer": "Start player {player}",
+  "@startPlayer": {
+    "description": "Button that starts a new count for this test player.",
+    "placeholders": {
+      "player": { "type": "int" }
+    }
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that closes the question and changes nothing."
   },
   "close": "Close",
   "@close": {
@@ -53,6 +79,10 @@
   "countsLost": "The save file was damaged. Earlier counts are lost.",
   "@countsLost": {
     "description": "Warning in the hidden list."
+  },
+  "saveUnreadable": "The save file could not be read. Nothing is being saved. Close the app and open it again.",
+  "@saveUnreadable": {
+    "description": "Warning in the hidden list. The counts shown do not include the ones in the file."
   },
   "countNotSaved": "The last change could not be saved. Write these counts down.",
   "@countNotSaved": {

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// Stands in until the Home screen is built (T027a). A run needs a start that
@@ -12,7 +13,7 @@ class StartScreen extends StatelessWidget {
 
   final VoidCallback onPlay;
 
-  /// A long press on the title. Only the owner knows about it.
+  /// A long hold on the title. Only the owner knows about it.
   final VoidCallback onShowReplayCounts;
 
   @override
@@ -26,9 +27,8 @@ class StartScreen extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                GestureDetector(
-                  onLongPress: onShowReplayCounts,
-                  excludeFromSemantics: true,
+                OwnerHold(
+                  onHeld: onShowReplayCounts,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(l10n.appTitle, style: text.displayMedium),

@@ -38,7 +38,9 @@ class _GameFlowState extends State<GameFlow> {
   // second RunEnded finds the wrong stage and does nothing.
 
   void _play() {
-    if (_stage == _Stage.start) _startRun();
+    if (_stage != _Stage.start) return;
+    if (widget.save.players.last.finishedRun) widget.save.addReopened();
+    _startRun();
   }
 
   void _playAgain() {
@@ -60,16 +62,16 @@ class _GameFlowState extends State<GameFlow> {
         _depth = event.depth;
         _stage = _Stage.gameOver;
       });
+      widget.save.runFinished();
     }
   }
 
   Future<void> _showReplayCounts() async {
-    final nextPlayer = await showDialog<bool>(
+    final nextPlayerStarted = await showDialog<bool>(
       context: context,
       builder: (context) => ReplayCountsDialog(save: widget.save),
     );
-    if (!mounted || nextPlayer != true) return;
-    widget.save.startNextPlayer();
+    if (!mounted || nextPlayerStarted != true) return;
     // Not game over, where the new player's first tap would be Play again.
     setState(() => _stage = _Stage.start);
   }

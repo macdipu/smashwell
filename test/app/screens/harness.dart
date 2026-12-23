@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
 import 'package:smashwell_core/scripted.dart';
@@ -37,9 +38,15 @@ class TestApp {
 
   /// Puts a folder where the new save file goes, so writing fails.
   void blockWrites() => Directory('${saveFile.path}.new').createSync();
+  void unblockWrites() => Directory('${saveFile.path}.new').deleteSync();
 
   /// What the save file holds, read as a restarted app would.
-  List<int> get savedReplays => SaveStore.open(folder).replaysByPlayer;
+  List<int> get savedReplays => [
+    for (final player in SaveStore.open(folder).players) player.replays,
+  ];
+  List<int> get savedReopened => [
+    for (final player in SaveStore.open(folder).players) player.reopened,
+  ];
 
   /// Starts the app as a new process would, from the saved file.
   Future<void> launch({PlayingViewBuilder? buildView}) async {
@@ -81,12 +88,30 @@ class TestApp {
   }
 
   Future<void> playAgain() async {
+    await tester.pump(GameOverScreen.quietTime);
     await tester.tap(find.text(l10n.playAgain));
     await tester.pumpAndSettle();
   }
 
   Future<void> openReplayCounts(String title) async {
-    await tester.longPress(find.text(title));
+    await tester.pump(GameOverScreen.quietTime);
+    await hold(title, OwnerHold.time);
+  }
+
+  Future<void> hold(String label, Duration time) async {
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text(label)),
+    );
+    await tester.pump(time);
+    await finger.up();
+    await tester.pumpAndSettle();
+  }
+
+  /// In the open replay counts.
+  Future<void> startNextPlayer(int player) async {
+    await tester.tap(find.text(l10n.nextPlayer));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.startPlayer(player)));
     await tester.pumpAndSettle();
   }
 }

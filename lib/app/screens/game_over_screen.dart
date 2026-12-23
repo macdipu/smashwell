@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/owner_hold.dart';
+import 'package:smashwell/app/screens/press_gate.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
@@ -14,15 +17,17 @@ class GameOverScreen extends StatefulWidget {
     super.key,
   });
 
-  /// A run often ends while the player is tapping fast. Play again ignores
-  /// touches for this long, so such a tap is not counted as a choice.
+  /// A run often ends while the player is tapping fast, and such a tap is not
+  /// a choice to play again. So nothing here reacts for [tapGuard], nor until
+  /// the whole screen has not been touched for [quietTime].
   static const tapGuard = Duration(milliseconds: 800);
+  static const quietTime = Duration(milliseconds: 400);
 
   /// The score, in metres.
   final double depth;
   final VoidCallback onPlayAgain;
 
-  /// A long press on the title. Only the owner knows about it.
+  /// A long hold on the title. Only the owner knows about it.
   final VoidCallback onShowReplayCounts;
 
   @override
@@ -31,20 +36,41 @@ class GameOverScreen extends StatefulWidget {
 
 class _GameOverScreenState extends State<GameOverScreen> {
   late final Timer _guard;
-  bool _ready = false;
+  Timer? _quietTimer;
+  bool _guardOver = false;
+  bool _quiet = true;
 
   @override
   void initState() {
     super.initState();
     _guard = Timer(
       GameOverScreen.tapGuard,
-      () => setState(() => _ready = true),
+      () => setState(() => _guardOver = true),
     );
+    // Sees every touch, even one that began before this screen was there.
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onTouch);
+  }
+
+  void _onTouch(PointerEvent event) {
+    if (event is! PointerDownEvent &&
+        event is! PointerMoveEvent &&
+        event is! PointerUpEvent &&
+        event is! PointerCancelEvent) {
+      return;
+    }
+    _quietTimer?.cancel();
+    _quietTimer = Timer(
+      GameOverScreen.quietTime,
+      () => setState(() => _quiet = true),
+    );
+    if (_quiet) setState(() => _quiet = false);
   }
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onTouch);
     _guard.cancel();
+    _quietTimer?.cancel();
     super.dispose();
   }
 
@@ -52,6 +78,7 @@ class _GameOverScreenState extends State<GameOverScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    final ready = _guardOver && _quiet;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -59,13 +86,15 @@ class _GameOverScreenState extends State<GameOverScreen> {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                GestureDetector(
-                  onLongPress: widget.onShowReplayCounts,
-                  excludeFromSemantics: true,
-                  child: Text(
-                    l10n.gameOver,
-                    style: text.headlineMedium,
-                    textAlign: TextAlign.center,
+                PressGate(
+                  ready: ready,
+                  builder: ({required enabled}) => OwnerHold(
+                    onHeld: enabled ? widget.onShowReplayCounts : null,
+                    child: Text(
+                      l10n.gameOver,
+                      style: text.headlineMedium,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -77,13 +106,16 @@ class _GameOverScreenState extends State<GameOverScreen> {
                   ),
                 ),
                 const SizedBox(height: 48),
-                FilledButton(
-                  onPressed: _ready ? widget.onPlayAgain : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(88),
-                    textStyle: text.headlineSmall,
+                PressGate(
+                  ready: ready,
+                  builder: ({required enabled}) => FilledButton(
+                    onPressed: enabled ? widget.onPlayAgain : null,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(88),
+                      textStyle: text.headlineSmall,
+                    ),
+                    child: Text(l10n.playAgain, textAlign: TextAlign.center),
                   ),
-                  child: Text(l10n.playAgain, textAlign: TextAlign.center),
                 ),
               ],
             ),

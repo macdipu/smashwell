@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/save/save_store.dart';
 
+PlayerCounts counts({int replays = 0, int reopened = 0, bool ran = false}) =>
+    (replays: replays, reopened: reopened, finishedRun: ran);
+
 void main() {
   late Directory folder;
   late File file;
@@ -18,15 +21,16 @@ void main() {
 
   test('a missing file starts with one player and no replays', () {
     final save = SaveStore.open(folder);
-    expect(save.replaysByPlayer, [0]);
+    expect(save.players, [counts()]);
     expect(save.countsLost, isFalse);
+    expect(save.unreadable, isFalse);
     expect(save.notSaved, isFalse);
   });
 
   test('a missing folder is made', () {
     final deep = Directory('${folder.path}/not/there');
     SaveStore.open(deep).addReplay();
-    expect(SaveStore.open(deep).replaysByPlayer, [1]);
+    expect(SaveStore.open(deep).players, [counts(replays: 1)]);
   });
 
   test('a replay is in the file as soon as addReplay returns', () {
@@ -34,11 +38,13 @@ void main() {
       ..addReplay()
       ..addReplay();
     expect(jsonDecode(file.readAsStringSync()), {
-      'version': 1,
-      'replaysByPlayer': [2],
+      'version': 2,
+      'players': [
+        {'replays': 2, 'reopened': 0, 'finishedRun': false},
+      ],
       'countsLost': false,
     });
-    expect(SaveStore.open(folder).replaysByPlayer, [2]);
+    expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
 
   test('the next player starts at 0 and earlier counts are kept', () {
@@ -46,21 +52,51 @@ void main() {
       ..addReplay()
       ..startNextPlayer();
     final save = SaveStore.open(folder);
-    expect(save.replaysByPlayer, [1, 0]);
+    expect(save.players, [counts(replays: 1), counts()]);
     save.addReplay();
-    expect(SaveStore.open(folder).replaysByPlayer, [1, 1]);
+    expect(SaveStore.open(folder).players, [
+      counts(replays: 1),
+      counts(replays: 1),
+    ]);
+  });
+
+  test('a finished run and a reopening are saved for that player only', () {
+    SaveStore.open(folder)
+      ..runFinished()
+      ..addReopened()
+      ..startNextPlayer();
+    expect(SaveStore.open(folder).players, [
+      counts(reopened: 1, ran: true),
+      counts(),
+    ]);
+  });
+
+  test('a save from version 1 still loads', () {
+    file.writeAsStringSync(
+      '{"version":1,"replaysByPlayer":[2,0],"countsLost":true}',
+    );
+    final save = SaveStore.open(folder);
+    // A replay needs a finished run. For the other player it is not known.
+    expect(save.players, [counts(replays: 2, ran: true), counts()]);
+    expect(save.countsLost, isTrue);
+    save.addReplay();
+    expect(SaveStore.open(folder).players, [
+      counts(replays: 2, ran: true),
+      counts(replays: 1),
+    ]);
   });
 
   test('a half-written new file does not touch the saved count', () {
     SaveStore.open(folder).addReplay();
     File('${folder.path}/save.json.new').writeAsStringSync('{"vers');
     final save = SaveStore.open(folder);
-    expect(save.replaysByPlayer, [1]);
+    expect(save.players, [counts(replays: 1)]);
     expect(save.countsLost, isFalse);
     save.addReplay();
-    expect(SaveStore.open(folder).replaysByPlayer, [2]);
+    expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
 
+  const goodPlayer = {'replays': 1, 'reopened': 0, 'finishedRun': true};
   final damaged = <String, List<int>>{
     'empty': [],
     'cut short': utf8.encode('{"version":1,"replaysByPl'),
@@ -68,7 +104,7 @@ void main() {
     'not an object': utf8.encode('[1]'),
     for (final (name, version, replays, lost) in [
       ('without a version', null, [1], false),
-      ('from a newer app', 2, [1], false),
+      ('from a newer app', 3, [1], false),
       ('without players', 1, <int>[], false),
       ('with a negative count', 1, [-1], false),
       ('with a fraction', 1, [1.5], false),
@@ -82,11 +118,23 @@ void main() {
           'countsLost': lost,
         }),
       ),
+    for (final (name, player) in [
+      ('with a player that is a number', 1),
+      ('with a negative reopening', {...goodPlayer, 'reopened': -1}),
+      ('with half a player', {'replays': 1}),
+    ])
+      name: utf8.encode(
+        jsonEncode({
+          'version': 2,
+          'players': [player],
+          'countsLost': false,
+        }),
+      ),
   };
   for (final MapEntry(key: name, value: bytes) in damaged.entries) {
     test('a file $name is kept aside, and the loss is remembered', () {
       file.writeAsBytesSync(bytes);
-      expect(SaveStore.open(folder).replaysByPlayer, [0]);
+      expect(SaveStore.open(folder).players, [counts()]);
       expect(damagedCopy.readAsBytesSync(), bytes);
 
       // Even if the app is killed before anything else is saved.
@@ -94,21 +142,91 @@ void main() {
       expect(save.countsLost, isTrue);
       save.addReplay();
       final again = SaveStore.open(folder);
-      expect(again.replaysByPlayer, [1]);
+      expect(again.players, [counts(replays: 1)]);
       expect(again.countsLost, isTrue);
     });
   }
+
+  test('a second damaged file does not replace the first', () {
+    for (final text in ['first', 'second', 'third']) {
+      file.writeAsStringSync(text);
+      SaveStore.open(folder);
+    }
+    expect(damagedCopy.readAsStringSync(), 'first');
+    expect(
+      File('${folder.path}/save_damaged_2.json').readAsStringSync(),
+      'second',
+    );
+    expect(
+      File('${folder.path}/save_damaged_3.json').readAsStringSync(),
+      'third',
+    );
+  });
+
+  test('a loss is remembered even if nothing could be saved after it', () {
+    file.writeAsStringSync('damaged');
+    final inTheWay = Directory('${folder.path}/save.json.new')..createSync();
+    expect(SaveStore.open(folder).notSaved, isTrue);
+    inTheWay.deleteSync();
+    expect(SaveStore.open(folder).countsLost, isTrue);
+  });
+
+  void setMode(FileSystemEntity entity, String mode) =>
+      expect(Process.runSync('chmod', [mode, entity.path]).exitCode, 0);
+
+  test('a good file that cannot be read is left alone, with a warning', () {
+    SaveStore.open(folder).addReplay();
+    final before = file.readAsBytesSync();
+    setMode(file, '000');
+
+    final save = SaveStore.open(folder);
+    expect(save.unreadable, isTrue);
+    expect(save.countsLost, isFalse);
+    save.addReplay();
+    expect(save.notSaved, isTrue);
+    expect(save.startNextPlayer(), isFalse);
+
+    setMode(file, '600');
+    expect(file.readAsBytesSync(), before);
+    expect(damagedCopy.existsSync(), isFalse);
+    expect(SaveStore.open(folder).players, [counts(replays: 1)]);
+  });
+
+  test('a folder that cannot be read is not a new start', () {
+    SaveStore.open(folder).addReplay();
+    setMode(folder, '000');
+    addTearDown(() => setMode(folder, '700'));
+    final save = SaveStore.open(folder);
+    expect(save.unreadable, isTrue);
+    save.addReplay();
+
+    setMode(folder, '700');
+    expect(SaveStore.open(folder).players, [counts(replays: 1)]);
+  });
+
+  test('a next player that cannot be saved is not started', () {
+    final save = SaveStore.open(folder)..addReplay();
+    final inTheWay = Directory('${folder.path}/save.json.new')..createSync();
+    expect(save.startNextPlayer(), isFalse);
+    expect(save.notSaved, isTrue);
+    expect(save.players, [counts(replays: 1)]);
+
+    inTheWay.deleteSync();
+    expect(save.startNextPlayer(), isTrue);
+    expect(save.notSaved, isFalse);
+    expect(SaveStore.open(folder).players, [counts(replays: 1), counts()]);
+  });
 
   test('a failed write keeps counting, says so, and is made good later', () {
     // A folder in the way makes the write fail.
     final inTheWay = Directory('${folder.path}/save.json.new')..createSync();
     final save = SaveStore.open(folder)..addReplay();
-    expect(save.replaysByPlayer, [1]);
+    expect(save.players, [counts(replays: 1)]);
     expect(save.notSaved, isTrue);
 
     inTheWay.deleteSync();
     save.addReplay();
     expect(save.notSaved, isFalse);
-    expect(SaveStore.open(folder).replaysByPlayer, [2]);
+    expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
 }
