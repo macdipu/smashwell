@@ -43,44 +43,78 @@ class RoomPlan {
   /// 1 to 12, or 0 for Endless.
   final int world;
 
-  /// Metres from the top of the room to the top of the next one.
+  /// Metres from the top of the room to the top of the next one, from 1 to
+  /// 10,000.
   final double depth;
 
-  /// Metres per second. A room lasts a whole number of steps, so the real speed
-  /// can differ very slightly.
+  /// Metres per second. The room must last from 1 second to 1 hour. That is a
+  /// whole number of steps, so the real speed can differ slightly: by under
+  /// 0.1% in a room of 30 seconds, and by under 1% in the shortest.
   final double speed;
   final List<PanePlacement> panes;
   final List<GemPlacement> gems;
 
   /// How long the camera takes to fall through it.
-  int get steps {
-    final steps = stepsIn(depth / speed);
-    return steps < 1 ? 1 : steps;
-  }
+  int get steps => stepsIn(depth / speed);
 
-  /// Refuses a room that cannot be played.
+  /// Refuses a room that cannot be played in any well. The run also checks what
+  /// depends on its balance and its glass.
   void check() {
     if (world < 0 || world > worldCount) {
-      throw ArgumentError('A room has world $world');
+      throw ArgumentError('room: world must be 0 to $worldCount, not $world');
     }
-    if (!depth.isFinite || depth <= 0 || !speed.isFinite || speed <= 0) {
-      throw ArgumentError('A room has depth $depth and speed $speed');
+    // Written so that a value that is not a number fails too.
+    if (!(depth >= _minDepth && depth <= _maxDepth)) {
+      throw ArgumentError(
+        'room: depth must be $_minDepth to $_maxDepth m, not $depth',
+      );
     }
-    for (final pane in panes) {
-      _checkPlace('pane', pane.depth);
+    if (!(speed > 0 && speed.isFinite)) {
+      throw ArgumentError('room: speed must be above 0, not $speed');
     }
-    for (final gem in gems) {
-      _checkPlace('gem', gem.depth);
+    final seconds = depth / speed;
+    if (seconds > _maxSeconds || steps < _minSteps) {
+      throw ArgumentError(
+        'room: $depth m at $speed m/s lasts $seconds seconds, but it must be '
+        '1 to $_maxSeconds',
+      );
+    }
+    for (final (i, pane) in panes.indexed) {
+      _checkDepth('pane $i', pane.depth);
+    }
+    for (final (i, gem) in gems.indexed) {
+      _checkDepth('gem $i', gem.depth);
+      _checkFinite('gem $i: x', gem.x);
+      _checkFinite('gem $i: z', gem.z);
     }
   }
 
-  void _checkPlace(String name, double place) {
+  void _checkDepth(String item, double place) {
     if (!(place > 0 && place < depth)) {
-      throw ArgumentError('A $name is at $place m in a room of $depth m');
+      throw ArgumentError(
+        '$item: depth must be above 0 and below $depth, not $place',
+      );
+    }
+  }
+
+  void _checkFinite(String field, double value) {
+    if (!value.isFinite) {
+      throw ArgumentError('$field must be a finite number, not $value');
     }
   }
 }
 
-/// Gives the rooms of a run, counted from 0. Every room is asked for once, in
-/// order, some time before the camera gets there. There is always a next one.
+/// Limits far outside any real room. They keep the number of rooms ahead small
+/// and the arithmetic exact.
+const _minDepth = 1.0;
+const _maxDepth = 10000.0;
+const int _minSteps = stepsPerSecond;
+const _maxSeconds = 3600;
+
+/// Gives the rooms of a run, counted from 0. They are asked for in order, some
+/// time before the camera gets there. There is always a next one.
+///
+/// Each is asked for once. Only if this throws, or the room is refused, does
+/// the next step ask for the same one again. That error comes out of the step,
+/// in which then nothing has moved.
 typedef RoomSource = RoomPlan Function(int index);

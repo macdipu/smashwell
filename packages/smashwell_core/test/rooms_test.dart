@@ -4,6 +4,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
+import 'support/glass.dart';
 import 'support/shard_geometry.dart';
 import 'support/well.dart';
 
@@ -215,8 +216,131 @@ void main() {
       final ball = liveBalls(sim).single;
       for (var n = 1; n <= 40; n++) {
         sim.step();
+        expect(ball.active, isTrue);
         expect((ball.depth - ball.previousDepth) * 60, closeTo(34, 1e-9));
       }
+    });
+  });
+
+  group('across a room boundary', () {
+    // Every room takes 300 steps, so the second one starts in step 300.
+    WellGameSim twoRooms({
+      List<PanePlacement> firstPanes = const [],
+      List<PanePlacement> nextPanes = const [],
+      List<GemPlacement> nextGems = const [],
+      int startBalls = 30,
+    }) => runOf(
+      (index) => RoomPlan(
+        world: index == 0 ? 1 : 2,
+        depth: 20,
+        speed: 4,
+        panes: switch (index) {
+          0 => firstPanes,
+          1 => nextPanes,
+          _ => const [],
+        },
+        gems: index == 1 ? nextGems : const [],
+      ),
+      rules: balanceWith(top: {'startBalls': startBalls}),
+    );
+
+    /// The events up to and with this step, each with its step.
+    List<(int, GameEvent)> eventsTo(WellGameSim sim, int step) {
+      final events = <(int, GameEvent)>[];
+      while (sim.state.step < step && sim.state.phase == RunPhase.playing) {
+        events.addAll(sim.step().map((event) => (sim.state.step, event)));
+      }
+      return events;
+    }
+
+    const gemBelow = GemPlacement(kind: GemKind.amber, x: 0, depth: 10, z: 0);
+
+    test('a ball in the air flies on and hits what is in the next room', () {
+      final sim = twoRooms(nextGems: [gemBelow]);
+      eventsTo(sim, 289);
+      throwNow(sim, straightDown);
+      final ball = liveBalls(sim).single;
+      eventsTo(sim, 300);
+      expect(sim.state.world, 2);
+      expect(liveBalls(sim).single, same(ball));
+      final (step, _) = eventsTo(
+        sim,
+        330,
+      ).singleWhere((entry) => entry.$2 is GemBroken);
+      expect(step, greaterThan(300));
+      expect((sim.state.ballCount, sim.state.streak), (32, 1));
+    });
+
+    test('the last ball keeps the run going, and a gem saves it', () {
+      final sim = twoRooms(nextGems: [gemBelow], startBalls: 1);
+      eventsTo(sim, 289);
+      throwNow(sim, straightDown);
+      eventsTo(sim, 300);
+      expect((sim.state.world, sim.state.ballCount), (2, 0));
+      expect(sim.state.phase, RunPhase.playing);
+      eventsTo(sim, 600);
+      expect(sim.state.phase, RunPhase.playing);
+      expect(sim.state.ballCount, 3);
+    });
+
+    test('the last ball ends the run in the next room when its life ends', () {
+      final sim = twoRooms(startBalls: 1);
+      eventsTo(sim, 289);
+      throwNow(sim, straightDown);
+      final (step, end) = eventsTo(sim, 1000).last;
+      // Thrown in step 290, and lives 3 s.
+      expect(step, 470);
+      expect(
+        end,
+        isA<RunEnded>()
+            .having((end) => end.world, 'world', 2)
+            .having((end) => end.room, 'room', 1),
+      );
+    });
+
+    test('the second without a crash goes on, and is no longer', () {
+      // The camera falls 4 m in 60 steps.
+      final sim = twoRooms(
+        firstPanes: const [PanePlacement(type: PaneType.flat, depth: 17.99)],
+        nextPanes: const [
+          PanePlacement(type: PaneType.flat, depth: 1.92),
+          PanePlacement(type: PaneType.flat, depth: 1.99),
+        ],
+      );
+      final events = eventsTo(sim, 340);
+      expect(
+        [
+          for (final (step, event) in events)
+            if (event is Crashed) step,
+        ],
+        [270, 330],
+      );
+      expect(
+        [
+          for (final (step, event) in events)
+            if (event is PaneBroken) step,
+        ],
+        [270, 329, 330],
+      );
+      expect(sim.state.ballCount, 14);
+    });
+
+    test('at most 8 throws in any second still holds', () {
+      final sim = twoRooms();
+      eventsTo(sim, 289);
+      final thrown = <int>[];
+      while (sim.state.step < 360) {
+        for (var tap = 0; tap < 8; tap++) {
+          sim.throwBall(straightDown);
+        }
+        for (final event in sim.step()) {
+          if (event is BallThrown) thrown.add(sim.state.step);
+        }
+      }
+      expect(thrown, [
+        for (final step in [290, 350])
+          for (var n = 0; n < 8; n++) step,
+      ]);
     });
   });
 
@@ -438,38 +562,346 @@ void main() {
     });
   });
 
-  group('a room is refused if', () {
-    void refused(String name, RoomPlan plan) => test(name, () {
-      expect(() => runOf((_) => plan), throwsArgumentError);
+  group('the look of a pane follows only from the seed, room and place', () {
+    final four = [for (var p = 1; p <= 4; p++) cross(pattern: p)];
+    const flat = PaneType.flat;
+
+    /// Pattern and turn of the panes in one room, nearest first.
+    List<(int, double)> looks(
+      List<List<PanePlacement>> rooms,
+      int room, {
+      int seed = 5,
+      List<ShardLayout> thick = const [],
+    }) {
+      final sim = WellGameSim(
+        balance,
+        seed: seed,
+        glass: [...four, ...thick],
+        rooms: (index) => RoomPlan(
+          world: 1,
+          depth: 20,
+          speed: 4,
+          panes: index < rooms.length ? rooms[index] : const [],
+        ),
+      );
+      return [
+        for (final pane in sim.state.panes)
+          if (pane.depth ~/ 20 == room) (pane.pattern, pane.angle),
+      ];
+    }
+
+    List<PanePlacement> panes(int count, {PaneType type = flat}) => [
+      for (var i = 0; i < count; i++)
+        PanePlacement(type: type, depth: 1.0 + i * 2),
+    ];
+
+    test('not from how many panes the rooms before it had', () {
+      final wanted = looks([[], [], panes(8)], 2);
+      expect(wanted, hasLength(8));
+      expect(looks([panes(1), [], panes(8)], 2), wanted);
+      expect(looks([panes(8), panes(5), panes(8)], 2), wanted);
     });
 
-    refused('its depth is 0', const RoomPlan(world: 1, depth: 0, speed: 4));
-    refused('its speed is 0', const RoomPlan(world: 1, depth: 9, speed: 0));
-    refused(
-      'its speed is not a number',
-      const RoomPlan(world: 1, depth: 9, speed: double.nan),
+    test('not from the other panes of its room', () {
+      final wanted = looks([panes(8)], 0);
+      expect(looks([panes(3)], 0), wanted.take(3));
+      // Thick glass with another number of patterns.
+      final mixed = [
+        for (final (i, pane) in panes(8).indexed)
+          PanePlacement(type: i < 4 ? PaneType.thick : flat, depth: pane.depth),
+      ];
+      for (var count = 1; count <= 3; count++) {
+        final thick = [
+          for (var p = 1; p <= count; p++) cross(type: 'thick', pattern: p),
+        ];
+        expect(looks([mixed], 0, thick: thick).skip(4), wanted.skip(4));
+      }
+    });
+
+    test('but it differs between rooms, places and seeds', () {
+      final all = [
+        for (var seed = 0; seed < 20; seed++)
+          for (var room = 0; room < 4; room++)
+            ...looks([for (var i = 0; i < 4; i++) panes(8)], room, seed: seed),
+      ];
+      expect(all, hasLength(20 * 4 * 8));
+      expect({for (final (_, angle) in all) angle}, hasLength(all.length));
+    });
+
+    test('and neighbouring rooms are as mixed as one room', () {
+      // The same place in rooms next to each other, for many seeds.
+      final pairs = List.filled(16, 0);
+      final turns = List.filled(16, 0);
+      for (var seed = 0; seed < 400; seed++) {
+        final rooms = [for (var i = 0; i < 5; i++) panes(1)];
+        final seen = [
+          for (var room = 0; room < 5; room++)
+            looks(rooms, room, seed: seed).single,
+        ];
+        for (var room = 0; room < 4; room++) {
+          final (pattern, angle) = seen[room];
+          final (nextPattern, nextAngle) = seen[room + 1];
+          pairs[(pattern - 1) * 4 + nextPattern - 1]++;
+          final part = angle ~/ (math.pi / 2);
+          turns[part * 4 + nextAngle ~/ (math.pi / 2)]++;
+        }
+      }
+      // 100 each on average.
+      expect(pairs, everyElement(inInclusiveRange(60, 140)));
+      expect(turns, everyElement(inInclusiveRange(60, 140)));
+    });
+  });
+
+  group('when the next room cannot be had', () {
+    /// Everything a caller can see, to compare two moments.
+    List<Object?> seen(WellGameSim sim) {
+      final state = sim.state;
+      return [
+        (state.step, state.phase, state.ballCount, state.streak),
+        (state.cameraDepth, state.previousCameraDepth, state.fallSpeed),
+        (state.world, state.room, state.roomStartDepth, state.roomEndDepth),
+        for (final ball in state.balls)
+          (ball.active, ball.id, ball.depth, ball.previousDepth),
+        for (final pane in state.panes) (pane.id, pane.depth, pane.angle),
+        for (final gem in state.gems) (gem.id, gem.depth, gem.isBroken),
+      ];
+    }
+
+    RoomPlan short(int index) => RoomPlan(
+      world: 1 + index % 3,
+      depth: 20,
+      speed: 4.0 + index % 4,
+      panes: const [PanePlacement(type: PaneType.flat, depth: 7)],
+      gems: const [GemPlacement(kind: GemKind.star, x: 0, depth: 5, z: 0)],
     );
-    refused('its world is 13', const RoomPlan(world: 13, depth: 9, speed: 4));
-    refused('its world is -1', const RoomPlan(world: -1, depth: 9, speed: 4));
-    for (final depth in [0.0, 9.0, 10.0, -1.0]) {
+
+    test('the step changes nothing, and the same room is asked for again', () {
+      final asked = <int>[];
+      var failures = 0;
+      final sim = runOf((index) {
+        asked.add(index);
+        // Three times each for two rooms.
+        if ((index == 9 || index == 11) && failures < 3) {
+          failures++;
+          throw FormatException('no room $index');
+        }
+        failures = 0;
+        return short(index);
+      });
+      final calm = runOf(short);
+      var failed = 0;
+      while (calm.state.phase == RunPhase.playing && calm.state.step < 4000) {
+        if (calm.state.step % 40 == 0) {
+          sim.throwBall(straightDown);
+          calm.throwBall(straightDown);
+        }
+        final expected = calm.step();
+        List<GameEvent>? events;
+        while (events == null) {
+          final before = seen(sim);
+          try {
+            events = sim.step();
+          } on FormatException {
+            failed++;
+            expect(seen(sim), before);
+          }
+        }
+        expect(events, expected);
+        expect(seen(sim), seen(calm));
+      }
+      expect(failed, 6);
+      expect(asked.where((index) => index == 9), hasLength(4));
+      expect(asked.where((index) => index == 11), hasLength(4));
+      expect(asked.toSet().toList(), [for (var i = 0; i <= asked.last; i++) i]);
+    });
+
+    test('a pane without a shard file is named, and nothing is half added', () {
+      final asked = <int>[];
+      final sim = runOf((index) {
+        asked.add(index);
+        final room = short(index);
+        return index < 9
+            ? room
+            : RoomPlan(
+                world: 1,
+                depth: 20,
+                speed: 4,
+                panes: [
+                  ...room.panes,
+                  const PanePlacement(type: PaneType.thick, depth: 9),
+                ],
+                gems: room.gems,
+              );
+      });
+      final refused = throwsA(
+        isA<ArgumentError>().having(
+          (error) => error.message,
+          'message',
+          allOf(contains('room 9'), contains('thick'), contains('shard file')),
+        ),
+      );
+      // The step in which a run without the bad room asks for room 9.
+      var last = 0;
+      final calm = runOf((index) {
+        last = index;
+        return short(index);
+      });
+      while (last < 9) {
+        refill(calm);
+        calm.step();
+      }
+      while (sim.state.step < calm.state.step - 1) {
+        refill(sim);
+        sim.step();
+      }
+      expect(asked.last, 8);
+      final before = seen(sim);
+      final count = asked.length;
+      for (var n = 1; n <= 500; n++) {
+        expect(sim.step, refused);
+        expect(asked.length, count + n);
+        expect(asked.last, 9);
+      }
+      expect(seen(sim), before);
+    });
+  });
+
+  test('rooms of the shortest time and depth can be played', () {
+    // 1 m takes 60 steps.
+    final sim = runOf((index) => empty(index, depth: 1, speed: 1));
+    final entered = <int>[];
+    while (sim.state.step < 300) {
+      if (sim.step().whereType<RoomEntered>().isNotEmpty) {
+        entered.add(sim.state.step);
+      }
+    }
+    expect(entered, [1, 60, 120, 180, 240, 300]);
+    expect(sim.state.cameraDepth, 5);
+  });
+
+  group('a room is refused if', () {
+    /// [words] must be in the message.
+    void refused(String name, RoomPlan plan, List<String> words) {
+      test(name, () {
+        var asked = 0;
+        expect(
+          () => runOf((_) {
+            // Otherwise a room that is far too small would hang the test.
+            if (++asked > 10000) throw StateError('asked for too many rooms');
+            return plan;
+          }),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.message,
+              'message',
+              allOf([for (final word in words) contains(word)]),
+            ),
+          ),
+        );
+      });
+    }
+
+    RoomPlan sized(double depth, double speed) =>
+        RoomPlan(world: 1, depth: depth, speed: speed);
+
+    for (final depth in [
+      0.0,
+      -9.0,
+      1e-6,
+      0.99,
+      10001.0,
+      1e300,
+      double.infinity,
+      double.nan,
+    ]) {
+      refused('its depth is $depth', sized(depth, 4), ['depth', '$depth']);
+    }
+    for (final speed in [0.0, -4.0, double.infinity, double.nan]) {
+      refused('its speed is $speed', sized(9, speed), ['speed', '$speed']);
+    }
+    // Would give a depth above 0 divided by a speed above 0.
+    refused('both are below 0', sized(-9, -4), ['depth', '-9']);
+    // 59 steps.
+    refused('it lasts under 1 s', sized(59, 60), ['second', '59']);
+    refused('it lasts no time', sized(9, 1e300), ['second']);
+    refused('it lasts over an hour', sized(9, 0.002), ['second']);
+    refused('it lasts for ever', sized(9000, 1e-320), ['second']);
+    for (final world in [-1, 13]) {
+      refused(
+        'its world is $world',
+        RoomPlan(world: world, depth: 9, speed: 4),
+        ['world', '$world'],
+      );
+    }
+
+    // The bad one is second, so its number is 1.
+    RoomPlan withGem({double x = 0, double depth = 5, double z = 0}) =>
+        RoomPlan(
+          world: 1,
+          depth: 9,
+          speed: 4,
+          gems: [
+            const GemPlacement(kind: GemKind.amber, x: 0, depth: 1, z: 0),
+            GemPlacement(kind: GemKind.jade, x: x, depth: depth, z: z),
+          ],
+        );
+    for (final depth in [0.0, 9.0, 10.0, -1.0, double.nan, double.infinity]) {
       refused(
         'a pane is at $depth of 9 m',
         RoomPlan(
           world: 1,
           depth: 9,
           speed: 4,
-          panes: [PanePlacement(type: PaneType.flat, depth: depth)],
+          panes: [
+            const PanePlacement(type: PaneType.flat, depth: 1),
+            PanePlacement(type: PaneType.flat, depth: depth),
+          ],
         ),
+        ['pane 1', 'depth', '$depth'],
       );
-      refused(
-        'a gem is at $depth of 9 m',
-        RoomPlan(
-          world: 1,
-          depth: 9,
-          speed: 4,
-          gems: [GemPlacement(kind: GemKind.jade, x: 0, depth: depth, z: 0)],
-        ),
-      );
+      refused('a gem is at $depth of 9 m', withGem(depth: depth), [
+        'gem 1',
+        'depth',
+        '$depth',
+      ]);
     }
+    for (final bad in [double.nan, double.infinity, double.negativeInfinity]) {
+      refused('the x of a gem is $bad', withGem(x: bad), ['gem 1: x', '$bad']);
+      refused('the z of a gem is $bad', withGem(z: bad), ['gem 1: z', '$bad']);
+    }
+    // A gem is 0.45 m in radius and the shaft 3 m.
+    for (final (x, z) in [
+      (50.0, 0.0),
+      (2.56, 0.0),
+      (0.0, -2.56),
+      (1.9, 1.9),
+      (1e200, 0.0),
+    ]) {
+      refused('a gem at x $x, z $z is not inside', withGem(x: x, z: z), [
+        'gem 1',
+        'x',
+        '$x',
+        'z',
+        '$z',
+        'shaft',
+      ]);
+    }
+
+    test('a gem crosses the wall, but not if it only touches it', () {
+      for (var i = 0; i < 360; i++) {
+        final angle = i * math.pi / 180;
+        runOf(
+          (_) => withGem(x: 2.55 * math.cos(angle), z: 2.55 * math.sin(angle)),
+        );
+      }
+    });
+
+    test('a gem does not fit by the sizes in the balance', () {
+      final plan = withGem(x: 2.55);
+      final big = balanceWith(physics: {'gemRadius': 0.46});
+      expect(() => runOf((_) => plan, rules: big), throwsArgumentError);
+      final small = balanceWith(physics: {'gemRadius': 0.2});
+      runOf((_) => withGem(x: 2.8), rules: small);
+    });
   });
 }
