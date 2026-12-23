@@ -323,15 +323,16 @@ class WellGameSim implements GameSim {
 
   void _hitWall(MutableBall ball) => _bounce(ball, -ball.x, 0, -ball.z);
 
-  /// The face that is hit always faces the ball, from above or below.
+  /// The face that is hit always faces the ball, from above or below. Only the
+  /// sign is used, because the square of a very small speed is 0.
   void _hitPane(MutableBall ball, MutablePane pane) =>
-      _bounce(ball, 0, -ball.velocityDepth, 0);
+      _bounce(ball, 0, -ball.velocityDepth.sign, 0);
 
   void _hitGem(MutableBall ball, MutableGem gem) =>
       _bounce(ball, ball.x - gem.x, ball.depth - gem.depth, ball.z - gem.z);
 
   /// Mirrors the movement at a surface that faces ([nx], [nDepth], [nz]), of
-  /// any length, and slows it.
+  /// any length but 0, and slows it.
   void _bounce(MutableBall ball, double nx, double nDepth, double nz) {
     final square = nx * nx + nDepth * nDepth + nz * nz;
     final into =

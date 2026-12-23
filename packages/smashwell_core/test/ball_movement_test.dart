@@ -165,6 +165,20 @@ void main() {
       expect(liveBalls(sim).single.depth, closeTo(6 - 0.025 - radius, _tiny));
     });
 
+    test('stops a rising ball at its lower face, half its thickness lower', () {
+      final rules = balanceWith(physics: {'ballGravity': 0, 'ballBounce': 0});
+      final sim = WellGameSim(rules, panes: [paneAt(6, thickness: 0.05)])
+        ..step();
+      throwNow(sim, straightDown);
+      final ball = inside(sim).balls.first
+        ..depth = 7
+        ..velocityDepth = -30;
+      for (var n = 0; n < 5; n++) {
+        sim.step();
+      }
+      expect(ball.depth, closeTo(6 + 0.025 + radius, _tiny));
+    });
+
     test('stops a ball that comes back up', () {
       // Bounces off the lower pane at full speed and meets the upper one.
       final rules = balanceWith(physics: {'ballGravity': 0, 'ballBounce': 1});
@@ -220,6 +234,24 @@ void main() {
         }
         expect(turned, greaterThan(0));
       }
+    });
+
+    test('a bounce keeps 40% of the whole speed, the downward part too', () {
+      final sim = WellGameSim(floating)..step();
+      throwNow(sim, Aim(x: 0.6, depth: 1, z: 0.3));
+      final ball = inside(sim).balls.first;
+      final (vx, vDepth, vz) = (
+        ball.velocityX,
+        ball.velocityDepth,
+        ball.velocityZ,
+      );
+      for (var n = 0; n < 30 && ball.velocityX > 0; n++) {
+        sim.step();
+      }
+      final kept = physics.ballBounce;
+      expect(ball.velocityX, closeTo(-vx * kept, _tiny));
+      expect(ball.velocityDepth, closeTo(vDepth * kept, _tiny));
+      expect(ball.velocityZ, closeTo(-vz * kept, _tiny));
     });
 
     test('a ball moving along the wall stays inside', () {
@@ -315,6 +347,45 @@ void main() {
       }
     });
 
+    test('a pane just in front of a gem is hit first', () {
+      final still = balanceWith(physics: {'ballBounce': 0});
+      // Every place in a step, so both are often reached in the same one.
+      for (var i = 0; i < 50; i++) {
+        final depth = 5 + i * 0.01;
+        final sim = WellGameSim(
+          still,
+          panes: [paneAt(depth)],
+          gems: [gemAt(depth + 0.45 + 0.05)],
+        )..step();
+        throwNow(sim, straightDown);
+        final ball = liveBalls(sim).single;
+        for (var n = 0; n < 20; n++) {
+          sim.step();
+        }
+        expect(ball.depth, closeTo(depth - radius, _tiny));
+      }
+    });
+
+    test('a wedged ball without gravity stays put and finite', () {
+      for (final spare in [0.0, 1e-12]) {
+        final (top, bottom) = (6.0, 6.0 + 2 * radius + spare);
+        final sim = WellGameSim(floating, panes: [paneAt(top), paneAt(bottom)])
+          ..step();
+        throwNow(sim, Aim(x: 0.2, depth: 1, z: 0.1));
+        final ball = inside(sim).balls.first..depth = top + radius;
+        final life = stepsIn(physics.ballLifeSeconds);
+        for (var n = 0; n < life; n++) {
+          if (!ball.active) break;
+          sim.step();
+          expect(ball.depth, closeTo(top + radius, _tiny), reason: 'step $n');
+          expect(_across(ball), lessThanOrEqualTo(reach + _tiny));
+          expect(ball.velocityX.isFinite, isTrue);
+          expect(ball.velocityDepth.isFinite, isTrue);
+          expect(ball.velocityZ.isFinite, isTrue);
+        }
+      }
+    });
+
     test('the nearest thing is hit first, whatever the order', () {
       final sim = WellGameSim(
         balance,
@@ -351,6 +422,16 @@ void main() {
         sim.step();
       }
       expect(liveBalls(sim).single.x, lessThan(0));
+    });
+
+    test('no longer stops a ball once it is broken', () {
+      final sim = WellGameSim(floating, gems: [gemAt(6)])..step();
+      inside(sim).liveGems.single.isBroken = true;
+      throwNow(sim, straightDown);
+      for (var n = 0; n < 20; n++) {
+        sim.step();
+      }
+      expect(liveBalls(sim).single.depth, greaterThan(7));
     });
 
     test('is missed by a ball that passes beside it', () {
