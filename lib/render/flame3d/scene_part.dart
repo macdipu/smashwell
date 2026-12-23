@@ -53,6 +53,9 @@ class LoadedModel implements SceneModel {
   /// model once can use the same one.
   Surface? joined;
 
+  /// Whether every surface has been drawn before a run needed it.
+  bool warm = false;
+
   @override
   List<String> get partNames => [for (final shape in shapes) shape.name];
 

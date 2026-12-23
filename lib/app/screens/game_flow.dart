@@ -39,31 +39,39 @@ class _GameFlowState extends State<GameFlow> {
 
   void _play() {
     if (_stage != _Stage.start) return;
+    final sim = widget.newSim();
     if (widget.save.players.last.finishedRun) widget.save.addReopened();
-    _startRun();
+    _startRun(sim);
   }
 
   void _playAgain() {
     if (_stage != _Stage.gameOver) return;
+    // First, so that nothing is counted if there is no run to play.
+    final sim = widget.newSim();
     widget.save.addReplay();
-    _startRun();
+    _startRun(sim);
   }
 
-  void _startRun() => setState(() {
-    _sim = widget.newSim();
+  void _startRun(GameSim sim) => setState(() {
+    _sim = sim;
     _stage = _Stage.playing;
   });
 
   void _onEvents(GameSim sim, List<GameEvent> events) {
     for (final event in events) {
-      if (event is! RunEnded) continue;
-      if (_stage != _Stage.playing || !identical(sim, _sim)) return;
-      setState(() {
-        _depth = event.depth;
-        _stage = _Stage.gameOver;
-      });
-      widget.save.runFinished();
+      if (event is RunEnded) _endRun(sim, event.depth);
     }
+  }
+
+  /// Also called when the run broke down, because the player must never be
+  /// stuck on a picture that stands still. Such a run counts like any other.
+  void _endRun(GameSim sim, double depth) {
+    if (_stage != _Stage.playing || !identical(sim, _sim)) return;
+    setState(() {
+      _depth = depth;
+      _stage = _Stage.gameOver;
+    });
+    widget.save.runFinished();
   }
 
   Future<void> _showReplayCounts() async {
@@ -90,6 +98,7 @@ class _GameFlowState extends State<GameFlow> {
           sim: sim,
           buildView: widget.buildPlayingView,
           onEvents: (events) => _onEvents(sim, events),
+          onFailed: () => _endRun(sim, sim.state.cameraDepth),
         );
       case _Stage.gameOver:
         return GameOverScreen(

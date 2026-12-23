@@ -2,19 +2,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/sim_stand_in.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../../render/well/fake_renderer.dart';
 import 'harness.dart';
 
 void main() {
   testWidgets('a whole scripted run ends at 110 m, and Play again starts a '
       'new one', (tester) async {
     final app = TestApp(tester);
-    await app.launch(buildView: SimStandIn.new);
-    // The stand-in never settles, so pump single frames.
-    await tester.tap(find.text(l10n.play));
-    await tester.pump();
+    await app.launchGame();
+    // The game never settles, so pump single frames.
+    await app.startGame(l10n.play);
     expect(find.text(l10n.depthMetres(0)), findsOneWidget);
     expect(find.text(l10n.ballsLeft(loadBalance().startBalls)), findsOneWidget);
 
@@ -28,12 +27,124 @@ void main() {
     expect(app.savedReplays, [0]);
 
     await tester.pump(GameOverScreen.tapGuard);
-    await tester.tap(find.text(l10n.playAgain));
-    await tester.pump();
+    app.renderer = FakeRenderer();
+    await app.startGame(l10n.playAgain);
     expect(find.byType(GameOverScreen), findsNothing);
     expect(find.text(l10n.depthMetres(0)), findsOneWidget);
     expect(app.sims, hasLength(2));
     expect(app.savedReplays, [1]);
+    await app.frames(60);
+    expect(app.sims.last.state.step, inInclusiveRange(55, 61));
+  });
+
+  group('the player gets to game over and can play again when', () {
+    Future<void> expectPlayAgain(WidgetTester tester, TestApp app) async {
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      final depth = app.sims.last.state.cameraDepth;
+      expect(find.text(l10n.depthMetres(depth.floor())), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
+      await tester.pump();
+      app.renderer = FakeRenderer();
+      final before = app.sims.length;
+      await app.startGame(l10n.playAgain);
+      await app.frames(5);
+      expect(app.sims, hasLength(before + 1));
+      expect(app.sims.last.state.step, greaterThan(0));
+    }
+
+    testWidgets('something that listens to events fails', (tester) async {
+      final app = TestApp(tester);
+      var fails = true;
+      await app.launchGame(
+        alsoOnEvents: (events) {
+          if (fails && app.sims.last.state.step > 60) {
+            throw StateError('sound');
+          }
+        },
+      );
+      await app.startGame(l10n.play);
+      while (tester.takeException() == null) {
+        await app.frames(1);
+        expect(app.sims.last.state.step, lessThan(400));
+      }
+      fails = false;
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('a picture cannot be drawn', (tester) async {
+      final app = TestApp(tester);
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      await app.frames(30);
+      app.renderer.onDrawFailed!();
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('the rules refuse the next room in the middle of a run', (
+      tester,
+    ) async {
+      final balance = loadBalance();
+      RoomPlan room(int index) => RoomPlan(
+        world: 1,
+        // The third room is far too deep.
+        depth: index < 2 ? 60 : 20000,
+        speed: 4,
+      );
+      final app = TestApp(tester)
+        ..makeSim = () =>
+            WellGameSim(balance, seed: 1, glass: const [], rooms: room);
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      Object? error;
+      for (var i = 0; i < 1000 && error == null; i++) {
+        await app.frames(1);
+        error = tester.takeException();
+      }
+      expect(error, isArgumentError);
+      expect(app.sims.last.state.step, greaterThan(0));
+      app.makeSim = null;
+      await expectPlayAgain(tester, app);
+    });
+
+    testWidgets('the models cannot be loaded', (tester) async {
+      final app = TestApp(tester)..renderer.fails = true;
+      await app.launchGame();
+      await app.startGame(l10n.play);
+      expect(tester.takeException(), isStateError);
+      await expectPlayAgain(tester, app);
+    });
+  });
+
+  testWidgets('a run that cannot be made counts nothing and can be tried '
+      'again', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    await app.reachGameOver();
+    app.makeSim = () => throw ArgumentError('bad room');
+    await app.playAgain();
+    expect(tester.takeException(), isArgumentError);
+    expect(find.byType(GameOverScreen), findsOneWidget);
+    expect(app.savedReplays, [0]);
+    app.makeSim = null;
+    await app.playAgain();
+    expect(find.byType(GameOverScreen), findsNothing);
+    expect(app.savedReplays, [1]);
+  });
+
+  testWidgets('a failure of an old run does not end the new one', (
+    tester,
+  ) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    final oldFailure = app.sendFailure;
+    await app.reachGameOver();
+    await app.playAgain();
+    oldFailure();
+    await tester.pumpAndSettle();
+    expect(find.byType(GameOverScreen), findsNothing);
   });
 
   testWidgets('the replay count survives a restart', (tester) async {
@@ -327,13 +438,9 @@ void main() {
     tester,
   ) async {
     final app = TestApp(tester);
-    await app.launch(buildView: SimStandIn.new);
-    await tester.tap(find.text(l10n.play));
-    Future<void> frames(int count) async {
-      for (var i = 0; i < count; i++) {
-        await tester.pump(const Duration(microseconds: 16667));
-      }
-    }
+    await app.launchGame();
+    await app.startGame(l10n.play);
+    final frames = app.frames;
 
     await frames(60);
     final state = app.sims.single.state;
@@ -347,9 +454,9 @@ void main() {
     expect(state.step, step);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    // The first frame only starts the clock again. The second sees all the time
-    // that has passed.
-    await frames(2);
+    // The first two frames only start the clock again. The third would see all
+    // the time that has passed.
+    await frames(3);
     expect(state.step, inInclusiveRange(step + 1, step + 5));
     await frames(60);
     expect(state.step, inInclusiveRange(step + 55, step + 66));

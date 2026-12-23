@@ -5,10 +5,12 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///
 /// The view must use a ticker that follows [TickerMode], or it will not stop
 /// when another app is in front. Send events while a frame is starting or from
-/// a tap, not while building.
+/// a tap, not while building. Call `onFailed`, also not while building, if the
+/// run can never go on.
 typedef PlayingViewBuilder = Widget Function(
   GameSim sim,
   void Function(List<GameEvent>) onEvents,
+  VoidCallback onFailed,
 );
 
 /// One run. It stands still while the app is not in front.
@@ -17,12 +19,14 @@ class PlayingScreen extends StatefulWidget {
     required this.sim,
     required this.buildView,
     required this.onEvents,
+    required this.onFailed,
     super.key,
   });
 
   final GameSim sim;
   final PlayingViewBuilder buildView;
   final void Function(List<GameEvent>) onEvents;
+  final VoidCallback onFailed;
 
   @override
   State<PlayingScreen> createState() => _PlayingScreenState();
@@ -56,7 +60,7 @@ class _PlayingScreenState extends State<PlayingScreen> {
       child: Scaffold(
         body: TickerMode(
           enabled: _inFront,
-          child: widget.buildView(widget.sim, widget.onEvents),
+          child: widget.buildView(widget.sim, widget.onEvents, widget.onFailed),
         ),
       ),
     );

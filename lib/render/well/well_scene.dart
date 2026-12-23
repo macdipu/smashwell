@@ -44,8 +44,10 @@ class WellScene {
   static const _shakeSeconds = 0.4;
   static const _shakeTilt = 0.035;
 
-  /// A ball starts at the camera and would fill the screen.
+  /// A ball starts at the camera and would fill the screen, so it is not drawn
+  /// at first and then comes into view over the next [_ballFade] metres.
   static const _nearestBall = 0.75;
+  static const _ballFade = 1.75;
 
   final SceneRenderer _renderer;
   final WellModels _models;
@@ -288,6 +290,7 @@ class WellScene {
       if (!slot.visible) continue;
       slot
         ..show(_models.ball, ItemLooks.ball)
+        ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),
           depth: depth,

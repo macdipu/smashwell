@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
@@ -7,9 +8,12 @@ import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
+import 'package:smashwell/app/screens/playing_view.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
+
+import '../../render/well/fake_renderer.dart';
 
 final l10n = AppLocalizationsEn();
 
@@ -34,6 +38,15 @@ class TestApp {
   final sims = <GameSim>[];
   final sendEvents = <void Function(List<GameEvent>)>[];
 
+  /// Makes the runs, if set. The scripted run is used otherwise.
+  GameSim Function()? makeSim;
+
+  /// Says that the current run broke down.
+  late void Function() sendFailure;
+
+  /// The renderer of [launchGame].
+  FakeRenderer renderer = FakeRenderer();
+
   File get saveFile => File('${folder.path}/save.json');
 
   /// Puts a folder where the new save file goes, so writing fails.
@@ -56,18 +69,59 @@ class TestApp {
       App(
         save: SaveStore.open(folder),
         newSim: () {
-          sims.add(ScriptedGameSim(balance));
+          sims.add(makeSim?.call() ?? ScriptedGameSim(balance));
           return sims.last;
         },
         buildPlayingView:
             buildView ??
-            (sim, onEvents) {
+            (sim, onEvents, onFailed) {
               if (sendEvents.length < sims.length) sendEvents.add(onEvents);
+              sendFailure = onFailed;
               return const Placeholder();
             },
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  /// Starts the app with the game's own view. Only the drawing is not real.
+  Future<void> launchGame({
+    void Function(List<GameEvent>)? alsoOnEvents,
+  }) async {
+    // A file cached in one test never arrives in the next one.
+    rootBundle.clear();
+    await launch(
+      buildView: (sim, onEvents, onFailed) => PlayingView(
+        sim: sim,
+        name: 'test',
+        lowBalls: loadBalance().lowBalls,
+        renderer: renderer,
+        onEvents: (events) {
+          alsoOnEvents?.call(events);
+          onEvents(events);
+        },
+        onFailed: onFailed,
+      ),
+    );
+    // The log of a run writes its line some time after the run.
+    addTearDown(() => tester.pump(const Duration(seconds: 2)));
+  }
+
+  /// Taps [button] and waits until the run is on the screen.
+  Future<void> startGame(String button) async {
+    await tester.tap(find.text(button));
+    await tester.pump();
+    // Reads files.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+  }
+
+  Future<void> frames(int count) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(microseconds: 16667));
+    }
   }
 
   Future<void> play() async {

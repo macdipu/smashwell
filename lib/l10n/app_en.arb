@@ -18,14 +18,14 @@
   },
   "depthMetres": "{depth} m",
   "@depthMetres": {
-    "description": "Depth reached in the well, in whole metres. It is the score.",
+    "description": "Depth reached in the well, in whole metres. It is the score. Shown while playing and at game over.",
     "placeholders": {
       "depth": { "type": "int" }
     }
   },
   "ballsLeft": "{count, plural, =1{1 ball} other{{count} balls}}",
   "@ballsLeft": {
-    "description": "Balls the player has left, while playing.",
+    "description": "Balls the player has left. Shown large at the top while playing.",
     "placeholders": {
       "count": { "type": "int" }
     }

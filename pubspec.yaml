@@ -32,5 +32,6 @@ flutter:
   assets:
     - assets/audio/
     - assets/config/
+    - assets/levels/
     - assets/models/
     - assets/shaders/

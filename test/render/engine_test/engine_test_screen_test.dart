@@ -47,6 +47,13 @@ class _Renderer implements SceneRenderer {
     ..triangles = 50000;
 
   @override
+  void Function()? onDrawFailed;
+  @override
+  void warmUp() {}
+  @override
+  ({double x, double z}) slopeAt(Offset point) => throw UnimplementedError();
+
+  @override
   Future<void> initialize() async {
     if (failure != null) throw StateError('$failure');
   }

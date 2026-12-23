@@ -118,13 +118,13 @@ abstract class AppLocalizations {
   /// **'Play again'**
   String get playAgain;
 
-  /// Depth reached in the well, in whole metres. It is the score.
+  /// Depth reached in the well, in whole metres. It is the score. Shown while playing and at game over.
   ///
   /// In en, this message translates to:
   /// **'{depth} m'**
   String depthMetres(int depth);
 
-  /// Balls the player has left, while playing.
+  /// Balls the player has left. Shown large at the top while playing.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 ball} other{{count} balls}}'**

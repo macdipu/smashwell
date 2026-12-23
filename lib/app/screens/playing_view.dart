@@ -1,0 +1,70 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/run_log.dart';
+import 'package:smashwell/render/well/well_view.dart';
+import 'package:smashwell_core/smashwell_core.dart';
+
+/// One run on the screen: the well, with the counters above it. Writes how the
+/// run went, and how fast it was drawn, to the phone's log.
+class PlayingView extends StatefulWidget {
+  const PlayingView({
+    required this.sim,
+    required this.name,
+    required this.lowBalls,
+    required this.onEvents,
+    required this.onFailed,
+    this.renderer,
+    super.key,
+  });
+
+  final GameSim sim;
+
+  /// Tells this run from others in the log.
+  final String name;
+  final int lowBalls;
+  final void Function(List<GameEvent>) onEvents;
+  final VoidCallback onFailed;
+
+  /// The well makes its own if this is null.
+  final SceneRenderer? renderer;
+
+  @override
+  State<PlayingView> createState() => _PlayingViewState();
+}
+
+class _PlayingViewState extends State<PlayingView> {
+  late final RunLog _log = RunLog(widget.name);
+
+  void _onEvents(List<GameEvent> events) {
+    if (events.last is RunEnded) _log.end('ended');
+    widget.onEvents(events);
+  }
+
+  void _onFailed() {
+    _log.end('FAILED');
+    widget.onFailed();
+  }
+
+  @override
+  void dispose() {
+    // Does nothing if the run is over already.
+    _log.end('left');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      WellView(
+        sim: widget.sim,
+        onEvents: _onEvents,
+        onFailed: _onFailed,
+        log: _log,
+        renderer: widget.renderer,
+      ),
+      RunCounters(state: widget.sim.state, lowBalls: widget.lowBalls),
+    ],
+  );
+}

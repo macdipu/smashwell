@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/sim_stand_in.dart';
 
 import 'harness.dart';
 
@@ -21,12 +20,16 @@ void main() {
         );
       });
 
-      testWidgets('the stand-in for the game fits', (tester) async {
+      testWidgets('the counters of a run fit at the top', (tester) async {
         useSmallPhone(tester, scale);
         final app = TestApp(tester);
-        await app.launch(buildView: SimStandIn.new);
-        await tester.tap(find.text(l10n.play));
-        await tester.pump();
+        await app.launchGame();
+        await app.startGame(l10n.play);
+        final count = tester.getRect(
+          find.text(l10n.ballsLeft(loadBalance().startBalls)),
+        );
+        expect(count.center.dx, closeTo(160, 0.5));
+        expect(count.bottom, lessThan(568 / 4));
         expectFits(tester, [
           l10n.depthMetres(0),
           l10n.ballsLeft(loadBalance().startBalls),
