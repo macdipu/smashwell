@@ -179,7 +179,7 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
     for (final finish in SceneFinish.values) {
       // Side by side and in front, so that none of them is hidden.
       final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 2.0 * finish.index - 4, depth: metresAway / 2, z: 0);
+        ..moveTo(x: 1.2 * finish.index - 4, depth: metresAway / 2, z: 0);
       batch
         ..addUnit(
           SingleUnit(

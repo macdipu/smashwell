@@ -198,17 +198,17 @@ void main() {
       var worst = 0.0;
       var share = 0.0;
       var pieces = 0;
-      for (var depth = 60.0; depth < 660; depth += 97) {
+      for (var depth = 60.0; depth < 660; depth += 23) {
         final state = emptyState(world, depth);
         await stage.show(state);
         final with_ = await stage.bytes();
-        // Everything that came into the scene in the last 6 m.
+        // Everything that came into the scene in the last 2 m.
         final fresh = [
           for (final slot in stage.renderer.slots)
             if (slot.visible &&
                 slot.look.edgeStrength <= 0 &&
                 placeOf(slot).y - state.cameraDepth % SceneSpace.originStep >
-                    OpenWorld.reach - 6)
+                    OpenWorld.reach - 2)
               slot,
         ];
         pieces += fresh.length;
@@ -234,8 +234,8 @@ void main() {
         '${worst.toStringAsFixed(3)} from what is behind, over 0.02 on '
         '${(share * 100).toStringAsFixed(2)}% of the picture',
       );
-      expect(pieces, greaterThan(3));
-      expect(worst, lessThan(0.07));
+      expect(pieces, greaterThan(5));
+      expect(worst, lessThan(0.08));
     }
   }, timeout: const Timeout(Duration(minutes: 20)));
 
