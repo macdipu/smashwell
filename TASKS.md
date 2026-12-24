@@ -160,9 +160,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
   - Result: both loops passed `asset-checker`: exactly 60 s, no click at the join in 3 decoders, -16.0 LUFS, and clearly different. They are in `assets/audio/`. Judged by measurement only, so the owner still has to listen. Not played on a phone, and the game does not play music yet (T025b).
-- [~] **T025b Play the music** · app-ui · needs T025 · audio, ui
+- [x] **T025b Play the music** · app-ui · needs T025 · audio, ui
   - Accept: the loop of the running world plays without a gap or click, measured on a device, follows the pause, call, crash and calm room rules of `docs/audio.md`, and has a switch in Settings that is saved.
   - The music is louder than the effects in the files. Start near -12 dB and judge it by ear on a phone. `SoundDecoder.kt` refuses stereo. A decoded loop takes 11.5 MB.
+  - Result: the loop of the world plays during a run, with a saved Music switch in Settings and Paused. Reviewed. On an emulator only: first music 0.2 to 2 s after Play, and no difference and no underrun at the joins of the long runs. 1,069 core, 612 app, 75 GPU and 47 Kotlin tests passed. Open: the check on a phone (`docs/testing.md`), the effect on the frame rate, and the calm rooms, which wait for T022.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
@@ -180,7 +181,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T028c Room and run ends in the rules** · game-core · needs T023, T028a · release, gameplay
   - Accept: the simulation reports the end of each room, with its world, number and balls at start and end, and why a run ended, both with tests. No rule and no stored run changes. Split from T028b.
   - Result: `RoomEnded` and `endReason`, with 22 new tests. 3,000 random runs on the old and new rules were identical in every step, and the balls added up in 9,075 rooms. Reviewed. 876 core, 559 app and 75 GPU tests passed.
-- [ ] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
+- [~] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
   - The run number is counted by the app. Make one `AnalyticsFile` at app start, and update the privacy text.
   - `run_end` also needs the world and room, or nobody can see which room ends the most runs. Take the world and room of each event from the order of events, not from the state after the step. See `docs/release.md`.

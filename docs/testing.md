@@ -63,6 +63,18 @@ Install it with `adb install -r build/app/outputs/flutter-apk/app-release.apk`, 
 
 If gate 1 fails, stop and ask the owner about Unity or Godot. `core` rules, level files and asset scripts are kept as the reference for the port.
 
+### Music check on a phone (T025b, still open)
+
+1. Install a release build: `flutter build apk --release`, then `flutter install --release`.
+2. Run `adb shell setprop log.tag.SmashwellSound DEBUG`, `adb logcat -G 8M` and `adb logcat -c`.
+3. Close the app fully, open it and tap Play at once. Music should come in within about 2 s.
+4. Close it, open it, wait 20 s on Home, then play one run of over 2 minutes. Listen for a gap or click after each minute.
+5. Run `adb shell "logcat -d -s SmashwellSound | grep -E 'join|music|frames'"`. It is good if it shows `2880000 of 2880000 frames`, 0 different samples and 0 underruns at each `join`, few lines with `corrected: true`, and no `waits for the decoder`.
+6. Throws, breaks, gems and crashes must be easy to hear over the music.
+7. Pause and resume, press Home and come back, and switch Music off and on in Paused.
+8. Start music in another app, then play: ours must be silent, with its effects still heard.
+9. Take a call during a run: music must stop and come back. Then try Bluetooth headphones.
+
 ## Reporting
 
 State the command, the device and the measured result. Write "not run" for anything not run.
