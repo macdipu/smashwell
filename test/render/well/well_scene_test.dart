@@ -6,6 +6,7 @@ import 'dart:ui' show Color;
 
 import 'package:flame_3d/core.dart' show Vector3;
 import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -154,7 +155,7 @@ void main() {
     test('a pattern without a model fails as soon as its pane appears', () {
       for (final type in PaneType.values) {
         // Thick glass borrows only the first pattern of flat glass.
-        final missing = type == PaneType.flat ? [0, 5] : [0, 2, 3, 4, 5];
+        final missing = type == PaneType.thick ? [0, 2, 3, 4, 5] : [0, 5];
         for (final pattern in missing) {
           // Whole, and still hidden by the fog.
           final state = FakeState()
@@ -183,16 +184,95 @@ void main() {
 
     test('every listed pattern has its own model, like its shard file', () {
       expect(WellModels.flatPatterns, [1, 2, 3, 4]);
+      expect(WellModels.gapPatterns, [1, 2, 3, 4]);
       final seen = <Object>{};
-      for (final pattern in WellModels.flatPatterns) {
-        final name = 'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
-        final json = jsonDecode(
-          File('assets/models/$name.json').readAsStringSync(),
-        ) as Map<String, dynamic>;
-        final model = models.brokenPane(PaneType.flat, pattern);
-        expect(model.partNames, hasLength((json['shards'] as List).length));
-        expect(json['pattern'], pattern);
-        expect(seen.add(model), isTrue);
+      for (final (type, patterns) in [
+        (PaneType.flat, WellModels.flatPatterns),
+        (PaneType.gap, WellModels.gapPatterns),
+      ]) {
+        expect(models.patterns(type), patterns);
+        for (final pattern in patterns) {
+          final name = 'glass_${type.name}_break_${'$pattern'.padLeft(2, '0')}';
+          final json = jsonDecode(
+            File('assets/models/$name.json').readAsStringSync(),
+          ) as Map<String, dynamic>;
+          final model = models.brokenPane(type, pattern);
+          expect(model.partNames, hasLength((json['shards'] as List).length));
+          expect(json['pattern'], pattern);
+          expect(seen.add(model), isTrue);
+        }
+      }
+    });
+
+    test('the shard files for the rules cover flat and gap glass', () async {
+      final shards = await WellModels.loadShards(rootBundle);
+      expect(
+        [for (final layout in shards) (layout.type, layout.pattern)],
+        [
+          for (final type in [PaneType.flat, PaneType.gap])
+            for (var pattern = 1; pattern <= 4; pattern++) (type, pattern),
+        ],
+      );
+    });
+
+    test('a gap pane has its opening where the rules have it', () async {
+      final shards = await WellModels.loadShards(rootBundle);
+      final reach = balance.gapDistance * balance.physics.shaftRadius;
+      final size = balance.gapSize * balance.physics.shaftRadius;
+      for (final (x, z) in [
+        (0.6, 0.8),
+        (-0.6, 0.8),
+        (-0.8, -0.6),
+        (0.8, -0.6),
+      ]) {
+        final gapX = x * reach;
+        final gapZ = z * reach;
+        final sim = WellGameSim(
+          balance,
+          seed: 3,
+          glass: shards,
+          rooms: (_) => RoomPlan(
+            world: 2,
+            depth: 138,
+            speed: 4.6,
+            panes: [PanePlacement.gap(depth: 9, gapX: gapX, gapZ: gapZ)],
+          ),
+        );
+
+        /// From the middle of the opening to the nearest corner of a shape.
+        double nearest(Iterable<PlacedPart> parts) {
+          var least = double.infinity;
+          for (final part in parts) {
+            final points = part.shape.surface.positions;
+            for (var i = 0; i < points.length; i += 3) {
+              final p = part.matrix.transformed3(
+                Vector3(points[i], points[i + 1], points[i + 2]),
+              );
+              final dx = p.x - gapX;
+              final dz = p.z - gapZ;
+              least = math.min(least, math.sqrt(dx * dx + dz * dz));
+            }
+          }
+          return least;
+        }
+
+        scene.draw(sim.state, 1);
+        final whole = renderer.showing(models.pane(PaneType.gap)).single;
+        expect(whole.look, ItemLooks.flatGlass);
+        expect(renderer.showing(models.pane(PaneType.flat)), isEmpty);
+        expect(placeOf(whole).y, 9);
+        expect(nearest([whole]), closeTo(size, 0.04));
+
+        // Hit in the middle, the rest stays around the same opening.
+        sim.throwBall(Aim(x: 0, depth: 1, z: 0));
+        while (sim.state.panes.first.isWhole) {
+          step(sim);
+        }
+        scene.draw(sim.state, 1);
+        expect(renderer.showing(models.pane(PaneType.gap)), isEmpty);
+        expect(renderer.inPlace, isNotEmpty);
+        expect(nearest(renderer.inPlace), closeTo(size, 0.04));
+        scene.restart();
       }
     });
 
@@ -623,9 +703,10 @@ void main() {
     final merged = [
       for (final r in [renderer, again]) ...r.units.whereType<MergedUnit>(),
     ];
-    // 3 sets each of 4 flat patterns and 1 thick one, and the glints, twice.
-    expect(merged, hasLength(2 * (3 * 5 + 1)));
-    expect(merged.map((unit) => unit.surface).toSet(), hasLength(4 + 1));
+    // 3 sets each of 4 flat patterns, 4 gap ones and 1 thick one, and the
+    // glints, twice.
+    expect(merged, hasLength(2 * (3 * 9 + 1)));
+    expect(merged.map((unit) => unit.surface).toSet(), hasLength(8 + 1));
   });
 
   group('balls', () {

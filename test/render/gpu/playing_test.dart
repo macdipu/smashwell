@@ -197,10 +197,13 @@ void main() {
       ...models.props,
       models.ball,
       models.pane(PaneType.flat),
+      models.pane(PaneType.gap),
       models.gem(GemKind.amber),
       models.powerUp(PowerUpKind.rain),
       for (final pattern in WellModels.flatPatterns)
         models.brokenPane(PaneType.flat, pattern),
+      for (final pattern in WellModels.gapPatterns)
+        models.brokenPane(PaneType.gap, pattern),
     ].cast<LoadedModel>();
     for (final model in loaded) {
       expect(model.warm, isTrue);
