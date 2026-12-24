@@ -138,7 +138,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: world 1 to 2 shows no loading screen.
 - [x] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
-  - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. Not run on a phone.
+  - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. On an Android 16 emulator, best depth and settings survived a force-stop, and a replay count from the gate 2 build survived the update. Not run on a phone.
 - [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
   - Settings opens only from Home so far, so game over needs a way there. Decide whether the second tap of a double tap on Play may throw a ball. World select needs its own task.
