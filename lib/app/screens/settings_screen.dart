@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
-import 'package:smashwell/app/screens/screen_look.dart';
+import 'package:smashwell/app/screens/pill_switch.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/world_page.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -156,68 +156,14 @@ class _SwitchEnd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    // A screen reader says the state by itself.
-    final state = ExcludeSemantics(
-      child: Text(
-        on ? l10n.switchOn : l10n.switchOff,
-        style: quietText(context),
-      ),
-    );
-    final pill = _PillSwitch(on: on, fixed: fixed);
+    final state = SwitchState(on: on);
+    final pill = PillSwitch(on: on, fixed: fixed);
     return MediaQuery.textScalerOf(context).scale(10) > 13.5
         ? Column(mainAxisSize: MainAxisSize.min, children: [pill, state])
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [state, const SizedBox(width: 10), pill],
           );
-  }
-}
-
-/// A short pill. On, it is filled with the line colour and has a dark mark at
-/// its right end. Off, it is only a line with a hollow mark at its left end.
-class _PillSwitch extends StatelessWidget {
-  const _PillSwitch({required this.on, required this.fixed});
-
-  final bool on;
-  final bool fixed;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = LookScope.of(context);
-    final line = fixed ? look.quietLine : look.line;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: on ? line : look.fill,
-        shape: StadiumBorder(
-          side: BorderSide(color: on ? line : look.quietLine, width: 1.5),
-        ),
-      ),
-      child: SizedBox(
-        width: 54,
-        height: 30,
-        child: AnimatedAlign(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          alignment: Alignment(on ? 1 : -1, 0),
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: on ? look.fill : null,
-                border: on
-                    ? null
-                    : Border.all(color: look.quietLine, width: 1.5),
-              ),
-              child: const SizedBox.square(dimension: 18),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

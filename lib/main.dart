@@ -68,6 +68,7 @@ Future<void> main() async {
         sim: sim,
         name: 'seed ${runs.seedOf(sim)}',
         lowBalls: balance.lowBalls,
+        streakLevels: balance.streakLevels,
         feedback: feedback,
         onEvents: onEvents,
         onFailed: onFailed,

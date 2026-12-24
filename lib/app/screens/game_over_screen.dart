@@ -13,7 +13,7 @@ import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// The depth of the run as its result, how it compares with the best, and the
-/// world where it ended. Home comes in T027b.
+/// world where it ended. Android back goes to Home.
 class GameOverScreen extends StatefulWidget {
   const GameOverScreen({
     required this.depth,
@@ -21,6 +21,8 @@ class GameOverScreen extends StatefulWidget {
     required this.newBest,
     required this.world,
     required this.onPlayAgain,
+    required this.onHome,
+    required this.onOpenSettings,
     required this.onShowReplayCounts,
     super.key,
   });
@@ -43,6 +45,8 @@ class GameOverScreen extends StatefulWidget {
   /// Where the run ended, from 1. 0 is Endless.
   final int world;
   final VoidCallback onPlayAgain;
+  final VoidCallback onHome;
+  final VoidCallback onOpenSettings;
 
   /// A long hold on the title. Only the owner knows about it.
   final VoidCallback onShowReplayCounts;
@@ -99,84 +103,112 @@ class _GameOverScreenState extends State<GameOverScreen> {
     final ready = _guardOver && _quiet;
     final look = LookScope.of(context);
     final worldName = l10n.worldName('w${widget.world}');
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const WorldBackdrop(veil: WorldBackdrop.pageVeil),
-          ScreenLayout(
-            centred: true,
-            top: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: SizedBox(
-                width: math.min(MediaQuery.sizeOf(context).width - 32, 460),
-                child: DarkPanel(
-                  line: widget.newBest ? look.secondLine : null,
-                  glowing: widget.newBest,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        PressGate(
-                          ready: ready,
-                          builder: ({required enabled}) => OwnerHold(
-                            onHeld: enabled ? widget.onShowReplayCounts : null,
-                            child: _OneLine(TitleText(l10n.gameOver, size: 24)),
+    Widget quiet(String label, VoidCallback onPressed) => Expanded(
+      child: PressGate(
+        ready: ready,
+        builder: ({required enabled}) => QuietButton(
+          label: label,
+          onPressed: enabled ? onPressed : null,
+          height: 52,
+        ),
+      ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        // Too early, it was meant for the run.
+        if (!didPop && _guardOver) widget.onHome();
+      },
+      child: Scaffold(
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            const WorldBackdrop(veil: WorldBackdrop.pageVeil),
+            ScreenLayout(
+              centred: true,
+              top: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: math.min(MediaQuery.sizeOf(context).width - 32, 460),
+                  child: DarkPanel(
+                    line: widget.newBest ? look.secondLine : null,
+                    glowing: widget.newBest,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PressGate(
+                            ready: ready,
+                            builder: ({required enabled}) => OwnerHold(
+                              onHeld: enabled
+                                  ? widget.onShowReplayCounts
+                                  : null,
+                              child: _OneLine(
+                                TitleText(l10n.gameOver, size: 24),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        _OneLine(
-                          Text(
-                            l10n.depthMetres(wholeMetres(widget.depth)),
-                            style: boldText(context, 72),
+                          const SizedBox(height: 10),
+                          _OneLine(
+                            Text(
+                              l10n.depthMetres(wholeMetres(widget.depth)),
+                              style: boldText(context, 72),
+                            ),
                           ),
-                        ),
-                        if (widget.newBest || best > 0) ...[
-                          const SizedBox(height: 6),
+                          if (widget.newBest || best > 0) ...[
+                            const SizedBox(height: 6),
+                            _OneLine(
+                              widget.newBest
+                                  ? TitleText(
+                                      l10n.newBestDepth,
+                                      size: 20,
+                                      color: look.secondLine,
+                                    )
+                                  : Text(
+                                      l10n.bestDepthIs(best),
+                                      style: boldText(
+                                        context,
+                                        20,
+                                        color: look.number,
+                                      ),
+                                    ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
                           _OneLine(
                             widget.newBest
-                                ? TitleText(
-                                    l10n.newBestDepth,
-                                    size: 20,
+                                ? GlowingText(
+                                    worldName,
+                                    size: 22,
                                     color: look.secondLine,
                                   )
-                                : Text(
-                                    l10n.bestDepthIs(best),
-                                    style: boldText(
-                                      context,
-                                      20,
-                                      color: look.number,
-                                    ),
-                                  ),
+                                : Text(worldName, style: boldText(context, 22)),
                           ),
                         ],
-                        const SizedBox(height: 16),
-                        _OneLine(
-                          widget.newBest
-                              ? GlowingText(
-                                  worldName,
-                                  size: 22,
-                                  color: look.secondLine,
-                                )
-                              : Text(worldName, style: boldText(context, 22)),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            main: PressGate(
-              ready: ready,
-              builder: ({required enabled}) => MainButton(
-                label: l10n.playAgain,
-                onPressed: enabled ? widget.onPlayAgain : null,
-                fontSize: 28,
+              main: PressGate(
+                ready: ready,
+                builder: ({required enabled}) => MainButton(
+                  label: l10n.playAgain,
+                  onPressed: enabled ? widget.onPlayAgain : null,
+                  fontSize: 28,
+                ),
+              ),
+              below: Row(
+                children: [
+                  quiet(l10n.home, widget.onHome),
+                  const SizedBox(width: 12),
+                  quiet(l10n.settings, widget.onOpenSettings),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

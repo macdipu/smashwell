@@ -541,13 +541,49 @@ class BackArrowButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  Widget build(BuildContext context) => RoundButton(
+    label: label,
+    onPressed: onPressed,
+    child: const Arrow(back: true),
+  );
+}
+
+/// A round button with a drawing instead of a word.
+class RoundButton extends StatelessWidget {
+  const RoundButton({
+    required this.label,
+    required this.onPressed,
+    required this.child,
+    this.size = 48,
+    this.glowing = false,
+    super.key,
+  });
+
+  /// Only read aloud.
+  final String label;
+
+  /// The button is off if this is null.
+  final VoidCallback? onPressed;
+  final Widget child;
+  final double size;
+
+  /// Whether it has the bright line of a main button.
+  final bool glowing;
+
+  @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
+    // Or the glow would be cut off.
+    clipBehavior: Clip.none,
     style: _quietStyle(
       context,
-      size: const Size.square(48),
-    ).copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(48))),
-    child: Semantics(label: label, child: const Arrow(back: true)),
+      size: Size.square(size),
+      glowing: glowing,
+    ).copyWith(fixedSize: WidgetStatePropertyAll(Size.square(size))),
+    child: Semantics(
+      label: label,
+      child: ExcludeSemantics(child: child),
+    ),
   );
 }
 
@@ -555,6 +591,7 @@ ButtonStyle _quietStyle(
   BuildContext context, {
   required Size size,
   Color? line,
+  bool glowing = false,
 }) {
   final look = LookScope.of(context);
   return ButtonStyle(
@@ -568,16 +605,26 @@ ButtonStyle _quietStyle(
     splashFactory: NoSplash.splashFactory,
     animationDuration: Duration.zero,
     foregroundColor: WidgetStatePropertyAll(look.text),
-    backgroundBuilder: (context, states, child) => CustomPaint(
-      painter: LinePainter(
+    backgroundBuilder: (context, states, child) {
+      final painter = LinePainter(
         shape: _pill,
         fill: states.contains(WidgetState.pressed)
             ? _pressed(look)
             : look.screenFill,
-        line: line ?? look.quietLine,
-      ),
-      child: child,
-    ),
+        line: glowing ? look.line : line ?? look.quietLine,
+        width: glowing ? 2.5 : 1.5,
+        glow: glowing ? 1 : 0,
+      );
+      if (!glowing) return CustomPaint(painter: painter, child: child);
+      return Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          PreparedPicture(painter: painter, bleed: LinePainter.glowReach),
+          child!,
+        ],
+      );
+    },
   );
 }
 

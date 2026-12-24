@@ -13,6 +13,7 @@ import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/world_backdrop.dart';
 
+import '../fonts.dart';
 import '../oklch.dart';
 import 'harness.dart';
 import 'world_screens.dart';
@@ -432,7 +433,10 @@ void main() {
     }
   });
 
+  // The last test, because the font stays loaded.
   testWidgets('the main button is in reach of a thumb', (tester) async {
+    // The blocks of the test font are so wide that Play again has two lines.
+    await tester.runAsync(loadRoboto);
     usePhone(tester);
     for (var world = 1; world <= ScreenLook.worldCount; world++) {
       for (final screen in [WorldScreen.home, WorldScreen.gameOver]) {

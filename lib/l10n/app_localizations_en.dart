@@ -16,6 +16,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get play => 'Play';
 
   @override
+  String get pause => 'Pause';
+
+  @override
+  String get paused => 'Paused';
+
+  @override
+  String get resume => 'Resume';
+
+  @override
+  String get restart => 'Restart';
+
+  @override
+  String get home => 'Home';
+
+  @override
+  String countdown(int seconds) {
+    return '$seconds';
+  }
+
+  @override
+  String goesOnIn(int seconds) {
+    return 'Goes on in $seconds';
+  }
+
+  @override
+  String usePowerUp(String powerUp) {
+    String _temp0 = intl.Intl.selectLogic(powerUp, {
+      'feather': 'Use Feather',
+      'other': 'Use power-up',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String powerUpActive(String powerUp, int seconds) {
+    String _temp0 = intl.Intl.selectLogic(powerUp, {
+      'feather': 'Feather',
+      'other': 'Power-up',
+    });
+    String _temp1 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds left',
+      one: '1 second left',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String secondsLeft(int seconds) {
+    return '$seconds';
+  }
+
+  @override
+  String streak(int gems, int balls) {
+    String _temp0 = intl.Intl.pluralLogic(
+      balls,
+      locale: localeName,
+      other: '$balls balls per throw',
+      one: '1 ball per throw',
+    );
+    return 'Streak $gems, $_temp0';
+  }
+
+  @override
+  String ballsPerThrow(int balls) {
+    return '×$balls';
+  }
+
+  @override
   String get bestDepth => 'Best depth';
 
   @override

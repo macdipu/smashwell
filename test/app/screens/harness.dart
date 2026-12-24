@@ -10,9 +10,11 @@ import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_name.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
+import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
 import 'package:smashwell/render/well/well_view.dart';
@@ -41,6 +43,12 @@ Finder findLabel(String label) => find.byWidgetPredicate(
     _ => false,
   },
   description: 'label "$label"',
+);
+
+/// The part of the pause button that is seen.
+final Finder pauseButton = find.descendant(
+  of: find.byType(PauseButton),
+  matching: find.byType(RoundButton),
 );
 
 /// The world of Home, which moves.
@@ -170,6 +178,7 @@ class TestApp {
         sim: sim,
         name: 'test',
         lowBalls: loadBalance().lowBalls,
+        streakLevels: loadBalance().streakLevels,
         feedback: feedback,
         renderer: renderer,
         writeLog: logLines.add,
@@ -239,6 +248,24 @@ class TestApp {
     await finger.up();
     await tester.settle();
   }
+
+  /// Taps the pause button and waits until the panel takes touches.
+  Future<void> pause() async {
+    await tester.tap(pauseButton);
+    await tester.pump();
+    await tester.pump(PageGuard.time);
+    await tester.pump();
+  }
+
+  /// The player leaves the app and comes back.
+  void leaveApp() => tester.binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  void returnToApp() => tester.binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
   /// In the open replay counts.
   Future<void> startNextPlayer(int player) async {

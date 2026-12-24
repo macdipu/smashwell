@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/prepared_picture.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/streak_dots.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -14,12 +15,25 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// They lie on one dark fill, in the look of the world that the run is in. The
 /// widget reads the state in every frame, but builds again only when a number
 /// or the world changes. The count turns red and pulses at [lowBalls] or fewer.
-/// It drops into place after a gain and rises into place after a loss.
+/// It drops into place after a gain and rises into place after a loss. The dots
+/// of a streak lie on the lower edge, and only while there is a streak.
 class RunCounters extends StatefulWidget {
-  const RunCounters({required this.state, required this.lowBalls, super.key});
+  const RunCounters({
+    required this.state,
+    required this.lowBalls,
+    this.streakLevels = const [],
+    super.key,
+  });
 
   final GameState state;
   final int lowBalls;
+
+  /// The streaks that give one more ball per throw, from the balance. Without
+  /// them there are no dots.
+  final List<int> streakLevels;
+
+  /// The room at both sides, which is that of the pause button.
+  static const _beside = 64.0;
 
   static const _pulseSeconds = 0.8;
   static const _pulseSize = 0.12;
@@ -44,6 +58,8 @@ class _RunCountersState extends State<RunCounters>
   late int _balls = widget.state.ballCount;
   late int _metres = wholeMetres(widget.state.cameraDepth);
   late int _world = widget.state.world;
+  late int _streak = widget.state.streak;
+  late int _ballsPerThrow = widget.state.ballsPerThrow;
   bool _still = false;
 
   /// When the ball count last changed, and where the count was put then.
@@ -75,12 +91,20 @@ class _RunCountersState extends State<RunCounters>
     final balls = widget.state.ballCount;
     final metres = wholeMetres(widget.state.cameraDepth);
     final world = widget.state.world;
+    final streak = widget.state.streak;
+    final ballsPerThrow = widget.state.ballsPerThrow;
     if (balls != _balls) {
       _changedAt = time;
       _nudgeFrom = balls > _balls ? -RunCounters._nudge : RunCounters._nudge;
     }
-    if (balls != _balls || metres != _metres || world != _world) {
+    if (balls != _balls ||
+        metres != _metres ||
+        world != _world ||
+        streak != _streak ||
+        ballsPerThrow != _ballsPerThrow) {
       setState(() {
+        _streak = streak;
+        _ballsPerThrow = ballsPerThrow;
         _balls = balls;
         _metres = metres;
         _world = world;
@@ -116,31 +140,30 @@ class _RunCountersState extends State<RunCounters>
           child: Align(
             alignment: Alignment.topCenter,
             child: Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: RunCounters._beside,
+                vertical: 8,
+              ),
               child: RepaintBoundary(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: CustomPaint(
-                    painter: LinePainter(
-                      shape: panelShape,
-                      fill: look.playFill,
-                      line: look.quietLine,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 7, 18, 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _count(l10n, look),
-                          const SizedBox(height: 1),
-                          PreparedText(
-                            l10n.depthMetres(_metres),
-                            size: 20,
-                            color: look.number,
-                          ),
-                        ],
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      // Always there, so that nothing jumps with a streak.
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: StreakDots.heightIn(context) / 2,
+                        ),
+                        child: _panel(l10n, look),
                       ),
-                    ),
+                      if (_streak > 0 && widget.streakLevels.isNotEmpty)
+                        StreakDots(
+                          streak: _streak,
+                          ballsPerThrow: _ballsPerThrow,
+                          levels: widget.streakLevels,
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -150,6 +173,33 @@ class _RunCountersState extends State<RunCounters>
       ),
     );
   }
+
+  Widget _panel(AppLocalizations l10n, ScreenLook look) => CustomPaint(
+    painter: LinePainter(
+      shape: panelShape,
+      fill: look.playFill,
+      line: look.quietLine,
+    ),
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        7,
+        18,
+        // Clear of the dots.
+        widget.streakLevels.isEmpty ? 8 : StreakDots.heightIn(context) / 2 + 2,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Wider than the dots with the number in front of them.
+          if (widget.streakLevels.isNotEmpty) const SizedBox(width: 122),
+          _count(l10n, look),
+          const SizedBox(height: 1),
+          PreparedText(l10n.depthMetres(_metres), size: 20, color: look.number),
+        ],
+      ),
+    ),
+  );
 
   Widget _count(AppLocalizations l10n, ScreenLook look) => Row(
     mainAxisSize: MainAxisSize.min,

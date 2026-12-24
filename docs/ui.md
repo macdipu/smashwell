@@ -4,11 +4,13 @@
 
 - Home -> Playing, World select, Settings
 - World select -> Playing
-- Playing <-> Paused
+- Playing -> Paused, with the pause button, Android back, or when the app is no longer in front
+- Paused -> Playing, after a countdown of 3 s, or at once with a new run (Restart)
+- Paused -> Home
 - Playing -> Continue offer, when no balls are left
 - Continue offer -> Playing, when the ad completes
 - Continue offer -> Game over, when declined, already used or timed out
-- Game over -> Playing or Home
+- Game over -> Playing, Home or Settings. Settings goes back to where it was opened
 
 Skip the continue offer when ads are off, no ad is loaded, or it was already used in this run.
 
@@ -17,10 +19,10 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 | Screen | Shows | Details |
 | --- | --- | --- |
 | Home | Logo, Play, best depth, World select, Settings | The logo is our own drawn lettering, now `lib/app/screens/game_name.dart`. Light runs over it every 7 s, but not with reduced motion. The world moves slowly behind the menu. Best depth is shown after the first finished run. World select comes with its own task |
-| Playing | Ball count, depth, streak dots, power-up button, pause | Ball count top centre. Power-up button bottom right |
-| Paused | Resume, Restart, Home, sound switches | Resume starts a 3-second countdown |
+| Playing | Ball count, depth, streak dots, power-up button, pause | Ball count top centre. Power-up button bottom right, only while a power-up is held or works |
+| Paused | Resume, Restart, Home, switches for sound and vibration | Resume starts a 3-second countdown. Restart and Home give up the run, which then counts for nothing. The music switch comes with T025b |
 | Continue offer | Watch an ad for 15 balls, No thanks | Both buttons visible at once. Closes after 6 s |
-| Game over | Depth, best depth, world reached, Play again, Home | Play again is the largest button, works within 1 s. A new best depth, in whole metres, says so and lights the well in the accent colour. A run that broke down is never one |
+| Game over | Depth, best depth, world reached, Play again, Home, Settings | Play again is the largest button, works within 1 s. A new best depth, in whole metres, says so and lights the well in the accent colour. A run that broke down is never one |
 | World select | 24 worlds in a scrolling list, locked or unlocked | Shows each world's start depth and says the run does not count for best depth |
 | Settings | Music, sound, vibration, reduced motion, privacy, credits | Changes apply at once and are saved. Music comes with the music files (T025). Privacy and credits open their own page. Credits list the licence of each package |
 
@@ -58,10 +60,10 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 | Screen | Look |
 | --- | --- |
 | Home | The first landmark of the world stands in its open place, with the ball in front. From top to bottom: name, best depth on a small fill, the open view, Play, then World select and Settings side by side as quiet buttons. Play has its middle at 75% to 80% of the height, in reach of a thumb |
-| Playing | Ball count and depth share one dark fill at the top: the count at 44 dp in `text`, the depth at 20 dp in `number`. Streak dots lie on its lower edge. Pause is a round button at the top right, the power-up one at the bottom right. Nothing else is on the picture |
-| Paused | The game stays visible under 60% of the haze colour. One panel with Resume as the main button, then Restart and Home, then the sound switches in a row |
+| Playing | Ball count and depth share one dark fill at the top: the count at 44 dp in `text`, the depth at 20 dp in `number`. Streak dots lie on its lower edge while there is a streak: one for each gem up to the next level, filled for those broken, with "×2" to "×4" in front from the first level on. At the highest level all stay filled. Pause is a round button at the top right, 48 dp. The power-up one is at the bottom right, 72 dp: it glows while one is held, and while one works a ring in `secondLine` runs out around it, with the seconds as a number. Nothing else is on the picture |
+| Paused | The game stays visible under 60% of the haze colour. One panel with Resume as the main button, then Restart and Home side by side, then the switches in a row. The countdown is a large number on a dark circle above the middle, without haze, so that the player sees what is ahead |
 | Continue offer | The same panel. Both buttons have the same size, and a thin line around the panel runs out in 6 s |
-| Game over | The depth in large numbers on a panel, then best depth and world reached, Play again as the main button, Home as a quiet one. A new best depth lets the name of the world and the line of the panel glow in `secondLine`. The glow of the name is only for panels over the haze: with pure white straight behind the panel, its contrast is too low |
+| Game over | The depth in large numbers on a panel, then best depth and world reached, Play again as the main button, Home and Settings side by side as quiet ones. A new best depth lets the name of the world and the line of the panel glow in `secondLine`. The glow of the name is only for panels over the haze: with pure white straight behind the panel, its contrast is too low |
 | Settings | One panel per group, one row of at least 56 dp per setting, with the name at the left and the switch at the right. The whole row can be touched. The background is the picture of Home under 70% of the haze colour |
 | World select | A scrolling list of rows, 96 dp high. Each row has a cut of that world's Home picture at the left, and the name and start depth on a dark fill in that world's colours. A locked world shows its outline in grey, a lock and "Locked", and its picture at 25% brightness |
 
@@ -75,15 +77,18 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 
 - Portrait only. Text and buttons stay inside the safe area.
 - Touch targets are at least 48 dp. A tap on a button never throws a ball.
-- When Home, Settings or a page of Settings appears, it takes no touches until no finger was down for 0.4 s, so a double tap does one thing. Taps from a screen reader always work.
+- When Home, Paused, Settings or a page of Settings appears, it takes no touches until no finger was down for 0.4 s, so a double tap does one thing. Taps from a screen reader always work.
+- Touches in the first 0.4 s after a run appears do nothing, so the second tap of a double tap on Play, Play again or Restart throws no ball. Later taps throw, however fast they come.
+- Touches in the countdown do nothing. A touch up to 8 dp beside the pause button or 16 dp beside the power-up button does nothing either.
+- A press that began less than 0.4 s after a power-up was collected does not use it, because the player may be tapping where the button appears.
 - A tap throws when the finger goes down. In Android's gesture areas at the screen edges it throws when the finger lifts, and not at all after 0.5 s or a swipe, so a back swipe costs no ball.
 - A new ball is hidden for its first 0.75 m and fully visible at 2.5 m, about 0.08 s after the tap, so it does not flash in front of the camera. The ball count changes at once.
-- When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing.
+- When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing, and the run cannot be paused.
 - The ball count turns red and pulses at 5 or fewer.
 - Gem types differ by shape as well as colour.
 - Text contrast is at least 4.5:1, measured with white behind the dark fill. With few balls left, the count turns red and the ball gets a red ring.
 - Layout survives a system font size of 130%.
 - Reduced motion turns off shake, pulsing and glints and slows rotating backgrounds. It is on if the player or the phone asks for it. If the phone does, the switch in Settings is on and fixed, and says why.
-- Best depth is the deepest run that ended by the rules on this phone. A run that broke down does not count.
+- Best depth is the deepest run that ended by the rules on this phone. A run that broke down or was given up does not count.
 - All text is in `lib/l10n/app_en.arb`. No player-facing text in code.
-- The Android back button pauses during play and goes back elsewhere.
+- The Android back button pauses during play and in the countdown, and goes back elsewhere: from Paused to the countdown, from game over to Home. In the first 0.4 s of Paused, and while it is pressed again and again, it does nothing. Only from Home does it leave the app.

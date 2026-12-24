@@ -106,6 +106,78 @@ abstract class AppLocalizations {
   /// **'Play'**
   String get play;
 
+  /// Read aloud by a screen reader for the round button that pauses a run.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// Title of the panel above a run that stands still.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get paused;
+
+  /// Main button while paused. The run goes on after a countdown of 3 seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resume;
+
+  /// Button while paused. Gives up this run and starts a new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get restart;
+
+  /// Button while paused, where it gives up the run, and at game over. Goes to the first screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get home;
+
+  /// Shown large before a paused run goes on: 3, 2, 1.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}'**
+  String countdown(int seconds);
+
+  /// Read aloud by a screen reader in place of countdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes on in {seconds}'**
+  String goesOnIn(int seconds);
+
+  /// Read aloud by a screen reader for the round button that uses the power-up the player holds. Feather lets the player fall at half speed.
+  ///
+  /// In en, this message translates to:
+  /// **'{powerUp, select, feather{Use Feather} other{Use power-up}}'**
+  String usePowerUp(String powerUp);
+
+  /// Read aloud by a screen reader while a power-up works.
+  ///
+  /// In en, this message translates to:
+  /// **'{powerUp, select, feather{Feather} other{Power-up}}, {seconds, plural, =1{1 second left} other{{seconds} seconds left}}'**
+  String powerUpActive(String powerUp, int seconds);
+
+  /// Shown on the button of a power-up while it works.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}'**
+  String secondsLeft(int seconds);
+
+  /// Read aloud by a screen reader for the dots below the depth. A streak is the number of gems broken in a row.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak {gems}, {balls, plural, =1{1 ball per throw} other{{balls} balls per throw}}'**
+  String streak(int gems, int balls);
+
+  /// Balls thrown by one tap, beside the dots of the streak. Shown from 2 on.
+  ///
+  /// In en, this message translates to:
+  /// **'×{balls}'**
+  String ballsPerThrow(int balls);
+
   /// Label beside the depth of the deepest run, on the Home screen.
   ///
   /// In en, this message translates to:
@@ -124,7 +196,7 @@ abstract class AppLocalizations {
   /// **'New best depth'**
   String get newBestDepth;
 
-  /// Button on the Home screen, and the title of the screen it opens.
+  /// Button on the Home screen and at game over, and the title of the screen it opens.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
@@ -136,25 +208,25 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get back;
 
-  /// Switch in Settings for all game sounds.
+  /// Switch in Settings and while paused, for all game sounds.
   ///
   /// In en, this message translates to:
   /// **'Sound'**
   String get sound;
 
-  /// Beside a switch in Settings that is on.
+  /// Beside a switch that is on.
   ///
   /// In en, this message translates to:
   /// **'On'**
   String get switchOn;
 
-  /// Beside a switch in Settings that is off.
+  /// Beside a switch that is off.
   ///
   /// In en, this message translates to:
   /// **'Off'**
   String get switchOff;
 
-  /// Switch in Settings.
+  /// Switch in Settings and while paused.
   ///
   /// In en, this message translates to:
   /// **'Vibration'**
