@@ -8,11 +8,22 @@ enum GemKind { amber, jade, star }
 
 enum PowerUpKind { feather, burst, rain }
 
-/// The panes built so far. Later worlds add more.
-enum PaneType { flat, thick, gap }
+/// The glass panes built so far. Later worlds add more. Doors and rods are not
+/// glass panes: see [ObstacleType].
+enum PaneType {
+  flat(ObstacleType.flatPane),
+  thick(ObstacleType.thickPane),
+  gap(ObstacleType.gapPane),
+  rotating(ObstacleType.rotatingPane);
 
-/// What can be in the way, named as in the level files. The rules for most of
-/// them come with later worlds.
+  PaneType(this.obstacle);
+
+  /// Its name in the level files.
+  final ObstacleType obstacle;
+}
+
+/// What can be in the way, named as in the level files. The rules for those
+/// from world 7 on do not exist yet.
 enum ObstacleType {
   flatPane,
   gapPane,

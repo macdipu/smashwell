@@ -108,6 +108,47 @@ double timeToShard({
   return time;
 }
 
+/// Time until a ball is [reach] from a level line from ([ax], [az]) to
+/// ([bx], [bz]), such as the middle line of a rod. The depth is measured from
+/// the line. Contacts after [seconds] may be left out.
+double timeToRod({
+  required double ax,
+  required double az,
+  required double bx,
+  required double bz,
+  required double x,
+  required double depth,
+  required double z,
+  required double vx,
+  required double vDepth,
+  required double vz,
+  required double reach,
+  required double seconds,
+}) {
+  // A line is convex, so this is the search of [timeToShard].
+  final alongX = bx - ax;
+  final alongZ = bz - az;
+  final square = alongX * alongX + alongZ * alongZ;
+  var time = 0.0;
+  for (var i = 0; i < _maxTries; i++) {
+    final px = x + vx * time - ax;
+    final pz = z + vz * time - az;
+    final pDepth = depth + vDepth * time;
+    final along = ((px * alongX + pz * alongZ) / square).clamp(0.0, 1.0);
+    final dx = px - alongX * along;
+    final dz = pz - alongZ * along;
+    final distance = math.sqrt(dx * dx + pDepth * pDepth + dz * dz);
+    if (distance == 0) return time;
+    final closing = -(dx * vx + pDepth * vDepth + dz * vz) / distance;
+    if (closing <= 0) return noContact;
+    final gap = distance - reach;
+    if (gap <= _closeEnough) return time;
+    time += gap / closing;
+    if (time > seconds) return noContact;
+  }
+  return time;
+}
+
 /// Metres from contact that count as contact. Far below what can be seen.
 const _closeEnough = 1e-12;
 

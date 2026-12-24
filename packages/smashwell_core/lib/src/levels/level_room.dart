@@ -52,6 +52,8 @@ class LevelRoom {
     final panes = <PanePlacement>[];
     final gems = <GemPlacement>[];
     final powerUps = <PowerUpPlacement>[];
+    final doors = <DoorPlacement>[];
+    final rods = <RodsPlacement>[];
     for (final (depth, item) in items) {
       Never refuse(String what) => throw UnsupportedError(
         'world $world, $what at ${depth.toStringAsFixed(1)} m: the simulation '
@@ -64,6 +66,25 @@ class LevelRoom {
           panes.add(PanePlacement(type: PaneType.thick, depth: depth));
         case GapPaneItem(type: ObstacleType.gapPane, :final gapX, :final gapZ):
           panes.add(PanePlacement.gap(depth: depth, gapX: gapX, gapZ: gapZ));
+        case GapPaneItem(
+          type: ObstacleType.rotatingPane,
+          :final gapX,
+          :final gapZ,
+        ):
+          panes.add(
+            PanePlacement.rotating(depth: depth, gapX: gapX, gapZ: gapZ),
+          );
+        case DoorItem(:final y, :final buttonX, :final buttonY, :final buttonZ):
+          doors.add(
+            DoorPlacement(
+              depth: depth,
+              buttonX: buttonX,
+              buttonDepth: depth - y + buttonY,
+              buttonZ: buttonZ,
+            ),
+          );
+        case RodsItem(:final turn):
+          rods.add(RodsPlacement(depth: depth, turn: turn));
         case ObstacleItem(:final type):
           refuse(type.name);
         case GemItem(:final kind, :final x, :final z):
@@ -88,6 +109,8 @@ class LevelRoom {
       panes: panes,
       gems: gems,
       powerUps: powerUps,
+      doors: doors,
+      rods: rods,
     );
   }
 }

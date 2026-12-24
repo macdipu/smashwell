@@ -5,7 +5,7 @@
 1. The camera falls down the centre of the shaft at the room's speed. The player cannot steer.
 2. A tap throws one ball towards that point.
 3. Balls break glass and gems. Gems give balls back.
-4. Hitting unbroken glass costs balls and ends the streak.
+4. Hitting unbroken glass, a closed door or rods costs balls and ends the streak.
 5. The run ends when the count is 0 and no thrown ball is still moving. Score is depth in metres.
 
 ## Events
@@ -54,7 +54,7 @@ Each row needs a unit test.
 | --- | --- |
 | Crash with fewer than 8 balls | The count stops at 0 |
 | Last ball is still flying | The run continues until it stops or leaves the view. A gem hit refills the count and saves the run |
-| Crash | The pane shatters and the fall continues. No second crash counts for 1 s |
+| Crash | The pane or the rods shatter, or the camera bursts through the door, and the fall continues. No second crash counts for 1 s |
 | Gem missed | It leaves the top of the screen unbroken |
 | Several balls hit one gem | It pays once and adds 1 to the streak |
 | Power-up collected while holding one | The new one replaces the old one |
@@ -90,8 +90,18 @@ Create `assets/config/balance.json` with these values. The economy values come f
   "crashGraceSeconds": 1.0,
   "gems": { "amber": 3, "jade": 6, "star": 12 },
   "streakLevels": [8, 16, 24],
-  "paneHits": { "thick": 2, "heart": 4 },
+  "paneHits": { "thick": 2, "rods": 2, "heart": 4 },
+  "beatsPerMinute": 96,
   "gapPane": { "distance": 0.55, "size": 0.3 },
+  "rotatingPane": { "distance": 0.15, "size": 0.3, "turnBeats": 4 },
+  "door": { "thickness": 0.2, "buttonRadius": 0.6 },
+  "rods": {
+    "count": 3,
+    "radius": 0.12,
+    "length": 2.5,
+    "swingDegrees": 60,
+    "swingBeats": 4
+  },
   "maxThrowsPerSecond": 8,
   "continueBalls": 15,
   "continueWaitSeconds": 3.0,
@@ -129,18 +139,48 @@ Create `assets/config/balance.json` with these values. The economy values come f
 
 `gapPane` is the opening of a gap pane: the distance of its middle from the axis, and its radius, as shares of the shaft radius. The gap models are made for these two numbers, so change them together.
 
+`rotatingPane` is the same for the opening of a rotating pane, but `distance` is from the middle of the pane. The middle of the pane is just as far from the axis. The sizes of `door` and `rods` are metres, and the asset scripts have copies of them in `sharedSizes`. `beatsPerMinute` gives the length of a beat for everything that moves. How long a door takes to open is `levels.doorOpenSeconds`.
+
 ## Glass breaking
 
 - Every pane is made of 12 to 24 ready-cut shards. One of 4 patterns is chosen from the seed and rotated.
 - A hit releases every shard that touches a 0.9 m circle around the hit point.
 - Shards with no remaining path to the rim fall as well. The list of neighbours comes from the asset data.
 - When the camera reaches the pane, it is a crash if any remaining shard overlaps the 0.6 m circle at the centre.
-- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits.
+- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits. Every ball counts, also two of one throw. Cracked glass is still a crash.
 - A ball that breaks glass keeps 60% of its speed and can hit something else.
 - Gap glass: a ball flies through the opening if the whole ball fits. It then breaks nothing and keeps its speed. If any part of it touches the edge, that is a hit where it touches the glass. Everywhere else the pane breaks at the first hit, like flat glass.
 - The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.78 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
 - The opening never reaches the 0.6 m circle of the camera, so a gap pane with an unbroken middle is a crash.
 - A gap pane is turned so that its opening is where the level file says. The seed chooses only its pattern.
+
+## Things that move
+
+All of them move by the step count, 60 steps a second. Music does not move them, and Feather does not slow them. For one step they stand still while balls and the camera meet them. Only gems count for the streak or pay balls. Hits on glass, buttons, doors and rods do neither.
+
+**Rotating pane**
+
+- A round pane with one round opening of 0.9 m radius, 0.45 m from the middle of the pane. The pane itself hangs 0.45 m beside the axis and turns around its own middle, once in 4 beats: 2.5 s, or 150 steps. So the opening swings from 0.9 m beside the axis right over it and back.
+- All rotating panes turn together, from +x towards +z. Turns are counted from the start of the run. The level file gives the place of the opening at the start of a turn, where it is furthest out. Half a turn later, on the third beat, it is over the axis.
+- The camera falls through a whole pane if no glass is in its 0.6 m circle, as for any pane. That is so for about a fifth of the turn: always within 0.23 s of the third beat, never from 0.27 s on. In between it depends on the pattern.
+- A ball flies through the opening as with a gap pane. Elsewhere it breaks the pane at the first hit, like flat glass.
+- The pane stops turning when it first breaks. So a way that is clear stays clear.
+- On the side away from its middle, a strip of the shaft up to 0.45 m wide has no glass.
+
+**Door**
+
+- Two halves, 0.2 m thick, fill the shaft and meet along z, the long side of the screen. Balls bounce off them as off the wall, from above and below, and do nothing to them.
+- The glass button is a ball shape of 0.6 m radius. The first hit breaks it, and the ball keeps 60% of its speed. It is never in the way of the camera, and nothing happens if it is missed.
+- From the hit on, the halves slide apart along x at an even speed. After 1 s the gap is 1.2 m wide, just enough for the camera. They go on until they are out of the shaft, after 5 s. A ball flies through the gap if all of it fits.
+- So the button must be hit 1 s or more before arrival, or it is a crash. The crash costs the same as with glass, and the camera bursts through. Within 1 s after another crash this costs nothing.
+
+**Rods**
+
+- 3 level rods, evenly around the shaft. Each is 0.24 m thick, with its hinge at the edge of the shaft, and runs 2.5 m towards the axis. Its round end stops 0.38 m from the axis, so the camera does not fit between them, but a ball does.
+- The first hit on any rod knocks all three aside together: 60 degrees around their hinges and back, in 4 beats. The angle follows half a sine wave. The ball bounces off.
+- They are in the way of the camera while they are less than 10.9 degrees aside. So a hit clears the way from about 0.15 s to 2.35 s after it, and then they block again.
+- The second hit breaks all of them, whether they swing or hang still. The ball flies on with 60% of its speed.
+- A crash into rods costs the same as with glass and breaks them.
 
 ## Multiple balls per throw
 

@@ -588,6 +588,10 @@
     "cameraRadiusM": { "value": 0.6, "balanceKey": "physics.cameraRadius" },
     "breakRadiusM": { "value": 0.9, "balanceKey": "physics.breakRadius" },
     "gemRadiusM": { "value": 0.45, "balanceKey": "physics.gemRadius" },
+    "doorThicknessM": { "value": 0.2, "balanceKey": "door.thickness" },
+    "buttonRadiusM": { "value": 0.6, "balanceKey": "door.buttonRadius" },
+    "rodRadiusM": { "value": 0.12, "balanceKey": "rods.radius" },
+    "rodLengthM": { "value": 2.5, "balanceKey": "rods.length" },
     "verticalFovDegrees": { "value": 75, "balanceKey": "physics.verticalFovDegrees" }
   },
   "imageSizes": {
@@ -608,10 +612,6 @@
     "bevelWidthM": 0.03,
     "propMaxSizeM": 1.0,
     "powerUpRadiusM": 0.45,
-    "doorThicknessM": 0.2,
-    "buttonRadiusM": 0.6,
-    "rodRadiusM": 0.12,
-    "rodLengthM": 2.5,
     "gemGlowStrength": 0.3,
     "ballRoughness": 0.25,
     "uiIconPx": 192,

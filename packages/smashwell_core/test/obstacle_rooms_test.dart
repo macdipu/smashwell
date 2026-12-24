@@ -1,0 +1,73 @@
+import 'package:smashwell_core/smashwell_core.dart';
+import 'package:test/test.dart';
+
+import 'support/balance_file.dart';
+import 'support/obstacles.dart';
+import 'support/segments.dart';
+
+void main() {
+  // Enough balls to get to the end, whatever is hit.
+  final balance = Balance.fromJson(balanceJson()..['startBalls'] = 100000);
+
+  for (final isThrowing in [false, true]) {
+    test('built rooms of worlds 3 to 6 are played to the end '
+        '${isThrowing ? 'with' : 'without'} throws', () {
+      final builder = RoomBuilder(balance, segments: testSegments(balance));
+      final rooms = [
+        for (var world = 3; world <= 6; world++)
+          for (var room = 1; room <= roomsPerWorld; room++)
+            builder.build(seed: 8, world: world, room: room).room,
+      ];
+      final types = {
+        for (final room in rooms)
+          for (final (_, item) in room.items)
+            if (item is ObstacleItem) item.type,
+      };
+      expect(types, {
+        ObstacleType.flatPane,
+        ObstacleType.gapPane,
+        ObstacleType.rotatingPane,
+        ObstacleType.door,
+        ObstacleType.thickPane,
+        ObstacleType.rods,
+      });
+
+      final plans = [for (final room in rooms) room.toPlan()];
+      final sim = WellGameSim(
+        balance,
+        seed: 8,
+        glass: allGlass,
+        rooms: (index) => index < plans.length
+            ? plans[index]
+            : const RoomPlan(world: 7, depth: 222, speed: 7.4),
+      );
+      final random = SeededRandom(3);
+      double place() => random.nextDouble() * 0.5 - 0.25;
+      final events = <GameEvent>[];
+      while (sim.state.world < 7) {
+        if (isThrowing && sim.state.step % 15 == 0) {
+          sim.throwBall(Aim(x: place(), depth: 1, z: place()));
+        }
+        events.addAll(sim.step());
+        // Every room takes exactly 30 s, so nothing holds the camera up.
+        if (sim.state.step > rooms.length * 1800) break;
+      }
+      expect(sim.state.world, 7);
+      expect(sim.state.step, rooms.length * 1800);
+      expect(events.whereType<RoomEnded>(), hasLength(rooms.length));
+      final crashed = events
+          .whereType<Crashed>()
+          .map((crash) => crash.obstacle)
+          .toSet();
+      if (isThrowing) {
+        final broken = {
+          for (final event in events.whereType<PaneBroken>())
+            if (event.cause == BreakCause.ball) event.obstacle,
+        };
+        expect(broken, types);
+      } else {
+        expect(crashed, types);
+      }
+    });
+  }
+}

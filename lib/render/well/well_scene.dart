@@ -130,6 +130,9 @@ class WellScene {
     }
     for (var i = 0; i < events.length; i++) {
       switch (events[i]) {
+        // Doors and rods are not drawn yet.
+        case PaneBroken(type: null):
+          break;
         case final PaneBroken event:
           _release(state, event);
           if (!_reducedMotion) {
@@ -232,7 +235,7 @@ class WellScene {
       _models.brokenPane(pane.type, pane.pattern);
       if (!_inView(pane.depth, camera)) continue;
       final hits = switch (pane.type) {
-        PaneType.flat || PaneType.gap => 1,
+        PaneType.flat || PaneType.gap || PaneType.rotating => 1,
         PaneType.thick => _balance.thickPaneHits,
       };
       if (!pane.isWhole || pane.hitsLeft < hits) {

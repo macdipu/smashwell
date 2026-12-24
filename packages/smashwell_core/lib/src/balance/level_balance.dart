@@ -26,7 +26,7 @@ class LevelBalance {
       startSeconds = levels.number('startSeconds'),
       aloneSeconds = levels.number('aloneSeconds'),
       doorGapSeconds = levels.number('doorGapSeconds'),
-      doorOpenSeconds = levels.number('doorOpenSeconds'),
+      doorOpenSeconds = levels.seconds('doorOpenSeconds'),
       frostedGapSeconds = levels.number('frostedGapSeconds'),
       paneTolerance = levels.count('paneTolerance', least: 0),
       gemValueTolerance = levels.count('gemValueTolerance', least: 0),
@@ -131,7 +131,8 @@ class LevelBalance {
   /// The least time between two doors.
   final double doorGapSeconds;
 
-  /// How long before the camera arrives a door must be open.
+  /// How long a door takes to open wide enough for the camera. So its button
+  /// must be hit at least this long before the camera arrives.
   final double doorOpenSeconds;
 
   /// How far a frosted pane is from the obstacle that it may hide.
