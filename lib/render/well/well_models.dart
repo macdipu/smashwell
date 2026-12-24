@@ -1,14 +1,24 @@
-import 'package:flutter/services.dart' show AssetBundle;
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell_core/smashwell_core.dart';
+
+/// A place for a prop in a wall section: where the middle of its base goes, in
+/// metres from the middle of the section, and its turn around +y in radians.
+typedef PropSpot = ({double x, double up, double z, double turn});
+
+/// One 6 m section, with its middle at its origin.
+typedef WallModel = ({SceneModel model, List<PropSpot> propSpots});
 
 /// The shapes the well is drawn with, loaded once.
 ///
 /// Every stand-in for a model that is not made yet is chosen here.
 class WellModels {
   WellModels._({
-    required this.wall,
+    required this.walls,
+    required this.props,
     required this.ball,
     required this.glints,
     required this._pane,
@@ -24,8 +34,20 @@ class WellModels {
       for (final pattern in flatPatterns)
         pattern: await model(_brokenName(pattern)),
     };
+    final walls = <WallModel>[
+      for (final name in _numbered('w01_wall', wallCount))
+        (
+          model: await model(name),
+          propSpots: parsePropSpots(
+            await rootBundle.loadString('assets/models/$name.json'),
+          ),
+        ),
+    ];
     return WellModels._(
-      wall: await model('test_wall'),
+      walls: walls,
+      props: [
+        for (final name in _numbered('w01_prop', propCount)) await model(name),
+      ],
       ball: await model('item_ball_01'),
       glints: renderer.sparks(Glints.lengths),
       pane: await model('glass_flat_whole'),
@@ -43,6 +65,27 @@ class WellModels {
   /// `glass_flat_break_<number>` files and add the number here.
   static const flatPatterns = [1, 2, 3, 4];
 
+  /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
+  static const wallCount = 4;
+  static const propCount = 3;
+
+  static List<String> _numbered(String name, int count) => [
+    for (var i = 1; i <= count; i++) '${name}_${'$i'.padLeft(2, '0')}',
+  ];
+
+  /// The places for props in the JSON file of a wall.
+  static List<PropSpot> parsePropSpots(String json) => [
+    for (final spot
+        in ((jsonDecode(json) as Map<String, dynamic>)['propSpots'] as List)
+            .cast<Map<String, dynamic>>())
+      (
+        x: (spot['x'] as num).toDouble(),
+        up: (spot['y'] as num).toDouble(),
+        z: (spot['z'] as num).toDouble(),
+        turn: (spot['turn'] as num).toDouble(),
+      ),
+  ];
+
   /// How each of [flatPatterns] breaks, for the rules.
   static Future<List<ShardLayout>> loadFlatShards(AssetBundle bundle) =>
       Future.wait([
@@ -55,8 +98,10 @@ class WellModels {
   static String _brokenName(int pattern) =>
       'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
 
-  /// One 6 m section, with its middle at its origin.
-  final SceneModel wall;
+  /// Every world uses the shapes of world 1, in its own colours, until it has
+  /// its own.
+  final List<WallModel> walls;
+  final List<SceneModel> props;
   final SceneModel ball;
 
   /// One part for each place in the pool of [Glints].

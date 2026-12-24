@@ -78,7 +78,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 
 - **GLB files load.** Export them uncompressed, under 65,535 vertices per mesh, with one object per shard. Draco files fail. GLB colours and alpha mode are not used: colours come from the style data.
 - **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near. Glass is drawn only from its near side. Other see-through things, such as a fading ball, are drawn back faces before front faces.
-- **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies the glass part of the shader, so change both together, and run `tools/assets/test_preview.py` after any shader change. The preview does not draw the game's walls, metal, gem glow or white gem rim.
+- **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies the glass part of the shader, so change both together, and run `tools/assets/test_preview.py` after any shader change. `preview_well.py` copies the wall part, and the same test checks it. No preview draws the game's metal, gem glow or white gem rim.
 - **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
 - **Draw calls:** flame_3d has no instancing. A solid part and glass cost one call, other see-through parts two. `SceneBatch` can join up to 32 parts that share a look.
 - **There is no anti-aliasing setting,** so edges are jagged.
@@ -88,10 +88,12 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | Finish | What it does |
 | --- | --- |
 | `matte` | Own colour times the light, then linear fog. The default |
-| `wall` | From the main colour to the dark colour by `light × (1 - distance / fog end)²`. Shadows take the dark colour, not black. It ignores the start of the fog |
+| `wall` | From the main colour to the dark colour by `light × (1 - distance / fog end)²`. The light is `0.2 + 0.65 × wrap²`, where wrap is half of 1 plus the cosine to the light, so it falls smoothly all the way round and no side of the shaft is one flat colour. Shadows take the dark colour, not black. It ignores the start of the fog |
 | `glass` | Matte, plus white and opacity by `slant × (0.25 + 0.6 × slant)`, where slant is 1 minus the cosine of the viewing angle, plus one soft stripe like a window's reflection. The stripe adds up to 0.2 of light and no opacity, so one pane lets about 75% through everywhere. Edges stay solid white. The default when edge strength is over 0 |
 | `metal` | Mirrors a made-up bright sky, a dark band and `mirrorColor`, with a small highlight |
 | `gem` | Brightest where the line of sight passes nearest to its middle. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
+
+**Walls and props (T019b).** `Shaft` in `lib/render/well/shaft.dart` draws 12 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. Worlds 2 to 12 use the shapes of world 1 in their own colours until they have their own. The wall texture is not used.
 
 **Glints (T018c).** `Glints` in `lib/render/well/glints.dart` shows sparks at every `PaneBroken`: 12 for a ball and 24 for a crash, from a pool of 24. When the pool is full, the oldest make room. Where a glint is follows from the event and its age alone, so it is the same at any frame rate. All glints are one batch and cost one draw call and 192 triangles while any is live. Their shape, 8 triangles each, is made in code by `SceneRenderer.sparks`, because it is too simple for a file. They are hidden within 1.5 m of the camera and left out with reduced motion.
 

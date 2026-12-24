@@ -2,6 +2,7 @@ import 'package:flame_3d/core.dart' show Vector3;
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/well_models.dart';
 
 /// The real renderer, but a test can see what is placed where.
 class WatchedRenderer extends Flame3dSceneRenderer {
@@ -54,6 +55,16 @@ class WatchedRenderer extends Flame3dSceneRenderer {
           (model as LoadedModel).shapes.contains(slot.shape) &&
           (look == null || slot.look == look))
         slot,
+  ];
+
+  /// Wall sections on screen.
+  List<SlotPart> walls(WellModels models) => [
+    for (final wall in models.walls) ...showing(wall.model),
+  ];
+
+  /// Props on screen.
+  List<SlotPart> props(WellModels models) => [
+    for (final prop in models.props) ...showing(prop),
   ];
 
   /// Glints on screen.

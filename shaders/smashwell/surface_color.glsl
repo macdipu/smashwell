@@ -40,11 +40,14 @@ vec4 surfaceColor(
   float distance_m = length(to_camera);
   vec3 normal = normalize(raw_normal);
 
-  // Walls cover most of the screen, so they come first and cost least. They
+  // Walls cover most of the screen, so they come first and cost least. Their
+  // light wraps around: it falls smoothly to its least on the side away from
+  // the light, so that no large part of the shaft is one flat colour. They
   // go from the world's main colour to its dark colour, in shadow and with
   // depth, and reach it where the fog ends.
   if (isSurface(WALL)) {
-    float light = 0.42 + 0.7 * max(dot(normal, look.light.xyz), 0.0);
+    float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
+    float light = 0.2 + 0.65 * wrap * wrap;
     float near = 1.0 - min(distance_m / look.light.w, 1.0);
     vec3 rgb = mix(look.fog_color.rgb, look.color.rgb, light * near * near);
     return vec4(rgb * fade, fade);

@@ -5,6 +5,7 @@ import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
+import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -19,7 +20,7 @@ class WellScene {
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
         _renderer.addSlots(count, _models.ball, hidden);
-    _walls = slots(_wallSections);
+    _shaft = Shaft(_renderer, _models, hidden);
     _panes = slots(16);
     _gems = slots(20);
     _powerUps = slots(4);
@@ -42,9 +43,6 @@ class WellScene {
   /// Nothing further away than this is drawn, because fog hides it.
   static const fogEnd = 64.0;
 
-  static const _sectionMetres = 6.0;
-  static const _wallSections = 12;
-
   // How it looks, chosen by eye.
   static const _gemTurnsPerSecond = 0.25;
   static const _shakeSeconds = 0.4;
@@ -59,7 +57,7 @@ class WellScene {
   final WellModels _models;
   final Balance _balance;
 
-  late final List<SceneSlot> _walls;
+  late final Shaft _shaft;
   late final List<SceneSlot> _panes;
   late final List<SceneSlot> _gems;
   late final List<SceneSlot> _powerUps;
@@ -219,20 +217,8 @@ class WellScene {
     if (!identical(look, _look)) {
       _look = look;
       _renderer.setFog(color: look.dark, start: fogStart, end: fogEnd);
-      for (final wall in _walls) {
-        wall
-          ..show(_models.wall, look.wall)
-          ..visible = true;
-      }
     }
-    final first = camera ~/ _sectionMetres;
-    for (var i = first; i < first + _wallSections; i++) {
-      _walls[i % _wallSections].moveTo(
-        x: 0,
-        depth: (i + 0.5) * _sectionMetres,
-        z: 0,
-      );
-    }
+    _shaft.draw(camera, look.wall);
   }
 
   void _drawPanes(GameState state, double camera) {

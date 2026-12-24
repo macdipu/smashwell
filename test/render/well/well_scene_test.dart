@@ -765,7 +765,8 @@ void main() {
       scene.draw(state, 1);
       final look = WorldLook.of(world: world, room: 1);
       expect(renderer.fog, look.dark);
-      final walls = renderer.showing(models.wall);
+      final walls = renderer.walls(models);
+      expect(walls, hasLength(12));
       expect(walls.map((w) => w.look).toSet(), {look.wall});
     }
   });
@@ -780,8 +781,7 @@ void main() {
       scene.draw(state, 1);
       final origin = (camera / 1000).floor() * 1000;
       final tops = [
-        for (final wall in renderer.showing(models.wall))
-          origin + placeOf(wall).y - 3,
+        for (final wall in renderer.walls(models)) origin + placeOf(wall).y - 3,
       ]..sort();
       expect(tops.first, lessThanOrEqualTo(camera));
       expect(tops.last + 6, greaterThanOrEqualTo(camera + WellScene.fogEnd));
@@ -815,7 +815,9 @@ void main() {
         var ballFrames = 0;
         var shardFrames = 0;
         final slots = renderer.slots;
-        final ballSlots = slots.sublist(16 + 12 + 20 + 4).take(maxLiveBalls);
+        final ballSlots = slots
+            .sublist(12 + 6 + 16 + 20 + 4)
+            .take(maxLiveBalls);
 
         for (var i = 0; sim.state.phase == RunPhase.playing; i++) {
           final frame = frames[i % frames.length];
