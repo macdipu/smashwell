@@ -48,11 +48,11 @@ Work on the next stage starts only after the gate is recorded in `docs/decisions
 
 ### Running gate 2
 
-Build the game on the computer that built the version already on the phone. Another computer signs it with a different key, and Android then refuses the update:
+Build the game on the computer that built the version already on the phone. Another computer signs it with a different key, and Android then refuses the update. In Git Bash:
 
-`flutter build apk --release`
+`flutter build apk --release --dart-define=COMMIT=$(git rev-parse --short HEAD)`
 
-Install it with `adb install -r build/app/outputs/flutter-apk/app-release.apk`, which keeps the saved counts. Turn the media volume up, and turn off "Remove animations" in the phone's accessibility settings, because it stops the shake.
+Install it with `adb install -r build/app/outputs/flutter-apk/app-release.apk`, which keeps the saved counts. After the app has started, `adb logcat -d -s flutter` shows its commit after `SMASHWELL BUILD`. Turn the media volume up, and turn off "Remove animations" in the phone's accessibility settings, because it stops the shake.
 
 1. Before the first player, open the app and hold the title "Smashwell" for 3 seconds. The list should show player 1 with 0 replays and no warning. If anyone has played on this phone before, even one run, tap **Next player** and **Start player 2** first.
 2. Hand over the phone on the screen with the Play button. Do not suggest playing again.

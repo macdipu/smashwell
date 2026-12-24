@@ -21,12 +21,19 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///     flutter build apk --release --dart-define=SEED=123
 const _fixedSeed = int.fromEnvironment('SEED', defaultValue: -1);
 
+/// Says in the log which build is on the phone:
+///
+///     flutter build apk --release
+///         --dart-define=COMMIT=$(git rev-parse --short HEAD)
+const _commit = String.fromEnvironment('COMMIT', defaultValue: 'unknown');
+
 /// The start screen waits no longer than this for sounds. A run without them
 /// is better than no run.
 const _soundLimit = Duration(seconds: 1);
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  debugPrint('SMASHWELL BUILD $_commit');
   await lockPortrait();
   final balance = Balance.parse(
     await rootBundle.loadString('assets/config/balance.json'),
