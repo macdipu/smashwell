@@ -116,7 +116,11 @@ class _WellViewState extends State<WellView>
     _loadFailed = false;
     try {
       final balance = Balance.parse(
-        await rootBundle.loadString('assets/config/balance.json'),
+        await rootBundle.loadString(
+          'assets/config/balance.json',
+          // So that a retry after a failed load can work.
+          cache: false,
+        ),
       );
       final models = await WellView.prepare(_renderer)
           .timeout(WellView.loadLimit);

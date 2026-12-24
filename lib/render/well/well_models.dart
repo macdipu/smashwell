@@ -39,7 +39,11 @@ class WellModels {
         (
           model: await model(name),
           propSpots: parsePropSpots(
-            await rootBundle.loadString('assets/models/$name.json'),
+            await rootBundle.loadString(
+              'assets/models/$name.json',
+              // So that a retry after a failed load can work.
+              cache: false,
+            ),
           ),
         ),
     ];

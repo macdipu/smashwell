@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Wall light wraps around the shaft: `0.2 + 0.65 × wrap²` | The side away from the light was one flat colour. Lit walls are a little darker too, so that glass stays the clearest thing |
+| 2026-12-24 | Worlds 2 to 12 use the wall and prop shapes of world 1 in their own colours until they have their own | It looks better than the stand-in grid and needs no extra files |
+| 2026-12-24 | The wall, turn, prop and place of a section follow from its number alone, so every run has the same shaft | `GameState` holds no seed. It is the same at any frame rate and after a restart |
+| 2026-12-24 | Three of four sections have one prop, drawn in the nearest 6 sections only | At most 6 more draw calls, and further away a prop is hardly visible |
+| 2026-12-24 | Open, check on the phone at T017b: frame rate and load time with the new walls | Not measured |
 | 2026-12-24 | Wall relief only goes outwards from the shaft radius. At every height at least 50% of the rim of a pane has the wall within 0.15 m, at most 20% is over 0.2 m away, and a deep place is at most 1.65 m wide | Balls bounce off a plain cylinder, and a pane can be at any height |
 | 2026-12-24 | Wall section n is turned by n x 60 degrees plus any multiple of 120 | Sections join in any order, and the vertical joints do not line up down the well |
 | 2026-12-24 | Each wall has a JSON file with the places for props | The renderer needs the niches, and they come from the same seed |
@@ -88,7 +93,7 @@ Agents use the default until the owner answers.
 | 2026-12-23 | In the game, fog runs from 34 to 64 m, and balls within 0.75 m of the camera are hidden | The specs give only where fog starts. A ball that close would fill the screen |
 | 2026-12-23 | The run stands still whenever the app is not in front, also under a notification shade, and then continues at once | `docs/product.md` F10. The pause screen comes with T027b |
 | 2026-12-23 | The look of Endless rooms follows a fixed mixed order, the same in every run | The state has no seed for it. Look at it again in T038 |
-| 2026-12-23 | Stand-ins until their models exist: `test_wall` for walls, the amber shape for all gems, `test_ring` for power-ups, and flat pattern 1 for thick glass | Only a few models are made. Any other missing type and pattern stops the run with a clear error |
+| 2026-12-23 | Stand-ins until their models exist: `test_wall` for walls (until T019b), the amber shape for all gems, `test_ring` for power-ups, and flat pattern 1 for thick glass | Only a few models are made. Any other missing type and pattern stops the run with a clear error |
 | 2026-12-23 | Open, check in T014b on the phone: the first second of the first run is slow | It fell to 9 to 12 fps on the emulator. The cause is not known |
 | 2026-12-23 | Every ball counts as a hit on thick glass, also two balls of one throw, or one ball that bounces and falls back. A ball that only cracks glass bounces. After the first break, what remains breaks at the first hit | The spec says only that the second hit breaks it. Judge thick glass when it first appears (T030), because `docs/levels.md` budgets two throws for it |
 | 2026-12-23 | The hit point is where the ball touches the glass. If it clips an edge, that is the point on the edge | The spec does not say |

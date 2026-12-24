@@ -184,6 +184,17 @@ void main() {
     }
   });
 
+  test('walls and props take the look of a new world at once', () {
+    drawAt(0);
+    const other = SceneLook(color: Color(0xFF8A5A3C), finish: SceneFinish.wall);
+    shaft.draw(0, other);
+    final props = renderer.props(models);
+    expect(props, isNotEmpty);
+    for (final part in [...renderer.walls(models), ...props]) {
+      expect(part.look, other);
+    }
+  });
+
   test('a prop is there for at least 30 m, at most one in a section', () {
     for (var camera = 0.0; camera < 200; camera += 1.7) {
       drawAt(camera);
