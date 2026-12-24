@@ -214,11 +214,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
   - Accept: rotating pane, door, thick pane and rods have rule tests.
   - Result: all four have rules and tests, and rooms without them play as before, compared over thousands of runs. Reviewed, and the findings are fixed. 1,013 core, 558 app and 75 GPU tests passed. Nothing draws them yet (T035a), and no file with real rotating glass was tested (T033a). When T022 arrives, check its segments for world 5 on: rods need `turn`, and rotating panes and buttons have fixed places.
-- [~] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
+- [x] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
   - Accept: all power-up edge cases have tests.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
-- [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
+  - Result: both have rules, and every edge case has a test. Reviewed: 1,200 random runs gave no mismatch, and 2,100 runs of rooms without them play as before. Nothing draws them (T035c), and nobody has played them yet.
+- [~] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
+  - Decide what an explosion of Burst does to a Heart pane. As the code stands, it would break at once instead of after its four hits.
 - [x] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: 3 whole and 12 broken panes, 17 to 22 shards each, no fallback used. `asset-checker` passed all 15. The rules of rotating panes work with the real files. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035b).
@@ -245,8 +247,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
+- [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
+  - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
+  - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
 - [ ] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
+  - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
 - [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
   - Accept: same as T022.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
