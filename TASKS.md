@@ -160,7 +160,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
   - Result: both loops passed `asset-checker`: exactly 60 s, no click at the join in 3 decoders, -16.0 LUFS, and clearly different. They are in `assets/audio/`. Judged by measurement only, so the owner still has to listen. Not played on a phone, and the game does not play music yet (T025b).
-- [ ] **T025b Play the music** · app-ui · needs T025 · audio, ui
+- [~] **T025b Play the music** · app-ui · needs T025 · audio, ui
   - Accept: the loop of the running world plays without a gap or click, measured on a device, follows the pause, call, crash and calm room rules of `docs/audio.md`, and has a switch in Settings that is saved.
   - The music is louder than the effects in the files. Start near -12 dB and judge it by ear on a phone. `SoundDecoder.kt` refuses stereo. A decoded loop takes 11.5 MB.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
@@ -172,6 +172,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. On an Android 16 emulator, best depth and settings survived a force-stop, and a replay count from the gate 2 build survived the update. Not run on a phone.
 - [~] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
+  - Merged on 2026-12-25 at the owner's word, before the review was back. Tick it when the review has passed.
   - Settings opens only from Home so far, so game over needs a way there. Decide whether the second tap of a double tap on Play may throw a ball. World select needs its own task.
 - [x] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
@@ -242,7 +243,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
 - [ ] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
-  - List the new files in `shippedFiles` in `feedback_service.dart`. Also stop the one stray heartbeat when a run is left while paused with few balls.
+  - List the new files in `shippedFiles` in `feedback_service.dart`.
   - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.

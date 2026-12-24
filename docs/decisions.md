@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Any loss of focus, also a notification shade, pauses the run. It goes on only after Resume and 3 s. This replaces "then continues at once" of 2026-12-23 | The pause screen exists now, and a run that goes on by itself costs balls |
+| 2026-12-25 | A run left with Restart or Home counts for nothing: best depth, world reached and the replay counts stay as they were. Open for the owner: a record passed before leaving is lost | Only runs that end by the rules count |
+| 2026-12-25 | Touches in the first 0.4 s of a run do nothing, so the second tap of a double tap on Play, Play again or Restart throws no ball. The power-up button also ignores a press begun within 0.4 s of appearing | A ball or a power-up is never lost by accident |
+| 2026-12-25 | Android back: playing and the countdown go to Paused, Paused to the countdown, game over to Home (not in its first 0.8 s), and Home leaves the app. Repeated presses count only after 0.4 s without one. The 0.8 s after a run ends cannot be paused | Before, back at game over left the app |
+| 2026-12-25 | Streak dots show the progress to the next level. They are hidden at streak 0 and all filled at the top level | The spec only names them |
 | 2026-12-24 | Music loops are 48 kHz stereo Ogg Vorbis. The effects stay mono | Music gets width from stereo, and effects are short and many |
 | 2026-12-24 | A loop file starts and ends in the middle of the same Vorbis block, made by `closed` in `lib/music.py`. Never save a loop again with another program. The player must restart its decoder on each loop, or loop decoded samples | An ordinary Vorbis file of w01 clicks at the join |
 | 2026-12-24 | Limits of music loops: -16 LUFS within 1 dB, at most 760 kB, peak at most -1 dBFS also between samples, at most -20 dB above 2 kHz, and at least 8 dB unlike the other loops. The rest is in `lib/music.py` | `docs/audio.md` gives targets but no tolerances. Glass must be heard over the music |
