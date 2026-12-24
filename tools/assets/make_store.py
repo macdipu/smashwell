@@ -28,6 +28,7 @@ import blender_tools as tools  # noqa: E402
 import png  # noqa: E402
 import shadow  # noqa: E402
 import walls  # noqa: E402
+from worlds import w01  # noqa: E402
 
 FINER = 2  # Pictures are drawn this many times larger and averaged down.
 SAMPLES = 48
@@ -226,11 +227,10 @@ def ball(job, material):
 
 def shaft(style):
     """The real walls of world 1, around the pane, in the dark blue of the icon."""
-    radius = style["sharedSizes"]["shaftRadiusM"]["value"]
-    height, thickness = (style["choices"][key] for key in ("wallSectionHeightM", "wallThicknessM"))
-    made = walls.section(walls.plain_layout(), radius, height, thickness)
+    size = walls.size(style)
+    made = w01.ends(size)
     shades = walls.finish_shades(made, shadow.bake(made.points, made.triangles, made.normals),
-                                 radius, height)
+                                 w01.END_SHADES, size)
     colour = style["choices"]["appIconShaftColour"]
     n = Nodes("wall")
     light = n.math("MULTIPLY_ADD", n.dot(n.nodes.new("ShaderNodeNewGeometry").outputs["Normal"],
@@ -242,13 +242,13 @@ def shaft(style):
     main = style["worlds"]["w01"]["main"]
     wall = n.finish(n.ramp(share, (0.0, mix(colour, "#000000", 0.55)),
                            (0.3, asset_config.linear(colour)), (0.85, mix(colour, main, 0.45))))
-    size = 1 / radius
+    scale = 1 / size.radius
     for number in range(8):
         obj = tools.mesh_object(f"wall {number}", made.points, made.triangles, smooth=True)
         tools.set_surface(obj, made.triangles, made.normals, made.uvs, shades)
         tools.set_material(obj, wall)
-        obj.scale = (size,) * 3
-        obj.location.z = (0.5 - number) * height * size
+        obj.scale = (scale,) * 3
+        obj.location.z = (0.5 - number) * size.height * scale
         obj.rotation_euler.z = math.radians(number * walls.TWIST_DEGREES)
 
 

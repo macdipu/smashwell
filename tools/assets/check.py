@@ -37,6 +37,7 @@ import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
 import walls  # noqa: E402
+import worlds  # noqa: E402
 
 SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
@@ -441,8 +442,13 @@ def upright(part):
 
 
 def shaft_sizes(style):
-    return (style["sharedSizes"]["shaftRadiusM"]["value"], style["choices"]["wallSectionHeightM"],
-            style["choices"]["wallThicknessM"])
+    size = walls.size(style)
+    return size.radius, size.height, size.thickness
+
+
+def section_ends(asset):
+    """The simplest section of the same world, for the ends that all its sections have."""
+    return worlds.get(asset.name[:3]).ends(walls.size(asset.style))
 
 
 def solid_inside(asset):
@@ -451,8 +457,7 @@ def solid_inside(asset):
     The file leaves those out, because nobody sees them. If it had them, or any other face at the
     ends, edges would belong to more than two faces here.
     """
-    points, triangles = walls.without_shell(
-        walls.section(walls.plain_layout(), *shaft_sizes(asset.style)))[1]
+    points, triangles = walls.without_shell(section_ends(asset))[1]
     return solid(asset, ([(x, z, -y) for x, y, z in points], triangles))
 
 
@@ -497,8 +502,8 @@ def rim_near_wall(asset):
 
 def joins(asset):
     """Both ends have the places and normals that every section has, so no joint shows."""
-    radius, height, thickness = shaft_sizes(asset.style)
-    plain = walls.section(walls.plain_layout(), radius, height, thickness)
+    radius, height, _ = shaft_sizes(asset.style)
+    plain = section_ends(asset)
     problems = []
     for part in asset.model.parts:
         points, normals = upright(part)
@@ -666,6 +671,7 @@ def even_shadow(asset):
 def wall_shadow(asset):
     """Dark in the joints, light on the whole, and the same at the ends of every section."""
     radius, height, _ = shaft_sizes(asset.style)
+    end_shades = worlds.get(asset.name[:3]).END_SHADES
     problems = []
     for part in asset.model.parts:
         if len(part.colours) != len(part.points):
@@ -679,7 +685,7 @@ def wall_shadow(asset):
             size = math.hypot(*geometry.face_normal(part.points, triangle))
             light, area = light + size * sum(shades) / 3, area + size
             joints += [s for d, s in zip(depths, shades) if abs(d - walls.JOINT_M) < 0.001]
-            wrong += sum(abs(s - walls.end_shade(d)) > SHADE_TOLERANCE
+            wrong += sum(abs(s - walls.end_shade(end_shades, d)) > SHADE_TOLERANCE
                          for (_, y, _), d, s in zip(points, depths, shades)
                          if abs(abs(y) - height / 2) < 1e-4)
         if wrong:
@@ -1206,8 +1212,10 @@ ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
 RULES = {
-    **{f"w01_wall_{variant:02d}": WALL for variant in walls.RECIPES},
-    **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
+    **{f"{world}_wall_{variant:02d}": WALL
+       for world in worlds.MADE for variant in worlds.get(world).WALLS},
+    **{f"{world}_prop_{number:02d}": PROP
+       for world in worlds.MADE for number in worlds.get(world).PROPS},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
     "glass_flat_whole": WHOLE_PANE,

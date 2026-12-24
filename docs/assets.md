@@ -33,13 +33,42 @@ Each wall section has a JSON file with the places where props can stand.
 - **Behind a pane's rim:** a pane can be at any height. At every height at least 50% of the rim has the wall within 0.15 m, at most 20% is over 0.2 m away, and one deep place is at most 1.65 m wide.
 - **Joining:** sections go in any order, but not the same one twice in a row. Section n from the top is turned by `n x 60 + k x 120` degrees around +y, for any whole k. Any other turn leaves gaps. Never turn one upside down.
 - **Light:** blocks look rounded because `make_wall.py` sets their normals. Along every triangle edge of a block the normals must open outwards, or the light shows a dent.
-- **Only what is seen:** the file has no outside and no flat ends, 168 triangles a section. `check.py` adds them back to look for holes.
+- **Only what is seen:** the file has no outside and no flat ends. `check.py` adds them back to look for holes.
 - **Shape:** blocks of 4 x 5 cells or more have a raised panel, and niches are arches, so that no large block is bare.
 - **Baked shadow:** `tools/assets/lib/shadow.py` works out how open each corner is, and the scripts for walls and props keep it in the vertex colour `COLOR_0`: linear grey, 1 where it is open and near 0 in the deepest places. The game multiplies the light by the red channel. At the ends of a section the shade depends only on the depth, so that every section joins.
 - **Texture:** it repeats 6 times around and 2 times up a section, so it needs a repeating sampler. Multiply the wall's light by it, not the finished colour, or the far end no longer fades to the dark colour.
 - **Props** stand only at the `propSpots` of a wall's JSON, behind the shaft radius. They have the wall's colour and finish, so that they never look like something to hit. A prop fits in a box of 1.2 x 0.76 x 0.32 m.
 
 A place has `x`, `y` and `z` in metres from the centre of its section, where the middle of the prop's base goes, and `turn`, the prop's turn around +y in radians. If a section is turned by `t`, turn the place by `t` around +y and add `t` to `turn`. `width` and `height` are the size of the niche.
+
+### How to add a world
+
+Every world with its own walls and props is one module, `tools/assets/lib/worlds/wNN.py`. `make_wall.py`, `make_prop.py` and `check.py` find it by its name, so none of them needs a change.
+
+| File in `tools/assets/lib` | Holds |
+| --- | --- |
+| `walls.py` | What all walls share: the rules, the mesh, closing a section, the shades at its ends, places for props, and the measurements of `check.py` |
+| `blocks.py` | Builder of rounded blocks on a grid, with panels and arched niches (w01) |
+| `stones.py` | Builder of stones with uneven outlines and no grid, with missing stones as niches (w02) |
+| `growth.py` | Moss, ivy and tufts of leaves on a wall of `stones.py` |
+| `props.py` | Parts of props: `stone`, `ring`, `tube`, `turned` for round shapes, `blade` for leaves |
+| `worlds/wNN.py` | The recipes of one world |
+
+1. Copy the module that is closest. It needs these names: `WALLS`, a recipe for each of the 4 variants; `wall(variant, seed, size)`, a finished `walls.Section`; `ends(size)`, the simplest section with the ends that all sections of the world have; `END_SHADES`, the shades there by depth; and `PROPS`, a function for each of the 3 props.
+2. Choose a builder. A new outline needs new numbers in a recipe, and a new kind of shape needs a builder of its own. Give a builder shapes that differ in rhythm and outline, not the same ones with noise. A builder puts triangles in a `walls.Mesh` and ends with `walls.close()`.
+3. Fix the ends first. Whatever crosses an end must have the same places, normals and shades there in every section, three times around, and the lower end is the upper one turned by 60 degrees. Only sections of the same world join.
+4. Let normals open outwards. In `stones.py` a normal is the slope of a shape that is round everywhere, so it cannot show a dent.
+5. A corner's `least` and `most` limit its baked shade. Equal values fix it, and such triangles neither give nor get shadow: use that for small parts such as leaves. A lower `most` for the large shapes lets the small ones stand out, because the shade also mixes the dark and the main colour.
+6. Build, check and look, also without colour beside another world. Then hand over to `asset-checker`.
+
+```bash
+for v in 1 2 3 4; do blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_wall.py -- --world w02 --variant $v; done
+for p in 1 2 3; do blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_prop.py -- --world w02 --prop $p; done
+```
+
+After a change to a shared file, rebuild the worlds that use it and compare the files with `assets/models`: they must be the same byte for byte.
 
 ## App icon
 

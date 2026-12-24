@@ -23,15 +23,19 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "lib")]
 import asset_config  # noqa: E402
+import blocks  # noqa: E402
 import check  # noqa: E402
 import gems  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
+import stones  # noqa: E402
 import png  # noqa: E402
 import shadow  # noqa: E402
 import walls  # noqa: E402
+import worlds  # noqa: E402
+from worlds import w01, w02  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
 GEM_RADIUS = STYLE["sharedSizes"]["gemRadiusM"]["value"]
@@ -1269,19 +1273,19 @@ class Files(CheckTest):
 
 SHAFT = STYLE["sharedSizes"]["shaftRadiusM"]["value"]
 SECTION = STYLE["choices"]["wallSectionHeightM"]
+SIZE = walls.size(STYLE)
 WALL = "w01_wall_04"
 
 
 @cache
 def test_blocks():
-    with mock.patch.object(walls, "TRIES", 1200):  # Less tidy than the real one, but quick.
-        return walls.layout(1, 1004)
+    with mock.patch.object(blocks, "TRIES", 1200):  # Less tidy than the real one, but quick.
+        return blocks.layout(w01.WALLS[1], 1004)
 
 
-def test_wall(blocks=None):
+def test_wall(layout=None):
     """(points, triangles, normals, uvs) with a point of its own for each corner, in GLB axes."""
-    made = walls.without_shell(walls.section(blocks or test_blocks(), SHAFT, SECTION,
-                                             STYLE["choices"]["wallThicknessM"]))[0]
+    made = walls.without_shell(blocks.section(layout or test_blocks(), SIZE))[0]
 
     def turned(v):
         return (v[0], v[2], -v[1])
@@ -1293,9 +1297,9 @@ def test_wall(blocks=None):
 @cache
 def test_shades():
     """A shade for each point of test_wall(), as make_wall.py bakes them."""
-    made = walls.section(test_blocks(), SHAFT, SECTION, STYLE["choices"]["wallThicknessM"])
+    made = blocks.section(test_blocks(), SIZE)
     shades = shadow.bake(made.points, made.triangles, made.normals)
-    shades = walls.finish_shades(made, shades, SHAFT, SECTION)
+    shades = walls.finish_shades(made, shades, w01.END_SHADES, SIZE)
     return shades[:len(walls.without_shell(made)[0].normals)]
 
 
@@ -1306,17 +1310,17 @@ def grey(shades):
 def test_places():
     return {"name": WALL, "seed": SEEDS[WALL], "twistDegrees": walls.TWIST_DEGREES,
             "turnDegrees": walls.TURN_DEGREES,
-            "propSpots": walls.prop_spots(test_blocks(), SHAFT, SECTION)}
+            "propSpots": blocks.prop_spots(test_blocks(), SIZE)}
 
 
 class WorldOne(CheckTest):
-    def wall_problems(self, change=None, normals=None, uvs=None, places=None, blocks=None,
+    def wall_problems(self, change=None, normals=None, uvs=None, places=None, layout=None,
                       shade=None, **options):
         """change, normals and uvs take one value and return another. places changes the file.
 
         shade(point, shade) returns another shade, or a whole colour. With False there is none.
         """
-        points, triangles, own_normals, own_uvs = test_wall(blocks)
+        points, triangles, own_normals, own_uvs = test_wall(layout)
         data = test_places()
         if change:
             points = [change(*p) for p in points]
@@ -1326,7 +1330,7 @@ class WorldOne(CheckTest):
             own_uvs = [uvs(*uv) for uv in own_uvs]
         if places:
             places(data)
-        shades = [1.0, 0.0] * (len(points) // 2) if blocks else test_shades()
+        shades = [1.0, 0.0] * (len(points) // 2) if layout else test_shades()
         extra = {"TEXCOORD_0": (own_uvs, "VEC2")}
         if shade is not False:
             shades = [shade(p, v) for p, v in zip(points, shades)] if shade else shades
@@ -1344,7 +1348,7 @@ class WorldOne(CheckTest):
     def cases(self):
         wrong = material(WALL)
         wrong["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
-        ring = walls.plain_layout()  # Its joint goes all the way round halfway up.
+        ring = blocks.plain_layout()  # Its joint goes all the way round halfway up.
 
         def closer(x, y, z):
             share = 0.99 if math.hypot(x, z) < SHAFT + 0.03 and abs(y) < 2.9 else 1
@@ -1369,7 +1373,7 @@ class WorldOne(CheckTest):
             ("material colour is", {"materials": [wrong]}),
             ("y size is", {"change": lambda x, y, z: (x, y * 0.95, z)}),
             ("m into the shaft", {"change": closer}),
-            ("of a pane's rim is over 0.15 m", {"blocks": ring}),
+            ("of a pane's rim is over 0.15 m", {"layout": ring}),
             ("corners of the upper end do not fit", {"change": lambda x, y, z: (
                 (x * 1.002, y, z * 1.002) if y > 2.99 and math.hypot(x, z) < 3.3 else (x, y, z))}),
             ("looks dented", {"normals": lambda p, n: (n[0], -n[1], n[2])}),
@@ -1420,7 +1424,7 @@ class WorldOne(CheckTest):
 
     def test_a_wall_with_its_outside(self):
         """Nobody sees the outside and the flat ends, so they may not take up triangles."""
-        made = walls.section(test_blocks(), SHAFT, SECTION, STYLE["choices"]["wallThicknessM"])
+        made = blocks.section(test_blocks(), SIZE)
         points = [(x, z, -y) for x, y, z in made.points]
         shown = made.triangles[:len(made.triangles) - made.shell]
         folder = self.folder / f"{WALL}.glb"
@@ -1439,13 +1443,13 @@ class WorldOne(CheckTest):
         self.assertTrue(any("lower end do not fit" in p for p in problems), problems)
 
     def test_a_wide_niche(self):
-        blocks = copy.deepcopy(test_blocks())
-        wide = max((b for b in blocks if b.low and b.high < walls.ROWS and not b.niche
+        layout = copy.deepcopy(test_blocks())
+        wide = max((b for b in layout if b.low and b.high < blocks.ROWS and not b.niche
                     and b.high - b.low >= 5),
                    key=lambda b: b.columns)
         self.assertGreaterEqual(wide.columns, 4)
         wide.niche, wide.back = True, walls.NICHE_M
-        self.assertTrue(any("a deep place is" in p for p in self.wall_problems(blocks=blocks)))
+        self.assertTrue(any("a deep place is" in p for p in self.wall_problems(layout=layout)))
 
     def test_a_missing_place_file(self):
         self.wall_problems()
@@ -1455,7 +1459,7 @@ class WorldOne(CheckTest):
 
     def test_sections_fit_after_the_allowed_turns(self):
         """The lower end, turned as the next section must be, is that section's upper end."""
-        made = walls.section(test_blocks(), SHAFT, SECTION, 0.5)
+        made = blocks.section(test_blocks(), SIZE)
         ends = {up: walls.end_corners(made.points, made.triangles, made.normals, up, SECTION,
                                       SHAFT) for up in (1, -1)}
 
@@ -1470,10 +1474,47 @@ class WorldOne(CheckTest):
                 self.assertLess(min(math.dist(corner, other) for other in next_top), 0.001)
         self.assertGreater(max(min(math.dist(a, b) for b in ends[1]) for a in ends[-1]), 0.01)
 
+    def test_worlds_have_all_parts(self):
+        self.assertIsNone(worlds.get("w99"))
+        for name in worlds.MADE:
+            with self.subTest(world=name):
+                world = worlds.get(name)
+                self.assertEqual((sorted(world.WALLS), sorted(world.PROPS)),
+                                 ([1, 2, 3, 4], [1, 2, 3]))
+                self.assertLess(world.END_SHADES[-1][1], check.JOINT_SHADE)
+
+    def test_stones_keep_the_rules(self):
+        """Walls without a grid, with a few seeds that no asset has."""
+        plain = w02.ends(SIZE)
+        for variant, recipe in w02.WALLS.items():
+            with self.subTest(variant=variant):
+                ground = stones.layout(w02.STYLE, recipe, variant, SIZE, tries=25)
+                made = stones.section(ground, w02.STYLE,
+                                      lambda mesh: w02.plants(mesh, ground, variant))
+                self.assertEqual(geometry.surface_problems(made.points, made.triangles), [])
+                seen = made.triangles[:len(made.triangles) - made.shell]
+                self.assertLessEqual(len(seen), 2800)
+                self.assertGreaterEqual(walls.nearest_distance(made.points, seen), SHAFT)
+                self.assertEqual(walls.rim_problems(made.points, seen, SHAFT, SECTION), [])
+                self.assertLess(walls.most_closing(made.points, seen, made.normals, SHAFT)[0],
+                                check.DENT_TOLERANCE)
+                self.assertEqual(len(made.spots), len(recipe.niches))
+                for spot in made.spots:
+                    self.assertEqual(walls.spot_problems(spot, made.points, seen, SHAFT), [])
+                for up in (1, -1):
+                    ends = [walls.end_corners(section.points, section.triangles, section.normals,
+                                              up, SECTION, SHAFT) for section in (made, plain)]
+                    for corner in ends[0]:
+                        self.assertLess(min(math.dist(corner, other) for other in ends[1]), 0.001)
+
     def test_same_seed_same_wall(self):
-        with mock.patch.object(walls, "TRIES", 200):
-            self.assertEqual(walls.layout(2, 5), walls.layout(2, 5))
-            self.assertNotEqual(walls.layout(2, 5), walls.layout(2, 6))
+        with mock.patch.object(blocks, "TRIES", 200):
+            tall = w01.WALLS[2]
+            self.assertEqual(blocks.layout(tall, 5), blocks.layout(tall, 5))
+            self.assertNotEqual(blocks.layout(tall, 5), blocks.layout(tall, 6))
+        uneven = [stones.layout(w02.STYLE, w02.WALLS[2], seed, SIZE, tries=8) for seed in (5, 5, 6)]
+        self.assertEqual(uneven[0], uneven[1])
+        self.assertNotEqual(uneven[0], uneven[2])
 
     def test_props(self):
         def prop(x=0.35, y=0.33, z=0.12, up=0.0, copies=1, rounds=2, least=0.0, rise=0.6,

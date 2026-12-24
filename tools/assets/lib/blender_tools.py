@@ -93,6 +93,14 @@ def mesh_object(name, points, faces, smooth=False):
     return obj
 
 
+def crease(obj, edges):
+    """Keeps edges sharp on a smooth object. edges holds pairs of point numbers."""
+    wanted = {tuple(sorted(edge)) for edge in edges}
+    for edge in obj.data.edges:
+        if tuple(sorted(edge.vertices)) in wanted:
+            edge.use_edge_sharp = True
+
+
 def bevel(obj, width, segments=1):
     """Cuts every edge and corner back by `width` metres."""
     shape = bmesh.new()
