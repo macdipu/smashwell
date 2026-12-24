@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | A pause drops every touch that is down on the run. Such a finger uses no power-up and throws no ball when it lifts | It was meant for the moment before the pause |
 | 2026-12-25 | Any loss of focus, also a notification shade, pauses the run. It goes on only after Resume and 3 s. This replaces "then continues at once" of 2026-12-23 | The pause screen exists now, and a run that goes on by itself costs balls |
 | 2026-12-25 | A run left with Restart or Home counts for nothing: best depth, world reached and the replay counts stay as they were. Open for the owner: a record passed before leaving is lost | Only runs that end by the rules count |
 | 2026-12-25 | Touches in the first 0.4 s of a run do nothing, so the second tap of a double tap on Play, Play again or Restart throws no ball. The power-up button also ignores a press begun within 0.4 s of appearing | A ball or a power-up is never lost by accident |
