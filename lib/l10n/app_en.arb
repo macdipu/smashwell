@@ -8,6 +8,58 @@
   "@play": {
     "description": "Button that starts the first run."
   },
+  "bestDepth": "Best depth",
+  "@bestDepth": {
+    "description": "Label beside the depth of the deepest run, on the Home screen."
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Button on the Home screen, and the title of the screen it opens."
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Read aloud by a screen reader for the arrow that goes back."
+  },
+  "sound": "Sound",
+  "@sound": {
+    "description": "Switch in Settings for all game sounds."
+  },
+  "vibration": "Vibration",
+  "@vibration": {
+    "description": "Switch in Settings."
+  },
+  "reducedMotion": "Reduced motion",
+  "@reducedMotion": {
+    "description": "Switch in Settings that makes the picture calmer."
+  },
+  "reducedMotionDetails": "No shake, pulsing or sparks",
+  "@reducedMotionDetails": {
+    "description": "Under the switch for reduced motion."
+  },
+  "reducedMotionByPhone": "Turned on in your phone's settings",
+  "@reducedMotionByPhone": {
+    "description": "Under the switch for reduced motion when the phone asks for less motion, so the switch cannot be turned off here."
+  },
+  "settingsNotSaved": "The game could not save. Changes may be lost when you close it.",
+  "@settingsNotSaved": {
+    "description": "Warning in Settings, for example when the phone is full."
+  },
+  "privacy": "Privacy",
+  "@privacy": {
+    "description": "Row in Settings, and the title of the screen it opens."
+  },
+  "privacyText": "Smashwell saves your best depth, your settings and how many runs were played. All of it stays on this phone.\n\nThe game does not use the internet. It has no accounts and no ads, and it does not ask who or where you are.\n\nRemoving the game from your phone deletes everything it saved.",
+  "@privacyText": {
+    "description": "Text of the Privacy screen. It must stay true, so change it when ads or analytics that send data are added."
+  },
+  "credits": "Credits",
+  "@credits": {
+    "description": "Row in Settings, and the title of the screen it opens."
+  },
+  "creditsText": "Smashwell is made with Flutter, Flame, flame_3d and other open-source software. Tap a name to read its licence.",
+  "@creditsText": {
+    "description": "Text at the top of the Credits screen, above a list of software packages."
+  },
   "gameOver": "Game over",
   "@gameOver": {
     "description": "Title shown when a run has ended."

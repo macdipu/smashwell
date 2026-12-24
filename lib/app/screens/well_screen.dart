@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 
@@ -11,8 +13,12 @@ class WellScreen extends StatelessWidget {
     required this.title,
     required this.button,
     this.middle,
+    this.moving = false,
     super.key,
   });
+
+  /// Whether the well slides past.
+  final bool moving;
 
   /// Whether the pane in the well is broken through. If not, a ball is just
   /// hitting it.
@@ -33,8 +39,9 @@ class WellScreen extends StatelessWidget {
       return Stack(
         fit: StackFit.expand,
         children: [
+          if (moving) const MovingShaft() else const StillShaft(),
           RepaintBoundary(
-            child: CustomPaint(painter: WellPainter(broken: broken)),
+            child: CustomPaint(painter: PanePainter(broken: broken)),
           ),
           if (middle != null)
             Center(
@@ -70,12 +77,101 @@ class WellScreen extends StatelessWidget {
   );
 }
 
-/// A shaft of smooth blocks that fades into the deep, with one pane of glass.
-/// It never moves, so it is drawn once.
-class WellPainter extends CustomPainter {
-  const WellPainter({required this.broken});
+/// The well from above, drawn once.
+class StillShaft extends StatelessWidget {
+  const StillShaft({super.key});
 
-  final bool broken;
+  @override
+  Widget build(BuildContext context) => const RepaintBoundary(
+    child: CustomPaint(size: Size.infinite, painter: ShaftPainter()),
+  );
+}
+
+/// The well from above, slowly sinking and turning. Slower with reduced
+/// motion.
+class MovingShaft extends StatefulWidget {
+  const MovingShaft({super.key});
+
+  /// Courses of blocks per second.
+  static const speed = 0.22;
+  static const reducedSpeed = 0.05;
+
+  @override
+  State<MovingShaft> createState() => _MovingShaftState();
+}
+
+class _MovingShaftState extends State<MovingShaft>
+    with SingleTickerProviderStateMixin {
+  /// A longer frame, such as while the first run is prepared behind this
+  /// screen, holds the picture instead of making it jump.
+  static const _longestFrame = 0.05;
+
+  final ValueNotifier<double> _travel = ValueNotifier(0);
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  double _speed = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onFrame)..start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _speed = MediaQuery.disableAnimationsOf(context)
+        ? MovingShaft.reducedSpeed
+        : MovingShaft.speed;
+  }
+
+  void _onFrame(Duration time) {
+    final seconds =
+        (time - _last).inMicroseconds / Duration.microsecondsPerSecond;
+    _last = time;
+    _travel.value += math.min(seconds, _longestFrame) * _speed;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _travel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      size: Size.infinite,
+      painter: ShaftPainter(travel: _travel),
+    ),
+  );
+}
+
+/// Small differences between blocks and between cracks. Fixed, so that the
+/// picture is always the same.
+const List<double> _uneven = [
+  0.2,
+  0.9,
+  0.5,
+  0.0,
+  0.7,
+  0.35,
+  1.0,
+  0.1,
+  0.6,
+  0.8,
+  0.3,
+];
+
+double _vary(int i) => _uneven[i % _uneven.length];
+
+/// A shaft of smooth blocks that fades into the deep.
+class ShaftPainter extends CustomPainter {
+  const ShaftPainter({this.travel}) : super(repaint: travel);
+
+  /// How many courses the viewer has sunk. 0 if this is null.
+  final ValueListenable<double>? travel;
 
   static const _courses = 11;
   static const _blocks = 10;
@@ -91,23 +187,8 @@ class WellPainter extends CustomPainter {
     0.14,
   )!;
 
-  /// Small differences between blocks and between cracks. Fixed, so that the
-  /// picture is always the same.
-  static const List<double> _uneven = [
-    0.2,
-    0.9,
-    0.5,
-    0.0,
-    0.7,
-    0.35,
-    1.0,
-    0.1,
-    0.6,
-    0.8,
-    0.3,
-  ];
-
-  static double _vary(int i) => _uneven[i % _uneven.length];
+  /// How far the well turns while one course goes past, in radians.
+  static const _turnPerCourse = 0.09;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -116,12 +197,11 @@ class WellPainter extends CustomPainter {
       ..drawColor(ScreenColors.deep, BlendMode.src)
       ..translate(size.width / 2, size.height / 2);
     _paintShaft(canvas, size.bottomRight(Offset.zero).distance / 2);
-    _paintPane(canvas, WellScreen._paneRadius(size));
   }
 
   void _paintShaft(Canvas canvas, double reach) {
     final nearest = reach * 1.12;
-    double radius(int course) => nearest / (1 + course * _step);
+    double radius(num course) => nearest / (1 + course * _step);
     // One shade per kind of block. Each fades smoothly from course to course.
     final shades = [
       for (final tone in const [0.8, 0.88, 1.0])
@@ -138,10 +218,15 @@ class WellPainter extends CustomPainter {
           ],
         ).createShader(Rect.fromCircle(center: Offset.zero, radius: nearest)),
     ];
-    for (var course = 0; course < _courses; course++) {
-      final outer = radius(course);
-      final inner = radius(course + 1);
-      final light = _light(course);
+    final travelled = travel?.value ?? 0;
+    final first = travelled.floor();
+    canvas.rotate(travelled * _turnPerCourse);
+    for (var course = first; course < first + _courses; course++) {
+      // The nearest course may be partly behind the viewer.
+      final away = course - travelled;
+      final outer = radius(away);
+      final inner = radius(away + 1);
+      final light = _light(math.max<double>(0, away));
       // The joints are dark, but not black.
       canvas.drawCircle(
         Offset.zero,
@@ -152,17 +237,21 @@ class WellPainter extends CustomPainter {
       final gap = outer * 0.006;
       final round = (outer - inner) * 0.2;
       const turn = 2 * math.pi / _blocks;
+      // One path per shade, because this may be drawn in every frame.
+      final paths = [for (final _ in shades) Path()];
       for (var block = 0; block < _blocks; block++) {
         final from = (block + (course.isEven ? 0 : 0.5)) * turn;
-        final path = _sector(
+        _addSector(
+          paths[(_vary(course * 7 + block * 3) * 2.99).floor()],
           outer - gap - round / 2,
           inner + gap + round / 2,
           from,
           from + turn,
           gap + round / 2,
         );
-        final paint = Paint()
-          ..shader = shades[(_vary(course * 7 + block * 3) * 2.99).floor()];
+      }
+      for (final (shade, path) in paths.indexed) {
+        final paint = Paint()..shader = shades[shade];
         canvas
           ..drawPath(path, paint)
           ..drawPath(
@@ -186,9 +275,10 @@ class WellPainter extends CustomPainter {
   }
 
   /// How much daylight reaches a course.
-  static double _light(int course) => math.exp(-course * 0.36);
+  static double _light(num course) => math.exp(-course * 0.36);
 
-  static Path _sector(
+  static void _addSector(
+    Path path,
     double outer,
     double inner,
     double from,
@@ -197,7 +287,7 @@ class WellPainter extends CustomPainter {
   ) {
     final o = inset / outer;
     final i = inset / inner;
-    return Path()
+    path
       ..arcTo(
         Rect.fromCircle(center: Offset.zero, radius: outer),
         from + o,
@@ -211,6 +301,23 @@ class WellPainter extends CustomPainter {
         false,
       )
       ..close();
+  }
+
+  @override
+  bool shouldRepaint(ShaftPainter oldDelegate) => oldDelegate.travel != travel;
+}
+
+/// One pane of glass in the middle of the well. It never moves.
+class PanePainter extends CustomPainter {
+  const PanePainter({required this.broken});
+
+  /// If not, a ball is just hitting it.
+  final bool broken;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.translate(size.width / 2, size.height / 2);
+    _paintPane(canvas, WellScreen._paneRadius(size));
   }
 
   static Offset _at(double angle, double radius) =>
@@ -242,10 +349,25 @@ class WellPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..color = const Color(0xE6FFFFFF);
+    final rim = Rect.fromCircle(center: Offset.zero, radius: radius);
+    // The sky, mirrored in slanted bands with one sharp side.
+    final reflection = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment(-0.9, -0.7),
+        end: Alignment(0.9, 0.7),
+        colors: [
+          Color(0x00E6F7FF),
+          Color(0x3DE6F7FF),
+          Color(0x00E6F7FF),
+          Color(0x00E6F7FF),
+          Color(0x2EE6F7FF),
+          Color(0x00E6F7FF),
+        ],
+        stops: [0.08, 0.34, 0.34, 0.56, 0.72, 0.72],
+      ).createShader(rim);
 
     for (var i = 0; i < cracks; i++) {
       final next = (i + 1) % cracks;
-      final rim = Rect.fromCircle(center: Offset.zero, radius: radius);
       final sweep = (angles[next] - angles[i]) % (2 * math.pi);
       final piece = Path()
         ..moveTo(tips[i].dx, tips[i].dy)
@@ -268,6 +390,7 @@ class WellPainter extends CustomPainter {
               alpha: 0.1 + 0.2 * _vary(i * 4 + 1),
             ),
         )
+        ..drawPath(piece, reflection)
         ..drawPath(piece, edge..strokeWidth = 0.8 + 0.8 * _vary(i));
       if (!broken && i.isEven) {
         // Some cracks also run across.
@@ -309,5 +432,5 @@ class WellPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(WellPainter oldDelegate) => oldDelegate.broken != broken;
+  bool shouldRepaint(PanePainter oldDelegate) => oldDelegate.broken != broken;
 }

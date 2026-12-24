@@ -84,7 +84,7 @@ void main() {
         }
 
         await tester.tap(find.text(l10n.nextPlayer));
-        await tester.pumpAndSettle();
+        await tester.settle();
         expectFits(tester, [
           l10n.startPlayerTitle(21),
           l10n.startPlayerDetails(20),
@@ -140,10 +140,10 @@ void main() {
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
     await tester.tap(find.text(l10n.nextPlayer));
-    await tester.pumpAndSettle();
+    await tester.settle();
     expect(find.text('Start player 2?'), findsOneWidget);
     await tester.tap(find.text(l10n.cancel));
-    await tester.pumpAndSettle();
+    await tester.settle();
     expect(find.text(l10n.replayCountsTitle), findsOneWidget);
     expect(app.savedReplays, [0]);
   });
@@ -155,7 +155,7 @@ void main() {
     for (final label in [l10n.nextPlayer, l10n.startPlayer(2)]) {
       await tester.tap(find.text(label));
       await tester.tap(find.text(label), warnIfMissed: false);
-      await tester.pumpAndSettle();
+      await tester.settle();
     }
     expect(find.text(l10n.play), findsOneWidget);
     expect(app.savedReplays, [0, 0]);
@@ -209,7 +209,7 @@ void main() {
       await finger.moveBy(Offset(i.isEven ? 1 : -1, 0));
     }
     await finger.up();
-    await tester.pumpAndSettle();
+    await tester.settle();
     expect(list, findsOneWidget);
   });
 
@@ -235,7 +235,7 @@ void main() {
     expect(find.text(l10n.countsLost), findsNothing);
     expect(find.text(l10n.countNotSaved), findsNothing);
     await tester.tap(find.text(l10n.close));
-    await tester.pumpAndSettle();
+    await tester.settle();
     expect(find.text(l10n.gameOver), findsOneWidget);
     expect(app.savedReplays, [0]);
   });
