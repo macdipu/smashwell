@@ -39,6 +39,26 @@ class SoundRulesTest {
     }
 
     @Test
+    fun ourMusicGivesWayToThatOfThePlayer() {
+        quiet.onStart(listOf(USAGE_GAME))
+        assertTrue(quiet.allowsMusic(MODE_NORMAL))
+        assertFalse(quiet.allowsMusic(MODE_IN_CALL))
+        quiet.onFocusChange(AUDIOFOCUS_LOSS_TRANSIENT)
+        assertFalse(quiet.allowsMusic(MODE_NORMAL))
+        quiet.onFocusChange(AUDIOFOCUS_GAIN)
+        assertTrue(quiet.allowsMusic(MODE_NORMAL))
+        // The player starts music in the middle of a run.
+        quiet.onFocusChange(AUDIOFOCUS_LOSS)
+        assertFalse(quiet.allowsMusic(MODE_NORMAL))
+        assertFalse(quiet.isQuiet(MODE_NORMAL))
+        // Looked at again at the next start.
+        quiet.onStart(listOf(USAGE_MEDIA))
+        assertFalse(quiet.allowsMusic(MODE_NORMAL))
+        quiet.onStart(emptyList())
+        assertTrue(quiet.allowsMusic(MODE_NORMAL))
+    }
+
+    @Test
     fun aShortMessageOnlyLowersTheVolume() {
         assertFalse(quiet.onFocusChange(AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK))
         assertFalse(quiet.isQuiet(MODE_NORMAL))

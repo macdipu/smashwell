@@ -42,7 +42,7 @@ class GameFlow extends StatefulWidget {
   final bool motionReducedByPhone;
 
   /// Saves the settings, makes them work and builds this again.
-  final ValueChanged<Settings> onSettingsChanged;
+  final ChangeSettings onSettingsChanged;
 
   @override
   State<GameFlow> createState() => _GameFlowState();

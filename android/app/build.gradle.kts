@@ -29,6 +29,11 @@ android {
         versionName = flutter.versionName
     }
 
+    testOptions {
+        // So that code that writes to the log can be tested without a phone.
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

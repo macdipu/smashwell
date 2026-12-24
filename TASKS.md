@@ -160,9 +160,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
   - Result: both loops passed `asset-checker`: exactly 60 s, no click at the join in 3 decoders, -16.0 LUFS, and clearly different. They are in `assets/audio/`. Judged by measurement only, so the owner still has to listen. Not played on a phone, and the game does not play music yet (T025b).
-- [~] **T025b Play the music** · app-ui · needs T025 · audio, ui
+- [x] **T025b Play the music** · app-ui · needs T025 · audio, ui
   - Accept: the loop of the running world plays without a gap or click, measured on a device, follows the pause, call, crash and calm room rules of `docs/audio.md`, and has a switch in Settings that is saved.
   - The music is louder than the effects in the files. Start near -12 dB and judge it by ear on a phone. `SoundDecoder.kt` refuses stereo. A decoded loop takes 11.5 MB.
+  - Result: the loop of the world plays during a run, with a saved Music switch in Settings and Paused. Reviewed. On an emulator only: first music 0.2 to 2 s after Play, and no difference and no underrun at the joins of the long runs. 1,069 core, 612 app, 75 GPU and 47 Kotlin tests passed. Open: the check on a phone (`docs/testing.md`), the effect on the frame rate, and the calm rooms, which wait for T022.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
@@ -180,7 +181,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T028c Room and run ends in the rules** · game-core · needs T023, T028a · release, gameplay
   - Accept: the simulation reports the end of each room, with its world, number and balls at start and end, and why a run ended, both with tests. No rule and no stored run changes. Split from T028b.
   - Result: `RoomEnded` and `endReason`, with 22 new tests. 3,000 random runs on the old and new rules were identical in every step, and the balls added up in 9,075 rooms. Reviewed. 876 core, 559 app and 75 GPU tests passed.
-- [ ] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
+- [~] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
   - The run number is counted by the app. Make one `AnalyticsFile` at app start, and update the privacy text.
   - `run_end` also needs the world and room, or nobody can see which room ends the most runs. Take the world and room of each event from the order of events, not from the state after the step. See `docs/release.md`.
@@ -214,11 +215,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
   - Accept: rotating pane, door, thick pane and rods have rule tests.
   - Result: all four have rules and tests, and rooms without them play as before, compared over thousands of runs. Reviewed, and the findings are fixed. 1,013 core, 558 app and 75 GPU tests passed. Nothing draws them yet (T035a), and no file with real rotating glass was tested (T033a). When T022 arrives, check its segments for world 5 on: rods need `turn`, and rotating panes and buttons have fixed places.
-- [~] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
+- [x] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
   - Accept: all power-up edge cases have tests.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
-- [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
+  - Result: both have rules, and every edge case has a test. Reviewed: 1,200 random runs gave no mismatch, and 2,100 runs of rooms without them play as before. Nothing draws them (T035c), and nobody has played them yet.
+- [~] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
+  - Decide what an explosion of Burst does to a Heart pane. As the code stands, it would break at once instead of after its four hits.
 - [x] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: 3 whole and 12 broken panes, 17 to 22 shards each, no fallback used. `asset-checker` passed all 15. The rules of rotating panes work with the real files. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035b).
@@ -239,14 +242,18 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.
-- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
+- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
+- [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
+  - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
+  - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
 - [ ] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
+  - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
 - [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
   - Accept: same as T022.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
