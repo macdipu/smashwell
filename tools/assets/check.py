@@ -406,11 +406,13 @@ def outline_reach(asset):
 
 def spiked(asset):
     """Seen from above, spikes stand out all around a round core. A star gem has five arms."""
-    reach, want = outline_reach(asset), power_up_radius(asset.style)
-    around = range(OUTLINE_STEPS)
-    tips = [i for i in around if reach[i] > SPIKE_TIP * want
-            and reach[i] >= max(reach[i - 1], reach[i - 2])
-            and reach[i] > max(reach[(i + 1) % OUTLINE_STEPS], reach[(i + 2) % OUTLINE_STEPS])]
+    far = [r > SPIKE_TIP * power_up_radius(asset.style) for r in outline_reach(asset)]
+    # A spike is a run of far directions with near ones on both sides, so a round thing has none.
+    starts = [i for i in range(OUTLINE_STEPS) if far[i] and not far[i - 1]]
+    tips = []
+    for start in starts:
+        length = next(n for n in range(OUTLINE_STEPS) if not far[(start + n) % OUTLINE_STEPS])
+        tips.append(start + length / 2)
     if len(tips) < LEAST_SPIKES:
         return [f"{len(tips)} spikes stand out seen from above, needs {LEAST_SPIKES}"]
     widest = max((b - a) % OUTLINE_STEPS for a, b in zip(tips, tips[1:] + tips[:1]))
