@@ -178,8 +178,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. All show open worlds, not a closed shaft. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
   - Chosen by the owner on 2026-12-24: direction B, "Light in the dark", after first choosing A.
   - Result: 24 open worlds in the dark, with place, light, frame, rooms, buttons and endless rules in `docs/style.md`, `docs/ui.md` and `style.json`. The loader checks contrast. Judged on flat sketches only, `preview_open.py`.
-- [~] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
+- [x] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
+  - Result: all four take the look of the world reached, in pictures of all 24. The lowest text contrast is 4.83 to 1 on game over with a new best depth and 4.91 elsewhere. The review found that text off-centre on a new best depth, which is fixed. 854 core, 500 app and 75 GPU tests passed. Without approved pictures of Home the worlds are drawn flat in code. The app only plays world 1, so players see only its look. Not run on a phone, and the first drawing of Home should be timed there.
 - [x] **T026c Open worlds in the engine, a prototype** · renderer · needs stage 1 assets · architecture
   - Accept: pictures and numbers from the real engine show whether open worlds in the chosen direction can be drawn inside the limits.
   - Result: yes, without an extra render pass. Most triangles 27,357 of 30,000, draw calls 58 to 77 until rings and points are batched (target 55). Frame rate not measured, nothing ran on a phone. The code goes on in T029c.

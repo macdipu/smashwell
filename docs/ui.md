@@ -61,7 +61,7 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 | Playing | Ball count and depth share one dark fill at the top: the count at 44 dp in `text`, the depth at 20 dp in `number`. Streak dots lie on its lower edge. Pause is a round button at the top right, the power-up one at the bottom right. Nothing else is on the picture |
 | Paused | The game stays visible under 60% of the haze colour. One panel with Resume as the main button, then Restart and Home, then the sound switches in a row |
 | Continue offer | The same panel. Both buttons have the same size, and a thin line around the panel runs out in 6 s |
-| Game over | The depth in large numbers on a panel, then best depth and world reached, Play again as the main button, Home as a quiet one. A new best depth lets the name of the world and the line of the panel glow in `secondLine` |
+| Game over | The depth in large numbers on a panel, then best depth and world reached, Play again as the main button, Home as a quiet one. A new best depth lets the name of the world and the line of the panel glow in `secondLine`. The glow of the name is only for panels over the haze: with pure white straight behind the panel, its contrast is too low |
 | Settings | One panel per group, one row of at least 56 dp per setting, with the name at the left and the switch at the right. The whole row can be touched. The background is the picture of Home under 70% of the haze colour |
 | World select | A scrolling list of rows, 96 dp high. Each row has a cut of that world's Home picture at the left, and the name and start depth on a dark fill in that world's colours. A locked world shows its outline in grey, a lock and "Locked", and its picture at 25% brightness |
 

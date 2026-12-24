@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The world reached is the world where the last finished run ended, even if an earlier run got deeper. It is saved as `worldReached`, 1 by default and 0 for Endless. A run that broke down does not change it. The counters follow the running world, and game over the world of its own run | Simple, and the save stays at version 3 |
+| 2026-12-24 | The screens of Endless have the look of world 24 until T029d | Endless looks do not exist yet |
+| 2026-12-24 | Pictures of Home are `assets/home/wNN_home_01.webp`, listed in `ScreenLook.worldsWithHomePicture`. Without one, the first landmark is drawn flat in code. For the first picture, also add `- assets/home/` to `pubspec.yaml` | No picture is approved yet, and a missing one must not break Home |
+| 2026-12-24 | The glow of a world's name at a new best depth is at most 27%, and only for panels over the haze of game over | With pure white straight behind the panel its contrast would fall to 3.6 |
+| 2026-12-24 | With reduced motion the world on Home stands still. Before, it only moved slower | `docs/ui.md` asks for it |
 | 2026-12-24 | Worlds 13 to 24 have 20 to 24 panes, 7 to 9 of them thick, and a net of +7 down to +4. World 24 has +4 like world 12, so Endless stays as generous | More panes or a third star gem made up to 11% of some rooms impossible to build with the test segments. The speed makes these worlds harder |
 | 2026-12-24 | Worlds 13 to 18 feature 2 obstacles and worlds 19 to 24 feature 3. Two worlds in a row share none, and no mix comes twice. They are in `docs/levels.md` | Variety, and each fits its place in `docs/style.md` |
 | 2026-12-24 | Endless is 12 m/s from its first room. `endlessSpeedStep` stays in `balance.json` at 0.2 but does nothing while start and most are equal | It can speed up again by changing one number |
