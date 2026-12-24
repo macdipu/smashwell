@@ -108,10 +108,10 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
   }
 
-  // Added light only, so nothing behind it is hidden. It is gone where new
-  // things appear, and close to the camera, where it would fill the screen.
+  // Added light only, so nothing behind it is hidden. It is gone at the end of
+  // the fog, and close to the camera, where it would fill the screen.
   if (isSurface(HALO)) {
-    float away = min(distance_m / (1.5 * look.light.w), 1.0);
+    float away = min(distance_m / look.light.w, 1.0);
     float glow = detail.w * detail.w * look.color.a * fade
       * (1.0 - away * away) * clamp(distance_m * 0.15 - 0.6, 0.0, 1.0);
     return vec4(look.color.rgb * glow, 0.0);

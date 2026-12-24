@@ -9,6 +9,7 @@ import 'package:smashwell/render/engine_test/frame_log.dart';
 import 'package:smashwell/render/engine_test/performance_display.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -16,9 +17,12 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// run after the end. Only the numbers of a run without a pause mean anything.
 /// Players never see it, so its text is not translated.
 class ScriptedScreen extends StatefulWidget {
-  const ScriptedScreen({required this.newSim, super.key});
+  const ScriptedScreen({required this.newSim, this.surroundings, super.key});
 
   final GameSim Function() newSim;
+
+  /// See [WellView.surroundings].
+  final Surroundings Function(SceneRenderer renderer)? surroundings;
 
   @override
   State<ScriptedScreen> createState() => _ScriptedScreenState();
@@ -187,6 +191,7 @@ class _ScriptedScreenState extends State<ScriptedScreen> {
                 key: ObjectKey(_sim),
                 sim: _sim,
                 renderer: _renderer,
+                surroundings: widget.surroundings,
                 onEvents: _onEvents,
                 onFrame: _onFrame,
               ),

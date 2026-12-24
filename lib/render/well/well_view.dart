@@ -8,6 +8,7 @@ import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/run_log.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/throw_area.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -29,6 +30,7 @@ class WellView extends StatefulWidget {
     required this.onEvents,
     this.onFailed,
     this.renderer,
+    this.surroundings,
     this.onFrame,
     this.log,
     super.key,
@@ -68,6 +70,9 @@ class WellView extends StatefulWidget {
 
   /// Only read once. The view makes its own if this is null.
   final SceneRenderer? renderer;
+
+  /// Prototype: drawn instead of the walls, if given. Only read once.
+  final Surroundings Function(SceneRenderer renderer)? surroundings;
 
   /// Called after each frame is placed, with the number of flying shards.
   final void Function(int liveShards)? onFrame;
@@ -126,8 +131,15 @@ class _WellViewState extends State<WellView>
           .timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
-        _scene = WellScene(_renderer, models, balance)
-          ..reducedMotion = MediaQuery.disableAnimationsOf(context);
+        final surroundings = widget.surroundings;
+        _scene = WellScene(
+          _renderer,
+          models,
+          balance,
+          surroundings: surroundings == null
+              ? null
+              : () => surroundings(_renderer),
+        )..reducedMotion = MediaQuery.disableAnimationsOf(context);
       });
       _begin();
     } on Object catch (error, stack) {

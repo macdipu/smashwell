@@ -70,6 +70,9 @@ class OpenWorld implements Surroundings {
 
   /// One for each slot of [_scatters].
   late final List<List<SceneSlot>> _halos;
+  late final List<List<double>> _haloDepths = [
+    for (final halos in _halos) List.filled(halos.length, double.infinity),
+  ];
   late final _Row _motes;
 
   Place _placeOf(int world) => _places[(world - 1) % _places.length];
@@ -172,7 +175,9 @@ class OpenWorld implements Surroundings {
         final depth = depthOf(i, number);
         final place = placeAt(depth);
         slot.visible = i < place.scatters.length;
-        final halo = _halos[i][number % row.slots.length]..visible = false;
+        final at = number % row.slots.length;
+        final halo = _halos[i][at]..visible = false;
+        _haloDepths[i][at] = double.infinity;
         if (!slot.visible) return;
         final scatter = place.scatters[i];
         final standing = OpenWorld.standing(scatter, i, number);
@@ -185,10 +190,15 @@ class OpenWorld implements Surroundings {
         final light = scatter.halos[standing.piece];
         halo
           ..show(light.model, light.look)
-          ..visible = true
           // Under the thing that glows, which hides its middle.
           ..moveTo(x: standing.x, depth: depth + 0.4, z: standing.z);
+        _haloDepths[i][at] = depth;
       });
+      // Further away its light is gone, and it would only cost a draw call.
+      for (var at = 0; at < _halos[i].length; at++) {
+        _halos[i][at].visible =
+            _haloDepths[i][at] - camera < Surroundings.fogEnd;
+      }
     }
 
     _motes.draw(camera, (slot, number) {
