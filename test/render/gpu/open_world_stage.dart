@@ -27,11 +27,11 @@ const Set<int> openWorlds = _kitFolder == '' ? KitLibrary.made : {2};
 /// Reads kits from [_kitFolder], if it is given.
 class _KitBundle extends CachingAssetBundle {
   @override
-  Future<ByteData> load(String key) async => _kitFolder == ''
-      ? rootBundle.load(key)
-      : ByteData.sublistView(
-          await File('$_kitFolder/${key.split('/').last}').readAsBytes(),
-        );
+  Future<ByteData> load(String key) async {
+    if (_kitFolder == '') return await rootBundle.load(key);
+    final file = File('$_kitFolder/${key.split('/').last}');
+    return ByteData.sublistView(await file.readAsBytes());
+  }
 }
 
 /// A camera [depth] metres into world [world], with nothing else.
@@ -104,12 +104,14 @@ class Stage {
       final kits = KitLibrary(
         renderer,
         bundle: _KitBundle(),
+        // Only the same as the default without a folder.
+        // ignore: avoid_redundant_argument_values
         worlds: openWorlds,
       );
       await kits.load(openWorlds.first);
       expect(kits[openWorlds.first], isNotNull);
       scene = WellScene(renderer, models, balance, kits: kits)
-        ..draw(emptyState(openWorlds.first, 0), 1);
+        ..draw(emptyState(openWorlds.first, 0), 0);
     });
     await tester.pumpWidget(
       RepaintBoundary(key: key, child: renderer.buildView()),

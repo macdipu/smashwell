@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/open_world.dart';
 import 'package:smashwell/render/scene_space.dart';
+import 'package:smashwell/render/well/in_world.dart';
+import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../well/fake_sim.dart';
@@ -281,6 +283,39 @@ void main() {
       expect(trianglesWithPanes, lessThanOrEqualTo(30000));
     }
   }, timeout: const Timeout(Duration(minutes: 20)));
+
+  testWidgets('the whole game stays inside its limits', (tester) async {
+    final stage = await Stage.open(tester);
+    final balance = Balance.parse(
+      File('assets/config/balance.json').readAsStringSync(),
+    );
+    for (final world in openWorlds) {
+      final sim = InWorldSim(world, ScriptedGameSim(balance));
+      stage.scene.restart();
+      var calls = 0;
+      var callsStep = 0;
+      var triangles = 0;
+      while (sim.state.phase != RunPhase.ended) {
+        stage.scene.afterStep(sim.state, sim.step());
+        // Often enough to meet every pane that breaks: shards fly for a second.
+        if (sim.state.step % 6 != 0) continue;
+        stage.scene.draw(sim.state, 1);
+        await stage.redraw();
+        final stats = stage.renderer.stats;
+        if (stats.drawCalls > calls) {
+          calls = stats.drawCalls;
+          callsStep = sim.state.step;
+        }
+        triangles = math.max(triangles, stats.triangles);
+      }
+      debugPrint(
+        'scripted run in world $world: at most $calls draw calls, at step '
+        '$callsStep, and $triangles triangles',
+      );
+      expect(calls, lessThanOrEqualTo(200));
+      expect(triangles, lessThanOrEqualTo(60000));
+    }
+  }, timeout: const Timeout(Duration(minutes: 10)));
 
   if (_pictures == '') return;
 

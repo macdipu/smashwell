@@ -267,14 +267,14 @@ class Surroundings {
   ) {
     final open = here.open ?? after!.open!;
     final band = _band ??= _makePaneLights();
-    final halos = _halos ??= HaloPool(_renderer, band);
-    halos.begin(
-      camera: camera,
-      // The narrowest screen in use, 9 to 21.
-      slopeX: _slope * 9 / 21,
-      slopeZ: _slope,
-      allowed: open.roomAt(camera).halos,
-    );
+    final halos = (_halos ??= HaloPool(_renderer, band))
+      ..begin(
+        camera: camera,
+        // The narrowest screen in use, 9 to 21.
+        slopeX: _slope * 9 / 21,
+        slopeZ: _slope,
+        allowed: open.roomAt(camera).halos,
+      );
     for (final stretch in [here, ?after]) {
       final world = stretch.open;
       if (world == null) continue;
