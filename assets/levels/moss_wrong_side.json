@@ -5,7 +5,7 @@
   "weight": 3,
   "maxPerRoom": 1,
   "items": [
-    { "type": "gapPane", "y": 5.5, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 3, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
     { "type": "gem", "kind": "amber", "x": 0.1, "y": 10, "z": -0.5 }
   ]
 }
