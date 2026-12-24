@@ -139,7 +139,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
 - [~] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
-  - Accept: the 4 walls, 3 props and 1 texture of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
+  - Accept: the 4 walls and 3 props of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
 - [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
@@ -162,9 +162,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
   - Core has no event for the end of a room, no cause of the end of a run and no run number. Settle these first. Make one `AnalyticsFile` at app start, and update the privacy text.
-- [~] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
+- [x] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
-- [ ] **T029b Screens in the look of a world** · app-ui · needs T029a · ui, style
+  - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
+- [~] **T029b Screens in the look of a world** · app-ui · needs T029a · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
 - [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.

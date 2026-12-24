@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | `standOut` in `style.json` sets the least OKLab distance from the walls: glass 0.33, gems 0.14, ball 0.22. The loader refuses a world below it. From w13 on, no wall shape or prop comes twice, and main colours are at least 0.085 apart | Glass must stay the clearest thing in every world, and no two worlds may look alike |
+| 2026-12-24 | The colours of the screens follow by rule from the main, dark and accent colour of the world, and each world has one ornament | Endless worlds then get their screens the same way |
+| 2026-12-24 | The look of an endless world depends only on the seed and its number. It lasts one room. All 24 wall kits come once before one returns | Same seed, same world, and something new every 30 seconds |
+| 2026-12-24 | Each world has its own music loop, 25 in all. After its first world, Endless plays the loop of the world whose walls it shows | About 33 MB of assets in all by estimate, inside 45 MB |
+| 2026-12-24 | No more wall textures are made. The 12 planned entries stay in the manifest for now | The game does not use them |
 | 2026-12-24 | Each world has 6 rooms instead of 4. The name stays "room". Endless then starts at 38,124 m | Owner's decision |
 | 2026-12-24 | Default until the owner says otherwise: the rooms are 1 Meet, 2 Practise, 3 Calm, 4 Mix, 5 Push, 6 Test. Mix joins the new element with any earlier ones. Push has the normal budget, with its obstacles closer together towards the end. Calm stays the only easy one, and the Heart pane moves to the end of room 6 | A second calm room would give too many balls. The simulated player checks the budget in T022 |
 | 2026-12-24 | The game gets 24 designed worlds instead of 12, each with its own walls, props and look of the screens. After them come endless worlds that a seed makes from shapes, props, colours and light. This work starts before gate 2, which is not passed. It replaces "12 worlds" in the scope and the answer to Q6 | Owner's decision. The owner wants a practically unlimited number of worlds |
