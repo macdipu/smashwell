@@ -30,6 +30,7 @@ GAMEPLAY_DOC = REPO / "docs" / "gameplay.md"
 
 WORLDS = [f"w{n:02d}" for n in range(1, 25)]
 LATER = WORLDS[12:]  # Made after the rule that all worlds differ. See worldsApart in style.json.
+WALLED = WORLDS[:1]  # The game still draws the closed well of world 1.
 TEXTURED = WORLDS[:12]  # The game does not use the wall textures, so later worlds have none.
 ENDLESS = "w00"  # Key from docs/levels.md. It has music, and its look comes from looks.py.
 PANES = ["flat", "gap", "rotating", "thick", "frosted", "iris", "linked", "heart"]
@@ -64,8 +65,8 @@ def _numbered(prefix, count):
 # Group: (exact names, file extensions). Counts follow docs/assets.md.
 # Menu icons are not itemised in the specs, so only their pattern and count are fixed.
 GROUPS = {
-    "wall": ([n for w in WORLDS for n in _numbered(f"{w}_wall", 4)], [".glb", ".json"]),
-    "prop": ([n for w in WORLDS for n in _numbered(f"{w}_prop", 3)], [".glb"]),
+    "wall": ([n for w in WALLED for n in _numbered(f"{w}_wall", 4)], [".glb", ".json"]),
+    "prop": ([n for w in WALLED for n in _numbered(f"{w}_prop", 3)], [".glb"]),
     "texture": ([f"{w}_tex_01" for w in TEXTURED], [".png"]),
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
     "broken pane": ([n for p in PANES for n in _numbered(f"glass_{p}_break", 4)],
@@ -79,7 +80,27 @@ GROUPS = {
               [".ogg"]),
     "music": ([f"music_{w}" for w in [ENDLESS, *WORLDS]], [".ogg"]),
 }
+# Parts of an open kit: the word in the name of a file, and its extension. How many landmarks and
+# things a world has follows from its lists in style.json.
+KIT_PARTS = {"ground": ".glb", "mark": ".glb", "frame": ".glb", "thing": ".glb", "home": ".webp"}
+KIT_NAME = re.compile(r"(w\d\d)_(" + "|".join(KIT_PARTS) + r")_(\d\d)")
+KIT_SCRIPT = "make_kit.py"
 ICON_NAME = re.compile(r"ui_[a-z]+(_[a-z]+)*_01")
+
+
+def groups(style):
+    """GROUPS with the open kits, whose sizes follow from style.json."""
+    worlds = style["openWorlds"]["worlds"]
+    counts = {part: 1 for part in KIT_PARTS}
+    kits = {}
+    for part, extension in KIT_PARTS.items():
+        names = []
+        for world in WORLDS:
+            counts["mark"], counts["thing"] = (len(worlds[world][key])
+                                               for key in ("landmarks", "props"))
+            names += _numbered(f"{world}_{part}", counts[part])
+        kits[f"kit {part}"] = (names, [extension])
+    return {**GROUPS, **kits}
 
 
 # --- Reading ---------------------------------------------------------------
@@ -204,6 +225,10 @@ def material_values(style, name):
         values["colour"], values["opacity"] = glass["colour"], glass["opacity"]
     elif group in WORLDS and kind in ("wall", "prop"):
         values["colour"] = style["worlds"][group]["main"]
+    elif group in WORLDS and kind in KIT_PARTS:
+        # The game takes all its colours from looks.kit_colours. The file has the first one.
+        values["colour"] = looks.kit_colours(style, style["openWorlds"]["worlds"][group],
+                                             kind)[0][0]
     else:
         raise ConfigError(f"style.json: no single material for {name!r}")
     return values
@@ -438,7 +463,7 @@ def _check_ornaments(f):
 
 def _check_open_worlds(f):
     top = "openWorlds"
-    f.keys(top, ["about", "apart", "glow", "standOut", "rimBelow", "limits", "rooms", "screens",
+    f.keys(top, ["about", "apart", "glow", "kitColours", "standOut", "rimBelow", "limits", "rooms", "screens",
                  "endless", "worlds"])
     f.text(f"{top}.about")
     f.positive(f"{top}.rimBelow")
@@ -452,6 +477,14 @@ def _check_open_worlds(f):
         f.text(f"{top}.{group}.about")
         for name in names:
             f.positive(f"{top}.{group}.{name}")
+
+    f.keys(f"{top}.kitColours", ["about", "mainTurn", "main", "plant", "pale", "water"])
+    f.text(f"{top}.kitColours.about")
+    f.positive(f"{top}.kitColours.mainTurn")
+    for name in ("main", "plant", "pale", "water"):
+        pair = f.get(f"{top}.kitColours.{name}", list)
+        if len(pair) != 2 or not all(isinstance(v, NUMBER) and 0 < v < 1 for v in pair):
+            f.fail(f"{top}.kitColours.{name}", "must be light and strength, from 0 to 1")
 
     rules = f.get(f"{top}.screens", dict)
     f.keys(f"{top}.screens", ["about", "leastContrast", "fillOpacity", "playOpacity", "low",
@@ -518,6 +551,9 @@ def _check_open_worlds(f):
             for name, value, limit in looks.open_too_faint(f.data, own, room):
                 f.fail(path, f"{name} is only {value:.3f} from what is behind it"
                              f"{' in ' + room['name'] if room else ''}, at least {limit}")
+        for name, value, limit in looks.kit_too_faint(f.data, own):
+            f.fail(path, f"{name} is only {value:.3f} from the models of the kit, "
+                         f"at least {limit}")
         for name, found in looks.open_contrasts(f.data, looks.open_screen(f.data, own)):
             if found < rules["leastContrast"]:
                 f.fail(path, f"contrast of {name} is {found:.2f}, at least "
@@ -583,7 +619,7 @@ def check_shared_sizes(style, balance, source, file="style.json"):
                               f"{entry['balanceKey']} in {source} is {expected}")
 
 
-def check_manifest(manifest, file="manifest.json"):
+def check_manifest(manifest, style, file="manifest.json"):
     top = _Fields(manifest, file)
     version = top.get("blenderVersion", str)
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
@@ -591,7 +627,8 @@ def check_manifest(manifest, file="manifest.json"):
     top.text("run")
     assets = top.get("assets", list)
 
-    extensions = {n: ext for names, ext in GROUPS.values() for n in names}
+    known = groups(style)
+    extensions = {n: ext for names, ext in known.values() for n in names}
     seen = {"name": {}, "seed": {}, "script and args": {}}
     for index, asset in enumerate(assets):
         label = asset.get("name") if isinstance(asset, dict) else None
@@ -633,13 +670,19 @@ def check_manifest(manifest, file="manifest.json"):
             if wanted and flag in args and args[args.index(flag) + 1:][:1] != [wanted]:
                 f.fail("args", f"{flag} must be {wanted!r} to match the name")
 
+        kit = KIT_NAME.fullmatch(name)
+        if kit:
+            wanted = ["--world", kit[1], "--part", kit[2], "--number", str(int(kit[3]))]
+            if (script, args) != (KIT_SCRIPT, wanted):
+                f.fail("args", f"a part of a kit is made by {KIT_SCRIPT} with {wanted}")
+
         expected = [name + ext for ext in extensions.get(name, [".png"])]
         if f.get("outputs", list) != expected:
             f.fail("outputs", f"expected {expected}, found {asset['outputs']}")
 
     # Names are unique and known by now, so a wrong count can only mean missing ones.
-    for group, count in count_groups(manifest).items():
-        names = GROUPS[group][0] if group in GROUPS else []
+    for group, count in count_groups(manifest, style).items():
+        names = known[group][0] if group in known else []
         wanted = len(names) or UI_ICON_COUNT
         if count != wanted:
             missing = [n for n in names if n not in seen["name"]]
@@ -647,9 +690,9 @@ def check_manifest(manifest, file="manifest.json"):
                      + (f", missing {missing}" if missing else ""))
 
 
-def count_groups(manifest):
+def count_groups(manifest, style):
     names = [a["name"] for a in manifest["assets"]]
-    counts = {g: sum(n in known for n in names) for g, (known, _) in GROUPS.items()}
+    counts = {g: sum(n in known for n in names) for g, (known, _) in groups(style).items()}
     counts["menu icon"] = sum(bool(ICON_NAME.fullmatch(n)) for n in names)
     return counts
 
@@ -661,7 +704,7 @@ def load(style_path=STYLE, manifest_path=MANIFEST):
     check_style(style, style_path.name)
     check_shared_sizes(style, *load_balance(), style_path.name)
     manifest = _parse(_read(manifest_path), manifest_path.name)
-    check_manifest(manifest, manifest_path.name)
+    check_manifest(manifest, style, manifest_path.name)
     return style, manifest
 
 
@@ -691,7 +734,7 @@ def print_contrast(style):
 def main():
     style, manifest = load()
     require_blender(manifest)
-    for group, count in count_groups(manifest).items():
+    for group, count in count_groups(manifest, style).items():
         print(f"{count:4} {group}")
     print(f"{len(manifest['assets']):4} assets in total")
     if "--contrast" in sys.argv:

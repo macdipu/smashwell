@@ -189,6 +189,39 @@ def glow_seen(style, colour):
     return from_oklch(min(light, most["light"]), min(strength, most["strength"]), hue - turn)
 
 
+def kit_colours(style, world, part, second=False):
+    """The three own colours of a model of a kit, and the light that its glowing faces show.
+
+    They follow from the five colours of the world, so a borrowed model fits into any world.
+    part is "ground" or anything else. second=True gives the model in the second light."""
+    rules = style["openWorlds"]["kitColours"]
+    light, other = (world[name] for name in (("second", "light") if second
+                                             else ("light", "second")))
+    hue, away = oklch(light)[2], oklch(other)[2]
+    turn = -rules["mainTurn"] if (away - hue) % 360 <= 180 else rules["mainTurn"]
+    if part == "ground":
+        own = [world["groundColour"], world["groundColour2"],
+               from_oklch(*rules["water"], hue + turn)]
+    else:
+        own = [from_oklch(*rules["main"], hue + turn),
+               from_oklch(*rules["plant"], oklch(world["groundColour2"])[2]),
+               from_oklch(*rules["pale"], hue)]
+    return own, glow_seen(style, light)
+
+
+def kit_too_faint(style, world):
+    """What does not stand out enough from the models of a kit, lit by none to all of the light."""
+    limits, found = style["openWorlds"]["standOut"], []
+    for part, second in (("ground", False), ("mark", False), ("mark", True)):
+        own, light = kit_colours(style, world, part, second)
+        seen = [between(colour, light, share) for colour in own for share in (0, 0.3, 0.6, 1)]
+        for name, (group, colour) in _things(style).items():
+            least = min(distance(colour, other) for other in seen)
+            if least < limits[group]:
+                found.append((name, least, limits[group]))
+    return found
+
+
 def _added(under, light, share):
     return hexed(a + share * b for a, b in zip(rgb(under), rgb(light)))
 
@@ -206,15 +239,19 @@ def behind(style, world, room=None):
     return [*grounds, world["haze"], *lights, *halos]
 
 
+def _things(style):
+    """Each thing in play: which limit it has in standOut, and its colour."""
+    return {"glass": ("glass", style["glass"]["glass"]["edgeColour"]),
+            **{name: ("gems", gem["colour"]) for name, gem in style["gems"].items()},
+            **{name: ("ball" if name == "ball" else "powerUps", item["colour"])
+               for name, item in style["items"].items()}}
+
+
 def open_stand_out(style, world, room=None):
     """The smallest distance of glass, each gem, each power-up and the ball from all of that."""
-    things = {"glass": ("glass", style["glass"]["glass"]["edgeColour"]),
-              **{name: ("gems", gem["colour"]) for name, gem in style["gems"].items()},
-              **{name: ("ball" if name == "ball" else "powerUps", item["colour"])
-                 for name, item in style["items"].items()}}
     seen = behind(style, world, room)
     return {name: (group, min(distance(colour, other) for other in seen))
-            for name, (group, colour) in things.items()}
+            for name, (group, colour) in _things(style).items()}
 
 
 def open_too_faint(style, world, room=None):
@@ -296,7 +333,8 @@ def test_open(style, seeds, count):
             most = max(most, look["tries"])
             for name, (_, value) in open_stand_out(style, look).items():
                 least[name] = min(least.get(name, 9), value)
-            faults += [(seed, number, bad) for bad in open_too_faint(style, look)]
+            faults += [(seed, number, bad) for bad in
+                       open_too_faint(style, look) + kit_too_faint(style, look)]
             near.append(distance(before["light"], look["light"]))
             if (near[-1] < style["endless"]["neighbourDistance"]
                     or before["kit"] == look["kit"]):
