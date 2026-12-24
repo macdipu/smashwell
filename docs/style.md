@@ -8,7 +8,7 @@ This is the art director's file. Every asset script reads its colours and shapes
 - What glows gives the light: one main light and one second light in each world. Everything else is dark and quiet.
 - Simple solid shapes with small bevels. No detailed textures, faces, logos or writing.
 - Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
-- Gems, balls and glass are the brightest things in play. What glows in the world stays darker than they are.
+- Gems, balls and glass are the clearest things in play. Large glowing areas stay much darker than they are, and only small lights are bright.
 - The middle of the view is calm: the haze is strongest there, and large shapes stand at the sides.
 
 The play zone stays as it was: a free column of 3 m radius with round panes, and a camera that falls straight down. Nothing of the world comes closer to its middle than 3.3 m, except the frames of panes.
@@ -100,9 +100,40 @@ Endless worlds get their look from a seed. See "Endless worlds" below.
 | w23 | Green reading lamps | #68D7A1 | Gold on the spines | #DEB870 | #2C160C | #3C3423 | #051609 |
 | w24 | The ring of light around the dark sun | #F9E596 | Sky at the horizon | #6BCBF7 | #241E4B | #26365C | #242454 |
 
+### What glows, and how large
+
+Each part has its place, the width of its narrower side and what follows from it. A part is small up to 0.6 m on landmarks and props (`near`), 0.15 m on a `frame`, 7.5 m on the far `ground` and 0.1 m for `points`. That is a twentieth of its distance when it is closest in view: about 75 pixels on a screen 1080 wide, a third of a gem.
+
+| Key | Main light | Second light |
+| --- | --- | --- |
+| w01 | Lower rims of clouds (near, 0.5 m, small); Edges of cloud banks (ground, 6 m, small) | Morning star points (points, 0.08 m, small) |
+| w02 | Undersides of caps (near, 2.5 m, large); Rims and spots of caps (near, 0.5 m, small) | Fireflies (points, 0.08 m, small) |
+| w03 | Windows (near, 0.5 m, small); Rows of windows below (ground, 4 m, small) | Mirror in the water (ground, 20 m, large) |
+| w04 | Lines of foam (ground, 5 m, small); Foam on stones (near, 0.3 m, small) | Moonlit pools (ground, 30 m, large) |
+| w05 | Lava river (ground, 25 m, large); Cracks (ground, 4 m, small); Veins in the spires (near, 0.2 m, small) | Sparks (points, 0.08 m, small) |
+| w06 | Bands of star dust (ground, 40 m, large); Stars (points, 0.08 m, small) | Rims of planets (near, 0.3 m, small) |
+| w07 | Cracks in the ice (ground, 5 m, small); Cores of needles (near, 0.3 m, small) | Blue depth (ground, 30 m, large) |
+| w08 | Dials (near, 0.6 m, small); Hot rims of wheels (ground, 5 m, small) | Signal glass (near, 0.3 m, small) |
+| w09 | Edges of slabs (near, 0.15 m, small); Rings on the water (ground, 4 m, small) | The moon on the water (ground, 35 m, large) |
+| w10 | Clouds lit from inside (ground, 40 m, large); Bolts (ground, 4 m, small) | Cold cloud rims (ground, 7 m, small) |
+| w11 | Bells of jellyfish (near, 2 m, large); Rims and threads (near, 0.15 m, small) | Coral dots (ground, 3 m, small) |
+| w12 | The heart (ground, 40 m, large); Rays to the heart (ground, 6 m, small) | Light in the ribs (near, 0.2 m, small) |
+| w13 | Pools (ground, 14 m, large); Rims of basins (near, 0.3 m, small) | Lamps under arches (near, 0.5 m, small) |
+| w14 | Lanterns (near, 2.4 m, large); Lit rims of lanterns (near, 0.4 m, small) | Pink and teal lanterns (ground, 6 m, small) |
+| w15 | Fireflies (points, 0.08 m, small); Willow catkins (near, 0.2 m, small) | Lit mist (ground, 40 m, large) |
+| w16 | Cloth lit from behind (ground, 25 m, large); Hems (near, 0.3 m, small) | Candle flames (near, 0.3 m, small) |
+| w17 | Lit cells (ground, 20 m, large); Drops of honey (near, 0.4 m, small) | Closed flowers (near, 0.5 m, small) |
+| w18 | Coils in the ground (ground, 5 m, small); Coils in the stones (near, 0.3 m, small) | Crystal veins (near, 0.15 m, small) |
+| w19 | Crests (ground, 7 m, small); Edge of the arch (near, 0.3 m, small) | First stars (points, 0.08 m, small) |
+| w20 | Veils of light (ground, 40 m, large); Lines of frost (near, 0.2 m, small) | Pink hem (ground, 6 m, small) |
+| w21 | Signal lamps (near, 0.4 m, small); Lamps far below (ground, 4 m, small) | Lit wires (ground, 3 m, small) |
+| w22 | Bells (near, 0.6 m, small); Flower beds (ground, 6 m, small) | Lamps in the grass (points, 0.1 m, small) |
+| w23 | Lamp shades (near, 1.4 m, large); Lamps far below (ground, 5 m, small) | Gold lines (near, 0.1 m, small) |
+| w24 | Ring of light (ground, 25 m, large); Rays (ground, 6 m, small) | Sky at the horizon (ground, 60 m, large) |
+
 ### Frames and props
 
-A pane is held by its frame, which is what a player sees of the world up close. Each frame has an open side of at least a third of the rim, so that rims behind each other never look like a tube. A frame may carry small lights on its outer side, under the limit for glowing things. It has no halo.
+A pane is held by its frame, which is what a player sees of the world up close. Each frame has an open side of at least a third of the rim, so that rims behind each other never look like a tube. A frame may have a glowing line on its outer side, at most 0.15 m wide.
 
 | Key | Frame | How it hangs there | Props |
 | --- | --- | --- | --- |
@@ -191,6 +222,7 @@ The rooms use the same models. Light, landmarks and small things change, and the
 
 - The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once.
 - `Landmarks` are the numbers of the landmarks that appear. A world with two of them leaves out the third.
+- The shares are for large areas and halos. Small lights stay as bright as they are, and only their number changes.
 - Change all of it slowly over the first 3 s of a room.
 - Glass, gems, power-ups and the ball stand out in every room. The loader checks it.
 
@@ -200,61 +232,65 @@ No blur, no bloom and no second picture. Each kind of glow has its own cheap way
 
 | Kind | How it is done | Limit |
 | --- | --- | --- |
-| Glowing surface | Its own colour in the material, without shade and with half of the haze of other things. Solid | OKLCH light 0.50 and strength 0.17 at most in play |
-| Light on things nearby | Baked into the vertex colours as a second value beside the shadow, times the colour of the light. A light in a model does not move | The same |
-| Halo | A soft round patch that only adds light. A flat fan of 12 triangles, bright in the middle and 0 at its edge, no texture. It lies 0.1 m below the glowing thing, never above it | 8 in view, 12% of the picture each, 40% together, at most 2 on each other. Adds at most 0.3 of the light |
-| Points: fireflies, sparks, stars | Solid flat shapes of 4 triangles, not see-through | 64, at most 1% of the picture's width |
+| Large glowing area: rivers, caps, pools | Its own colour in the material, without shade and with half of the haze of other things. Solid | 0.50 light in OKLCH |
+| Small glowing thing: spots, lines, rims | The same | 0.80, or 0.50 if its colour is near a gem's |
+| Light on things nearby | Baked into the vertex colours (green), times the colour of the light. A light in a model does not move | As a large area |
+| Halo | A soft round disc that only adds light, bright in the middle and 0 at its edge, no texture. It lies below the glowing thing, never above it. One draw call each | It adds 0.5 to 0.8 of the small colour in its middle. 8 in view, 12% of the picture each, 40% together |
+| Points: fireflies, sparks, stars | Solid shapes of 10 triangles at most, not see-through | 64, at most 0.1 m wide |
 | Air | The colour of the haze | One colour for the whole picture |
 | Glow on Home | Painted into the picture of Home by its script | None |
 | Glow of buttons and the name | Painted once into a picture by the app, then only shown | None while it does not change |
 
-- A halo grows as the camera comes near. It fades out before it would pass 12% of the picture, and it is gone at 6 m.
-- On a phone that is too slow, halos go first, then points. The world still works, because surfaces and baked light carry it.
-- The limits for see-through layers are first guesses. They must be measured on the lowest-spec phone.
+- `glow_seen` in `looks.py` gives the colour of a light, large or small. Strength is at most 0.17 in both.
+- **Near a gem's colour** means less than 0.125 in OKLab from amber, jade or star, measured in the small form. `near_gem` tells which. The main light is near in w01, w03, w08, w10, w17, w21, w24, the second light in w02, w12, w13, w18, w22, and both in w05, w14, w16, w20, w23. In those five the look depends on many small lights and on halos.
+- **The middle of a halo is hidden.** The glowing thing covers at least 40% of its radius, so at most 0.29 of the light shows beside it. A thing that covers less gets a weaker halo.
+- **Halos do not add up.** Where the inner halves of two would lie on each other in the picture, the one further away fades.
+- **Halos around frames** only for panes 12 m away or further, coming in slowly up to 16 m. Nearer they would cover half of the picture. They count among the 8, and one may cover 20%.
+- A halo fades out before it would pass its share of the picture, and is gone at 4 m. No halo is around a gem, a ball or a power-up.
+- **Draw calls:** the engine cannot batch halos safely. So 8 halos cost 8.
+- On a phone that is too slow, halos go first, then points. What counts is the area that they cover, not their strength. The limits are first guesses and must be measured on the lowest-spec phone.
+
+**The opening of a gap pane** has a thin glowing ring, 0.05 m wide, just inside the edge of the glass. Its colour is that of the first of the two lights that is not near a gem, at 0.80. If both are near one, it is the main light mixed with 60% white: `gap_ring` in `looks.py`. The ring is always a full circle. No other thing in a world has a closed thin glowing ring between 1 and 3 m wide: rims of caps, bells and basins of that size have gaps. A frame has an open side, and its glowing line is on the outside.
 
 **Never like a gem.** In play, a glowing thing of the world:
 
-- is never lighter than 0.50 in OKLCH. Gems are at 0.68 to 0.82, the ball at 0.90, glass edges at 1.
-- is not a single closed shape between 0.3 and 1.2 m wide. It is larger, or a line, or a point.
+- is not a single closed shape between 0.6 and 1.2 m wide.
 - has no facets that flash, no white rim and no turning. Only gems and power-ups have those.
-- is not inside the play zone.
+- is not inside the play zone, except the ring of a gap pane.
 
 ### What the renderer has and what is missing
 
-Checked against `lib/render` and the prototype of T026c (commits up to `a6402cc`, branch `t026c-open-world`). Nothing of it is in the game yet.
+Checked against `lib/render` and the prototype of T026c (up to `ce2dafc`, branch `t026c-open-world`). Nothing of it is in the game yet.
 
 | Need | In the prototype |
 | --- | --- |
-| Far ground, landmarks that go on, single pieces, frames | Yes, with stand-in models made in code: at most 27,357 triangles and 52 draw calls with 10 frames, measured before halos |
-| Three colours in one model, one haze colour | Yes, `land` |
-| Glowing surfaces | Yes: the third colour of `land` can glow. The baked shadow says how much |
-| Halos that only add light and end with the fog | Yes, `halo`, one draw call each |
-| Points that drift | Yes, 26 to a piece. In one world with halos, points and lit frames, up to 90 draw calls are allowed until they are batched |
-| The limit for the light of glowing things | **Missing.** The prototype shows lights in full colour, up to 0.85 light in OKLCH, and halos at up to 0.85 of it. Use the colours of `glow_seen` and halos of 0.3 instead |
-| Limits for halos: number, area, fade | **Missing.** The band of light around a frame alone covers about half of the picture when its pane is 7 m away. Leave it out |
-| Baked coloured light on things nearby | **Missing.** The vertex colours hold only the shadow and which colour a corner has |
-| Pixel test of glass, gems and ball in the dark places | Yes, for two places, without power-ups and without the brightest glow behind them. **Missing:** those two |
-| Halos in batches | **Missing.** Eight halos in two colours could then cost two draw calls |
-| Two lights that change from room to room | **Missing.** Both are colours of a material, so it needs no new shader |
+| Far ground, single pieces, frames, points | Yes, with stand-in models made in code. With 10 frames, halos and points: at most 67 draw calls and 22,867 triangles, and 77 draw calls with light around all frames |
+| Glowing surfaces, halos, the ring of a gap pane | Yes |
+| Large and small lights with their own limits | **Missing.** It has one place with all lights bright and one with all at 0.50 |
+| Limits for halos: number, area, overlap, 12 m for frames | **Missing** |
+| Baked coloured light on things nearby | **Missing.** The layout of the vertex colours is settled in `docs/assets.md` |
+| Lights that change from room to room | **Missing.** They are colours of a material, so it needs no new shader |
 
 Fine texture on lava and see-through jellyfish bells, as in the pictures that the owner saw, are not planned. Both are plain glowing shapes.
 
 ## Standing out
 
-`openWorlds.standOut` in `style.json` holds the smallest OKLab distance from everything that can be behind a thing: both ground colours, the haze, both lights as shown in play, and ground under one or two halos.
+`openWorlds.standOut` in `style.json` holds the smallest OKLab distance from every larger area that can be behind a thing: both ground colours, the haze, both lights as large areas, and ground under a halo. `standOutSmall` holds it for small lights. Those may be nearer in colour, because they never cover more than a part of a gem or ball.
 
-| Thing | At least | Smallest found in the 24 worlds and their rooms |
-| --- | --- | --- |
-| Edges of glass | 0.4 | 0.442 (w13) |
-| Amber gem | 0.15 | 0.261 (w13) |
-| Jade gem | 0.15 | 0.156 (w20) |
-| Star gem | 0.15 | 0.212 (w19) |
-| Ball | 0.3 | 0.341 (w10) |
-| Power-ups | 0.15 | 0.166 (w22), Rain |
+| Thing | At least | Smallest found | From small lights, at least | Smallest found |
+| --- | --- | --- | --- | --- |
+| Edges of glass | 0.4 | 0.463 (w04) | 0.17 | 0.202 (w09) |
+| Amber gem | 0.15 | 0.318 (w02) | 0.125 | 0.126 (w15) |
+| Jade gem | 0.15 | 0.181 (w20) | 0.125 | 0.127 (w02) |
+| Star gem | 0.15 | 0.216 (w16) | 0.125 | 0.138 (w19) |
+| Ball | 0.3 | 0.359 (w07) | 0.09 | 0.098 (w09) |
+| Power-ups | 0.15 | 0.171 (w06), Rain | No limit | 0.058 (w01), Feather |
 
 - The loader refuses a world, a room or a rule that breaks a limit. This compares the plain colours of the plan.
-- **In pixels** a thing has shade and tint, so its numbers are lower. The renderer's test measures it on the real picture at 7, 15 and 30 m, in front of the brightest glow and through one pane: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass.
-- **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. The lava river and the cracks must therefore keep the limit of 0.50, also where a crack is hottest.
+- **Limits for small lights** were set just below what the 24 worlds have. The main light of w02 is only 0.127 from jade, so just outside "near a gem's colour". It stays bright because jade was readable beside such spots in the engine's picture. If the finished kit shows otherwise, raise `nearGem`.
+- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. In the prototype's place like w02, with all lights bright, it found at least 0.324 for a gem (jade), 0.269 for the ball and 0.267 for glass.
+- **Power-ups** can be as bright as a small light of the same colour: Feather in w01, w04, w06, w07, w18, w19 and w24, and Burst in w03. Only size and shape tell them apart there. Judge it when their models are made.
+- **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. So all lava stays at 0.50, also thin cracks.
 - **Jade on green (w02, w20, w23):** it differs by brightness, and by its white rim.
 
 ## Endless worlds
@@ -269,7 +305,7 @@ After w24 a seed makes each world. `openWorlds.endless` in `style.json` holds th
 - **Limits:** the same as in the designed worlds. If a colour breaks one, the seed tries again, up to 40 times. After that the world takes the colours of its first kit.
 - **Name:** a word for the light and one for the kit, such as "Azure Dunes". When the app shows them, the words belong in the translation file.
 
-**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 8 tries at most. The smallest distances were 0.423 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.319 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together.
+**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together.
 
 The shapes are the weak point: after 24 endless worlds each ground has been seen, and only colours, landmarks and props change.
 

@@ -78,12 +78,37 @@ class Endless(unittest.TestCase):
 class Open(unittest.TestCase):
     OPEN = STYLE["openWorlds"]
 
-    def test_glow_is_never_brighter_than_its_limit(self):
-        most = self.OPEN["glow"]["light"]
+    def test_large_and_small_lights_keep_their_limits(self):
+        glow, bright = self.OPEN["glow"], 0
         for world in self.OPEN["worlds"].values():
             for key in ("light", "second"):
-                shown = colours.oklch(looks.glow_seen(STYLE, world[key]))[0]
-                self.assertLessEqual(shown, most + 0.005)
+                large, small = (colours.oklch(looks.glow_seen(STYLE, world[key], small))[0]
+                                for small in (False, True))
+                self.assertLessEqual(large, glow["largeLight"] + 0.005)
+                near = looks.near_gem(STYLE, world[key])
+                self.assertLessEqual(small, glow["largeLight" if near else "smallLight"] + 0.005)
+                bright += not near
+        # Else the worlds lose the look that the owner chose.
+        self.assertGreater(bright, 24)
+
+    def test_near_a_gem(self):
+        worlds = self.OPEN["worlds"]
+        self.assertEqual(looks.near_gem(STYLE, worlds["w05"]["light"]), "amber")
+        self.assertEqual(looks.near_gem(STYLE, worlds["w20"]["light"]), "jade")
+        self.assertIsNone(looks.near_gem(STYLE, worlds["w02"]["light"]))
+
+    def test_small_parts(self):
+        self.assertTrue(looks.is_small(STYLE, {"on": "near", "width": 0.6}))
+        self.assertFalse(looks.is_small(STYLE, {"on": "near", "width": 0.61}))
+        self.assertTrue(looks.is_small(STYLE, {"on": "ground", "width": 7}))
+
+    def test_ring_of_a_gap_pane_never_looks_like_a_gem(self):
+        for world in self.OPEN["worlds"].values():
+            ring = looks.gap_ring(STYLE, world)
+            for gem in STYLE["gems"].values():
+                self.assertGreaterEqual(colours.distance(ring, gem["colour"]),
+                                        self.OPEN["glow"]["nearGem"])
+            self.assertGreater(colours.distance(ring, world["haze"]), 0.4)
 
     def test_lava_without_the_limit_would_hide_amber(self):
         ember = self.OPEN["worlds"]["w05"]

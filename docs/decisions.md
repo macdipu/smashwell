@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | A ball passes the opening of a gap pane only if it fits whole, and touching the edge is a hit. The edge is that of the shards, also on a whole pane | It does not move when the pane breaks |
+| 2026-12-24 | A gap pane draws a random turn and ignores it, and has the look of flat glass. The 0.01 tolerance of its place is a constant, for rounding in level files only | Other panes in the room keep their look |
+| 2026-12-24 | Open worlds: a glowing part is small up to 0.6 m on near things, 0.15 m on frames and 7.5 m on the ground. Near a gem's colour means under 0.125 in OKLab. Overlapping halos do not add up | The loader can check it. Halos that add up hid jade in w02 |
+| 2026-12-24 | The surroundings of an open world may take 70 draw calls and 26 props in view, until measured on a phone. All together stays at 200 | 8 halos need 8 calls, because they cannot be batched safely |
 | 2026-12-24 | Corner colours of open kits, `COLOR_0`: red is the shadow as before, green the light received from glowing things, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner | The modeller and the renderer can work at the same time |
 | 2026-12-24 | In play, large glowing areas such as rivers and caps are at most 0.50 light in OKLCH, and spots, lines, rims and points at most 0.80. A light whose colour is near a gem's stays at 0.50. Every text lies on a dark fill | With 0.50 for all, the engine's pictures lost the look the owner chose, and gems and glass were hardly clearer (T026c) |
 | 2026-12-24 | No blur or bloom. Glow is a surface colour, baked light or a halo. Halos add 0.5 to 0.8 of their light. First guess: at most 8, covering 40% of the picture together, none around frames nearer than 12 m | Covered area costs time, strength does not. Must be measured on the lowest-spec phone |

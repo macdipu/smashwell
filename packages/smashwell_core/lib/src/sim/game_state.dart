@@ -90,13 +90,14 @@ abstract interface class PaneState {
   int get pattern;
 
   /// Turn in radians, from +x towards +z. A shard at (x, z) in the shard file
-  /// is at (x cos - z sin, x sin + z cos) in the shaft.
+  /// is at (x cos - z sin, x sin + z cos) in the shaft. The opening of a gap
+  /// pane is at +x in the file, so this is also the direction of the opening.
   double get angle;
 
   /// Hits needed before shards come loose.
   int get hitsLeft;
 
-  /// Whether no shard has been released yet.
+  /// Whether no shard has been released yet. A whole gap pane has its opening.
   bool get isWhole;
   bool isReleased(int shardId);
 }

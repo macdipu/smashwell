@@ -131,7 +131,7 @@ class GapPaneItem extends ObstacleItem {
   final double gapX;
   final double gapZ;
 
-  /// As in the file, above 0 and below 1.
+  /// The radius of the opening as in the file, a share of the shaft radius.
   final double gapSize;
 }
 
@@ -225,10 +225,30 @@ SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
         size: physics.powerUpRadius,
       );
       return PowerUpItem(kind: kind, x: x, y: y, z: z);
-    case ObstacleType.gapPane || ObstacleType.rotatingPane:
+    case ObstacleType.gapPane:
+      final (x, z) = _place(item, 'gapX', 'gapZ', physics);
+      if (!balance.isGapPlace(x, z)) {
+        item.fail(
+          'gapX',
+          'with gapZ must be ${balance.gapDistance} from the axis, in any '
+              'direction',
+        );
+      }
+      final size = item.number('gapSize', above: 0, below: 1);
+      if (size != balance.gapSize) {
+        item.fail('gapSize', 'must be ${balance.gapSize}, not $size');
+      }
+      return GapPaneItem(
+        type: ObstacleType.gapPane,
+        y: y,
+        gapX: x,
+        gapZ: z,
+        gapSize: size,
+      );
+    case ObstacleType.rotatingPane:
       final (x, z) = _place(item, 'gapX', 'gapZ', physics);
       return GapPaneItem(
-        type: type as ObstacleType,
+        type: ObstacleType.rotatingPane,
         y: y,
         gapX: x,
         gapZ: z,

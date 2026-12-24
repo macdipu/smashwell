@@ -133,9 +133,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact. A world has 6 rooms: Meet, Practise, Calm, Mix, Push, Test.
   - Result: rooms are built from segments for any number of worlds up to 63. In 250,000 rooms every one had its exact depth and kept R1 to R7, and 8 needed a safe room. The reviewer found no fault in 63,599 more with a checker of their own. Reviewed. There are no real segments or safe rooms yet, and the app does not use the builder.
-- [~] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
+- [x] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
   - Accept: a gap pane lets balls through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. The opening never reaches the camera's path, so the player still breaks the middle. The loader accepts only the one opening of `docs/levels.md`, with 0.55 and 0.3 from `balance.json`. World 2 cannot be played without it.
-- [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
+  - Result: a ball passes only if it fits whole, and touching the edge is a hit. Reviewed, with 122,000 random runs against a second model and no mismatch. 840 core, 489 app and 75 GPU tests passed. The models are loaded and drawn, but no room uses the pane until T022.
+- [~] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
@@ -176,7 +177,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: 24 open worlds in the dark, with place, light, frame, rooms, buttons and endless rules in `docs/style.md`, `docs/ui.md` and `style.json`. The loader checks contrast. Judged on flat sketches only, `preview_open.py`.
 - [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
-- [ ] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
+- [x] **T026c Open worlds in the engine, a prototype** · renderer · needs stage 1 assets · architecture
+  - Accept: pictures and numbers from the real engine show whether open worlds in the chosen direction can be drawn inside the limits.
+  - Result: yes, without an extra render pass. Most triangles 27,357 of 30,000, draw calls 58 to 77 until rings and points are batched (target 55). Frame rate not measured, nothing ran on a phone. The code goes on in T029c.
+- [~] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
