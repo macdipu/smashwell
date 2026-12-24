@@ -95,8 +95,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T018b Look of the screens** · app-ui · needs T017a · ui, style
   - Accept: the start screen, counters and game over follow "Look of the screens" in `docs/ui.md`, fit at 130% font size, and keep every tap guard and replay count rule.
   - Result: start, counters, game over and the replay counts share one cut-glass style. Every tap guard and count rule is unchanged, and nothing overflows full screen from 320x480 up, at 100%, 130% and 200% font size. Reviewed. In split screen under about 330 dp high, the depth can go behind Play again. Not run on a phone.
-- [~] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
+- [x] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
+  - Result: 24 pooled glints for 1 more draw call. Glass is now drawn on its near side only, so an amber gem behind three panes in w01 has 2.4 times the contrast, and the scripted run needs at most 45 draw calls instead of 71. A pane keeps an OKLab contrast of at least 0.084 up to 30 m in all 12 worlds, w07 being the weakest. Reviewed. Not run on a phone.
 - [~] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
   - Accept: the 4 walls, 3 props and 1 texture of w01 are approved by `asset-checker` or replaced by a listed fallback. Moved here from T024a by the owner.
 - [ ] **T019b Draw the world 1 set** · renderer · needs T018c, T019a · architecture, style

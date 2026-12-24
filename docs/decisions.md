@@ -26,7 +26,11 @@ Agents use the default until the owner answers.
 | 2026-12-24 | One shader draws every surface, and `SceneLook.finish` picks matte, wall, glass, metal or gem | The choice is the same for a whole draw call, so there are no extra draw calls, passes or textures |
 | 2026-12-24 | Walls darken from the camera on. Fog for glass, gems and balls still runs from 34 to 64 m, and gems take the square of it | The well looks deep, the clear 30 m of rule R1 stay, and gems can be seen from further away |
 | 2026-12-24 | The ball mirrors the main colour of its world, not the accent | It ties the ball to the walls around it |
-| 2026-12-24 | The reflection stripe on glass adds 0.1 of light per face and no opacity | As opacity it hid what was behind it. One pane now lets 55% through there |
+| 2026-12-24 | Only the near side of glass is drawn, and its reflection stripe adds 0.2 of light once and no opacity | Two blended faces made 25% glass hide 44%, and three panes 82%. It also halves the pixels and draw calls of glass. A single pane loses 35 to 43% of its contrast, but its white edge stays |
+| 2026-12-24 | The opacity of glass does not fall with distance | Tried: it helped gems less, cost contrast at 30 m and did nothing for a near pane |
+| 2026-12-24 | Glints are 24 pooled sparks in one batch, warm white in every world, with a shape made in code | One draw call, and the colour tells them apart from the edges of glass |
+| 2026-12-24 | Reduced motion leaves out the glints as well as the shake | They are fast and only decoration. The shards still show the break |
+| 2026-12-24 | Open, check on the phone at T017b: whether panes in w07 are clear in daylight | It has the faintest glass, 0.084 at 20 m |
 | 2026-12-24 | Open, measure on the lowest-spec phone in the normal app: raster time with the new shader. If it is too slow, drop the stripe first | Raster took 10.9 ms of 16.7 ms before, and glass now costs more |
 | 2026-12-24 | The start screen waits at most 1 s for the first sounds | A run without sound is better than no run |
 | 2026-12-24 | After a normal end the last sounds play out, also over game over and the next run. A run that breaks down or is left goes quiet at once | The last crash was cut off while still loud |
@@ -115,7 +119,7 @@ Agents use the default until the owner answers.
 | 2026-12-23 | Shard JSON uses game x and z in metres from the pane centre, with z = -Blender y | Matches a +Y up GLB, so the rules do no conversion. Confirm in T004b |
 | 2026-12-23 | A hit releases every shard touching the filled 0.9 m circle, edge included. Neighbours share an edge, not only a corner | The spec did not say. A hit over 0.3 m off centre may leave glass in the camera's path, so judge at gate 2 if that feels fair |
 | 2026-12-23 | Models are GLB without compression, under 65,535 vertices per mesh, with one object per shard and its origin at its centre | flame_3d fails on Draco files and wraps larger indices silently |
-| 2026-12-23 | Glass, gems and walls use our own shader in `shaders/` | flame_3d's lit material always draws solid. A fade of 0.5 looks like about 75%, because both faces of a shape are drawn |
+| 2026-12-23 | Glass, gems and walls use our own shader in `shaders/` | flame_3d's lit material always draws solid. A fade of 0.5 looks like about 75%, because both faces of a shape are drawn. Since T018c this no longer holds for glass |
 | 2026-12-23 | Colours in the game come from the style data, not the GLB | The loader ignores alpha mode and rounds dark colours |
 | 2026-12-23 | The renderer orders its own draws: solids first, then see-through parts far to near | flame_3d mixes them and sets depth writing once per pass |
 | 2026-12-23 | Shards are drawn separately. Batches of 32 are the fallback if a phone is too slow | Overlapping shards in one batch can hide each other. On a shared emulator, 60 separate glass parts ran at 58 fps and 1,920 batched ones at 45 fps. These are not phone results |
