@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The walls, props and texture of world 1 are made before gate 2 (T019). Worlds 2 to 12 still wait | Owner's choice. The plain stand-in walls are the weakest part of the look, and the testers will see them |
 | 2026-12-24 | One shader draws every surface, and `SceneLook.finish` picks matte, wall, glass, metal or gem | The choice is the same for a whole draw call, so there are no extra draw calls, passes or textures |
 | 2026-12-24 | Walls darken from the camera on. Fog for glass, gems and balls still runs from 34 to 64 m, and gems take the square of it | The well looks deep, the clear 30 m of rule R1 stay, and gems can be seen from further away |
 | 2026-12-24 | The ball mirrors the main colour of its world, not the accent | It ties the ball to the walls around it |
