@@ -26,7 +26,22 @@ class GemPlacement {
   final double z;
 }
 
-/// One room of a run. [panes] and [gems] may be in any order.
+/// Where a power-up is, as in [GemPlacement].
+class PowerUpPlacement {
+  const PowerUpPlacement({
+    required this.kind,
+    required this.x,
+    required this.depth,
+    required this.z,
+  });
+
+  final PowerUpKind kind;
+  final double x;
+  final double depth;
+  final double z;
+}
+
+/// One room of a run. [panes], [gems] and [powerUps] may be in any order.
 ///
 /// [world] says only how the room looks and what it is called. The fall speed
 /// is given apart from it, so a room can look like one world and be as fast as
@@ -38,6 +53,7 @@ class RoomPlan {
     required this.speed,
     this.panes = const [],
     this.gems = const [],
+    this.powerUps = const [],
   });
 
   /// From 1 to the number of worlds in the balance, or 0 for Endless.
@@ -53,8 +69,9 @@ class RoomPlan {
   final double speed;
   final List<PanePlacement> panes;
   final List<GemPlacement> gems;
+  final List<PowerUpPlacement> powerUps;
 
-  /// How long the camera takes to fall through it.
+  /// How long the camera takes to fall through it at normal speed.
   int get steps => stepsIn(depth / speed);
 
   /// Refuses a room that cannot be played in any well. The run also checks what
@@ -86,6 +103,11 @@ class RoomPlan {
       _checkDepth('gem $i', gem.depth);
       _checkFinite('gem $i: x', gem.x);
       _checkFinite('gem $i: z', gem.z);
+    }
+    for (final (i, item) in powerUps.indexed) {
+      _checkDepth('power-up $i', item.depth);
+      _checkFinite('power-up $i: x', item.x);
+      _checkFinite('power-up $i: z', item.z);
     }
   }
 

@@ -231,6 +231,7 @@ final class PowerUpUsed extends GameEvent {
   List<Object?> get _data => [kind];
 }
 
+/// Its time is up, or another was used. Not sent when the run ends first.
 final class PowerUpEnded extends GameEvent {
   const PowerUpEnded({required this.kind});
 

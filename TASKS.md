@@ -133,20 +133,22 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact. A world has 6 rooms: Meet, Practise, Calm, Mix, Push, Test.
   - Result: rooms are built from segments for any number of worlds up to 63. In 250,000 rooms every one had its exact depth and kept R1 to R7, and 8 needed a safe room. The reviewer found no fault in 63,599 more with a checker of their own. Reviewed. There are no real segments or safe rooms yet, and the app does not use the builder.
-- [ ] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
-  - Accept: a gap pane lets balls and the camera through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. Settle first whether `gapSize` is a radius or a width. World 2 cannot be played without it.
+- [~] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
+  - Accept: a gap pane lets balls through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. The opening never reaches the camera's path, so the player still breaks the middle. The loader accepts only the one opening of `docs/levels.md`, with 0.55 and 0.3 from `balance.json`. World 2 cannot be played without it.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
-- [~] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
+- [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
-- [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
-  - Accept: the 4 walls and 3 props of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
-  - Stopped on 2026-12-24: the worlds become open places (T029f). A stone kit for a closed shaft, unfinished, is on the branch `t024a-world2-kit`.
+  - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
+- [~] **T024a Open kits, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
+  - Accept: the open kits of w02, then w01, in `docs/assets.md` (ground, landmarks, frame, props, picture of Home) are approved or replaced by a listed fallback, with their rules in `check.py`. The planned walls and props of w02 to w24 leave `manifest.json`.
+  - w02 comes first: it is the first complete world shown to the owner. The old stone kit on the branch `t024a-world2-kit` is not used.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
-- [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
+- [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
   - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
+  - Result: the gap pane, whole and with 4 breaks, passed `asset-checker` with no fallback. The flat panes are unchanged since T018. Not seen in the game yet (T021b).
 - [ ] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
@@ -168,11 +170,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
-- [~] **T029f New direction for worlds and screens** · art-director · needs T029a · style, ui
+- [x] **T029f New direction for worlds and screens** · art-director · needs T029a · style, ui
   - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. All show open worlds, not a closed shaft. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
+  - Chosen by the owner on 2026-12-24: direction B, "Light in the dark", after first choosing A.
+  - Result: 24 open worlds in the dark, with place, light, frame, rooms, buttons and endless rules in `docs/style.md`, `docs/ui.md` and `style.json`. The loader checks contrast. Judged on flat sketches only, `preview_open.py`.
 - [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
-- [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets
+- [ ] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
@@ -195,16 +199,16 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
 - [ ] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
   - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
-- [ ] **T034a Wall and prop kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
-  - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
-- [ ] **T034b Wall and prop kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
-  - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
-- [ ] **T034c Wall and prop kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
-  - Accept: 16 walls, 12 props and 4 textures approved or replaced by a listed fallback.
-- [ ] **T034e Wall and prop kits, worlds 13 to 18** · modeller · needs T029f · assets, style
-  - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
-- [ ] **T034f Wall and prop kits, worlds 19 to 24** · modeller · needs T029f · assets, style
-  - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
+- [ ] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
+  - Accept: the open kit of each world approved or replaced by a listed fallback.
+- [ ] **T034b Open kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
+  - Accept: the open kit of each world approved or replaced by a listed fallback.
+- [ ] **T034c Open kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
+  - Accept: the open kit of each world approved or replaced by a listed fallback.
+- [ ] **T034e Open kits, worlds 13 to 18** · modeller · needs T029f · assets, style
+  - Accept: the open kit of each world approved or replaced by a listed fallback.
+- [ ] **T034f Open kits, worlds 19 to 24** · modeller · needs T029f · assets, style
+  - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.
 - [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels

@@ -14,7 +14,8 @@ abstract interface class GameSim {
   /// rules do not allow it. The event says how it went.
   void throwBall(Aim aim);
 
-  /// Asks to use the held power-up in the next [step].
+  /// Asks to use the held power-up in the next [step]. Ignored if none is held.
+  /// One that is still active ends, and the new one has its full time.
   void usePowerUp();
 
   /// Goes on after [RunEnded], when the player has watched an ad.

@@ -2,14 +2,16 @@
 
 A room is 30 seconds long at normal speed, so speed = room depth / 30. Each world has 6 rooms, so it is 6 room depths long.
 
+The worlds are open places (`docs/style.md`). "The shaft" in this file means the play zone: a free column of 3 m radius that the camera falls through. It has no visible wall. Panes, positions and collisions are the same as before.
+
 ## Worlds
 
 | Key | World | New element | Room depth (m) | Speed (m/s) | Starts at (m) |
 | --- | --- | --- | --- | --- | --- |
 | w01 | Dawn Well | Flat panes, amber gems | 120 | 4.0 | 0 |
-| w02 | Moss Shaft | Gap panes, jade gems, Feather | 138 | 4.6 | 720 |
+| w02 | Moss Valley | Gap panes, jade gems, Feather | 138 | 4.6 | 720 |
 | w03 | Lantern Deep | Rotating panes, Burst | 156 | 5.2 | 1,548 |
-| w04 | Tide Pipe | Sliding doors with a button | 174 | 5.8 | 2,484 |
+| w04 | Tide Lights | Sliding doors with a button | 174 | 5.8 | 2,484 |
 | w05 | Ember Core | Thick glass, star gems, Rain | 192 | 6.4 | 3,528 |
 | w06 | Star Floor | Hanging rods, first full mix | 210 | 7.0 | 4,680 |
 | w07 | Frost Vault | Frosted panes | 222 | 7.4 | 5,940 |
@@ -157,7 +159,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
   "weight": 3,
   "maxPerRoom": 2,
   "items": [
-    { "type": "gapPane", "y": 6, "gapX": 0.4, "gapZ": 0.0, "gapSize": 0.5 },
+    { "type": "gapPane", "y": 6, "gapX": 0.55, "gapZ": 0.0, "gapSize": 0.3 },
     { "type": "gem", "kind": "jade", "x": -0.6, "y": 9, "z": 0.3 }
   ]
 }
@@ -166,8 +168,9 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | Type | Fields besides `type` and `y` |
 | --- | --- |
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
-| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z` |
-| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1 |
+| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft. The simulation has only `feather` so far |
+| `gapPane` | `gapX`, `gapZ`: the middle of the opening, 0.55 from the axis (within 0.01) in any direction. `gapSize`: its radius, always 0.3. Both are shares of the shaft radius |
+| `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1. Open: see `docs/decisions.md` |
 | `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
 | Other obstacles | None yet. The task that builds one adds what it needs |
 

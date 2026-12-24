@@ -38,26 +38,37 @@ class RealFiles(unittest.TestCase):
 
     def test_worlds_match_doc(self):
         doc = {key: [name, main, dark, accent, shape, props.split(", "), mood]
-               for key, name, main, dark, accent, shape, props, mood in rows("Worlds")}
+               for key, name, main, dark, accent, shape, props, mood
+               in rows("Walled well, until the open kits replace it")}
         fields = ("name", "main", "dark", "accent", "wallShape", "props", "mood")
         ours = {key: [w[f] for f in fields] for key, w in STYLE["worlds"].items()}
         self.assertEqual(len(doc), 24)
         self.assertEqual(doc, ours)
-        self.assertEqual([row[0] for row in rows("Notes for the modeller", "###")], config.WORLDS)
+
+    def test_open_worlds_match_doc(self):
+        worlds = STYLE["openWorlds"]["worlds"]
+
+        def ours(*fields):
+            return [[key, *(", ".join(w[f]) if isinstance(w[f], list) else w[f] for f in fields)]
+                    for key, w in worlds.items()]
+        self.assertEqual(rows("Worlds"), ours("name", "hour", "place", "ground", "landmarks",
+                                              "silhouette"))
+        self.assertEqual(rows("Light of each world", "###"),
+                         ours("glows", "light", "secondGlows", "second", "groundColour",
+                              "groundColour2", "haze"))
+        self.assertEqual(rows("Frames and props", "###"), ours("frame", "hangs", "props"))
+        self.assertEqual(rows("Buttons and letters", "###"),
+                         [[key, w["letters"], w["button"]["shape"]] for key, w in worlds.items()])
+        self.assertEqual(rows("Six rooms of one world", "###"), [
+            [r["name"], f"{r['glow']:.0%}", f"{r['second']:.0%}",
+             ", ".join(map(str, r["landmarks"])), str(r["halos"]), str(r["points"]),
+             f"{r['props']:.0%}"] for r in STYLE["openWorlds"]["rooms"]])
 
     def test_names_match_the_levels(self):
         levels = (config.REPO / "docs" / "levels.md").read_text(encoding="utf-8")
         names = re.findall(r"^\| (w\d\d) \| ([^|]+) \|", levels, re.M)
         ours = [(key, w["name"]) for key, w in STYLE["worlds"].items()]
         self.assertEqual([row for row in names if row[0] != config.ENDLESS], ours)
-
-    def test_things_stand_out_in_all_six_rooms(self):
-        rooms = rows("Six rooms of one world", "###")
-        self.assertEqual(len(rooms), 6)
-        for room, fog, *_ in rooms:
-            for world, look in STYLE["worlds"].items():
-                faint = looks.too_faint(STYLE, look["main"], look["dark"], float(fog))
-                self.assertEqual(faint, [], f"{world}, {room}")
 
     def test_glass_gems_and_items_match_doc(self):
         glass, gems, items = STYLE["glass"], STYLE["gems"], STYLE["items"]
@@ -82,8 +93,9 @@ class RealFiles(unittest.TestCase):
     def test_text_rules_match_doc(self):
         look = [l[2:] for l in section("Look").splitlines() if l.startswith("- ")]
         self.assertEqual(look, STYLE["look"]["rules"])
-        self.assertIn(f"starts beyond {STYLE['fog']['startBeyondM']} m", section("Look"))
-        self.assertIn(f"at {STYLE['fog']['brightness']:.0%} of its brightness", section("Look"))
+        old = section("Walled well, until the open kits replace it")
+        self.assertIn(f"starts beyond {STYLE['fog']['startBeyondM']} m", old)
+        self.assertIn(f"at {STYLE['fog']['brightness']:.0%} of its brightness", old)
         self.assertIn(STYLE["look"]["endlessWorlds"], section("Worlds"))
         self.assertEqual(section("App icon").strip(), STYLE["appIcon"]["description"])
         self.assertEqual(section("Not allowed").strip(), STYLE["notAllowed"])
@@ -166,6 +178,21 @@ class BrokenCopies(unittest.TestCase):
         self.style("screens.leastContrast", 9, "screen.text: contrast")
         self.style("screens.panel", [], "screens.panel: expected 3 entries")
         self.style("screens.text.from", "wall", "screens.text[0]: from: must be")
+
+    def test_open_worlds(self):
+        worlds = "openWorlds.worlds"
+        self.style(f"{worlds}.w09", None, f"{worlds}.w09: missing")
+        self.style(f"{worlds}.w05.haze", "#FFB000", f"{worlds}.w05: ")
+        self.style(f"{worlds}.w12.glows", "jellyfish", f"{worlds}.w12.glows: the same as in w11")
+        self.style(f"{worlds}.w12.light", STYLE["openWorlds"]["worlds"]["w11"]["light"],
+                   f"{worlds}.w12.light: only 0.000 from w11")
+        self.style(f"{worlds}.w04.letters", STYLE["openWorlds"]["worlds"]["w03"]["letters"],
+                   f"{worlds}.w04.letters: the same as in w03")
+        self.style(f"{worlds}.w07.props", ["a"], f"{worlds}.w07.props: needs 3 to 5")
+        self.style(f"{worlds}.w07.button.outline", [[-1, 1], [0, -1], [1, 1]], "text box sticks")
+        self.style("openWorlds.glow.light", 0.75, "is only")
+        self.style("openWorlds.screens.playOpacity", 0.6, "contrast of")
+        self.style("openWorlds.rooms", [], "openWorlds.rooms: expected 6")
 
     def test_endless(self):
         self.style("endless.accentLight", [0.9, 0.8], "endless.accentLight: must be two rising")

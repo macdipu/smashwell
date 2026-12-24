@@ -27,6 +27,7 @@ RoomSource oneRoom(
   Balance balance, {
   Iterable<PanePlacement> panes = const [],
   Iterable<GemPlacement> gems = const [],
+  Iterable<PowerUpPlacement> powerUps = const [],
 }) =>
     (index) => RoomPlan(
       world: 1,
@@ -34,6 +35,7 @@ RoomSource oneRoom(
       speed: balance.worldSpeed(1),
       panes: index == 0 ? panes.toList() : const [],
       gems: index == 0 ? gems.toList() : const [],
+      powerUps: index == 0 ? powerUps.toList() : const [],
     );
 
 /// A run with the real rules. Panes from [paneAt] never break in it, so that a

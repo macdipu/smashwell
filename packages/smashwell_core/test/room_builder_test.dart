@@ -872,31 +872,58 @@ void main() {
       }
     });
 
-    test('a power-up is refused too', () {
-      expect(
-        LevelRoom(
-          world: 2,
-          purpose: RoomPurpose.practise,
-          speed: 5,
-          segments: const [
-            Segment(
-              id: 'a',
-              depth: 10,
-              minWorld: 2,
-              weight: 1,
-              maxPerRoom: 1,
-              items: [PowerUpItem(kind: PowerUpKind.feather, x: 0, y: 5, z: 0)],
-            ),
-          ],
-        ).toPlan,
-        throwsA(
-          isA<UnsupportedError>().having(
-            (e) => e.message,
-            'message',
-            contains('feather'),
-          ),
+    LevelRoom roomWith(PowerUpKind kind) => LevelRoom(
+      world: 2,
+      purpose: RoomPurpose.practise,
+      speed: 5,
+      segments: [
+        Segment(
+          id: 'a',
+          depth: 10,
+          minWorld: 2,
+          weight: 1,
+          maxPerRoom: 1,
+          items: [PowerUpItem(kind: kind, x: 1.2, y: 6, z: -0.5)],
         ),
+        Segment(
+          id: 'b',
+          depth: 12,
+          minWorld: 2,
+          weight: 1,
+          maxPerRoom: 1,
+          items: [PowerUpItem(kind: kind, x: -1, y: 5, z: 0)],
+        ),
+      ],
+    );
+
+    test('a Feather keeps its place', () {
+      final plan = roomWith(PowerUpKind.feather).toPlan();
+      expect(
+        [for (final p in plan.powerUps) (p.kind, p.x, p.depth, p.z)],
+        [(PowerUpKind.feather, 1.2, 6, -0.5), (PowerUpKind.feather, -1, 15, 0)],
       );
+      expect([...plan.panes, ...plan.gems], isEmpty);
     });
+
+    // They come with T031.
+    for (final kind in [PowerUpKind.burst, PowerUpKind.rain]) {
+      test('${kind.name} is refused with its place', () {
+        expect(
+          roomWith(kind).toPlan,
+          throwsA(
+            isA<UnsupportedError>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains('world 2'),
+                contains(kind.name),
+                contains('6.0 m'),
+                contains('no rules for it yet'),
+              ),
+            ),
+          ),
+        );
+      });
+    }
   });
 }

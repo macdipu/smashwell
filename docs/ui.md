@@ -16,7 +16,7 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 
 | Screen | Shows | Details |
 | --- | --- | --- |
-| Home | Logo, Play, best depth, World select, Settings | The logo is our own drawn lettering, `lib/app/screens/glass_name.dart`. Light runs over it every 7 s, but not with reduced motion. The well moves slowly behind the menu. Best depth is shown after the first finished run. World select comes with its own task |
+| Home | Logo, Play, best depth, World select, Settings | The logo is our own drawn lettering, now `lib/app/screens/glass_name.dart`. Light runs over it every 7 s, but not with reduced motion. The world moves slowly behind the menu. Best depth is shown after the first finished run. World select comes with its own task |
 | Playing | Ball count, depth, streak dots, power-up button, pause | Ball count top centre. Power-up button bottom right |
 | Paused | Resume, Restart, Home, sound switches | Resume starts a 3-second countdown |
 | Continue offer | Watch an ad for 15 balls, No thanks | Both buttons visible at once. Closes after 6 s |
@@ -28,12 +28,44 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-- Nothing on screen looks like a default Android control. Buttons, counters and panels share one style: slabs of see-through glass with thick slanted edges that catch the light. Titles and large numbers are drawn from the same cut glass as the name, in our own letters with a dark contour, and have no shade or box behind them. If a translation needs a letter that is not drawn, the font takes over for that whole text.
-- Colours come from the current world: its stone behind, its dark colour on panels, its main colour on their edges and its accent for the main button and the best depth. Each world also has one ornament. `docs/style.md` has the list.
-- While playing, only the ball count is large. The depth is smaller, and nothing sits in the middle of the screen.
-- Numbers are bold and can be read at a glance. A change is shown by a short movement, under 0.2 s, which reduced motion turns off.
-- Each screen has one main button. Everything else is quieter.
-- Drawings with many parts are painted once into a picture. So are the numbers above the running game, again only when they change. Only the well moves, by stretching one picture of stone over a mesh, so that Home stays cheap while the first run is prepared.
+The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. Until T029b the screens keep the cut glass of world 1.
+
+**Five parts build every screen.** Only colours and the outline of the main button change from world to world.
+
+| Part | What it is | Size |
+| --- | --- | --- |
+| Main button | The outline of the world, a dark fill, a glowing line of 2.5 dp and its extra strokes. One on each screen | At least 72 dp high and 200 dp wide, or 136 x 136 dp for a round one |
+| Quiet button | A pill with a dark fill and a thin line without glow | At least 48 dp high and 120 dp wide |
+| Panel | A dark fill with cut corners and a thin line, for lists and results | As wide as the screen, less 16 dp on each side |
+| Switch and round button | A circle or short pill with a dark fill. On: filled with `line`, dark mark. Off: only the line. The state is also written as text | 48 x 48 dp to touch |
+| Name | SMASHWELL as thin glowing strokes, with the letter style of the world | On one line, 80% of the width |
+
+**Text can always be read:**
+
+- Every text lies on a dark fill, also SETTINGS, the best depth and the counters. No text lies straight on the world. Only the name may, and the picture of Home is at most 0.35 light (OKLCH) behind it.
+- The fill is 84% clear of what is behind it on screens and 82% above the game. The contrast is at least 4.5 to 1 even with pure white behind the fill. The loader measures it for every world.
+- All words and numbers are real text in the bold font, at 100% to 130% of the system size. Only the name is drawn.
+- A button grows with its text. The outline stretches, but its ends keep their shape. If the text is wider than 62% of the outline, the button gets wider first, then the text goes on two lines, and never gets smaller than 16 dp.
+- The glow lies outside the line, never behind text. It is painted once into a picture. There is no blur while a screen is shown.
+- Colour is never the only sign. The main button is also the largest and lowest one, and a locked world also has a lock and a word.
+
+**Screen by screen:**
+
+| Screen | Look |
+| --- | --- |
+| Home | The first landmark of the world stands in its open place, with the ball in front. From top to bottom: name, best depth on a small fill, the open view, Play, then World select and Settings side by side as quiet buttons. Play has its middle at 75% to 80% of the height, in reach of a thumb |
+| Playing | Ball count and depth share one dark fill at the top: the count at 44 dp in `text`, the depth at 20 dp in `number`. Streak dots lie on its lower edge. Pause is a round button at the top right, the power-up one at the bottom right. Nothing else is on the picture |
+| Paused | The game stays visible under 60% of the haze colour. One panel with Resume as the main button, then Restart and Home, then the sound switches in a row |
+| Continue offer | The same panel. Both buttons have the same size, and a thin line around the panel runs out in 6 s |
+| Game over | The depth in large numbers on a panel, then best depth and world reached, Play again as the main button, Home as a quiet one. A new best depth lets the name of the world and the line of the panel glow in `secondLine` |
+| Settings | One panel per group, one row of at least 56 dp per setting, with the name at the left and the switch at the right. The whole row can be touched. The background is the picture of Home under 70% of the haze colour |
+| World select | A scrolling list of rows, 96 dp high. Each row has a cut of that world's Home picture at the left, and the name and start depth on a dark fill in that world's colours. A locked world shows its outline in grey, a lock and "Locked", and its picture at 25% brightness |
+
+- **Background:** each world has one picture of Home, made by a script. It moves by at most 12 dp, slowly, with a few points of light above it. Reduced motion keeps both still. So Home stays cheap while the first run is prepared.
+- While playing, only the ball count is large, and nothing sits in the middle of the screen.
+- A change of a number is shown by a short movement, under 0.2 s, which reduced motion turns off.
+- Drawings with many parts are painted once into a picture. So are the numbers above the running game, again only when they change.
+- Nothing looks like a default Android control.
 
 ## Display rules
 
@@ -45,7 +77,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 - When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing.
 - The ball count turns red and pulses at 5 or fewer.
 - Gem types differ by shape as well as colour.
-- Text contrast is at least 4.5:1. Drawn titles and numbers have a dark contour that gives this contrast on any background. With few balls left, the count turns red and the ball gets a red ring.
+- Text contrast is at least 4.5:1, measured with white behind the dark fill. With few balls left, the count turns red and the ball gets a red ring.
 - Layout survives a system font size of 130%.
 - Reduced motion turns off shake, pulsing and glints and slows rotating backgrounds. It is on if the player or the phone asks for it. If the phone does, the switch in Settings is on and fixed, and says why.
 - Best depth is the deepest run that ended by the rules on this phone. A run that broke down does not count.

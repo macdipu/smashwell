@@ -81,6 +81,7 @@
     "cameraRadius": 0.6,
     "breakRadius": 0.9,
     "gemRadius": 0.45,
+    "powerUpRadius": 0.45,
     "verticalFovDegrees": 75
   }
 }
