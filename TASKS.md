@@ -140,8 +140,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
 - [~] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
-- [~] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
+- [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the 4 walls and 3 props of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
+  - Stopped on 2026-12-24: the worlds become open places (T029f). A stone kit for a closed shaft, unfinished, is on the branch `t024a-world2-kit`.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
 - [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
@@ -168,7 +169,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
 - [~] **T029f New direction for worlds and screens** · art-director · needs T029a · style, ui
-  - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
+  - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. All show open worlds, not a closed shaft. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
 - [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
 - [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets

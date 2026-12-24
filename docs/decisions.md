@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The worlds become open places with a far view instead of a closed round shaft. The play zone and the round panes stay. The rules for walls in `docs/assets.md` hold only until the new design is chosen, and the wall kit of world 2 is stopped | Owner's decision: no pipe or cylinder as the background |
 | 2026-12-24 | T023 starts before gate 2 too, after the owner said to move on. Gate 2 is still not passed | It does not depend on the look, which is being redone |
 | 2026-12-24 | Each room has its own stream of random numbers, from the run seed, the world and the room. At most 63 worlds | A room does not depend on which rooms were built before |
 | 2026-12-24 | No door stands in the first 4 s of a room | Doors are then 4 s apart across rooms, and neither room has to know the other |
