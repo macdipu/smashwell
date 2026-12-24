@@ -35,9 +35,11 @@ LIGHT_LEAST, LIGHT_SHARE = 0.42, 0.7
 MODELS = asset_config.REPO / "assets" / "models"
 
 
-def game_wall(main, dark):
+def game_wall(main, dark, texture=None):
     """light = 0.42 + 0.7 * max(normal . light, 0), near = 1 - distance / fog end,
-    colour = mix(dark, main, light * near * near), all in screen colours."""
+    colour = mix(dark, main, light * near * near), all in screen colours.
+    The game has no texture yet. With one, light * near * near is multiplied by it, so that the
+    far end still fades to exactly the dark colour."""
     material = bpy.data.materials.new("game wall")
     material.use_nodes = True
     material.use_backface_culling = True
@@ -64,8 +66,13 @@ def game_wall(main, dark):
         "DIVIDE", nodes.new("ShaderNodeCameraData").outputs["View Distance"], FOG_END_M), 1.0))
     mixed = nodes.new("ShaderNodeMix")
     mixed.data_type, mixed.clamp_factor = "RGBA", False
-    links.new(calculate("MULTIPLY", light, calculate("MULTIPLY", near, near)),
-              mixed.inputs["Factor"])
+    share = calculate("MULTIPLY", light, calculate("MULTIPLY", near, near))
+    if texture:
+        image = nodes.new("ShaderNodeTexImage")
+        image.image = bpy.data.images.load(str(texture))
+        image.image.colorspace_settings.name = "Non-Color"
+        share = calculate("MULTIPLY", share, image.outputs["Color"])
+    links.new(share, mixed.inputs["Factor"])
     mixed.inputs["A"].default_value = (*preview.shown(asset_config.linear(dark)), 1)
     mixed.inputs["B"].default_value = (*preview.shown(asset_config.linear(main)), 1)
     surface = nodes.new("ShaderNodeEmission")
@@ -99,6 +106,7 @@ def main():
     parser.add_argument("--camera", type=float, default=0.0, help="metres below the first top")
     parser.add_argument("--panes", type=float, nargs="*", default=[10, 20, 30],
                         help="metres from the camera to each whole pane")
+    parser.add_argument("--texture", action="store_true", help="also use the world's texture")
     parser.add_argument("--no-props", action="store_true")
     parser.add_argument("--no-gems", action="store_true")
     parser.add_argument("--look", type=float, default=0.0,
@@ -122,7 +130,9 @@ def main():
         *preview.shown(asset_config.linear(colours["dark"])), 1)
     bpy.context.scene.world = world
 
-    wall = game_wall(colours["main"], colours["dark"])
+    plain = game_wall(colours["main"], colours["dark"])
+    wall = game_wall(colours["main"], colours["dark"],
+                     args.dir / f"{args.world}_tex_01.png") if args.texture else plain
     height = style["choices"]["wallSectionHeightM"]
     rng, before = random.Random(args.mix), None
     models = {}
@@ -148,7 +158,7 @@ def main():
             if not (args.dir / f"{prop}.glb").is_file():
                 continue
             if prop not in models:
-                models[prop] = load(args.dir / f"{prop}.glb", wall)
+                models[prop] = load(args.dir / f"{prop}.glb", plain)
             put(models[prop], place @ Matrix.Translation((spot["x"], -spot["z"], spot["y"]))
                 @ Matrix.Rotation(spot["turn"], 4, "Z"))
 

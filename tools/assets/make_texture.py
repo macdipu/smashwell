@@ -3,8 +3,8 @@
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_texture.py -- --world w01 --out build/assets
 
-World 1 is a very quiet, soft cloudiness, almost white. The game multiplies the wall's colour by
-it, so a wall looks nearly the same without it. It repeats without a seam in both directions, and
+World 1 is a very quiet, soft cloudiness, almost white. It is meant to weaken a wall's
+light a little, before the mix with the dark colour, so a wall looks nearly the same without it. It repeats without a seam in both directions, and
 the wall models have texture positions that fit it: see UV_AROUND and UV_UP in lib/walls.py.
 """
 
@@ -19,7 +19,7 @@ import blender_tools as tools  # noqa: E402
 import png  # noqa: E402
 
 # World: (darkest, lightest, [(patches across the image, strength), ...]).
-CLOUDINESS = {"w01": (228, 255, [(3, 1.0), (6, 0.5), (13, 0.2), (32, 0.06)])}
+CLOUDINESS = {"w01": (234, 255, [(3, 1.0), (6, 0.5), (13, 0.2), (32, 0.06)])}
 
 
 def soft_noise(size, patches, rng):
