@@ -55,7 +55,8 @@ vec4 surfaceColor(
     (distance_m - look.camera.w) / max(look.light.w - look.camera.w, 0.0001),
     0.0, 1.0);
 
-  // Both faces of glass are drawn, so turn the normal towards the camera.
+  // Both faces of some see-through things are drawn, so turn the normal towards
+  // the camera.
   normal = dot(normal, view_dir) < 0.0 ? -normal : normal;
   float facing = dot(normal, view_dir);
   float light = 0.55 + 0.45 * max(dot(normal, look.light.xyz), 0.0);
@@ -75,7 +76,7 @@ vec4 surfaceColor(
     float shine = slant * (0.25 + 0.6 * slant);
     float edge = glass_edge * look.edge_color.a;
     float bright = max(edge, shine);
-    gleam = 0.1 * stripe * (1.0 - edge) * (1.0 - fog);
+    gleam = 0.2 * stripe * (1.0 - edge) * (1.0 - fog);
     rgb = mix(rgb, look.edge_color.rgb, bright);
     alpha = mix(alpha, 1.0, bright);
   } else if (isSurface(METAL)) {

@@ -15,6 +15,37 @@ class ModelShape {
     radius = _measureRadius();
   }
 
+  /// A thin dart with 8 faces, made here because it is too simple for a file.
+  factory ModelShape.spark(double length) {
+    final wide = length * 0.05;
+    final front = Vector3(length * 0.3, 0, 0);
+    final back = Vector3(length * -0.7, 0, 0);
+    final around = [
+      Vector3(0, wide, 0),
+      Vector3(0, 0, wide),
+      Vector3(0, -wide, 0),
+      Vector3(0, 0, -wide),
+    ];
+    // Every face has its own corners, so it gets its own normal.
+    final corners = [
+      for (var i = 0; i < 4; i++) ...[
+        front, around[i], around[(i + 1) % 4], //
+        back, around[(i + 1) % 4], around[i],
+      ],
+    ];
+    return ModelShape(
+      name: 'spark',
+      surface: Surface(
+        vertices: [
+          for (final corner in corners)
+            Vertex(position: corner, texCoord: Vector2.zero()),
+        ],
+        indices: [for (var i = 0; i < corners.length; i++) i],
+      ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
   final String name;
   final Surface surface;
   final Matrix4 restTransform;

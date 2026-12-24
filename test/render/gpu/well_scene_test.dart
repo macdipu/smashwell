@@ -214,6 +214,36 @@ double _whiteEdges(
   return found / seen;
 }
 
+/// How different two colours look: their distance in OKLab, as for the gems in
+/// docs/style.md. Under 0.02 is hard to see.
+double _distance(List<double> a, List<double> b) {
+  List<double> lab(List<double> rgb) {
+    num light(double v) =>
+        v <= 0.04045 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4);
+    final [r, g, b] = [for (final v in rgb) light(v)];
+    final [l, m, s] = [
+      for (final v in [
+        0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+        0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+        0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
+      ])
+        math.pow(v, 1 / 3).toDouble(),
+    ];
+    return [
+      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+    ];
+  }
+
+  final (p, q) = (lab(a), lab(b));
+  var sum = 0.0;
+  for (var i = 0; i < 3; i++) {
+    sum += (p[i] - q[i]) * (p[i] - q[i]);
+  }
+  return math.sqrt(sum);
+}
+
 /// The same state in another world, for its colours. The script knows only
 /// world 1.
 class _InWorld implements GameState {
@@ -448,6 +478,8 @@ void main() {
       });
       final pane = FakePane(id: 1, depth: 9, angle: 0.8, pattern: pattern);
       sim.state.panes.add(pane);
+      // Without the glints, which cover the tips of the shards at the hit.
+      stage.scene.reducedMotion = true;
       stage
         ..sim = sim
         ..playTo(1);
@@ -567,6 +599,151 @@ void main() {
     expect(_Change(top, await stage.draw()).count, 0);
   });
 
+  stageTest('glass is clear to see in every world, and gems behind it too', (
+    stage,
+  ) async {
+    /// The mean of a circle of the picture, or of a small square around [at].
+    List<double> mean(ByteData image, {double radius = 0, _Spot? at}) {
+      final middle = at ?? (x: _width / 2, y: _height / 2);
+      final sum = [0.0, 0.0, 0.0];
+      var count = 0;
+      void add(double x, double y) {
+        final p = pixel(image, x.round(), y.round(), _width);
+        for (var c = 0; c < 3; c++) {
+          sum[c] += p[c] / 255;
+        }
+        count++;
+      }
+
+      if (at == null) {
+        for (var i = 0; i < 360; i++) {
+          final angle = i * math.pi / 180;
+          add(
+            middle.x + radius * math.cos(angle),
+            middle.y + radius * math.sin(angle),
+          );
+        }
+      } else {
+        for (var i = 0; i < 25; i++) {
+          add(middle.x + i % 5 - 2, middle.y + i ~/ 5 - 2);
+        }
+      }
+      return [for (final value in sum) value / count];
+    }
+
+    Future<ByteData> look(int world, List<double> panes, [double? gem]) {
+      final sim = FakeSim()..state.world = world;
+      for (final (id, depth) in panes.indexed) {
+        sim.state.panes.add(FakePane(id: id, depth: depth));
+      }
+      if (gem != null) sim.state.gems.add(FakeGem(id: 9, depth: gem, z: 1));
+      stage.scene.restart();
+      stage.sim = sim;
+      return stage.draw();
+    }
+
+    for (var world = 1; world <= worldCount; world++) {
+      final bare = await look(world, const []);
+      final found = <double>[];
+      for (final depth in [10.0, 20.0, 30.0, 45.0]) {
+        // Well inside the edge, where only the body of the pane is seen.
+        final radius = 0.8 * 3 * stage.scaleAt(depth);
+        found.add(
+          _distance(
+            mean(bare, radius: radius),
+            mean(await look(world, [depth]), radius: radius),
+          ),
+        );
+      }
+      debugPrint(
+        'pane against wall, world $world, at 10, 20, 30 and 45 m: '
+        '${found.map((v) => v.toStringAsFixed(3)).join(' ')}',
+      );
+      // Rule R1 needs 30 m of clear view. Fog hides glass further away.
+      expect(found.take(3).reduce(math.min), greaterThan(0.08));
+      expect(found.last, greaterThan(0.06));
+
+      // So near that its edge is off the screen: it must still be noticed, by
+      // its body and even more by its stripe, and not wash out the well.
+      final near = await look(world, const [3]);
+      final body = _distance(mean(bare, radius: 150), mean(near, radius: 150));
+      var stripe = 0.0;
+      for (var i = 0; i < 170; i++) {
+        final at = (x: _width / 2 + i, y: _height / 2 + i);
+        stripe = math.max(
+          stripe,
+          _distance(mean(bare, at: at), mean(near, at: at)),
+        );
+      }
+      debugPrint(
+        'pane 3 m away, world $world: body ${body.toStringAsFixed(3)}, '
+        'stripe ${stripe.toStringAsFixed(3)}',
+      );
+      expect(body, greaterThan(0.05));
+      expect(stripe, greaterThan(body * 1.3));
+    }
+
+    const depth = 20.0;
+    final gems = <double>[];
+    for (final panes in [
+      const <double>[],
+      const [12.0],
+      const [8.0, 12.0, 16.0],
+      const [3.0, 8.0, 12.0, 16.0],
+    ]) {
+      final without = await look(1, panes);
+      final at = stage.spot(0, depth, 1);
+      gems.add(
+        _distance(
+          mean(without, at: at),
+          mean(await look(1, panes, depth), at: at),
+        ),
+      );
+    }
+    debugPrint(
+      'amber gem in world 1 behind 0, 1, 3 and 4 panes: '
+      '${gems.map((v) => v.toStringAsFixed(3)).join(' ')}',
+    );
+    expect(gems[1], greaterThan(0.38));
+    expect(gems[2], greaterThan(0.2));
+    expect(gems[3], greaterThan(0.13));
+  });
+
+  stageTest('glints burst from the hit, for one more draw call', (stage) async {
+    for (final cause in BreakCause.values) {
+      final event = PaneBroken(
+        paneId: 1,
+        type: PaneType.flat,
+        cause: cause,
+        releasedShards: const [],
+        x: 0.8,
+        depth: cause == BreakCause.ball ? 9 : 0.5,
+        z: -0.6,
+      );
+      final sim = FakeSim((state) => state.step == 1 ? [event] : const []);
+      // The pool finds the pane, but it is too far away to be drawn.
+      sim.state.panes.add(FakePane(id: 1, depth: 90));
+      stage.scene.restart();
+      stage
+        ..sim = sim
+        ..playTo(6);
+      await stage.draw();
+      final calls = stage.renderer.stats.drawCalls;
+      final glints = stage.renderer.glints;
+      expect(glints, hasLength(cause == BreakCause.ball ? 12 : 24));
+      final change = await stage.without(glints);
+      expect(change.count, inInclusiveRange(100, _width * _height ~/ 25));
+      if (cause == BreakCause.ball) {
+        _expectNear(change, stage.spot(event.x, event.depth, event.z), 25);
+      }
+      for (final part in glints) {
+        part.visible = false;
+      }
+      await stage.picture();
+      expect(calls - stage.renderer.stats.drawCalls, 1);
+    }
+  });
+
   if (_pictures != '') {
     stageTest('pictures of the run in worlds 1 and 3', (stage) async {
       for (final world in [1, 3]) {
@@ -576,6 +753,55 @@ void main() {
           stage.playTo(step);
           stage.scene.draw(_InWorld(world, stage.sim.state), 1);
           await stage.picture('run_w0${world}_$step');
+        }
+        // Right after a ball breaks glass, and right after a crash.
+        for (final cause in BreakCause.values) {
+          stage.scene.restart();
+          stage.sim = ScriptedGameSim(stage.balance);
+          var broken = false;
+          while (!broken) {
+            final events = stage.sim.step();
+            stage.scene.afterStep(stage.sim.state, events);
+            broken = events.whereType<PaneBroken>().any(
+              (event) => event.cause == cause,
+            );
+          }
+          final first = stage.sim.state.step;
+          for (final later in [0, 2, 4, 6, 9, 12, 15, 18]) {
+            stage.playTo(first + later);
+            stage.scene.draw(_InWorld(world, stage.sim.state), 1);
+            await stage.picture('break_w0${world}_${cause.name}_+$later');
+          }
+        }
+        // Gems at 20 m behind no glass, and behind one and three panes.
+        // The fourth is so near that its edge is off the screen.
+        for (final panes in [0, 1, 3, 4]) {
+          final sim = FakeSim()..state.world = world;
+          for (var i = 0; i < panes; i++) {
+            sim.state.panes.add(
+              FakePane(
+                id: i,
+                depth: panes == 1
+                    ? 12
+                    : i == 3
+                    ? 3
+                    : 8.0 + 4 * i,
+              ),
+            );
+          }
+          for (final kind in GemKind.values) {
+            sim.state.gems.add(
+              FakeGem(
+                id: 10 + kind.index,
+                depth: 20,
+                x: 1.3 * (kind.index - 1),
+                kind: kind,
+              ),
+            );
+          }
+          stage.scene.restart();
+          stage.sim = sim;
+          await stage.draw('stack_w0${world}_$panes');
         }
         // Close enough to see how each thing catches the light.
         final near = FakeSim();

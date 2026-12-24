@@ -45,7 +45,7 @@ Endless rooms reuse a random world's look.
 
 | Item | Colour | Shape |
 | --- | --- | --- |
-| Glass | #E6F7FF at 25% opacity seen straight on, more at flat angles, edges #FFFFFF | 0.05 m thick |
+| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
 | Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
 | Amber gem | #FFB000 | Four-sided pyramid |
@@ -53,6 +53,10 @@ Endless rooms reuse a random world's look.
 | Star gem | #FF5FA2 | Five-pointed 3D star |
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
+
+Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the well.
+
+Where glass breaks, up to 24 thin sparks (#FFF0C8, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
 
 Gems glow softly from the middle, and fog hides them later than other things. The ball mirrors the main colour of its world. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
 

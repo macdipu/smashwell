@@ -220,12 +220,13 @@ void main() {
       for (final name in ['item_ball_01', 'glass_flat_break_01'])
         await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
     ];
-    // Every finish as a solid, and see-through from both sides.
-    var draws = SceneFinish.values.length * 3;
+    // Every finish as a solid, and see-through from both sides, but glass only
+    // from the near one.
+    var draws = SceneFinish.values.length * 3 - 1;
     for (final model in models) {
       model.warm = false;
-      // Each shape with its rim, and all together from both sides.
-      draws += model.shapes.length * 2 + (model.shapes.length > 1 ? 2 : 0);
+      // Each shape with its rim, and all together as glass.
+      draws += model.shapes.length * 2 + (model.shapes.length > 1 ? 1 : 0);
     }
     renderer.warmUp();
     expect(renderer.warmUpDraws, draws);

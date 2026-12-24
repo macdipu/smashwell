@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// The shapes the well is drawn with, loaded once.
@@ -9,6 +10,7 @@ class WellModels {
   WellModels._({
     required this.wall,
     required this.ball,
+    required this.glints,
     required this._pane,
     required this._brokenPanes,
     required this._gem,
@@ -25,6 +27,7 @@ class WellModels {
     return WellModels._(
       wall: await model('test_wall'),
       ball: await model('item_ball_01'),
+      glints: renderer.sparks(Glints.lengths),
       pane: await model('glass_flat_whole'),
       brokenPanes: {
         PaneType.flat: flat,
@@ -55,6 +58,9 @@ class WellModels {
   /// One 6 m section, with its middle at its origin.
   final SceneModel wall;
   final SceneModel ball;
+
+  /// One part for each place in the pool of [Glints].
+  final SceneModel glints;
   final SceneModel _pane;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
   final SceneModel _gem;

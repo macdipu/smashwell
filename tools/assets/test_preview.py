@@ -29,11 +29,11 @@ def rgb(colour):
     return [int(colour[i:i + 2], 16) for i in (1, 3, 5)]
 
 
-def by_hand(normal, layers=2):
+def by_hand(normal):
     """A flat face over the grey background, worked out apart from preview.py.
 
-    `normal` is already turned to the camera, which is straight above or below. Glass has two
-    layers, its near and far face.
+    `normal` is already turned to the camera, which is straight above or below. Only the
+    near side of glass is drawn, so there is one layer.
     """
     sun = [v / math.sqrt(0.3 ** 2 + 0.3 ** 2 + 0.9 ** 2) for v in (0.3, -0.3, 0.9)]
     light = 0.55 + 0.45 * max(sum(a * b for a, b in zip(normal, sun)), 0)
@@ -43,12 +43,10 @@ def by_hand(normal, layers=2):
     stripe = max(1 - abs(mirrored - 0.24) * 14, 0)
     shine = (1 - facing) * (0.25 + 0.6 * (1 - facing))
     opacity = GLASS["opacity"] + (1 - GLASS["opacity"]) * shine
-    seen = rgb(preview.BACKGROUND)
-    for _ in range(layers):
-        seen = [back * (1 - opacity) + (own * light * (1 - shine) + edge * shine) * opacity
-                + edge * 0.1 * stripe
-                for back, own, edge in zip(seen, rgb(GLASS["colour"]), rgb(GLASS["edgeColour"]))]
-    return seen
+    return [back * (1 - opacity) + (own * light * (1 - shine) + edge * shine) * opacity
+            + edge * 0.2 * stripe
+            for back, own, edge in zip(rgb(preview.BACKGROUND), rgb(GLASS["colour"]),
+                                       rgb(GLASS["edgeColour"]))]
 
 
 class Pixels(unittest.TestCase):
@@ -160,6 +158,12 @@ class SameAsTheGame(unittest.TestCase):
                             batch.read_text(encoding="utf-8"))
         x, y, z = (float(v) for v in towards[1].split(","))
         self.assertEqual((x, -z, y), preview.GAME_LIGHT)  # y up to Blender's Z up.
+
+    def test_near_side_only(self):
+        batch = (asset_config.REPO / "lib" / "render" / "flame3d" / "scene_batch.dart")
+        self.assertIn("if (entry.unit.look.finish != SceneFinish.glass) { _drawUnit(context, "
+                      "entry.unit, CullMode.frontFace, seeThrough: true); }",
+                      " ".join(batch.read_text(encoding="utf-8").split()))
 
     def test_formula(self):
         surface = self.shader("surface_color.glsl")

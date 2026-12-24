@@ -22,8 +22,10 @@ class FakePart implements SceneSlot {
 }
 
 class FakeModel implements SceneModel {
+  FakeModel([this.partNames = const []]);
+
   @override
-  List<String> get partNames => const [];
+  final List<String> partNames;
   @override
   int get triangleCount => 0;
   @override
@@ -75,13 +77,20 @@ class FakeRenderer implements SceneRenderer {
   @override
   Future<SceneModel> loadModel(String assetPath) async => FakeModel();
   @override
+  SceneModel sparks(List<double> lengths) =>
+      FakeModel(List.filled(lengths.length, 'spark'));
+  @override
   List<ScenePart> add(SceneModel model, SceneLook look) => [FakePart()];
   @override
   List<ScenePart> addBatched(
     SceneModel model,
     SceneLook look, {
     int copies = 1,
-  }) => List.generate(22, (_) => FakePart());
+  }) => List.generate(
+    // Every broken pane here has 22 shards.
+    model.partNames.isEmpty ? 22 : model.partNames.length,
+    (_) => FakePart(),
+  );
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
       _keep(List.generate(count, (_) => FakePart()));

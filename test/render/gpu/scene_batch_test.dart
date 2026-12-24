@@ -148,7 +148,18 @@ void main() {
     }
   });
 
-  gpuTest('both faces of a glass box blend', () async {
+  gpuTest('only the near side of glass is drawn', () async {
+    const glass = SceneLook(
+      color: ui.Color(0x40FF0000),
+      finish: SceneFinish.glass,
+    );
+    final batch = SceneBatch()..addUnit(SingleUnit(place(_box()), glass));
+    final p = pixel(await render(batch));
+    expect(p, near([61, 0, 191, 255]), reason: 'got $p');
+    expect(batch.stats.drawCalls, 1);
+  });
+
+  gpuTest('both faces of a dull see-through box blend', () async {
     final p = await middle([SingleUnit(place(_box()), _redGlass)]);
     expect(p, near([107, 0, 143, 255]), reason: 'got $p');
   });
@@ -200,10 +211,10 @@ void main() {
         finish: SceneFinish.glass,
       );
       final level = pixel(await draw(glass));
-      expect(level, near([107, 0, 143, 255]), reason: 'got $level');
-      // At 60 degrees it shines by 0.275, so each face hides 0.456.
+      expect(level, near([61, 0, 191, 255]), reason: 'got $level');
+      // At 60 degrees it shines by 0.275, so it hides 0.456.
       final tilted = pixel(await draw(glass, turn: math.pi / 3));
-      expect(tilted, near([132, 49, 125, 255]), reason: 'got $tilted');
+      expect(tilted, near([86, 32, 171, 255]), reason: 'got $tilted');
     });
 
     gpuTest('glass mirrors a bright stripe at one angle only', () async {
@@ -217,8 +228,8 @@ void main() {
       final off = pixel(await draw(glass, turn: turn));
       // Only the stripe adds green. This pixel's middle is half a pixel beside
       // the middle of the view, where the stripe has 0.91 of its strength. So
-      // 0.093 of light, and 0.748 of the same behind it.
-      expect(on[1], closeTo(41, 3), reason: 'got $on');
+      // 0.182 of light.
+      expect(on[1], closeTo(47, 3), reason: 'got $on');
       expect(off[1], lessThan(4), reason: 'got $off');
     });
 
@@ -244,8 +255,8 @@ void main() {
           await over(grey, pane: false) - await over(black, pane: false);
       final seen = await over(grey, pane: true) - await over(black, pane: true);
       debugPrint('one pane lets ${seen / open} through at its stripe');
-      // 0.75 for each of its two faces, a little less because it leans.
-      expect(seen / open, closeTo(0.56, 0.02));
+      // A little less than 0.75, because it leans.
+      expect(seen / open, closeTo(0.75, 0.02));
     });
 
     gpuTest('fog hides the rim of a gem as late as the gem', () async {
@@ -326,8 +337,8 @@ void main() {
         if (!near(p).matches(pixel(merged, x, y), {})) different++;
       }
     }
-    expect(separateCalls, 6);
-    expect(mergedCalls, 2);
+    expect(separateCalls, 3);
+    expect(mergedCalls, 1);
     expect(touched, greaterThan(1000));
     expect(different, 0);
   });

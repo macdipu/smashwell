@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
+import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -11,7 +12,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// Draws a [GameState]. It only reads the state and the events.
 ///
 /// What is in the state is drawn from the state alone. Events only start what
-/// the state does not hold: flying shards and the shake of a crash.
+/// the state does not hold: flying shards, glints and the shake of a crash.
 class WellScene {
   WellScene(this._renderer, this._models, this._balance) {
     _renderer.clear();
@@ -27,6 +28,11 @@ class WellScene {
     _shards = FlyingShards(
       slots(FlyingShards.capacity),
       gravity: _balance.physics.ballGravity,
+    );
+    _glints = Glints(
+      _renderer,
+      _models.glints,
+      shaftRadius: _balance.physics.shaftRadius,
     );
   }
 
@@ -60,6 +66,7 @@ class WellScene {
   late final List<SceneSlot> _balls;
   late final PaneRemains _remains;
   late final FlyingShards _shards;
+  late final Glints _glints;
 
   WorldLook? _look;
 
@@ -76,8 +83,14 @@ class WellScene {
   final List<int> _ballIds = List.filled(maxLiveBalls, -1);
   final List<bool> _newBalls = List.filled(maxLiveBalls, false);
 
-  /// Turns off the shake.
-  bool reducedMotion = false;
+  /// Turns off the shake and the glints. The flying shards still show where
+  /// glass broke.
+  bool get reducedMotion => _reducedMotion;
+  bool _reducedMotion = false;
+  set reducedMotion(bool value) {
+    _reducedMotion = value;
+    if (value) _glints.clear();
+  }
 
   /// Whether the last [draw] tilted the camera because of a crash.
   bool get shaking => _shaking;
@@ -88,6 +101,8 @@ class WellScene {
 
   int get liveShards => _shards.live;
 
+  int get liveGlints => _glints.live;
+
   /// Forgets everything about the last run.
   void restart() {
     _steps = 0;
@@ -97,6 +112,7 @@ class WellScene {
     _ballIds.fillRange(0, maxLiveBalls, -1);
     _newBalls.fillRange(0, maxLiveBalls, false);
     _shards.clear();
+    _glints.clear();
     _remains.clear();
     _tooMany.clear();
   }
@@ -118,6 +134,13 @@ class WellScene {
       switch (events[i]) {
         case final PaneBroken event:
           _release(state, event);
+          if (!_reducedMotion) {
+            _glints.burst(
+              event,
+              fallSpeed: state.fallSpeed,
+              now: _steps / stepsPerSecond,
+            );
+          }
         case Crashed():
           // The step's beginning, because pictures are drawn up to a step late.
           // The shake then shows in the first picture after the crash.
@@ -169,6 +192,7 @@ class WellScene {
     _drawPowerUps(state, camera, now);
     _drawBalls(state, camera, mix);
     _shards.draw(now: now, cameraDepth: camera);
+    _glints.draw(now: now, cameraDepth: camera);
   }
 
   static double _mix(double from, double to, double mix) =>

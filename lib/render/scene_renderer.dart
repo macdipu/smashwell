@@ -28,6 +28,12 @@ abstract interface class SceneRenderer {
   /// Loads a GLB file. [assetPath] is the full asset key.
   Future<SceneModel> loadModel(String assetPath);
 
+  /// Makes sparks for glints: one thin dart of 8 triangles for each of
+  /// [lengths], in metres. It lies flat and points to +x, with its thickest
+  /// place at its origin. Give them a look with full edge strength, and every
+  /// face is plain edge colour.
+  SceneModel sparks(List<double> lengths);
+
   /// Adds one copy of every part of [model], each with its own draw call.
   List<ScenePart> add(SceneModel model, SceneLook look);
 
@@ -109,6 +115,7 @@ enum SceneFinish {
   wall,
 
   /// Brighter and less clear at flat angles, with the reflection of a window.
+  /// Only the side towards the camera is drawn.
   glass,
 
   /// Polished. Mirrors a bright sky and [SceneLook.mirrorColor].

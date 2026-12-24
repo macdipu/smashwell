@@ -12,7 +12,7 @@ because the grey background shows through.
 
 A see-through asset is drawn the way the game draws it: `game_glass` copies the formula in
 shaders/smashwell/ (the GLASS part of surface_color.glsl, and glassEdge in vertex_inputs.glsl),
-with both faces showing and the bevels and sides in solid white. Fog is left out, because it starts beyond the
+with only its near side drawn and the bevels and sides in solid white. Fog is left out, because it starts beyond the
 asset. Change both together; test_preview.py compares them. The GLB itself has one plain
 material.
 
@@ -50,7 +50,7 @@ GAME_LIGHT = (0.3, -0.3, 0.9)  # lightDirection in lib/render/flame3d/scene_batc
 LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45
 SLANT_LEAST, SLANT_SHARE = 0.25, 0.6
 STRIPE_TOWARDS = (0.8, -0.6, 0.0)  # The shader's x and z, in Blender's x and y.
-STRIPE_AT, STRIPE_SHARPNESS, STRIPE_STRENGTH = 0.24, 14.0, 0.1
+STRIPE_AT, STRIPE_SHARPNESS, STRIPE_STRENGTH = 0.24, 14.0, 0.2
 EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
 
 
@@ -139,15 +139,17 @@ def game_glass(name, colour, opacity, edge_colour):
         edge = 1 if |model normal . up| < 0.99, otherwise 0
         bright = max(edge, shine)
         colour = mix(colour * light, edge colour, bright), opacity = mix(opacity, 1, bright)
-        added after blending = edge colour * 0.1 * stripe * (1 - edge)
+        added after blending = edge colour * 0.2 * stripe * (1 - edge)
+
+    Only faces turned to the camera are drawn, as SceneBatch does for glass.
 
     The model normal is the one before the object turns, so a shard keeps its edges as it spins.
     """
     material = bpy.data.materials.new(name)
     material.use_nodes = True
     material.surface_render_method = "BLENDED"
-    material.use_transparency_overlap = True  # The far face shows through the near one.
-    material.use_backface_culling = False
+    material.use_transparency_overlap = True  # A far shard shows through a near one.
+    material.use_backface_culling = True
     nodes, links = material.node_tree.nodes, material.node_tree.links
     nodes.clear()
 

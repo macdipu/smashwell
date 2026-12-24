@@ -114,6 +114,11 @@ class Flame3dSceneRenderer implements SceneRenderer {
     ]);
   }
 
+  /// Kept with the files, so that [warmUp] draws it too.
+  @override
+  SceneModel sparks(List<double> lengths) => _models['sparks $lengths'] ??=
+      LoadedModel([for (final length in lengths) ModelShape.spark(length)]);
+
   @override
   void abandonLoading() {
     if (!_ready) _started = null;
@@ -125,7 +130,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
   int warmUpDraws = 0;
 
   /// OpenGL ES builds a shader program at its first draw, once for each way of
-  /// culling. A solid with a rim and glass in one batch use all of them. Some
+  /// culling. A solid with a rim, and glass in one batch, use all of them. Some
   /// drivers may build another for each finish, so every finish is drawn too:
   /// all of them alone, and glass, the only one that is batched, in a batch.
   @override

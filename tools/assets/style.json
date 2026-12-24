@@ -6,7 +6,7 @@
       "One main colour, one dark colour and one accent per world.",
       "Glass is pale and see-through with bright edges. It must be the clearest thing on screen.",
       "Walls are darker and duller than glass and gems.",
-      "Fog matches the dark colour and starts beyond 30 m."
+      "Fog matches the dark colour and starts beyond 30 m for glass, gems and balls. Walls turn towards the dark colour from the camera on, so that things stand out in front of them."
     ],
     "endlessWorlds": "Endless rooms reuse a random world's look."
   },

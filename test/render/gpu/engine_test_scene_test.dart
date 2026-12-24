@@ -56,10 +56,10 @@ void main() {
       }
 
       final image = await draw(3.1);
-      // A see-through part takes two calls and a solid one takes one, so the
-      // difference is the glass that was really sent to the GPU.
+      // Every part takes one call, glass too, because only its near side is
+      // drawn.
       final stats = renderer.stats;
-      expect(stats.drawCalls - stats.parts, 60 + 10);
+      expect(stats.drawCalls, stats.parts);
       expect(stats.parts, _partsAt3_1);
       expect(renderer.stats.triangles, lessThan(60000));
       debugPrint(
