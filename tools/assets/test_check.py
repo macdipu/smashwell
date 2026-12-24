@@ -1184,7 +1184,7 @@ WALL = "w01_wall_04"
 @cache
 def test_blocks():
     with mock.patch.object(walls, "TRIES", 1200):  # Less tidy than the real one, but quick.
-        return walls.layout(4, 1004)
+        return walls.layout(1, 1004)
 
 
 def test_wall(blocks=None):
@@ -1257,6 +1257,7 @@ class WorldOne(CheckTest):
             ("of a pane's rim is over 0.15 m", {"blocks": ring}),
             ("corners of the upper end do not fit", {"change": lambda x, y, z: (
                 (x * 1.002, y, z * 1.002) if y > 2.99 and math.hypot(x, z) < 3.3 else (x, y, z))}),
+            ("looks dented", {"normals": lambda p, n: (n[0], -n[1], n[2])}),
             ("texture is out of place", {"uvs": lambda u, v: (u + 0.1, v)}),
             ("place 0: a prop would stand", {"places": nearer}),
             ("place 0: a prop would not face", {"places": spot(turn=0.0)}),

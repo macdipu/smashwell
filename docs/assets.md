@@ -32,6 +32,7 @@ Each wall section has a JSON file with the places where props can stand.
 - **Outside the shaft:** no part of a wall is nearer to the middle than the shaft radius, because balls bounce off a plain cylinder there. Blocks and niches only go outwards.
 - **Behind a pane's rim:** a pane can be at any height. At every height at least 50% of the rim has the wall within 0.15 m, at most 20% is over 0.2 m away, and one deep place is at most 1.65 m wide.
 - **Joining:** sections go in any order, but not the same one twice in a row. Section n from the top is turned by `n x 60 + k x 120` degrees around +y, for any whole k. Any other turn leaves gaps. Never turn one upside down.
+- **Light:** blocks look rounded because `make_wall.py` sets their normals. Along every triangle edge of a block the normals must open outwards, or the light shows a dent.
 - **Texture:** it repeats 6 times around and 2 times up a section, so it needs a repeating sampler. Multiply the wall's light by it, not the finished colour, or the far end no longer fades to the dark colour.
 - **Props** stand only at the `propSpots` of a wall's JSON, behind the shaft radius. They have the wall's colour and finish, so that they never look like something to hit.
 

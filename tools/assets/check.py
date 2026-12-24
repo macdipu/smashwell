@@ -50,6 +50,7 @@ COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
 
 JOIN_TOLERANCE_M = 0.0002
 JOIN_NORMAL_TOLERANCE = 0.002  # Blender rounds normals. This is about 0.1 degrees.
+DENT_TOLERANCE = 0.02  # In walls.most_closing. The walls rejected for dents had 0.11 to 0.13.
 TEXTURE_DARKEST = 224  # Of 255, so the walls lose at most an eighth of their light.
 TEXTURE_STEP = 3
 
@@ -429,6 +430,21 @@ def joins(asset):
             if count:
                 problems.append(f"{part.name}: {count} corners of the {label} end do not fit "
                                 "the next section")
+    return problems
+
+
+def no_dents(asset):
+    """The light shows rounded blocks: their normals open outwards along every edge."""
+    problems = []
+    for part in asset.model.parts:
+        points, normals = upright(part)
+        closing, place = walls.most_closing(points, part.triangles, [
+            normals[i] for t in part.triangles for i in t], shaft_sizes(asset.style)[0])
+        if closing > DENT_TOLERANCE:
+            x, y, z = place
+            problems.append(f"{part.name}: looks dented near x {x:.2f}, y {z:.2f}, z {-y:.2f}: "
+                            f"normals lean together by {closing:.3f}, the limit is "
+                            f"{DENT_TOLERANCE}")
     return problems
 
 
@@ -853,8 +869,8 @@ BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), so
                box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
 
 WALL = [one_object, triangles(1500), solid, moved(), centred_on_shaft, one_material,
-        style_material, box(wall_size), outside_shaft, rim_near_wall, joins, wall_texture_places,
-        prop_places]
+        style_material, box(wall_size), outside_shaft, rim_near_wall, joins, no_dents,
+        wall_texture_places, prop_places]
 PROP = [one_object, triangles(800), solid, moved(), one_material, style_material, stands,
         fits_niche]
 TEXTURE = [texture_size, quiet, seamless, soft]
