@@ -202,7 +202,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Shape | No holes, no inside-out faces, size in metres, centre point set, transforms applied |
 | Shard fit | Shards fill at least 98% of the whole pane |
 | Shard data | Every shard has a path to the rim before breaking |
-| Sound effect | Under 1.5 s, no clipping, within 2 dB of the group's loudness |
+| Sound effect | Under 1.5 s, no clipping, at full level within 10 ms (6 dB), within 2 dB of the group's loudness |
 | Music | Exactly 2,880,000 samples, -16 LUFS within 1 dB, peaks at most -1 dBFS also between samples, 760 kB, no click or hole at the loop point, in the scale of the chimes, no 1 to 12 bars that repeat, little above 2 kHz where the glass is, unlike the other loops. Limits: `lib/music.py`, tests: `test_music.py` |
 | All assets | 45 MB in total |
 

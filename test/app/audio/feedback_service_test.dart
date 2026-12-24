@@ -15,15 +15,6 @@ final _balance = Balance.parse(
   File('assets/config/balance.json').readAsStringSync(),
 );
 
-/// What T039a will add.
-final Map<Sfx, int> _allFiles = {
-  ...shippedFiles,
-  Sfx.crack: 2,
-  Sfx.streak: 3,
-  Sfx.power: 3,
-  Sfx.low: 1,
-};
-
 const _throw = BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 20);
 const _crash = Crashed(
   paneId: 1,
@@ -142,7 +133,8 @@ void main() {
   /// The throws that fill the end of the script.
   final burst = [
     for (var step = 1396; step <= 1492; step += 8) '$step throw',
-    for (var step = 1566; step <= 1718; step += 8) '$step throw',
+    for (var step = 1566; step < 1718; step += 8) '$step throw',
+    '1718 throw low_01', // Five balls left.
   ];
 
   // Written by hand from the script and the table in docs/audio.md.
@@ -164,9 +156,9 @@ void main() {
       '494 break light',
       '540 throw',
       '551 gem_04 light',
-      '600 medium', // Feather used. Its sound comes with T039a.
+      '600 power_01 medium', // Feather used.
       '660 throw',
-      '667 light', // Thick glass cracks. Its sound comes with T039a.
+      '667 crack light',
       '690 throw',
       '695 break light',
       '732 throw',
@@ -178,7 +170,7 @@ void main() {
       '900 throw',
       '914 gem_07 light',
       '960 throw',
-      '974 gem_08 medium', // Also streak level 1. Its chord comes with T039a.
+      '974 streak_01 gem_08 medium', // Also streak level 1.
       '1020 throw',
       '1034 break light',
       '1152 throw', // The gem missed at 1200 is silent.
@@ -196,20 +188,8 @@ void main() {
     ]);
   });
 
-  test('the scripted run with the sounds of T039a', () async {
-    final before = await playScript(shippedFiles);
-    final after = await playScript(_allFiles);
-    expect(after.where((line) => !before.contains(line)), [
-      '600 power_01 medium',
-      '667 crack light',
-      '974 streak_01 gem_08 medium',
-      '1718 throw low_01',
-    ]);
-    expect(after, hasLength(before.length));
-  });
-
   test('later sounds use the file for their level or type', () async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     expect(
       [
         for (final level in [1, 2, 3])
@@ -267,7 +247,7 @@ void main() {
   });
 
   test('chimes and chords stay in tune, and rise up to the eighth', () async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     final chimes = [
       for (final streak in [1, 2, 7, 8, 9, 30]) ...rig.send([_gem(streak)]),
     ];
@@ -317,7 +297,7 @@ void main() {
   });
 
   test('a crash plays no normal break, and matters most', () async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     expect(
       rig.send([_crash, _break(BreakCause.crash)]).single,
       startsWith('sfx_crash_'),
@@ -401,6 +381,10 @@ void main() {
         (file: 'sfx_break_01', pitch: 1),
         (file: 'sfx_gem_01', pitch: 1),
         (file: 'sfx_crash_01', pitch: 1),
+        (file: 'sfx_low_01', pitch: 1),
+        (file: 'sfx_crack_01', pitch: 1),
+        (file: 'sfx_streak_01', pitch: 1),
+        (file: 'sfx_power_01', pitch: 1),
       ]),
     );
 
@@ -412,12 +396,12 @@ void main() {
     expect(rig.send([_throw, _break(), _gem(1)]), hasLength(3));
 
     // The other files come before the other pitches.
-    expect(rig.player.loads.last, hasLength(14));
+    expect(rig.player.loads.last, hasLength(19));
     expect(rig.player.loads.last.map((clip) => clip.pitch).toSet(), {1.0});
     rig.player.loading!.complete();
     await settle();
-    expect(rig.player.loads.last, hasLength(20));
-    expect(rig.player.loaded, hasLength(38));
+    expect(rig.player.loads.last, hasLength(26));
+    expect(rig.player.loaded, hasLength(53));
     for (var i = 0; i < 100; i++) {
       rig.send([_break()]);
     }
@@ -452,7 +436,7 @@ void main() {
   testWidgets('after dispose nothing plays, vibrates or starts', (
     tester,
   ) async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     rig.send([_throw], balls: 3);
     final stops = rig.player.stops;
     rig.service.dispose();
@@ -532,7 +516,7 @@ void main() {
   });
 
   testWidgets('the heartbeat repeats while balls are low', (tester) async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
     Future<void> wait(int seconds) async {
       for (var i = 0; i < seconds; i++) {
@@ -590,7 +574,7 @@ void main() {
   });
 
   testWidgets('leaving a run before its end stops all sounds', (tester) async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
     // The run breaks down, so it never sends RunEnded.
     rig.send([_throw], balls: 3);
@@ -614,7 +598,7 @@ void main() {
     testWidgets('a run left while paused leaves no heartbeat, ended: $ended', (
       tester,
     ) async {
-      final rig = await ready(files: _allFiles);
+      final rig = await ready();
       int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
       rig.send([_throw], balls: 3);
       expect(beats(), 1);
@@ -630,7 +614,7 @@ void main() {
   }
 
   testWidgets('after a run ended, its last sounds play out', (tester) async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     rig.send([_throw], balls: 3);
     final stops = rig.player.stops;
     final played = rig.player.played.length;
@@ -659,12 +643,12 @@ void main() {
   }
 
   test('no timer runs without a heartbeat file', () async {
-    final rig = await ready();
+    final rig = await ready(files: {...shippedFiles, Sfx.low: 0});
     expect(timersOf(() => rig.send([_throw], balls: 1)), isEmpty);
   });
 
   test('dispose ends the heartbeat timer', () async {
-    final rig = await ready(files: _allFiles);
+    final rig = await ready();
     final timer = timersOf(() => rig.send([_throw], balls: 1)).single;
     expect(timer.isActive, isTrue);
     rig.service.dispose();

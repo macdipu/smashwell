@@ -20,7 +20,7 @@ If `aud` cannot make a sound well, calculate the samples in the same Blender Pyt
 
 **Glass recipe to start from:** a 5 ms noise burst, plus 8 to 14 sine tones between 2 and 9 kHz with uneven spacing, each fading over 80 to 600 ms, plus 5 to 10 quiet delayed tinkles. Vary every value by seed.
 
-**Playback:** vary pitch by up to 6% each time, except for gem chimes and streak chords, which must stay in tune. Never play the same break file twice in a row, and play at most 8 sounds at once. Gem chimes use a pentatonic scale in the current music's key.
+**Playback:** vary pitch by up to 6% each time, except for gem chimes, streak chords, power-ups and menu sounds, which must stay in tune. Never play the same break file twice in a row, and play at most 8 sounds at once. Gem chimes use a pentatonic scale in the current music's key.
 
 ### Measuring the delay
 
