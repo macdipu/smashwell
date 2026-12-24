@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Pane models have a rim of 72 sides, and the shard JSON keeps 24. This replaces "Pane edges have 24 sides". A whole pane may have 220 triangles and a shard 76 | Corners showed at 10 m with 24 and 48 sides. The rules and their stored runs do not change |
+| 2026-12-24 | Whole flat panes have no side and no bottom. Panes with an opening (gap, iris) need the inner sides | The camera never sees them on a flat pane, but it does see into an opening |
+| 2026-12-24 | Power-up models stay under 320 triangles | It leaves room for 10 broken panes in the fullest frame |
+| 2026-12-24 | Open, settle in T033a: the bevel of a thick pane must start at height 0 in the file | The shader finds the edge band by that height |
 | 2026-12-24 | Smooth edges use 4 samples through our own backend. If the device cannot do it, or a texture cannot be made, the game draws jagged edges as before. `SMOOTH_EDGES=false` turns it off | No phone may fail to start because of the look |
 | 2026-12-24 | Stone is darker: 0.8 of its brightness in the open and 0.2 in full baked shadow. The fog has the dark colour at 40% | The well then matches the one on the screens, and glass and gems stand out |
 | 2026-12-24 | Gem facets get brighter with depth, by 0.005 for each metre and at most 0.2 | Far gems were up to 8% weaker than before in the five darkest worlds |

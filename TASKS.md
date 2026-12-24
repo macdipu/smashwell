@@ -107,8 +107,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T018f Drawn name and richer screens** · app-ui · needs T027a · ui, style
   - Accept: the name is drawn lettering, and Home, the counters, Settings and game over look richer in pictures at 360x780. Every tap guard and count rule stays. Owns `lib/app/screens/`.
   - Result: the name, titles and numbers are our own cut-glass letters, and Home, the counters, Settings and game over look richer at 360x780. Every tap guard and count rule is unchanged, and nothing overflows up to 200% font size. The counters are painted once, 9 draw calls instead of 180. Reviewed. Not run on a phone.
-- [ ] **T018g Rounder panes** · glass-maker · needs T018d · assets, style
+- [x] **T018g Rounder panes** · glass-maker · needs T018d · assets, style
   - Accept: `asset-checker` approves whole and broken panes whose rim shows no corners at 10 m, with the break patterns and shard data unchanged for the rules.
+  - Result: all 5 flat panes approved by `asset-checker`, with 72 sides instead of 24, so the rim is within half a pixel of a circle at 10 m. The shard data is byte for byte as before. A whole pane has 214 triangles and a shard at most 74. The fullest frame is 53,942 triangles of 60,000. Not run on a phone.
 - [x] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
   - Accept: the 4 walls, 3 props and 1 texture of w01 are approved by `asset-checker` or replaced by a listed fallback. Moved here from T024a by the owner.
   - Result: all 8 assets approved by `asset-checker`, the 4 walls at the second try. Walls have 1,144 to 1,426 triangles and props 540 to 684, and all rebuild byte for byte. The game does not use the texture. Drawn in the game since T019b.
@@ -118,7 +119,8 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T017b Test build** · app-ui · needs T016b, T017a, T018, T019 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
   - Release build of `e5fccfb` made (45.2 MB). On an Android 16 emulator, one run, game over and Play again worked, and the replay count went from 0 to 1 and survived a force-stop. That run averaged 59.8 fps, with at most 67 draw calls and 23,484 triangles.
-  - That build has the old look. Make a new one after T018g, with Flutter 3.50.1.
+  - That build has the old look. The new one is of `f86aebb` (48.8 MB, Flutter 3.50.1), in `build/gate2/` on the owner's Mac. Use this one.
+  - On Android 17 emulators, runs, game over and Play again worked, and the best depth survived a force-stop. The best runs averaged 59.4 and 59.7 fps, lowest 55, with at most 56 draw calls and 36,908 triangles. Others fell to 40 to 56 fps while other programs loaded the computer. Three runs in a row needed no more processor time or memory each time. The replay count was not checked on this build.
   - Open: T016b, and on the phone the frame rate, memory with smooth edges, load time and how clear the glass of w07 is. An emulator result is not a phone result.
 - [ ] **GATE 2** · owner · needs T017 · testing
 

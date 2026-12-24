@@ -145,7 +145,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 
 | Part | Triangles |
 | --- | --- |
-| 12 wall sections, 2,762 and 2,672 by turns | 32,604 |
+| 10 wall sections, 2,762 and 2,672 by turns | 27,170 |
 | 24 balls of 432 | 10,368 |
 | 6 props of 768 | 4,608 |
 | 4 power-ups of 768, the stand-in ring | 3,072 |
@@ -153,13 +153,13 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | 60 flying shards, the largest of 3 panes of pattern 3 | 2,628 |
 | 16 whole panes of 214 | 3,424 |
 | 24 glints of 8 | 192 |
-| Together | 59,376 |
+| Together | 53,942 |
 
-The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5 s, and 60 come from at least 3 panes. If all 60 were of the largest kind, it would be 61,188.
+The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5 s, and 60 come from at least 3 panes. If all 60 were of the largest kind, it would be 55,754.
 
-A broken pane has 620 to 928 triangles instead of 214. After a hit in the middle, 270 to 684 of them stay in place. So one such pane still fits, with at most 59,846, and two of the largest do not, with 60,316. Every pool full at once is unlikely: the scripted run reaches 34,632.
+A broken pane has 620 to 928 triangles instead of 214. It counts in full while any shard is in place, because the renderer sends the whole pane and only shrinks the missing shards to nothing. So each adds up to 714: 8 of the largest fit, with 59,654, and 9 do not, with 60,368. If all 16 panes were broken it would be 65,366. Every pool full at once is unlikely: a run on the emulator reached 36,908.
 
-**Power-up models must stay under 320 triangles.** With that the total is 57,584, which leaves room for 5 panes broken in the middle, or 3 with every shard in place.
+**Power-up models must stay under 320 triangles.** With that the total is 52,150, which leaves room for 10 broken panes.
 
 ## Rules
 
