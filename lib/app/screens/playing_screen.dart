@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
@@ -75,6 +76,9 @@ class _PlayingScreenState extends State<PlayingScreen> {
   late final Timer _tapGuard;
   bool _takesTaps = false;
 
+  /// The fingers on the run and its buttons.
+  final Set<int> _fingers = {};
+
   Timer? _countdown;
   int _secondsLeft = 0;
 
@@ -123,6 +127,9 @@ class _PlayingScreenState extends State<PlayingScreen> {
     if (widget.ended || _run == _Run.paused) return;
     _countdown?.cancel();
     _guardBack();
+    // A press that began before the pause must not act when the finger lifts,
+    // which may be after the countdown.
+    _fingers.toList().forEach(GestureBinding.instance.cancelPointer);
     setState(() => _run = _Run.paused);
   }
 
@@ -184,9 +191,18 @@ class _PlayingScreenState extends State<PlayingScreen> {
           children: [
             AbsorbPointer(
               absorbing: !_takesTaps || _run != _Run.going,
-              child: TickerMode(
-                enabled: _inFront && _run == _Run.going,
-                child: widget.buildView(widget.sim, _onEvents, widget.onFailed),
+              child: Listener(
+                onPointerDown: (event) => _fingers.add(event.pointer),
+                onPointerUp: (event) => _fingers.remove(event.pointer),
+                onPointerCancel: (event) => _fingers.remove(event.pointer),
+                child: TickerMode(
+                  enabled: _inFront && _run == _Run.going,
+                  child: widget.buildView(
+                    widget.sim,
+                    _onEvents,
+                    widget.onFailed,
+                  ),
+                ),
               ),
             ),
             if (_run != _Run.paused && !widget.ended)
