@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
 
@@ -98,10 +100,41 @@ void main() {
       inside(sim).streak = 3;
       expect(run(sim, 199), isEmpty);
       expect(sim.state.streak, 3);
-      // Behind the camera nothing can hit it any more.
-      ballAt(sim, 0, 13.4, 0, down: -60);
-      expect(run(sim, 4), isEmpty);
       expect(sim.state.doors.single.isButtonBroken, isFalse);
+    });
+
+    test('cannot be hit once the camera is past its middle, though a new ball '
+        'still touches its lower part', () {
+      // The camera is at the middle of the button after 150 steps. A new ball
+      // starts one step after the throw and moves from the step after that.
+      for (final (steps, isHit) in [(148, true), (149, false)]) {
+        final sim = courseOf(
+          balance,
+          doors: const [
+            DoorPlacement(
+              depth: 100,
+              buttonX: 0.6,
+              buttonDepth: 10,
+              buttonZ: 0,
+            ),
+          ],
+        );
+        run(sim, steps);
+        expect(sim.state.cameraDepth, closeTo(steps / 15, 1e-9));
+        throwNow(sim, Aim(x: 0.5, depth: 1, z: 0));
+        final ball = liveBalls(sim).single;
+        // It would hit: it is in reach and flies further in.
+        final dx = 0.6 - ball.x;
+        final dDepth = 10 - ball.depth;
+        expect(dx * dx + dDepth * dDepth, lessThan(0.75 * 0.75));
+        expect(dx * 0.5 + dDepth, greaterThan(0));
+        run(sim, 10);
+        expect(
+          sim.state.doors.single.isButtonBroken,
+          isHit,
+          reason: '$steps steps',
+        );
+      }
     });
   });
 
@@ -195,6 +228,26 @@ void main() {
       final other = ballAt(sim, -0.9, 100, 0, down: 0, vx: -30);
       run(sim, 1);
       expect(other.velocityX, closeTo(12, 1e-9));
+    });
+
+    test('bounces off the corner of a half towards the gap, on both sides', () {
+      for (final side in [1.0, -1.0]) {
+        final sim = farDoor(119);
+        final ball = ballAt(sim, side * 1.1, 99.7, 0);
+        expect(run(sim, 1), isEmpty);
+        // The half has moved to 1.21 m, so its edge is 0.11 m beside the middle
+        // of the ball, which is 0.15 m in radius.
+        expect(sim.state.doors.single.slide, closeTo(1.21, 1e-9));
+        const across = 0.11 / 0.15;
+        expect(
+          ball.velocityX,
+          closeTo(-side * 24 * across * math.sqrt(1 - across * across), 1e-9),
+        );
+        expect(
+          ball.velocityDepth,
+          closeTo(12 * (2 * across * across - 1), 1e-9),
+        );
+      }
     });
 
     test('can hit a gem below an open door', () {

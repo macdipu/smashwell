@@ -28,12 +28,12 @@ abstract interface class GameSim {
 }
 ```
 
-Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state.
+Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state. A door and rods have no events of their own: they come as `PaneCracked`, `PaneBroken` and `Crashed` with `type` null and `obstacle` set. The state lists them in `doors` and `rods`, beside `panes`.
 
 ## Game loop
 
 - Add frame time to an accumulator and run as many fixed steps as fit, at most 5 per frame.
-- Draw moving things between their last two positions, so motion is smooth at any frame rate.
+- Draw moving things between their last two positions, so motion is smooth at any frame rate. This also holds for the turn of a rotating pane (`angle`), the opening of a door (`slide`) and the swing of rods (`swing`), each with its `previous` value. Once the run has ended, both values are the same.
 - `core` has no clock. Time is the step count.
 
 ## Coordinates
@@ -44,7 +44,7 @@ Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and h
 
 ## Physics
 
-- Written in `core`: moving sphere against flat pane, shard outline, box and sphere. No physics package, because Forge2D is 2D only.
+- Written in `core`: moving sphere against flat pane, shard outline, box, sphere and level rod (`timeToRod` in `sweep.dart`). No physics package, because Forge2D is 2D only.
 - Use swept tests. At 30 m/s a ball moves 0.5 m per step and would pass through thin glass otherwise.
 - Shards are visual only: gravity, spin and fade, with no collisions.
 

@@ -159,6 +159,7 @@ class WellGameSim implements GameSim {
   List<GameEvent> step() {
     if (_state.phase == RunPhase.ended) {
       _state.previousCameraDepth = _state.cameraDepth;
+      _stopParts();
       return const [];
     }
     // First, because it can throw. Nothing has moved then, so the caller can
@@ -271,6 +272,23 @@ class WellGameSim implements GameSim {
       final done = (_state.step - rods.knockedStep) / _swingSteps;
       rods.swingTo(done < 1 ? _mostSwing * math.sin(math.pi * done) : 0);
       if (done >= 1) rods.knockedStep = -1;
+    }
+  }
+
+  /// After the end of the run nothing moves any more, so the last two positions
+  /// of every part are the same.
+  void _stopParts() {
+    final panes = _state.livePanes;
+    for (var i = 0; i < panes.length; i++) {
+      panes[i].previousAngle = panes[i].angle;
+    }
+    final doors = _state.liveDoors;
+    for (var i = 0; i < doors.length; i++) {
+      doors[i].previousSlide = doors[i].slide;
+    }
+    final allRods = _state.liveRods;
+    for (var i = 0; i < allRods.length; i++) {
+      allRods[i].previousSwing = allRods[i].swing;
     }
   }
 

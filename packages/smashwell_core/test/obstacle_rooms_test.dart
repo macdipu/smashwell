@@ -4,8 +4,48 @@ import 'package:test/test.dart';
 import 'support/balance_file.dart';
 import 'support/obstacles.dart';
 import 'support/segments.dart';
+import 'support/well.dart';
 
 void main() {
+  test('after the run has ended, moving obstacles stand still between the '
+      'last two steps', () {
+    final sim = courseOf(
+      Balance.parse(balanceText()),
+      panes: const [PanePlacement.rotating(depth: 60, gapX: 0.9, gapZ: 0)],
+      doors: const [
+        DoorPlacement(depth: 100, buttonX: 0, buttonDepth: 10, buttonZ: 0),
+      ],
+      rods: const [RodsPlacement(depth: 80, turn: 0)],
+    );
+    ballAt(sim, 0, 9.1, 0);
+    ballAt(sim, 1.75, 79.6, 0);
+    run(sim, 20);
+    for (final ball in inside(sim).balls) {
+      ball.active = false;
+    }
+    inside(sim).ballCount = 0;
+    expect(run(sim, 1).single, isA<RunEnded>());
+
+    final state = sim.state;
+    final pane = state.panes.single;
+    final door = state.doors.single;
+    final rods = state.rods.single;
+    final last = (pane.angle, door.slide, rods.swing);
+    // All three were on the move.
+    expect(pane.previousAngle, isNot(pane.angle));
+    expect(door.previousSlide, isNot(door.slide));
+    expect(rods.previousSwing, isNot(rods.swing));
+    for (var i = 0; i < 2; i++) {
+      expect(sim.step(), isEmpty);
+      expect((pane.angle, door.slide, rods.swing), last);
+      expect((
+        pane.previousAngle,
+        door.previousSlide,
+        rods.previousSwing,
+      ), last);
+    }
+  });
+
   // Enough balls to get to the end, whatever is hit.
   final balance = Balance.fromJson(balanceJson()..['startBalls'] = 100000);
 
