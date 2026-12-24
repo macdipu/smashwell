@@ -266,7 +266,41 @@ final class WorldEntered extends GameEvent {
   List<Object?> get _data => [world];
 }
 
-/// No balls are left. Always the last event of its step.
+/// The camera passed the whole room. Sent in the step that reaches the next one,
+/// just before the [WorldEntered] or [RoomEntered] of that one.
+///
+/// What an event before this one did belongs to this room, and everything after
+/// it to the next. So a crash or a gem in this step counts in the next room, and
+/// so does a gem hit later by a ball that was in the air.
+///
+/// The room in which a run ends was not passed and has none. [RunEnded] names
+/// that room.
+final class RoomEnded extends GameEvent {
+  const RoomEnded({
+    required this.world,
+    required this.room,
+    required this.ballsAtStart,
+    required this.ballsAtEnd,
+  });
+
+  /// From 1, or 0 for Endless.
+  final int world;
+
+  /// Counts from 1 in each world.
+  final int room;
+
+  /// The same as at the end of the room before.
+  final int ballsAtStart;
+
+  /// Balls in the air are not counted.
+  final int ballsAtEnd;
+
+  @override
+  List<Object?> get _data => [world, room, ballsAtStart, ballsAtEnd];
+}
+
+/// No balls are left. Always the last event of its step. The state says why in
+/// `endReason`.
 final class RunEnded extends GameEvent {
   const RunEnded({
     required this.depth,

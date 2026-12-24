@@ -9,6 +9,16 @@ const maxLiveBalls = 24;
 
 enum RunPhase { playing, ended }
 
+/// What took the last balls.
+enum RunEndReason {
+  /// A crash, also if a ball was still in the air then and brought nothing back.
+  crash,
+
+  /// The last ball was thrown and brought nothing back. A crash after that throw
+  /// changes nothing, because there was no ball left to lose.
+  outOfBalls,
+}
+
 /// What the game looks like after the last step. Read only: only the rules
 /// change it.
 ///
@@ -18,6 +28,9 @@ abstract interface class GameState {
   /// Steps since the start of the run. There is no other clock.
   int get step;
   RunPhase get phase;
+
+  /// Null until the run has ended.
+  RunEndReason? get endReason;
 
   /// The camera's depth, which is also the score.
   double get cameraDepth;
@@ -128,6 +141,8 @@ class MutableGameState implements GameState {
   int step = 0;
   @override
   RunPhase phase = RunPhase.playing;
+  @override
+  RunEndReason? endReason;
   @override
   double cameraDepth = 0;
   @override

@@ -141,13 +141,19 @@ void main() {
       expect(entered, const [
         (1, WorldEntered(world: 1)),
         (1, RoomEntered(world: 1, room: 1)),
+        (300, RoomEnded(world: 1, room: 1, ballsAtStart: 30, ballsAtEnd: 30)),
         (300, RoomEntered(world: 1, room: 2)),
+        (600, RoomEnded(world: 1, room: 2, ballsAtStart: 30, ballsAtEnd: 30)),
         (600, WorldEntered(world: 2)),
         (600, RoomEntered(world: 2, room: 1)),
+        (900, RoomEnded(world: 2, room: 1, ballsAtStart: 30, ballsAtEnd: 30)),
         (900, RoomEntered(world: 2, room: 2)),
+        (1200, RoomEnded(world: 2, room: 2, ballsAtStart: 30, ballsAtEnd: 30)),
         (1200, WorldEntered(world: 0)),
         (1200, RoomEntered(world: 0, room: 1)),
+        (1500, RoomEnded(world: 0, room: 1, ballsAtStart: 30, ballsAtEnd: 30)),
         (1500, RoomEntered(world: 0, room: 2)),
+        (1800, RoomEnded(world: 0, room: 2, ballsAtStart: 30, ballsAtEnd: 30)),
         (1800, RoomEntered(world: 0, room: 3)),
       ]);
     });

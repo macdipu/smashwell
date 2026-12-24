@@ -66,6 +66,17 @@ Each row needs a unit test.
 | Pause | Simulation, timers and music all stop |
 | Continue after an ad | +15 balls, 3 s wait, and the next 3 s of the room are cleared of obstacles |
 
+## End of a room and of a run
+
+These say how things are counted. They change nothing in play.
+
+- A room ends when the camera has passed all of it. The room in which a run ends was not passed, so it has no end.
+- The step that reaches the next room belongs to that room, with every throw, gem and crash in it. Only a power-up used in it still counts for the room before.
+- So if the last balls are lost exactly where a room starts, the run ends in that room, and the room before was passed.
+- The balls at the start of a room are those at the end of the one before. Balls in the air are not counted. What they bring later counts for the room that the camera is in then.
+- A run ends by a crash if a crash took the last balls, also if a ball still in the air brings nothing back. If the last ball was thrown, the run is out of balls, also if the camera crashes while that ball flies.
+- After a gem saves the run, only what takes the last balls next decides.
+
 ## Starting numbers
 
 Create `assets/config/balance.json` with these values. The economy values come from the BRD. The physical values are first guesses to tune in stage 2.

@@ -26,6 +26,11 @@ No service is chosen yet. Build an `AnalyticsSink` interface with a version that
 | `continue_offer` | Shown, accepted, completed |
 | `perf_sample` | Average and lowest fps, phone model |
 
+- `room_end` is sent only for a room that was passed. A run that ends, is left or fails sends none for its last room.
+- So a run ends in the room after its last `room_end`, or in its first room without one. Its depth says the same.
+- The cause of `run_end` is `crash`, `outOfBalls`, `left` or `failed`. `docs/gameplay.md` says which of the first two it is, and to which room a crash belongs.
+- World 0 is Endless. In a build that repeats one room, each repeat has the next room number.
+
 Keep events on the device when offline and send them later, at most 1,000 stored. If more than 40% of runs end in one room, rebalance it.
 
 ## Store listing
