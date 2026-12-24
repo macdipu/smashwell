@@ -1,17 +1,16 @@
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
 
-import 'more_worlds.dart';
+import 'balance_file.dart';
 import 'segments.dart';
 
-/// Rooms of each world, also of made-up ones after world 12, as
-/// `docs/testing.md` asks.
+/// Rooms of each world, as `docs/testing.md` asks.
 const _rooms = 10000;
 
 /// Tests the rooms of worlds [from] to [to]. In two files, so that they run
 /// side by side.
 void testBuiltRooms({required int from, required int to}) {
-  final balance = moreWorlds();
+  final balance = Balance.parse(balanceText());
   final builder = RoomBuilder(balance, segments: testSegments(balance));
 
   for (var world = from; world <= to; world++) {
@@ -21,7 +20,7 @@ void testBuiltRooms({required int from, required int to}) {
       var failed = 0;
       var most = 0;
       for (var i = 0; i < _rooms; i++) {
-        // Endless rooms differ only in speed, up to room 13.
+        // Endless rooms have no purpose. Their number only changes the seed.
         final kinds = world == 0 ? 13 : roomsPerWorld;
         final number = i % kinds + 1;
         final BuiltRoom built;

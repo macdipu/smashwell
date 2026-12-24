@@ -170,7 +170,7 @@ void main() {
     const wrong = <String, List<Object?>>{
       'id': ['', 3, null],
       'depth': [7.9, 16.1, '12', null],
-      'minWorld': [0, 13, 1.5],
+      'minWorld': [0, 25, 1.5],
       'weight': [0, 1.5],
       'maxPerRoom': [0, '1'],
       'items': [null, <String, Object?>{}],

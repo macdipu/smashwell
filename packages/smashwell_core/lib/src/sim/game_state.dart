@@ -35,7 +35,7 @@ abstract interface class GameState {
   int get streakLevel;
   int get ballsPerThrow;
 
-  /// 1 to 12, or 0 for Endless.
+  /// From 1, or 0 for Endless.
   int get world;
 
   /// Counts from 1 in each world.

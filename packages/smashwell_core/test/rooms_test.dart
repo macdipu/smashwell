@@ -826,7 +826,7 @@ void main() {
     refused('it lasts no time', sized(9, 1e300), ['second']);
     refused('it lasts over an hour', sized(9, 0.002), ['second']);
     refused('it lasts for ever', sized(9000, 1e-320), ['second']);
-    for (final world in [-1, 13]) {
+    for (final world in [-1, 25]) {
       refused(
         'its world is $world',
         RoomPlan(world: world, depth: 9, speed: 4),
