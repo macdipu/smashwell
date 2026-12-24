@@ -33,6 +33,19 @@ Collected by hitting them, used with a button. The player holds one at a time.
 
 Missing a power-up does not reset the streak.
 
+- A power-up pays no balls and does not count for the streak. The ball that hits it keeps 60% of its speed.
+- The button does nothing if no power-up is held, and the tap is not kept for later.
+- A power-up collected while one is active is held until the button is tapped.
+- Using one while another is active ends the other at once. The new one has its full time, and the times do not add up.
+- Nothing but its time, or another power-up, ends an active one. A crash does not.
+- Feather halves the speed of the fall in every room it reaches. Balls already in the air keep their speed.
+
+## Streak
+
+- The streak and its level go on through rooms and worlds.
+- Only a crash that costs balls or a missed gem ends it. A throw that hits nothing does not.
+- A gem is missed when the camera reaches it, not when a ball flies past. Gems hit below it before then still count, and are lost with the rest when it is missed.
+
 ## Edge cases
 
 Each row needs a unit test.
@@ -49,7 +62,7 @@ Each row needs a unit test.
 | Rain active with 0 balls | The player can throw. The run ends when Rain ends, unless the count is above 0 |
 | Fast tapping | At most 8 throws per second. Extra taps are ignored and cost nothing |
 | Two fingers | Each touch throws, within the same limit |
-| Feather active | The room ends by depth, so it lasts longer than 30 s. Music and moving panes keep their tempo |
+| Feather active | The room ends by depth, so it lasts longer than 30 s. Music and moving panes keep their tempo, and so do the throw limit, the second without a crash and the life of a ball |
 | Pause | Simulation, timers and music all stop |
 | Continue after an ad | +15 balls, 3 s wait, and the next 3 s of the room are cleared of obstacles |
 
@@ -93,6 +106,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
     "cameraRadius": 0.6,
     "breakRadius": 0.9,
     "gemRadius": 0.45,
+    "powerUpRadius": 0.45,
     "verticalFovDegrees": 75
   }
 }

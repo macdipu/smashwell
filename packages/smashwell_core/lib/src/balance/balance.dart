@@ -181,6 +181,7 @@ class PhysicsBalance {
         most: physics.number('shaftRadius', above: 0),
       ),
       gemRadius = _insideShaft(physics, 'gemRadius'),
+      powerUpRadius = _insideShaft(physics, 'powerUpRadius'),
       verticalFovDegrees = physics.number(
         'verticalFovDegrees',
         above: 0,
@@ -206,6 +207,7 @@ class PhysicsBalance {
   final double cameraRadius;
   final double breakRadius;
   final double gemRadius;
+  final double powerUpRadius;
   final double verticalFovDegrees;
 }
 

@@ -166,7 +166,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | Type | Fields besides `type` and `y` |
 | --- | --- |
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
-| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z` |
+| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft. The simulation has only `feather` so far |
 | `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1 |
 | `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
 | Other obstacles | None yet. The task that builds one adds what it needs |

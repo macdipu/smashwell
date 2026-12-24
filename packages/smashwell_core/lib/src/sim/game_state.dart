@@ -43,8 +43,12 @@ abstract interface class GameState {
   double get roomStartDepth;
   double get roomEndDepth;
 
+  /// The one that the button would use.
   PowerUpKind? get heldPowerUp;
   PowerUpKind? get activePowerUp;
+
+  /// Steps that the active power-up still works, this one included. 0 without
+  /// one. It starts at `Balance.powerUpSeconds`.
   int get activePowerUpStepsLeft;
 
   /// Always [maxLiveBalls] places. Skip those that are not active.
