@@ -22,6 +22,9 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | `RoomEnded` is sent only for a room that was passed. The room in which a run ends has none | `RunEnded` names that room, and its balls at the end are always 0 |
+| 2026-12-25 | The step that reaches the next room belongs to that room, with its throws, gems and crashes. A power-up used in it counts for the room before | One rule, the order of events, places every event and every ball in exactly one room |
+| 2026-12-25 | Why a run ended is `endReason` in the state: what took the last balls. "Out of balls" does not mean that crashes played no part | A field on `RunEnded` would have changed existing tests |
 | 2026-12-25 | A pause drops every touch that is down on the run. Such a finger uses no power-up and throws no ball when it lifts | It was meant for the moment before the pause |
 | 2026-12-25 | Any loss of focus, also a notification shade, pauses the run. It goes on only after Resume and 3 s. This replaces "then continues at once" of 2026-12-23 | The pause screen exists now, and a run that goes on by itself costs balls |
 | 2026-12-25 | A run left with Restart or Home counts for nothing: best depth, world reached and the replay counts stay as they were. Open for the owner: a record passed before leaving is lost | Only runs that end by the rules count |
