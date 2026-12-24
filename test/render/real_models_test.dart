@@ -83,21 +83,22 @@ void main() {
     }
   });
 
-  test('the amber gem points up, towards the camera', () async {
+  test('the flat top of the amber gem faces up, towards the camera', () async {
     final shape = (await _load('gem_amber_whole')).single;
     final points = _points(shape);
-    expect(shape.triangleCount, 28);
-    final top = points.reduce((a, b) => a.y > b.y ? a : b);
-    expect(top.y, closeTo(0.425, 1e-3));
-    expect(_across(top), lessThan(0.04));
+    expect(shape.triangleCount, 62);
+    final top = points.map((p) => p.y).reduce(math.max);
+    expect(top, closeTo(0.302, 1e-3));
+    final table = points.where((p) => p.y > top - 1e-4).map(_across);
+    expect(table, everyElement(closeTo(0.143, 1e-3)));
     final base = points.where((p) => p.y < 0).toList();
-    expect(base.map((p) => p.x).reduce(math.max), closeTo(0.42, 1e-3));
-    expect(base.map((p) => p.y).reduce(math.min), closeTo(-0.163, 1e-3));
+    expect(base.map((p) => p.x).reduce(math.max), closeTo(0.436, 1e-3));
+    expect(base.map((p) => p.y).reduce(math.min), closeTo(-0.373, 1e-3));
   });
 
   test('the ball is round and 0.15 m in radius', () async {
     final shape = (await _load('item_ball_01')).single;
-    expect(shape.triangleCount, 300);
+    expect(shape.triangleCount, 432);
     for (final p in _points(shape)) {
       expect(p.length, closeTo(0.15, 1e-3));
     }

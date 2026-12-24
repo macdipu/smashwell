@@ -309,7 +309,8 @@ void main() {
       // The light on the edges takes from this share, as both are blue. The
       // colours of world 12 would need less than -1 of it.
       expect(fit.dark, inInclusiveRange(-0.25, 1.1), reason: '$p $fit');
-      expect(fit.main + fit.dark, inInclusiveRange(0.5, 1.15), reason: '$p');
+      // The wall shader leaves 0.2 of the light in full baked shadow.
+      expect(fit.main + fit.dark, inInclusiveRange(0.2, 1.15), reason: '$p');
 
       // The check can tell worlds apart: brown is not a mix of these blues.
       final brown = WorldLook.of(world: 3, room: 1).wall;

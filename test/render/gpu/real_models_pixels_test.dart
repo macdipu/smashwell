@@ -215,7 +215,7 @@ void main() {
     expect(different, lessThan(drawn * 0.01), reason: 'of $drawn');
   });
 
-  gpuTest('the gem has the style colour and its point is nearest', () async {
+  gpuTest('the gem has the style colour and its flat top is nearest', () async {
     final shape = (await _load('gem_amber_whole')).single;
     final look = SceneLook(color: style.amber);
     final image = await _fromAbove([SingleUnit(place(shape), look)], height: 3);
@@ -243,7 +243,7 @@ void main() {
     expect(drawn, greaterThan(10000));
     expect(mixed, lessThan(drawn * 0.05));
 
-    // Fog turns distance into brightness: the point is near, the base far.
+    // Fog turns distance into brightness: the top is near, the rim far.
     final batch = SceneBatch()
       ..addUnit(
         SingleUnit(place(shape), const SceneLook(color: Color(0xFF000000))),
@@ -258,7 +258,7 @@ void main() {
       fieldOfView: _fieldOfView,
     );
     final tip = _at(depth, _project(0, 0, height: 3))[0];
-    expect(tip, closeTo(255 * 0.075 / 0.8, 4));
+    expect(tip, closeTo(255 * 0.198 / 0.8, 4));
     for (final (x, z) in [
       (0.35, 0.0),
       (-0.35, 0.0),
@@ -266,7 +266,7 @@ void main() {
       (0.0, -0.35),
     ]) {
       final slope = _at(depth, _project(x, z, height: 3))[0];
-      expect(slope, greaterThan(tip + 80), reason: 'at $x, $z');
+      expect(slope, greaterThan(tip + 30), reason: 'at $x, $z');
     }
   });
 
