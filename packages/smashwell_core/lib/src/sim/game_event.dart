@@ -245,7 +245,7 @@ final class PowerUpEnded extends GameEvent {
 final class RoomEntered extends GameEvent {
   const RoomEntered({required this.world, required this.room});
 
-  /// 1 to 12, or 0 for Endless.
+  /// From 1, or 0 for Endless.
   final int world;
 
   /// Counts from 1 in each world.
@@ -259,7 +259,7 @@ final class RoomEntered extends GameEvent {
 final class WorldEntered extends GameEvent {
   const WorldEntered({required this.world});
 
-  /// 1 to 12, or 0 for Endless.
+  /// From 1, or 0 for Endless.
   final int world;
 
   @override

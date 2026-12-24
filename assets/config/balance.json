@@ -13,8 +13,11 @@
   "continueWaitSeconds": 3.0,
   "continueClearSeconds": 3.0,
   "roomSeconds": 30,
-  "worldRoomDepths": [120, 138, 156, 174, 192, 210, 222, 234, 246, 258, 270, 282],
-  "endlessStartSpeed": 9.6,
+  "worldRoomDepths": [
+    120, 138, 156, 174, 192, 210, 222, 234, 246, 258, 270, 282,
+    288, 294, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354
+  ],
+  "endlessStartSpeed": 12.0,
   "endlessSpeedStep": 0.2,
   "endlessMaxSpeed": 12.0,
   "powerUps": {
@@ -52,7 +55,20 @@
     "paceSlack": 0.7,
     "newRepeats": { "least": 3, "most": 4 },
     "mixedWorlds": 2,
-    "featuredMixes": [],
+    "featuredMixes": [
+      { "world": 13, "types": ["gapPane", "frostedPane"] },
+      { "world": 14, "types": ["rotatingPane", "windZone"] },
+      { "world": 15, "types": ["rods", "linkedPanes"] },
+      { "world": 16, "types": ["door", "irisPane"] },
+      { "world": 17, "types": ["gapPane", "linkedPanes"] },
+      { "world": 18, "types": ["rotatingPane", "thickPane"] },
+      { "world": 19, "types": ["gapPane", "rods", "windZone"] },
+      { "world": 20, "types": ["rotatingPane", "frostedPane", "irisPane"] },
+      { "world": 21, "types": ["door", "thickPane", "linkedPanes"] },
+      { "world": 22, "types": ["gapPane", "irisPane", "windZone"] },
+      { "world": 23, "types": ["door", "rods", "frostedPane"] },
+      { "world": 24, "types": ["rotatingPane", "irisPane", "linkedPanes"] }
+    ],
     "pushRoom": { "leastLateShare": 0.6, "lateShare": 0.67 },
     "endStarSeconds": 4.0,
     "budgets": [
@@ -67,7 +83,19 @@
       { "panes": 18, "thick": 5, "amber": 4, "jade": 5, "star": 1 },
       { "panes": 18, "thick": 6, "amber": 3, "jade": 4, "star": 2 },
       { "panes": 19, "thick": 6, "amber": 3, "jade": 4, "star": 2 },
-      { "panes": 20, "thick": 7, "amber": 3, "jade": 4, "star": 2 }
+      { "panes": 20, "thick": 7, "amber": 3, "jade": 4, "star": 2 },
+      { "panes": 20, "thick": 7, "amber": 3, "jade": 5, "star": 2 },
+      { "panes": 21, "thick": 7, "amber": 3, "jade": 5, "star": 2 },
+      { "panes": 21, "thick": 7, "amber": 3, "jade": 5, "star": 2 },
+      { "panes": 21, "thick": 8, "amber": 3, "jade": 5, "star": 2 },
+      { "panes": 22, "thick": 8, "amber": 3, "jade": 5, "star": 2 },
+      { "panes": 22, "thick": 8, "amber": 2, "jade": 6, "star": 2 },
+      { "panes": 23, "thick": 8, "amber": 2, "jade": 6, "star": 2 },
+      { "panes": 23, "thick": 8, "amber": 2, "jade": 6, "star": 2 },
+      { "panes": 24, "thick": 8, "amber": 2, "jade": 6, "star": 2 },
+      { "panes": 24, "thick": 8, "amber": 3, "jade": 6, "star": 2 },
+      { "panes": 24, "thick": 8, "amber": 3, "jade": 6, "star": 2 },
+      { "panes": 24, "thick": 9, "amber": 3, "jade": 6, "star": 2 }
     ]
   },
   "physics": {

@@ -2,29 +2,39 @@ import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
-import 'support/more_worlds.dart';
 import 'support/segments.dart';
 
+/// The balance file with only its first 12 worlds.
+Balance twelveWorlds() {
+  final json = balanceJson();
+  final levels = json['levels'] as Map<String, dynamic>;
+  (json['worldRoomDepths'] as List).length = 12;
+  (levels['budgets'] as List).length = 12;
+  levels['featuredMixes'] = <Object>[];
+  return Balance.fromJson(json);
+}
+
 void main() {
-  final balance = moreWorlds();
+  final balance = Balance.parse(balanceText());
   final builder = RoomBuilder(balance, segments: testSegments(balance));
 
   LevelRoom built(int seed, int world, int room) =>
       builder.build(seed: seed, world: world, room: room).room;
 
-  Set<ObstacleType> mix(int world) => {
-    for (final name in madeUpMixes[world - 13])
-      ObstacleType.values.byName(name),
-  };
+  Set<ObstacleType> mix(int world) {
+    expect(balance.levels.hasMix(world), isTrue);
+    return balance.levels.shownIn(world);
+  }
 
   /// From top to bottom.
   List<(double, SegmentItem)> items(LevelRoom room) =>
       room.items.toList()..sort((a, b) => a.$1.compareTo(b.$1));
 
   test('the number of worlds comes from the balance', () {
-    expect(Balance.parse(balanceText()).worldCount, 12);
+    final twelve = twelveWorlds();
+    expect(twelve.worldCount, 12);
+    expect(RoomBuilder(twelve, segments: const []).roomOfRun(72), (0, 1));
     expect(balance.worldCount, 24);
-    expect(balance.worldSpeed(24), closeTo(11.8, 1e-9));
     expect(
       [
         for (final i in [71, 72, 143, 144]) builder.roomOfRun(i),
@@ -36,7 +46,7 @@ void main() {
   });
 
   test('more worlds do not change the rooms of worlds 1 to 12', () {
-    final before = Balance.parse(balanceText());
+    final before = twelveWorlds();
     final old = RoomBuilder(before, segments: testSegments(before));
     Iterable<String> ids(LevelRoom room) => room.segments.map((s) => s.id);
     for (var seed = 0; seed < 20; seed++) {
@@ -56,13 +66,7 @@ void main() {
     for (var world = 13; world <= 24; world++) {
       final types = mix(world);
       for (var seed = 0; seed < 60; seed++) {
-        final LevelRoom room;
-        try {
-          room = built(seed, world, 1);
-        } on RoomBuildException {
-          // A few seeds of the hardest mixes. testBuiltRooms counts them.
-          continue;
-        }
+        final room = built(seed, world, 1);
         final all = items(room);
         final obstacles = [
           for (final (depth, item) in all)
@@ -132,7 +136,7 @@ void main() {
 
   group('R3 in room 1 of a mix:', () {
     LevelRoom room(double seconds, {bool mixFirst = true}) => LevelRoom(
-      world: 14,
+      world: 16,
       purpose: RoomPurpose.meet,
       speed: 5,
       segments: [
@@ -146,7 +150,7 @@ void main() {
           items: [
             if (!mixFirst)
               const ObstacleItem(type: ObstacleType.flatPane, y: 5),
-            const ObstacleItem(type: ObstacleType.rods, y: 20),
+            const ObstacleItem(type: ObstacleType.irisPane, y: 20),
             const DoorItem(y: 50, buttonX: 0, buttonY: 40, buttonZ: 0),
             GemItem(kind: GemKind.amber, x: 0, y: 50 + seconds * 5, z: 0),
           ],
@@ -180,7 +184,7 @@ void main() {
       String problem,
       void Function(List<dynamic> mixes) damage,
     ) {
-      final json = moreWorldsJson();
+      final json = balanceJson();
       damage((json['levels'] as Map)['featuredMixes'] as List);
       expect(
         () => Balance.fromJson(json),
@@ -220,7 +224,7 @@ void main() {
     });
 
     test('world 9 may have one', () {
-      final json = moreWorldsJson();
+      final json = balanceJson();
       ((json['levels'] as Map)['featuredMixes'] as List).add({
         'world': 9,
         'types': ['door', 'irisPane'],
@@ -233,7 +237,7 @@ void main() {
   });
 
   test('budgets and depths must have the same number of worlds', () {
-    final json = moreWorldsJson();
+    final json = balanceJson();
     (json['worldRoomDepths'] as List).removeLast();
     expect(
       () => Balance.fromJson(json),

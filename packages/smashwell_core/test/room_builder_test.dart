@@ -39,11 +39,19 @@ const _stored = {
       'thickPane_3 thickPane_4 rods_5 flatPane_5 frostedPane_6 star_1 '
       'pair_1 heart_1 0.7999999999999545',
   (3, 0, 13):
-      '36.0 linkedPanes_5 windZone_3 gapPane_5 pair_4 windZone_2 gapPane_1 '
-      'rods_1 windZone_1 thickPane_6 thickPane_4 irisPane_5 flatPane_2 '
-      'thickPane_6 windZone_1 rods_1 windZone_1 rods_4 rotatingPane_6 '
-      'rods_1 thickPane_3 gems_5 gapPane_1 thickPane_6 rotatingPane_6 '
-      'empty_2 rotatingPane_5 gapPane_4 gems_5 5.800000000000011',
+      '36.0 thickPane_2 linkedPanes_4 linkedPanes_6 irisPane_3 flatPane_5 '
+      'thickPane_5 star_1 door_4 empty_1 thickPane_4 pair_4 rods_5 '
+      'thickPane_3 rotatingPane_5 windZone_6 rotatingPane_4 flatPane_5 '
+      'empty_1 door_4 empty_1 thickPane_3 irisPane_1 linkedPanes_5 '
+      'thickPane_5 frostedPane_4 gems_5 thickPane_5 flatPane_4 '
+      '7.599999999999966',
+  (9, 24, 1):
+      '35.400000000000006 irisPane_5 empty_1 gems_3 linkedPanes_5 empty_2 '
+      'rotatingPane_1 rods_5 rotatingPane_1 thickPane_6 star_2 '
+      'rotatingPane_6 rods_5 flatPane_4 thickPane_2 rods_5 thickPane_2 '
+      'rods_1 gems_4 linkedPanes_4 thickPane_6 frostedPane_2 empty_1 '
+      'star_2 frostedPane_4 empty_1 thickPane_4 empty_1 rotatingPane_5 '
+      'pair_3 2.7999999999999545',
 };
 
 Iterable<String> _ids(LevelRoom room) => [
@@ -66,6 +74,10 @@ void main() {
     (json['levels'] as Map)[field] = value;
     return Balance.fromJson(json);
   }
+
+  /// Endless with 4 speeds: 11.5, 11.7, 11.9 and 12 m/s.
+  Balance slowerEndless() =>
+      Balance.fromJson(balanceJson()..['endlessStartSpeed'] = 11.5);
 
   LevelRoom built(int seed, int world, int room, [RoomBuilder? other]) =>
       (other ?? builder).build(seed: seed, world: world, room: room).room;
@@ -167,14 +179,23 @@ void main() {
       expect(built(1, 0, 3).purpose, isNull);
     });
 
-    test('Endless speeds up by 0.2 per room to 12', () {
-      expect(built(1, 0, 1).speed, 9.6);
-      expect(built(1, 0, 1).depth, 288);
-      expect(built(1, 0, 2).speed, closeTo(9.8, 1e-9));
-      expect(built(1, 0, 2).depth, closeTo(294, 1e-9));
-      expect(built(1, 0, 13).speed, 12);
-      expect(built(1, 0, 99).speed, 12);
+    test('every Endless room falls at 12 m/s and is 360 m deep', () {
+      for (final number in [1, 2, 13, 99]) {
+        expect(built(1, 0, number).speed, 12);
+        expect(built(1, 0, number).depth, 360);
+      }
       expect(() => balance.endlessSpeed(0), throwsRangeError);
+    });
+
+    test('if Endless starts slower than its most, it speeds up by the step '
+        'per room', () {
+      final slower = slowerEndless();
+      final other = RoomBuilder(slower, segments: testSegments(slower));
+      expect(built(1, 0, 1, other).speed, closeTo(11.5, 1e-9));
+      expect(built(1, 0, 1, other).depth, closeTo(345, 1e-9));
+      expect(built(1, 0, 3, other).speed, closeTo(11.9, 1e-9));
+      expect(built(1, 0, 4, other).speed, 12);
+      expect(built(1, 0, 99, other).speed, 12);
     });
 
     test('segments respect minWorld, maxPerRoom and R4', () {
@@ -269,7 +290,8 @@ void main() {
   });
 
   test('room 2 mixes the new element with those of the last two worlds', () {
-    for (var world = 1; world < balance.worldCount; world++) {
+    // World 12 has everything, and later worlds a featured mix.
+    for (var world = 1; world < 12; world++) {
       final wanted = {
         for (var w = world - 2; w <= world; w++) ?introducedBy(w),
       };
@@ -569,9 +591,10 @@ void main() {
   test('a run goes through 6 rooms of each world, then Endless', () {
     expect(
       [
-        for (final index in [0, 5, 6, 71, 72, 84]) builder.roomOfRun(index),
+        for (final index in [0, 5, 6, 71, 72, 143, 144, 156])
+          builder.roomOfRun(index),
       ],
-      [(1, 1), (1, 6), (2, 1), (12, 6), (0, 1), (0, 13)],
+      [(1, 1), (1, 6), (2, 1), (12, 6), (13, 1), (24, 6), (0, 1), (0, 13)],
     );
     expect(() => builder.roomOfRun(-1), throwsRangeError);
   });
@@ -638,38 +661,41 @@ void main() {
       );
     });
 
-    test('one safe room serves all of Endless, at every speed', () {
-      // Not every room is still fair at another speed.
-      final files = [
-        for (var seed = 0; seed < 2000; seed++) file(built(seed, 0, 1)),
-      ];
-      final safeRooms = files
-          .map((text) {
-            try {
-              return safe(text);
-            } on LevelException {
-              return null;
-            }
-          })
-          .nonNulls
-          .first;
-      final builder = RoomBuilder(
-        balance,
-        segments: const [],
-        safeRooms: safeRooms,
-      );
-      for (final number in [1, 2, 13, 500]) {
-        final result = builder.build(seed: 1, world: 0, room: number);
-        expect(result.isSafe, isTrue);
-        expect(result.room.speed, balance.endlessSpeed(number));
-        expect(
-          result.room.depth,
-          balance.endlessSpeed(number) * balance.roomSeconds,
+    for (final (name, balance) in [
+      ('at 12 m/s', balance),
+      ('also at several speeds', slowerEndless()),
+    ]) {
+      test('one safe room serves all of Endless, $name', () {
+        final segments = testSegments(balance);
+        final normal = RoomBuilder(balance, segments: segments);
+        // Not every room is still fair at another speed.
+        List<SafeRoom>? load(int seed) {
+          final text = file(built(seed, 0, 1, normal));
+          try {
+            return loadSafeRooms({'a.json': text}, segments, balance);
+          } on LevelException {
+            return null;
+          }
+        }
+
+        final builder = RoomBuilder(
+          balance,
+          segments: const [],
+          safeRooms: Iterable.generate(2000, load).nonNulls.first,
         );
-        expect(checkRoom(result.room, balance), isEmpty);
-        expect(checkPurpose(result.room, balance), isEmpty);
-      }
-    });
+        for (final number in [1, 2, 13, 500]) {
+          final result = builder.build(seed: 1, world: 0, room: number);
+          expect(result.isSafe, isTrue);
+          expect(result.room.speed, balance.endlessSpeed(number));
+          expect(
+            result.room.depth,
+            balance.endlessSpeed(number) * balance.roomSeconds,
+          );
+          expect(checkRoom(result.room, balance), isEmpty);
+          expect(checkPurpose(result.room, balance), isEmpty);
+        }
+      });
+    }
 
     test('a bad safe room is refused by its file and field', () {
       void refused(String text, String field, String problem) => expect(
@@ -690,7 +716,7 @@ void main() {
       List<dynamic> ids(Map<String, dynamic> json) => json['segments'] as List;
       refused('{', '', 'JSON');
       refused(changed((j) => j.remove('world')), 'world', 'missing');
-      refused(changed((j) => j['world'] = 13), 'world', '12');
+      refused(changed((j) => j['world'] = 25), 'world', '24');
       refused(changed((j) => j['room'] = 7), 'room', '6');
       refused(changed((j) => j['extra'] = 5), 'extra', 'unknown');
       refused(changed((j) => ids(j)[2] = 'nothing'), 'segments[2]', 'nothing');
@@ -734,7 +760,7 @@ void main() {
         (-1, 1, 1),
         (0x100000000, 1, 1),
         (1, -1, 1),
-        (1, 13, 1),
+        (1, 25, 1),
         (1, 1, 0),
         (1, 1, 7),
         (1, 0, 0),
