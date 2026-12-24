@@ -22,6 +22,15 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Smooth edges use 4 samples through our own backend. If the device cannot do it, or a texture cannot be made, the game draws jagged edges as before. `SMOOTH_EDGES=false` turns it off | No phone may fail to start because of the look |
+| 2026-12-24 | Stone is darker: 0.8 of its brightness in the open and 0.2 in full baked shadow. The fog has the dark colour at 40% | The well then matches the one on the screens, and glass and gems stand out |
+| 2026-12-24 | Gem facets get brighter with depth, by 0.005 for each metre and at most 0.2 | Far gems were up to 8% weaker than before in the five darkest worlds |
+| 2026-12-24 | 10 wall sections are drawn instead of 12. A wall may have 2,800 triangles, a prop 768, a gem 80 and the ball 432 | Richer shapes, and the worst frame stays under 60,000 triangles |
+| 2026-12-24 | The name, titles and numbers are drawn from our own letters. Text with a letter we did not draw uses the font | The owner found the name cheap. No current title needs a missing letter |
+| 2026-12-24 | The counters above the running game are painted once into a picture with 2 pixels for each pixel of the screen | They took 180 draw calls a frame, and stay sharp while they pulse |
+| 2026-12-24 | A new best depth is judged in whole metres, and never claimed when the save cannot be read | The player sees whole metres |
+| 2026-12-24 | The app has only an adaptive icon, without plain pictures for old versions | Android 10 is the minimum and always uses it |
+| 2026-12-24 | Open, check on the phone at T017b: memory with smooth edges | An estimate says about 80 MB more. Gate 1 measured 163 MB and the limit is 300 MB |
 | 2026-12-24 | The look is improved again before gate 2 (T018d to T018g), and the gate 2 build is made again after that | The owner found the graphics, the 3D shapes and the display of the name cheap |
 | 2026-12-24 | Edges are smoothed after all, with a way to turn it off. This replaces "No edge smoothing for now" | The stair steps are a main cause of the cheap look. The cost on the phone is not measured yet |
 | 2026-12-24 | Walls and props carry their baked shadow in the red channel of the vertex colour: 1 is open, 0 is fully shaded. A model without it counts as 1 | It gives depth to the joints for almost no cost |

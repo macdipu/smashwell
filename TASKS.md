@@ -98,12 +98,15 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
   - Result: 24 pooled glints for 1 more draw call. Glass is now drawn on its near side only, so an amber gem behind three panes in w01 has 2.4 times the contrast, and the scripted run needs at most 45 draw calls instead of 71. A pane keeps an OKLab contrast of at least 0.084 up to 30 m in all 12 worlds, w07 being the weakest. Reviewed. Not run on a phone.
-- [~] **T018d Richer light, glass and smooth edges** · renderer · needs T019b · style, architecture
+- [x] **T018d Richer light, glass and smooth edges** · renderer · needs T019b · style, architecture
   - Accept: pictures before and after show every point of the second list under "Quality bar" in `docs/style.md` that belongs to light and edges. Glass and gems stand out at least as well as before in all 12 worlds, and the draw limits hold. Smoothing can be turned off, and a device without it still plays. Owns `lib/render/` and `shaders/`.
-- [~] **T018e Richer models and the icon** · modeller · needs T019a · assets, style
+  - Result: smooth edges with a switch, dark joints, tinted glass edges and cut gems. In all 12 worlds glass and gems have more contrast than before at every distance measured, w07 being the weakest for glass (0.108 at 45 m). At most 46 draw calls and 34,044 triangles. Without smoothing the game still draws. Reviewed. Not run on a phone: smoothing may cost about 80 MB there.
+- [x] **T018e Richer models and the icon** · modeller · needs T019a · assets, style
   - Accept: `asset-checker` approves a faceted amber gem, a rounder ball, world 1 walls and props with baked shadow in the vertex colour, and the app icon.
-- [~] **T018f Drawn name and richer screens** · app-ui · needs T027a · ui, style
+  - Result: all 10 files approved by `asset-checker` and used in the game: gem 62 triangles, ball 432, walls up to 2,762 and props up to 768. The icon is installed as an adaptive icon and shows in the launcher of an Android 17 emulator.
+- [x] **T018f Drawn name and richer screens** · app-ui · needs T027a · ui, style
   - Accept: the name is drawn lettering, and Home, the counters, Settings and game over look richer in pictures at 360x780. Every tap guard and count rule stays. Owns `lib/app/screens/`.
+  - Result: the name, titles and numbers are our own cut-glass letters, and Home, the counters, Settings and game over look richer at 360x780. Every tap guard and count rule is unchanged, and nothing overflows up to 200% font size. The counters are painted once, 9 draw calls instead of 180. Reviewed. Not run on a phone.
 - [ ] **T018g Rounder panes** · glass-maker · needs T018d · assets, style
   - Accept: `asset-checker` approves whole and broken panes whose rim shows no corners at 10 m, with the break patterns and shard data unchanged for the rules.
 - [x] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
@@ -115,7 +118,8 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T017b Test build** · app-ui · needs T016b, T017a, T018, T019 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
   - Release build of `e5fccfb` made (45.2 MB). On an Android 16 emulator, one run, game over and Play again worked, and the replay count went from 0 to 1 and survived a force-stop. That run averaged 59.8 fps, with at most 67 draw calls and 23,484 triangles.
-  - Open: T016b, and on the phone the frame rate, load time and how clear the glass of w07 is. An emulator result is not a phone result.
+  - That build has the old look. Make a new one after T018g, with Flutter 3.50.1.
+  - Open: T016b, and on the phone the frame rate, memory with smooth edges, load time and how clear the glass of w07 is. An emulator result is not a phone result.
 - [ ] **GATE 2** · owner · needs T017 · testing
 
 ## Stage 3: first two worlds
