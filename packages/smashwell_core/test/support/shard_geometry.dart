@@ -30,6 +30,12 @@ const gapPatterns = [1, 2, 3, 4];
 String gapShardText(int pattern) =>
     File(_path(pattern, 'gap')).readAsStringSync();
 
+/// The break patterns of frosted panes.
+const frostedPatterns = [1, 2, 3, 4];
+
+String frostedShardText(int pattern) =>
+    File(_path(pattern, 'frosted')).readAsStringSync();
+
 /// The break patterns of rotating panes. None before their files are approved,
 /// unless GLASS_FOLDER has them.
 final List<int> rotatingPatterns = [

@@ -160,6 +160,41 @@ ShardLayout rotatingRing({int pattern = 1}) {
   );
 }
 
+/// Iris glass until the real files exist: 8 closed blades, each cut into a
+/// triangle at the middle (even IDs) and a piece at the rim (odd IDs).
+ShardLayout irisWedges({int pattern = 1, int blades = 8}) {
+  const cut = 1.3;
+  (double, double) at(double radius, double part) => (
+    radius * math.cos(part * 2 * math.pi / blades),
+    radius * math.sin(part * 2 * math.pi / blades),
+  );
+  final count = 2 * blades;
+  return layout(
+    [
+      for (var i = 0; i < blades; i++) ...[
+        shardJson(
+          2 * i,
+          [(0, 0), at(cut, i.toDouble()), at(cut, i + 1.0)],
+          neighbours: [(2 * i - 2) % count, 2 * i + 1, (2 * i + 2) % count]
+            ..sort(),
+        ),
+        shardJson(
+          2 * i + 1,
+          [
+            at(cut, i.toDouble()),
+            for (var part = 0; part <= 3; part++) at(3, i + part / 3),
+            at(cut, i + 1.0),
+          ],
+          neighbours: [2 * i, (2 * i - 1) % count, (2 * i + 3) % count]..sort(),
+          touchesRim: true,
+        ),
+      ],
+    ],
+    type: 'iris',
+    pattern: pattern,
+  );
+}
+
 /// The shards of a bit mask, lowest first.
 List<int> ids(int mask) => [
   for (var id = 0; id < 24; id++)

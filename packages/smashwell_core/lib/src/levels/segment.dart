@@ -112,11 +112,16 @@ sealed class SegmentItem {
 }
 
 /// Something in the way of the camera. The types with more to them have their
-/// own classes: [GapPaneItem], [DoorItem] and [RodsItem].
+/// own classes: [GapPaneItem], [DoorItem], [RodsItem], [WindZoneItem] and
+/// [LinkedPanesItem].
 class ObstacleItem extends SegmentItem {
   const ObstacleItem({required this.type, required super.y});
 
   final ObstacleType type;
+
+  /// Metres from the top of the segment to the last of it. Only a wind zone and
+  /// a linked group reach further down than [y].
+  double get endY => y;
 }
 
 /// A gap pane or a rotating pane.
@@ -164,17 +169,58 @@ class RodsItem extends ObstacleItem {
   final double turn;
 }
 
+/// A wind zone from [y] down.
+class WindZoneItem extends ObstacleItem {
+  const WindZoneItem({
+    required super.y,
+    required this.height,
+    required this.turn,
+  }) : super(type: ObstacleType.windZone);
+
+  /// Metres.
+  final double height;
+
+  /// The direction in which it blows in radians, from +x towards +z, though the
+  /// file gives degrees.
+  final double turn;
+
+  @override
+  double get endY => y + height;
+}
+
+/// Linked panes, the first at [y] and the others evenly below it.
+class LinkedPanesItem extends ObstacleItem {
+  const LinkedPanesItem({
+    required super.y,
+    required this.count,
+    required this.gap,
+  }) : super(type: ObstacleType.linkedPanes);
+
+  final int count;
+
+  /// Metres from one pane to the next.
+  final double gap;
+
+  @override
+  double get endY => y + (count - 1) * gap;
+}
+
 class GemItem extends SegmentItem {
   const GemItem({
     required this.kind,
     required this.x,
     required super.y,
     required this.z,
+    this.isCircling = false,
   });
 
   final GemKind kind;
   final double x;
   final double z;
+
+  /// Whether it circles the axis. Then its place is that at the start of each
+  /// turn.
+  final bool isCircling;
 }
 
 class PowerUpItem extends SegmentItem {

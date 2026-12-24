@@ -121,6 +121,16 @@ Create `assets/config/balance.json` with these values. The economy values come f
     "swingDegrees": 60,
     "swingBeats": 4
   },
+  "irisPane": {
+    "size": 0.3,
+    "blades": 8,
+    "openBeats": 2,
+    "closedBeats": 2,
+    "moveBeats": 0.5
+  },
+  "circlingGem": { "turnBeats": 8 },
+  "windZone": { "push": 15.0 },
+  "linkedPanes": { "least": 2, "most": 4 },
   "maxThrowsPerSecond": 8,
   "continueBalls": 15,
   "continueWaitSeconds": 3.0,
