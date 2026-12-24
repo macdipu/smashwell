@@ -14,6 +14,8 @@ class InWorld implements GameState {
   @override
   RunPhase get phase => _state.phase;
   @override
+  RunEndReason? get endReason => _state.endReason;
+  @override
   double get cameraDepth => _state.cameraDepth;
   @override
   double get previousCameraDepth => _state.previousCameraDepth;

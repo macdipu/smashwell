@@ -28,7 +28,7 @@ abstract interface class GameSim {
 }
 ```
 
-Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `WorldEntered`, `RunEnded`.
+Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state.
 
 ## Game loop
 

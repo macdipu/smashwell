@@ -92,6 +92,12 @@ class WellGameSim implements GameSim {
   /// Whether to use the held power-up in the next step.
   bool _wantsPowerUp = false;
 
+  /// The count when the camera entered the room.
+  late int _ballsAtStart = _balance.startBalls;
+
+  /// What last took balls away. With no balls left, it took the last ones.
+  RunEndReason _lastLoss = RunEndReason.outOfBalls;
+
   /// Until this step, a crash does not count.
   int _graceEnd = 0;
 
@@ -144,6 +150,15 @@ class WellGameSim implements GameSim {
       // With Feather a room may end in the middle of a step. The rest of the
       // step belongs to the next room, so that no time is lost.
       _fallenSteps -= _room.steps;
+      _events.add(
+        RoomEnded(
+          world: _state.world,
+          room: _state.room,
+          ballsAtStart: _ballsAtStart,
+          ballsAtEnd: _state.ballCount,
+        ),
+      );
+      _ballsAtStart = _state.ballCount;
       final world = _state.world;
       _enterRoom();
       if (_state.world != world) _events.add(WorldEntered(world: _state.world));
@@ -419,6 +434,7 @@ class WellGameSim implements GameSim {
         _graceEnd = _state.step + stepsIn(_balance.crashGraceSeconds);
         final lost = math.min(_state.ballCount, _balance.crashCost);
         _state.ballCount -= lost;
+        if (lost > 0) _lastLoss = RunEndReason.crash;
         _events.add(
           Crashed(
             paneId: pane.id,
@@ -451,7 +467,9 @@ class WellGameSim implements GameSim {
     for (var i = 0; i < maxLiveBalls; i++) {
       if (_state.balls[i].active) return;
     }
-    _state.phase = RunPhase.ended;
+    _state
+      ..phase = RunPhase.ended
+      ..endReason = _lastLoss;
     _events.add(
       RunEnded(
         depth: _state.cameraDepth,
@@ -498,6 +516,7 @@ class WellGameSim implements GameSim {
         ..lastStep = _state.step + stepsIn(_physics.ballLifeSeconds);
     }
     _state.ballCount -= _balance.throwCost;
+    _lastLoss = RunEndReason.outOfBalls;
     _events.add(
       BallThrown(
         ballsInThrow: count,
