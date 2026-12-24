@@ -266,12 +266,12 @@ final class WorldEntered extends GameEvent {
   List<Object?> get _data => [world];
 }
 
-/// The camera passed the whole room. Sent in the step that reaches the next one,
-/// just before the [WorldEntered] or [RoomEntered] of that one.
+/// The camera passed the whole room. Sent in the step that reaches the next
+/// one, just before the [WorldEntered] or [RoomEntered] of that one.
 ///
-/// What an event before this one did belongs to this room, and everything after
-/// it to the next. So a crash or a gem in this step counts in the next room, and
-/// so does a gem hit later by a ball that was in the air.
+/// What an event before this one did belongs to this room, and everything
+/// after it to the next. So a crash or a gem in this step counts in the next
+/// room, and so does a gem hit later by a ball that was in the air.
 ///
 /// The room in which a run ends was not passed and has none. [RunEnded] names
 /// that room.

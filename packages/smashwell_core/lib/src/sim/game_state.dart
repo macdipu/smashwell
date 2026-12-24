@@ -11,11 +11,12 @@ enum RunPhase { playing, ended }
 
 /// What took the last balls.
 enum RunEndReason {
-  /// A crash, also if a ball was still in the air then and brought nothing back.
+  /// A crash, also if a ball was still in the air and brought
+  /// nothing back.
   crash,
 
-  /// The last ball was thrown and brought nothing back. A crash after that throw
-  /// changes nothing, because there was no ball left to lose.
+  /// The last ball was thrown and brought nothing back. A crash after that
+  /// throw changes nothing, because there was no ball left to lose.
   outOfBalls,
 }
 
