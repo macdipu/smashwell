@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/glass_page.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/world_page.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// What the game is made with. The licences are those that Flutter collects
@@ -51,7 +51,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return GlassPage(
+    return WorldPage(
       title: l10n.credits,
       onBack: () => Navigator.of(context).maybePop(),
       child: ListView.builder(
@@ -59,7 +59,7 @@ class _CreditsScreenState extends State<CreditsScreen> {
         itemCount: _packages.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {
-            return GlassPanel(
+            return DarkPanel(
               child: Padding(
                 padding: const EdgeInsets.all(18),
                 child: Text(l10n.creditsText, style: quietText(context)),
@@ -69,9 +69,9 @@ class _CreditsScreenState extends State<CreditsScreen> {
           final MapEntry(key: name, value: licences) = _packages[index - 1];
           return Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: GlassRows(
+            child: PanelRows(
               children: [
-                GlassRow(
+                PanelRow(
                   label: name,
                   onTap: () => openPage(
                     context,
@@ -104,10 +104,10 @@ class _LicencePageState extends State<_LicencePage> {
   ];
 
   @override
-  Widget build(BuildContext context) => GlassPage(
+  Widget build(BuildContext context) => WorldPage(
     title: widget.name,
     onBack: () => Navigator.of(context).maybePop(),
-    child: GlassPanel(
+    child: DarkPanel(
       child: ListView.builder(
         padding: const EdgeInsets.all(18),
         itemCount: _paragraphs.length,

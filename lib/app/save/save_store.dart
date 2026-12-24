@@ -52,8 +52,9 @@ class SaveStore {
   /// Raise this when an older app could no longer read the file, and convert
   /// older files in [_read].
   ///
-  /// `bestDepth` and `settings` came later, but are only extra entries. So the
-  /// build of the fun test (e5fccfb) and this one can read each other's file.
+  /// `bestDepth`, `settings` and `worldReached` came later, but are only extra
+  /// entries. So the build of the fun test (e5fccfb) and this one can read each
+  /// other's file.
   static const _version = 3;
 
   static const PlayerCounts _newPlayer = (
@@ -72,6 +73,7 @@ class SaveStore {
   final Directory _folder;
   List<PlayerCounts> _players = [_newPlayer];
   double _bestDepth = 0;
+  int _worldReached = 1;
   Settings _settings = _defaultSettings;
   bool _countsLost = false;
   bool _unreadable = false;
@@ -84,6 +86,10 @@ class SaveStore {
 
   /// The deepest finished run on this phone, in metres. 0 before the first.
   double get bestDepth => _bestDepth;
+
+  /// The world where the last finished run ended. 0 is Endless. World 1 before
+  /// the first run, and in a save of an older build.
+  int get worldReached => _worldReached;
 
   Settings get settings => _settings;
 
@@ -128,12 +134,13 @@ class SaveStore {
     ));
   }
 
-  /// The run ended by the rules at [depth] metres.
-  void runFinished(double depth) {
+  /// The run ended by the rules at [depth] metres, in [world].
+  void runFinished(double depth, {required int world}) {
     final now = _players.last;
     final deeper = depth.isFinite && depth > _bestDepth;
-    if (now.finishedRun && !deeper) return;
+    if (now.finishedRun && !deeper && world == _worldReached) return;
     if (deeper) _bestDepth = depth;
+    _worldReached = world;
     _setCurrent((
       replays: now.replays,
       reopened: now.reopened,
@@ -220,6 +227,9 @@ class SaveStore {
         when depth.isFinite && depth >= 0) {
       _bestDepth = depth.toDouble();
     }
+    if (json['worldReached'] case final int world when world >= 0) {
+      _worldReached = world;
+    }
     if (json['settings'] case final Map<String, Object?> saved) {
       bool read(String name, {required bool orElse}) => switch (saved[name]) {
         final bool value => value,
@@ -275,6 +285,7 @@ class SaveStore {
             ],
             'countsLost': _countsLost,
             'bestDepth': _bestDepth,
+            'worldReached': _worldReached,
             'settings': {
               'sound': _settings.sound,
               'vibration': _settings.vibration,

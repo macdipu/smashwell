@@ -5,8 +5,8 @@ import 'package:flutter/rendering.dart'
     show RenderObject, RenderRepaintBoundary, debugOnProfilePaint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
@@ -14,6 +14,7 @@ import '../../render/well/fake_sim.dart';
 import 'harness.dart';
 
 void main() {
+  final look = ScreenLook.of(1);
   Future<void> show(
     WidgetTester tester,
     FakeState state, {
@@ -49,8 +50,8 @@ void main() {
   );
 
   Finder balls(FakeState state) => findLabel(l10n.ballCount(state.ballCount));
-  CutInk inkOf(WidgetTester tester, Finder text) =>
-      tester.widget<CutText>(text).ink;
+  Color colorOf(WidgetTester tester, Finder text) =>
+      tester.widget<PreparedText>(text).color;
 
   /// Of the ring around the ball.
   Color? ringOf(WidgetTester tester) {
@@ -62,7 +63,9 @@ void main() {
           )
           .first,
     );
-    return (box.decoration as ShapeDecoration).color;
+    return ((box.decoration as ShapeDecoration).shape as CircleBorder)
+        .side
+        .color;
   }
 
   /// The largest the count gets in one second.
@@ -94,20 +97,20 @@ void main() {
   testWidgets('the count is red and pulses at 5 or fewer', (tester) async {
     final state = FakeState()..ballCount = 6;
     await show(tester, state);
-    expect(inkOf(tester, balls(state)), CutInk.ice);
-    expect(ringOf(tester), ScreenColors.contour);
+    expect(colorOf(tester, balls(state)), look.text);
+    expect(ringOf(tester), look.fill);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
     state.ballCount = 5;
     await tester.pump();
     await tester.pump();
-    expect(inkOf(tester, balls(state)), CutInk.red);
-    expect(ringOf(tester), ScreenColors.low);
+    expect(colorOf(tester, balls(state)), ScreenLook.low);
+    expect(ringOf(tester), ScreenLook.low);
     expect(await largest(tester, balls(state)), greaterThan(1.1));
     state.ballCount = 8;
     await tester.pump();
     await tester.pump();
-    expect(inkOf(tester, balls(state)), CutInk.ice);
-    expect(ringOf(tester), ScreenColors.contour);
+    expect(colorOf(tester, balls(state)), look.text);
+    expect(ringOf(tester), look.fill);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
   });
 
@@ -116,8 +119,8 @@ void main() {
   ) async {
     final state = FakeState()..ballCount = 3;
     await show(tester, state, still: true);
-    expect(inkOf(tester, balls(state)), CutInk.red);
-    expect(ringOf(tester), ScreenColors.low);
+    expect(colorOf(tester, balls(state)), ScreenLook.low);
+    expect(ringOf(tester), ScreenLook.low);
     expect(await largest(tester, balls(state)), closeTo(1, 1e-6));
   });
 
@@ -293,62 +296,28 @@ void main() {
     expect(taps, 1);
   });
 
-  test('the text has a contrast of 4.5:1 with its contour', () {
-    final behind = ScreenColors.contour.computeLuminance();
-    for (final color in [
-      for (final ink in CutInk.values) ...[ink.color, ...ink.face],
-    ]) {
-      expect(
-        (color.computeLuminance() + 0.05) / (behind + 0.05),
-        greaterThanOrEqualTo(4.5),
-      );
+  testWidgets('take the look of the world that the run is in', (tester) async {
+    final state = FakeState()..ballCount = 20;
+    await show(tester, state);
+    Color fill() => tester
+        .widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byType(RunCounters),
+            matching: find.byType(CustomPaint),
+          ),
+        )
+        .map((paint) => paint.painter)
+        .whereType<LinePainter>()
+        .single
+        .fill;
+    for (final world in [1, 2, 24, 0]) {
+      state.world = world;
+      await tester.pump();
+      await tester.pump();
+      final look = ScreenLook.of(world);
+      expect(fill(), look.playFill);
+      expect(colorOf(tester, balls(state)), look.text);
+      expect(colorOf(tester, findLabel(l10n.depthMetres(0))), look.number);
     }
   });
-
-  for (final count in [28, 3]) {
-    testWidgets('the contour of $count parts the text from any background', (
-      tester,
-    ) async {
-      tester.view
-        ..devicePixelRatio = 1
-        ..physicalSize = const Size(320, 480);
-      addTearDown(tester.view.reset);
-      final state = FakeState()
-        ..ballCount = count
-        ..cameraDepth = 127;
-      Future<ByteData> pixels(Color behind) async {
-        await show(tester, state, still: true, behind: behind);
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find.byKey(const ValueKey('picture')),
-        );
-        return (await tester.runAsync(() async {
-          final image = await boundary.toImage();
-          final data = await image.toByteData();
-          image.dispose();
-          return data!;
-        }))!;
-      }
-
-      final onWhite = await pixels(const Color(0xFFFFFFFF));
-      final onBlack = await pixels(const Color(0xFF000000));
-      int red(ByteData data, int x, int y) => data.getUint8((y * 320 + x) * 4);
-      // What is behind shows through where the two pictures differ.
-      bool seeThrough(int x, int y) =>
-          (red(onWhite, x, y) - red(onBlack, x, y)).abs() > 40;
-      var checked = 0;
-      for (final text in ['$count', l10n.depthMetres(127)]) {
-        final rect = tester.getRect(findLabel(text)).inflate(2);
-        for (var y = rect.top.floor(); y < rect.bottom; y++) {
-          for (var x = rect.left.floor(); x < rect.right; x++) {
-            if (seeThrough(x, y) || red(onBlack, x, y) < 200) continue;
-            checked++;
-            for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
-              expect(seeThrough(x + dx, y + dy), isFalse, reason: '$x, $y');
-            }
-          }
-        }
-      }
-      expect(checked, greaterThan(200));
-    });
-  }
 }

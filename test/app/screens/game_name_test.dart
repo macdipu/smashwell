@@ -2,8 +2,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_glass.dart';
-import 'package:smashwell/app/screens/glass_name.dart';
+import 'package:smashwell/app/screens/game_name.dart';
+import 'package:smashwell/app/screens/name_letters.dart';
+import 'package:smashwell/app/screens/prepared_picture.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 
 import 'harness.dart';
 
@@ -28,13 +30,17 @@ void main() {
     WidgetTester tester, {
     bool shining = true,
     bool still = false,
+    int world = 1,
   }) => tester.pumpWidget(
     MediaQuery(
       data: MediaQueryData(disableAnimations: still),
       child: Directionality(
         textDirection: TextDirection.ltr,
-        child: Center(
-          child: GlassName(name: l10n.appTitle, shining: shining),
+        child: LookScope(
+          look: ScreenLook.of(world),
+          child: Center(
+            child: GameName(name: l10n.appTitle, shining: shining),
+          ),
         ),
       ),
     ),
@@ -54,13 +60,45 @@ void main() {
     await show(tester);
     final canvas = TestRecordingCanvas();
     tester
-        .renderObject(find.byType(GlassName))
+        .renderObject(find.byType(GameName))
         .paint(TestRecordingPaintingContext(canvas), Offset.zero);
     expect(
       [for (final call in canvas.invocations) call.invocation.memberName]
           .where((name) => '$name'.contains('draw')),
       [#drawImageRect],
     );
+  });
+
+  test('every world has nine letters that do not touch', () {
+    final seen = <String>{};
+    for (var world = 1; world <= ScreenLook.worldCount; world++) {
+      final letters = NameLetters.of(world);
+      expect(letters.places, hasLength(9), reason: 'world $world');
+      for (var i = 1; i < 9; i++) {
+        expect(
+          letters.places[i].left - letters.places[i - 1].right,
+          greaterThan(letters.weight + 5),
+          reason: 'world $world',
+        );
+      }
+      // Lines, dots and feet stay in the room of the name.
+      final drawn = letters.lines
+          .getBounds()
+          .expandToInclude(letters.rays.getBounds())
+          .shift(letters.origin)
+          .inflate(letters.weight / 2);
+      expect(
+        (Offset.zero & letters.size).inflate(10).expandToInclude(drawn),
+        (Offset.zero & letters.size).inflate(10),
+        reason: 'world $world',
+      );
+      seen.add(
+        '${letters.size} ${letters.lines.getBounds()} '
+        '${letters.weight}',
+      );
+    }
+    // Few worlds have the same letters.
+    expect(seen.length, greaterThanOrEqualTo(20));
   });
 
   testWidgets('the light on it stops with reduced motion', (tester) async {
@@ -70,7 +108,7 @@ void main() {
     await tester.pump();
     expect(tester.binding.hasScheduledFrame, isFalse);
     await show(tester);
-    await tester.pump(GlassName.shineEvery * 0.95);
+    await tester.pump(GameName.shineEvery * 0.95);
     expect(tester.takeException(), isNull);
     expect(tester.binding.hasScheduledFrame, isTrue);
     await show(tester, shining: false);
@@ -78,14 +116,12 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('fills the width of a small phone at any font size', (
-    tester,
-  ) async {
+  testWidgets('takes 80% of a small phone at any font size', (tester) async {
     for (final scale in [1.0, 2.0]) {
       useSmallPhone(tester, scale);
       final app = TestApp(tester);
       await app.launch();
-      expect(tester.getSize(find.byType(GlassName)).width, 304);
+      expect(tester.getSize(find.byType(GameName)).width, 256);
       expectFits(tester, [l10n.appTitle]);
     }
   });

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
-import 'package:smashwell/app/screens/cut_glass.dart';
-import 'package:smashwell/app/screens/glass_page.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/world_page.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// Every change works at once. The switch for music comes with the music
@@ -38,15 +38,14 @@ class SettingsScreen extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onClose();
       },
-      child: GlassPage(
+      child: WorldPage(
         title: l10n.settings,
         onBack: onClose,
         child: SingleChildScrollView(
           child: Column(
             children: [
               if (notSaved) ...[
-                GlassPanel(
-                  warning: true,
+                DarkPanel.warning(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
@@ -57,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
               ],
-              GlassRows(
+              PanelRows(
                 children: [
                   _SwitchRow(
                     label: l10n.sound,
@@ -94,13 +93,13 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              GlassRows(
+              PanelRows(
                 children: [
-                  GlassRow(
+                  PanelRow(
                     label: l10n.privacy,
                     onTap: () => openPage(context, const PrivacyScreen()),
                   ),
-                  GlassRow(
+                  PanelRow(
                     label: l10n.credits,
                     onTap: () => openPage(context, const CreditsScreen()),
                   ),
@@ -136,90 +135,90 @@ class _SwitchRow extends StatelessWidget {
       child: Semantics(
         toggled: value,
         enabled: change != null,
-        child: GlassRow(
+        child: PanelRow(
           label: label,
           details: details,
           onTap: change == null ? null : () => change(!value),
-          end: Opacity(
-            opacity: change == null ? 0.5 : 1,
-            child: _GlassSwitch(on: value),
+          end: _SwitchEnd(on: value, fixed: change == null),
+        ),
+      ),
+    );
+  }
+}
+
+/// The switch with its state in a word. The word is below it if a very large
+/// text leaves little room for the name of the setting.
+class _SwitchEnd extends StatelessWidget {
+  const _SwitchEnd({required this.on, required this.fixed});
+
+  final bool on;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // A screen reader says the state by itself.
+    final state = ExcludeSemantics(
+      child: Text(
+        on ? l10n.switchOn : l10n.switchOff,
+        style: quietText(context),
+      ),
+    );
+    final pill = _PillSwitch(on: on, fixed: fixed);
+    return MediaQuery.textScalerOf(context).scale(10) > 13.5
+        ? Column(mainAxisSize: MainAxisSize.min, children: [pill, state])
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [state, const SizedBox(width: 10), pill],
+          );
+  }
+}
+
+/// A short pill. On, it is filled with the line colour and has a dark mark at
+/// its right end. Off, it is only a line with a hollow mark at its left end.
+class _PillSwitch extends StatelessWidget {
+  const _PillSwitch({required this.on, required this.fixed});
+
+  final bool on;
+  final bool fixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = LookScope.of(context);
+    final line = fixed ? look.quietLine : look.line;
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: on ? line : look.fill,
+        shape: StadiumBorder(
+          side: BorderSide(color: on ? line : look.quietLine, width: 1.5),
+        ),
+      ),
+      child: SizedBox(
+        width: 54,
+        height: 30,
+        child: AnimatedAlign(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          alignment: Alignment(on ? 1 : -1, 0),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? look.fill : null,
+                border: on
+                    ? null
+                    : Border.all(color: look.quietLine, width: 1.5),
+              ),
+              child: const SizedBox.square(dimension: 18),
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-/// A slot of cut glass with a metal ball at its left end when off and at its
-/// right end, in the light, when on.
-class _GlassSwitch extends StatelessWidget {
-  const _GlassSwitch({required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _SlotPainter(on: on),
-    child: SizedBox(
-      width: 70,
-      height: 38,
-      child: AnimatedAlign(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        alignment: Alignment(on ? 1 : -1, 0),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: DrawnBall(size: 30),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The slot is cut into the panel, so its upper side is in shade and its lower
-/// side catches the light.
-class _SlotPainter extends CustomPainter {
-  const _SlotPainter({required this.on});
-
-  final bool on;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final outline = cutCorners(rect, 13);
-    canvas.drawPath(
-      outlinePath([outline]),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: on
-              ? const [Color(0xFFD88A35), Color(0xFFFFCE86)]
-              : const [Color(0xFF050D14), Color(0xFF17384C)],
-        ).createShader(rect),
-    );
-    paintCut(
-      canvas,
-      outline,
-      4,
-      on
-          ? const GlassTone(
-              light: Color(0xFF8A4E17),
-              middle: Color(0xFFE9A855),
-              shade: Color(0xFFFFF3DA),
-            )
-          : const GlassTone(
-              light: Color(0xFF02070B),
-              middle: Color(0xFF1B3F54),
-              shade: Color(0xFF8CCBEE),
-            ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SlotPainter oldDelegate) => oldDelegate.on != on;
 }
 
 /// What the game keeps, in plain words.
@@ -229,11 +228,11 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return GlassPage(
+    return WorldPage(
       title: l10n.privacy,
       onBack: () => Navigator.of(context).maybePop(),
       child: SingleChildScrollView(
-        child: GlassPanel(
+        child: DarkPanel(
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Text(l10n.privacyText, style: quietText(context)),

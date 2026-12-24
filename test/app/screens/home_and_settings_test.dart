@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/foundation.dart';
@@ -9,14 +10,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
+import 'package:smashwell/app/screens/game_name.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/glass_name.dart';
-import 'package:smashwell/app/screens/glass_page.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
+import 'package:smashwell/app/screens/prepared_picture.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
-import 'package:smashwell/app/screens/shaft.dart';
+import 'package:smashwell/app/screens/world_backdrop.dart';
+import 'package:smashwell/app/screens/world_page.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -65,7 +67,7 @@ void main() {
     await app.launch();
     for (final title in [l10n.settings, l10n.credits]) {
       await tap(tester, title);
-      final page = find.byType(GlassPage).last;
+      final page = find.byType(WorldPage).last;
       final node = tester.getSemantics(
         find.descendant(of: page, matching: findLabel(title)).first,
       );
@@ -229,83 +231,118 @@ void main() {
     }
   });
 
-  testWidgets('the well moves behind Home, and slower with reduced motion', (
-    tester,
-  ) async {
+  testWidgets('the world moves slowly behind Home, and not with reduced '
+      'motion', (tester) async {
     final app = TestApp(tester);
     await app.launch();
-    double travel() {
-      final paint = tester.widget<CustomPaint>(
-        find.descendant(
-          of: find.byType(MovingShaft),
-          matching: find.byType(CustomPaint),
-        ),
-      );
-      return (paint.painter! as ShaftPainter).travel!.value;
-    }
-
+    double moved() =>
+        tester.state<WorldBackdropState>(findMovingWorld()).time.value;
     Future<double> inOneSecond() async {
-      final before = travel();
+      final before = moved();
       await app.frames(60);
-      return travel() - before;
+      return moved() - before;
     }
 
-    expect(await inOneSecond(), closeTo(MovingShaft.speed, 0.01));
+    expect(await inOneSecond(), closeTo(1, 0.05));
     // Nothing jumps after a long frame.
-    final before = travel();
+    final before = moved();
     await tester.pump(const Duration(seconds: 3));
-    expect(travel() - before, lessThan(0.02));
+    expect(moved() - before, lessThan(0.1));
 
     await tap(tester, l10n.settings);
     await tap(tester, l10n.reducedMotion);
     await tester.tap(find.byType(BackArrowButton));
     await tester.settle();
-    expect(await inOneSecond(), closeTo(MovingShaft.reducedSpeed, 0.01));
+    expect(await inOneSecond(), 0);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
-  testWidgets('nothing but the well and the light on the name is painted again '
-      'on Home', (tester) async {
+  testWidgets('the picture of the world moves by at most 12 dp', (
+    tester,
+  ) async {
     final app = TestApp(tester);
-    SaveStore.open(app.folder).runFinished(247);
     await app.launch();
-    Set<RenderObject> inside(Finder finder) {
-      final found = <RenderObject>{};
-      void add(RenderObject object) {
-        found.add(object);
-        object.visitChildren(add);
+    final places = [
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is PreparedPicture && widget.painter is SketchPainter,
+      ),
+      find
+          .descendant(
+            of: findMovingWorld(),
+            matching: find.byType(PreparedPicture),
+          )
+          .last,
+    ];
+    for (final place in places) {
+      final seen = <Offset>[];
+      for (var i = 0; i < WorldBackdrop.period * 25; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        seen.add(tester.getTopLeft(place));
       }
-
-      add(tester.renderObject(finder));
-      return found;
-    }
-
-    final still = {
-      ...inside(find.byType(MainButton)),
-      ...inside(find.byType(QuietButton)),
-      ...inside(findLabel(l10n.bestDepth)),
-    };
-    final name = inside(find.byType(GlassName));
-    final painted = <RenderObject>[];
-    var frames = 0;
-    var lit = 0;
-    debugOnProfilePaint = painted.add;
-    try {
-      // One whole round of the light.
-      const frame = Duration(milliseconds: 16);
-      for (var t = Duration.zero; t < GlassName.shineEvery; t += frame) {
-        painted.clear();
-        await tester.pump(frame);
-        expect(painted, isNotEmpty);
-        expect(painted.where(still.contains), isEmpty);
-        frames++;
-        if (painted.any(name.contains)) lit++;
-      }
-      // It is seen, but only for a short part of the round.
-      expect(lit, inInclusiveRange(20, frames ~/ 4));
-    } finally {
-      debugOnProfilePaint = null;
+      final middle = tester.getTopLeft(findMovingWorld());
+      expect(middle, Offset.zero);
+      final xs = seen.map((it) => it.dx);
+      final most = xs.reduce(math.max) - xs.reduce(math.min);
+      expect(most, inInclusiveRange(4, 24));
     }
   });
+
+  testWidgets(
+    'nothing but the points and the light on the name is painted again '
+    'on Home',
+    (tester) async {
+      final app = TestApp(tester);
+      SaveStore.open(app.folder).runFinished(247, world: 1);
+      await app.launch();
+      Set<RenderObject> inside(Finder finder) {
+        final found = <RenderObject>{};
+        void add(RenderObject object) {
+          found.add(object);
+          object.visitChildren(add);
+        }
+
+        add(tester.renderObject(finder));
+        return found;
+      }
+
+      final still = {
+        ...inside(find.byType(MainButton)),
+        ...inside(find.byType(QuietButton)),
+        ...inside(findLabel(l10n.bestDepth)),
+        // Pictures only move.
+        for (final picture
+            in find
+                .descendant(
+                  of: findMovingWorld(),
+                  matching: find.byType(PreparedPicture),
+                )
+                .evaluate())
+          ...inside(find.byWidget(picture.widget)),
+      };
+      final name = inside(find.byType(GameName));
+      final painted = <RenderObject>[];
+      var frames = 0;
+      var lit = 0;
+      debugOnProfilePaint = painted.add;
+      try {
+        // One whole round of the light.
+        const frame = Duration(milliseconds: 16);
+        for (var t = Duration.zero; t < GameName.shineEvery; t += frame) {
+          painted.clear();
+          await tester.pump(frame);
+          expect(painted, isNotEmpty);
+          expect(painted.where(still.contains), isEmpty);
+          frames++;
+          if (painted.any(name.contains)) lit++;
+        }
+        // It is seen, but only for a short part of the round.
+        expect(lit, inInclusiveRange(20, frames ~/ 4));
+      } finally {
+        debugOnProfilePaint = null;
+      }
+    },
+  );
 
   for (final size in const [Size(360, 640), Size(360, 780), Size(320, 480)]) {
     testWidgets('the best depth is large enough to read at $size', (
@@ -317,15 +354,18 @@ void main() {
         ..padding = const FakeViewPadding(top: 24, bottom: 24);
       addTearDown(tester.view.reset);
       final app = TestApp(tester);
-      SaveStore.open(app.folder).runFinished(247);
+      SaveStore.open(app.folder).runFinished(247, world: 1);
       await app.launch();
       final label = findLabel(l10n.bestDepth);
       // How much smaller it is drawn than its style says.
       final scale = tester.getRect(label).height / tester.getSize(label).height;
       final written = tester.widget<Text>(label).style!.fontSize!;
       expect(written * scale, greaterThanOrEqualTo(16));
-      // The name fills the width all the same.
-      expect(tester.getSize(find.byType(GlassName)).width, size.width - 16);
+      // The name keeps its width all the same.
+      expect(
+        tester.getSize(find.byType(GameName)).width,
+        closeTo(size.width * 0.8, 0.01),
+      );
     });
   }
 
@@ -546,9 +586,9 @@ void main() {
     expect(app.sims, hasLength(1));
   });
 
-  testWidgets('the well moves on Home only', (tester) async {
+  testWidgets('the world moves on Home only', (tester) async {
     final app = TestApp(tester);
-    final moving = find.byType(MovingShaft, skipOffstage: false);
+    final moving = findMovingWorld(skipOffstage: false);
     void expectStill() {
       expect(moving, findsNothing);
       expect(tester.binding.hasScheduledFrame, isFalse);
@@ -660,7 +700,7 @@ void main() {
         }
 
         final app = TestApp(tester);
-        SaveStore.open(app.folder).runFinished(1234567);
+        SaveStore.open(app.folder).runFinished(1234567, world: 1);
         await app.launch();
         final onHome = [
           for (final label in [

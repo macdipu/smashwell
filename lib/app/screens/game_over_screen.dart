@@ -1,23 +1,25 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_glass.dart';
-import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
+import 'package:smashwell/app/screens/screen_layout.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
-import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
+import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
-/// The depth of the run as its result, and how it compares with the best. World
-/// reached and Home come in T027b.
+/// The depth of the run as its result, how it compares with the best, and the
+/// world where it ended. Home comes in T027b.
 class GameOverScreen extends StatefulWidget {
   const GameOverScreen({
     required this.depth,
     required this.bestDepth,
     required this.newBest,
+    required this.world,
     required this.onPlayAgain,
     required this.onShowReplayCounts,
     super.key,
@@ -37,6 +39,9 @@ class GameOverScreen extends StatefulWidget {
 
   /// Whether this run is the deepest so far.
   final bool newBest;
+
+  /// Where the run ended, from 1. 0 is Endless.
+  final int world;
   final VoidCallback onPlayAgain;
 
   /// A long hold on the title. Only the owner knows about it.
@@ -92,114 +97,100 @@ class _GameOverScreenState extends State<GameOverScreen> {
     final l10n = AppLocalizations.of(context);
     final best = wholeMetres(widget.bestDepth);
     final ready = _guardOver && _quiet;
+    final look = LookScope.of(context);
     return Scaffold(
-      body: WellScreen(
-        broken: true,
-        warm: widget.newBest,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Spacer(),
-            Flexible(
-              flex: 5,
-              child: PressGate(
-                ready: ready,
-                builder: ({required enabled}) => OwnerHold(
-                  onHeld: enabled ? widget.onShowReplayCounts : null,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: CutText.title(l10n.gameOver, size: 44),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const WorldBackdrop(veil: WorldBackdrop.pageVeil),
+          ScreenLayout(
+            centred: true,
+            top: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: math.min(MediaQuery.sizeOf(context).width - 32, 460),
+                child: DarkPanel(
+                  line: widget.newBest ? look.secondLine : null,
+                  glowing: widget.newBest,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PressGate(
+                          ready: ready,
+                          builder: ({required enabled}) => OwnerHold(
+                            onHeld: enabled ? widget.onShowReplayCounts : null,
+                            child: _OneLine(TitleText(l10n.gameOver, size: 24)),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _OneLine(
+                          Text(
+                            l10n.depthMetres(wholeMetres(widget.depth)),
+                            style: boldText(context, 72),
+                          ),
+                        ),
+                        if (widget.newBest || best > 0) ...[
+                          const SizedBox(height: 6),
+                          _OneLine(
+                            widget.newBest
+                                ? TitleText(
+                                    l10n.newBestDepth,
+                                    size: 20,
+                                    color: look.secondLine,
+                                  )
+                                : Text(
+                                    l10n.bestDepthIs(best),
+                                    style: boldText(
+                                      context,
+                                      20,
+                                      color: look.number,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        _OneLine(
+                          Text(
+                            l10n.worldName('w${widget.world}'),
+                            style: boldText(
+                              context,
+                              22,
+                              color: widget.newBest
+                                  ? look.secondLine
+                                  : look.text,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            if (widget.newBest || best > 0)
-              Flexible(
-                flex: 4,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: widget.newBest
-                        ? _NewBest(l10n.newBestDepth)
-                        : Text(
-                            l10n.bestDepthIs(best),
-                            style: boldText(
-                              context,
-                              20,
-                              color: ScreenColors.glass,
-                            ),
-                          ),
-                  ),
-                ),
+            main: PressGate(
+              ready: ready,
+              builder: ({required enabled}) => MainButton(
+                label: l10n.playAgain,
+                onPressed: enabled ? widget.onPlayAgain : null,
+                fontSize: 28,
               ),
-          ],
-        ),
-        middle: CutText.number(
-          l10n.depthMetres(wholeMetres(widget.depth)),
-          size: 80,
-          ink: widget.newBest ? CutInk.amber : CutInk.ice,
-        ),
-        button: PressGate(
-          ready: ready,
-          builder: ({required enabled}) => MainButton(
-            label: l10n.playAgain,
-            onPressed: enabled ? widget.onPlayAgain : null,
-            height: 92,
-            fontSize: 34,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-/// Between two pieces of amber glass.
-class _NewBest extends StatelessWidget {
-  const _NewBest(this.label);
+/// Smaller if it is too long for one line, such as a very deep run.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.child);
 
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const _Gem(),
-      const SizedBox(width: 12),
-      CutText.title(label, size: 24, ink: CutInk.amber),
-      const SizedBox(width: 12),
-      const _Gem(),
-    ],
-  );
-}
-
-class _Gem extends StatelessWidget {
-  const _Gem();
+  final Widget child;
 
   @override
   Widget build(BuildContext context) =>
-      const CustomPaint(size: Size.square(20), painter: _GemPainter());
-}
-
-class _GemPainter extends CustomPainter {
-  const _GemPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final area = Offset.zero & size;
-    final outline = [
-      area.topCenter,
-      area.centerRight,
-      area.bottomCenter,
-      area.centerLeft,
-    ];
-    canvas.drawPath(
-      outlinePath([outline]),
-      Paint()..color = const Color(0xFFFFD08A),
-    );
-    paintCut(canvas, outline, size.width * 0.2, GlassTone.amber);
-  }
-
-  @override
-  bool shouldRepaint(_GemPainter oldDelegate) => false;
+      FittedBox(fit: BoxFit.scaleDown, child: child);
 }

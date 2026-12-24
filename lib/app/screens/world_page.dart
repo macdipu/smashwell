@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
-import 'package:smashwell/app/screens/shaft.dart';
+import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// The layout of a screen to read or choose on: an arrow back and a title at
-/// the top, and [child] below them, above the empty well.
-class GlassPage extends StatelessWidget {
-  const GlassPage({
+/// the top, and [child] below them, above the world behind its haze.
+class WorldPage extends StatelessWidget {
+  const WorldPage({
     required this.title,
     required this.onBack,
     required this.child,
@@ -27,7 +27,7 @@ class GlassPage extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const StillShaft(),
+          const WorldBackdrop(veil: WorldBackdrop.pageVeil),
           SafeArea(
             minimum: const EdgeInsets.all(16),
             child: Center(
@@ -41,14 +41,14 @@ class GlassPage extends StatelessWidget {
                           label: AppLocalizations.of(context).back,
                           onPressed: onBack,
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Semantics(
                               header: true,
-                              child: CutText.title(title, size: 32),
+                              child: _Title(title),
                             ),
                           ),
                         ),
@@ -67,37 +67,57 @@ class GlassPage extends StatelessWidget {
   );
 }
 
-/// Opens [page] above [context]'s screen.
+/// On a dark fill of its own.
+class _Title extends StatelessWidget {
+  const _Title(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      shape: const StadiumBorder(),
+      color: LookScope.of(context).screenFill,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: TitleText(title, size: 26),
+    ),
+  );
+}
+
+/// Opens [page] above [context]'s screen, in the look of the same world.
 void openPage(BuildContext context, Widget page) {
   final time = MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 160);
+  final look = LookScope.of(context);
   Navigator.of(context).push(
     PageRouteBuilder<void>(
       transitionDuration: time,
       reverseTransitionDuration: time,
-      pageBuilder: (context, _, _) => page,
+      pageBuilder: (context, _, _) => LookScope(look: look, child: page),
       transitionsBuilder: (context, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
   );
 }
 
-/// Rows in one glass panel, with a groove between them.
-class GlassRows extends StatelessWidget {
-  const GlassRows({required this.children, super.key});
+/// Rows in one dark panel, with a thin line between them.
+class PanelRows extends StatelessWidget {
+  const PanelRows({required this.children, super.key});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => GlassPanel(
+  Widget build(BuildContext context) => DarkPanel(
     child: Material(
       type: MaterialType.transparency,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (index, row) in children.indexed) ...[
-            if (index > 0) const _Groove(),
+            if (index > 0) const _RowLine(),
             row,
           ],
         ],
@@ -106,33 +126,25 @@ class GlassRows extends StatelessWidget {
   );
 }
 
-/// A line cut into a panel: shade, and light on its lower side.
-class _Groove extends StatelessWidget {
-  const _Groove();
+class _RowLine extends StatelessWidget {
+  const _RowLine();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(horizontal: 5),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 18),
     child: SizedBox(
-      height: 3,
+      height: 1,
       width: double.infinity,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF040A10), Color(0xFF040A10), Color(0x8C6FA5C6)],
-            stops: [0, 0.6, 0.67],
-          ),
-        ),
+      child: ColoredBox(
+        color: LookScope.of(context).quietLine.withValues(alpha: 0.35),
       ),
     ),
   );
 }
 
 /// One row that can be tapped anywhere.
-class GlassRow extends StatelessWidget {
-  const GlassRow({
+class PanelRow extends StatelessWidget {
+  const PanelRow({
     required this.label,
     required this.onTap,
     this.details,
@@ -151,31 +163,31 @@ class GlassRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     splashFactory: NoSplash.splashFactory,
-    highlightColor: const Color(0x33A9D3EE),
-    focusColor: const Color(0x33A9D3EE),
-    customBorder: const GlassEdge(),
+    highlightColor: LookScope.of(context).quietLine.withValues(alpha: 0.2),
+    focusColor: LookScope.of(context).quietLine.withValues(alpha: 0.2),
+    customBorder: const BeveledRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+    ),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        child: Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: boldText(context, 20)),
-                  if (details case final details?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(details, style: quietText(context)),
-                    ),
-                ],
-              ),
+            Row(
+              children: [
+                Expanded(child: Text(label, style: boldText(context, 20))),
+                const SizedBox(width: 16),
+                end,
+              ],
             ),
-            const SizedBox(width: 16),
-            end,
+            if (details case final details?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(details, style: quietText(context)),
+              ),
           ],
         ),
       ),
