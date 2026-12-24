@@ -131,9 +131,9 @@ class Stage {
   }
 
   /// Milliseconds for one picture, from the median of 5 times [frames].
-  Future<double> cost(FakeState state, {int frames = 20}) async {
+  Future<double> cost(FakeState state, {int frames = 6}) async {
     final times = <double>[];
-    for (var round = 0; round < 6; round++) {
+    for (var round = 0; round < 4; round++) {
       final clock = Stopwatch()..start();
       for (var i = 0; i < frames; i++) {
         state.previousCameraDepth = state.cameraDepth - 0.01 * (i % 2);

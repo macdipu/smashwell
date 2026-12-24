@@ -25,6 +25,7 @@ class OpenWorld implements Surroundings {
         _renderer.addSlots(count, any.ground.model, any.ground.look);
     _ground = slots(1).single;
     _rings = slots(16);
+    _ringHalos = slots(16);
     List<_Row> rows(int count, double spacing) => [
       for (var i = 0; i < count; i++)
         _Row(spacing, slots(_Row.slotsFor(spacing))),
@@ -63,6 +64,7 @@ class OpenWorld implements Surroundings {
   final List<Place> _places;
   late final SceneSlot _ground;
   late final List<SceneSlot> _rings;
+  late final List<SceneSlot> _ringHalos;
   late final List<_Row> _columns;
   late final List<_Row> _scatters;
 
@@ -212,14 +214,23 @@ class OpenWorld implements Surroundings {
         continue;
       }
       final place = placeAt(pane.depth);
-      _rings[used++]
-        ..show(place.ring.model, place.ring.look)
-        ..visible = true
-        ..fade = math.min(1, (Surroundings.fogEnd - ahead) / _ringFade)
-        ..moveTo(x: 0, depth: pane.depth, z: 0);
+      final light = place.ringHalo;
+      for (final (slot, piece) in [
+        (_rings[used], place.ring),
+        if (light != null) (_ringHalos[used], light),
+      ]) {
+        slot
+          ..show(piece.model, piece.look)
+          ..visible = true
+          ..fade = math.min(1, (Surroundings.fogEnd - ahead) / _ringFade)
+          ..moveTo(x: 0, depth: pane.depth, z: 0);
+      }
+      if (light == null) _ringHalos[used].visible = false;
+      used++;
     }
     for (; used < _rings.length; used++) {
       _rings[used].visible = false;
+      _ringHalos[used].visible = false;
     }
   }
 }

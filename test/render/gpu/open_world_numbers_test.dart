@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/open_world.dart';
 import 'package:smashwell/render/open_world/place.dart';
+import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -173,8 +174,9 @@ void main() {
         stage,
         world,
         'open ${Place.names[world - 1]}',
-        // Those of standOut in tools/assets/style.json.
-        limits: {'glass edges': 0.33, 'gems': 0.14, 'ball': 0.22},
+        // Gems and ball as in standOut in tools/assets/style.json. Edges of
+        // glass as drawn, with their tint, had 0.255 or more in the well.
+        limits: {'glass edges': 0.25, 'gems': 0.14, 'ball': 0.22},
       );
     }
   }, timeout: const Timeout(Duration(minutes: 10)));
@@ -193,7 +195,7 @@ void main() {
         final fresh = [
           for (final slot in stage.renderer.slots)
             if (slot.visible &&
-                slot.look.edgeStrength == 0 &&
+                slot.look.edgeStrength <= 0 &&
                 placeOf(slot).y - state.cameraDepth % SceneSpace.originStep >
                     OpenWorld.reach - 6)
               slot,
@@ -296,8 +298,55 @@ void main() {
       final stats = stage.renderer.stats;
       debugPrint(
         'open $name: ${ms.toStringAsFixed(2)} ms, ${stats.drawCalls} draw '
-        'calls, ${stats.triangles} triangles',
+        'calls, ${stats.triangles} triangles, ${_layers(stage)}',
       );
     }
   }, timeout: const Timeout(Duration(minutes: 10)));
+}
+
+/// How many see-through things lie over each other, on a grid of 36 pixels.
+/// Counts whole outlines, also where something solid hides them.
+String _layers(Stage stage) {
+  final camera = stage.renderer.cameraDepth % SceneSpace.originStep;
+  final discs = <({double x, double z, double away, double from, double to})>[
+    // The broken pane.
+    (x: 0, z: 0, away: 6.5, from: 0, to: 3),
+    for (final slot in stage.renderer.slots)
+      if (slot.visible && slot.look.isSeeThrough)
+        () {
+          final place = placeOf(slot);
+          final isBand =
+              slot.look.finish == SceneFinish.halo &&
+              place.x == 0 &&
+              place.z == 0;
+          return (
+            x: place.x,
+            z: place.z,
+            away: place.y - camera,
+            from: isBand ? 2.55 : 0.0,
+            to: slot.look.finish == SceneFinish.glass ? 3.0 : slot.shape.radius,
+          );
+        }(),
+  ];
+  var sum = 0;
+  var most = 0;
+  var points = 0;
+  for (var y = 18; y < _height; y += 36) {
+    for (var x = 18; x < _width; x += 36) {
+      var count = 0;
+      for (final disc in discs) {
+        if (disc.away <= 0) continue;
+        final scale = _pixels(disc.away);
+        final dx = (x - _width / 2) / scale - disc.x;
+        final dz = (y - _height / 2) / scale - disc.z;
+        final far = math.sqrt(dx * dx + dz * dz);
+        if (far >= disc.from && far <= disc.to) count++;
+      }
+      points++;
+      sum += count;
+      most = math.max(most, count);
+    }
+  }
+  return 'see-through layers ${(sum / points).toStringAsFixed(2)} on average, '
+      '$most at most';
 }

@@ -141,6 +141,10 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     alpha *= mix(1.05, 0.1 + 1.02 * outer * outer, far);
     rgb *= mix(vec3(1.0), vec3(0.75, 0.9, 1.0), far);
 
+    // Under 0 the strength of the dark line makes the flat glass clearer, for
+    // dark places, which it would fill with grey.
+    alpha *= 1.0 + min(look.detail.a, 0.0);
+
     // More of the light above shows at flat angles. Two soft stripes, like the
     // reflection of a window, add light and leave the opacity alone. They end
     // softly to both sides.
@@ -169,7 +173,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     // In front of something bright, a dark line on the outer third of the band
     // shows where the white one is. Only the open worlds use it.
     float white = smoothstep(0.3, 0.45, band);
-    float dark = look.detail.a * edge;
+    float dark = max(look.detail.a, 0.0) * edge;
     rgb = mix(rgb, mix(look.detail.rgb, look.edge_color.rgb, white), dark);
     alpha = mix(alpha, 1.0, dark);
     gleam = 0.2 * stripe * (1.0 - edge) * (1.0 - fog);
@@ -188,7 +192,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
       + look.color.rgb * (0.35 * rim * rim) + lamp;
     // A dark outline in front of something bright. Only the open worlds use it.
     rgb = mix(rgb, look.detail.rgb * 0.15,
-      look.detail.a * smoothstep(0.5, 0.65, rim));
+      max(look.detail.a, 0.0) * smoothstep(0.5, 0.65, rim));
   } else if (isSurface(GEM)) {
     // Every facet bends the line of sight its own way, so each shows the light
     // at the heart in another place, and none hides the facets.

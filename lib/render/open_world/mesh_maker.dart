@@ -280,6 +280,7 @@ abstract interface class MeshRenderer implements SceneRenderer {
   SceneModel mesh(MeshMaker shape);
 
   /// A dark line beside the bright edges of glass and around metal, for bright
-  /// places. 0 leaves both as they are.
+  /// places. 0 leaves both as they are. Down to -1 it draws no line, but makes
+  /// the flat glass clearer, for dark places.
   void setGlassContour(Color color, double strength);
 }

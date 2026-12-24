@@ -49,6 +49,7 @@ class Place {
     this.columns = const [],
     this.sections = const [],
     this.motes = const [],
+    this.ringHalo,
     this.contour = const Color(0xFF000000),
     this.contourStrength = 0,
   });
@@ -60,6 +61,9 @@ class Place {
   final WorldLook look;
   final Piece ground;
   final Piece ring;
+
+  /// The light around [ring].
+  final Piece? ringHalo;
   final List<Column> columns;
 
   /// Pieces of a column, [sectionMetres] high.
@@ -808,6 +812,22 @@ SceneLook _light(int color, double strength) => SceneLook(
 MeshMaker _halo(double wide) => MeshMaker()
   ..loft([Hoop(0, wide, open: 0), const Hoop(0.01, 0)], sides: 20, top: false);
 
+/// A flat band of light on both sides of a ring.
+MeshMaker _bandHalo() {
+  final mesh = MeshMaker();
+  for (final (inner, outer, from, to) in [
+    (2.55, 3.08, 0.0, 1.0),
+    (3.08, 4.0, 1.0, 0.0),
+  ]) {
+    mesh.loft(
+      [Hoop(-0.3, outer, open: to), Hoop(-0.29, inner, open: from)],
+      sides: 32,
+      top: false,
+    );
+  }
+  return mesh;
+}
+
 /// A giant mushroom. Its cap glows at the rim and in its spots, and its stem
 /// close to the cap.
 MeshMaker _glowingMushroom(int seed) {
@@ -857,7 +877,7 @@ MeshMaker _glowingMushroom(int seed) {
       final x = middle.x + spotWide * math.cos(around);
       final z = middle.z + spotWide * math.sin(around);
       final away = math.min(math.sqrt(x * x + z * z) / wide, 1);
-      return spot(x, high * math.sqrt(1 - away * away) + 0.03, z);
+      return spot(x, high * math.sqrt(1 - away * away) + 0.06, z);
     }
 
     for (var k = 0; k < 8; k++) {
@@ -903,7 +923,9 @@ Place _glow(MeshRenderer renderer) {
     for (final seed in [81, 82]) renderer.mesh(_motesMesh(seed)),
   ];
   return Place(
-    haze: const Color(0xFF0F3841),
+    haze: const Color(0xFF0C2F39),
+    contourStrength: -0.65,
+    ringHalo: (model: renderer.mesh(_bandHalo()), look: _light(teal, 0.45)),
     look: _things(0xFF3E9C95, 0xFF0C2A33, teal),
     ground: (
       model: renderer.mesh(
@@ -931,7 +953,7 @@ Place _glow(MeshRenderer renderer) {
       model: renderer.mesh(
         _ring(
           sides: 48,
-          wide: 0.2,
+          wide: 0.13,
           high: 0.12,
           paint: (_) => Paint.third,
           arms: (mesh) {
@@ -970,9 +992,9 @@ Place _glow(MeshRenderer renderer) {
             (model: renderer.mesh(_glowingMushroom(71 + i)), look: look),
         ],
         halos: [
-          (model: small, look: _light(teal, 0.42)),
-          (model: small, look: _light(teal, 0.42)),
-          (model: small, look: _light(amber, 0.4)),
+          (model: small, look: _light(teal, 0.85)),
+          (model: small, look: _light(teal, 0.85)),
+          (model: small, look: _light(amber, 0.8)),
         ],
         least: 7,
         most: 20,
@@ -985,7 +1007,7 @@ Place _glow(MeshRenderer renderer) {
             look: _glowing(0xFF15524F, 0xFF10303C, teal),
           ),
         ],
-        halos: [(model: bank, look: _light(0xFF2FA79B, 0.3))],
+        halos: [(model: bank, look: _light(0xFF2FA79B, 0.5))],
         least: 11,
         most: 20,
       ),
