@@ -106,6 +106,8 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: the approved walls and props are drawn, with a softer wall light that also shapes the dark side. At most 49 draw calls and 21,422 triangles. On average panes stand out as well as before or better in all 12 worlds, though single spots are 3 to 11% weaker. Worlds 2 to 12 use the same shapes in their own colours. Reviewed. Not run on a phone.
 - [~] **T017b Test build** · app-ui · needs T016b, T017a, T018, T019 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
+  - Release build of `e5fccfb` made (45.2 MB). On an Android 16 emulator, one run, game over and Play again worked, and the replay count went from 0 to 1 and survived a force-stop. That run averaged 59.8 fps, with at most 67 draw calls and 23,484 triangles.
+  - Open: T016b, and on the phone the frame rate, load time and how clear the glass of w07 is. An emulator result is not a phone result.
 - [ ] **GATE 2** · owner · needs T017 · testing
 
 ## Stage 3: first two worlds
