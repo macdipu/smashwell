@@ -83,7 +83,7 @@ class Place {
   /// in the air, and small things close to the shaft.
   static const List<double> spacings = [6, 13, 8];
 
-  static const names = ['forest', 'paper', 'ember', 'night', 'glow'];
+  static const names = ['forest', 'paper', 'ember', 'night', 'glow', 'dim'];
 
   static final List<Place Function(MeshRenderer)> all = [
     _forest,
@@ -91,6 +91,7 @@ class Place {
     _ember,
     _night,
     _glow,
+    (renderer) => _glow(renderer, dim: true),
   ];
 }
 
@@ -956,9 +957,11 @@ List<Piece> gapRing(MeshRenderer renderer) => [
   ),
 ];
 
-Place _glow(MeshRenderer renderer) {
-  const teal = 0xFF5CF2D0;
-  const amber = 0xFFFFB25E;
+/// With [dim], the lights keep the limits of docs/style.md: 0.50 light in
+/// OKLCH, halos that add 0.3 of it, and none around the rings.
+Place _glow(MeshRenderer renderer, {bool dim = false}) {
+  final teal = dim ? 0xFF007460 : 0xFF5CF2D0;
+  final amber = dim ? 0xFF8D5400 : 0xFFFFB25E;
   final caps = [
     _glowing(0xFF0E4A63, 0xFF1C4F55, teal),
     _glowing(0xFF0E4A63, 0xFF1C4F55, teal),
@@ -972,7 +975,9 @@ Place _glow(MeshRenderer renderer) {
   return Place(
     haze: const Color(0xFF0C2F39),
     contourStrength: -0.65,
-    ringHalo: (model: renderer.mesh(_bandHalo()), look: _light(teal, 0.45)),
+    ringHalo: dim
+        ? null
+        : (model: renderer.mesh(_bandHalo()), look: _light(teal, 0.45)),
     look: _things(0xFF3E9C95, 0xFF0C2A33, teal),
     ground: (
       model: renderer.mesh(
@@ -994,7 +999,12 @@ Place _glow(MeshRenderer renderer) {
           bumpHigh: 1.2,
         ),
       ),
-      look: _ground(0xFF12444C, 0xFF0B2F3A, 0xFF2C93A0, 0.85),
+      look: _ground(
+        0xFF12444C,
+        0xFF0B2F3A,
+        dim ? 0xFF00717C : 0xFF2C93A0,
+        0.85,
+      ),
     ),
     ring: (
       model: renderer.mesh(
@@ -1039,9 +1049,9 @@ Place _glow(MeshRenderer renderer) {
             (model: renderer.mesh(_glowingMushroom(71 + i)), look: look),
         ],
         halos: [
-          (model: small, look: _light(teal, 0.85)),
-          (model: small, look: _light(teal, 0.85)),
-          (model: small, look: _light(amber, 0.8)),
+          (model: small, look: _light(teal, dim ? 0.3 : 0.85)),
+          (model: small, look: _light(teal, dim ? 0.3 : 0.85)),
+          (model: small, look: _light(amber, dim ? 0.3 : 0.8)),
         ],
         least: 7,
         most: 20,
@@ -1054,7 +1064,12 @@ Place _glow(MeshRenderer renderer) {
             look: _glowing(0xFF15524F, 0xFF10303C, teal),
           ),
         ],
-        halos: [(model: bank, look: _light(0xFF2FA79B, 0.5))],
+        halos: [
+          (
+            model: bank,
+            look: _light(dim ? 0xFF00736A : 0xFF2FA79B, dim ? 0.3 : 0.5),
+          ),
+        ],
         least: 11,
         most: 20,
       ),

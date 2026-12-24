@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/open_world.dart';
 import 'package:smashwell/render/open_world/place.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -20,7 +21,7 @@ const _compare = bool.fromEnvironment('COMPARE');
 
 /// Numbers of [Place.all] to measure, from 1. The dark ones, unless a run asks
 /// for others.
-const _worlds = String.fromEnvironment('WORLDS', defaultValue: '4,5');
+const _worlds = String.fromEnvironment('WORLDS', defaultValue: '4,5,6');
 
 const _width = 1080;
 const _height = 2340;
@@ -184,7 +185,7 @@ void main() {
         // Gems and ball as in standOut in tools/assets/style.json. Edges of
         // glass as drawn, with their tint, had 0.255 or more in the well. The
         // bright places do not keep these: their numbers are only printed.
-        limits: ['night', 'glow'].contains(Place.names[world - 1])
+        limits: world >= 4
             ? {'glass edges': 0.25, 'gems': 0.14, 'ball': 0.22}
             : null,
       );
@@ -280,7 +281,7 @@ void main() {
       );
       // 145 calls are left for everything else in the worst frame. The place
       // with halos goes over 55, until its rings and motes are batched.
-      final limit = Place.names[world - 1] == 'glow' ? 90 : 60;
+      final limit = world >= 5 ? 90 : 60;
       expect(callsWithPanes, lessThanOrEqualTo(limit));
       expect(trianglesWithPanes, lessThanOrEqualTo(30000));
     }
@@ -301,6 +302,104 @@ void main() {
         'well w0$world: ${ms.toStringAsFixed(2)} ms, ${stats.drawCalls} draw '
         'calls, ${stats.triangles} triangles',
       );
+    }
+  }, timeout: const Timeout(Duration(minutes: 20)));
+
+  testWidgets('what the light costs', (tester) async {
+    final stage = await Stage.open(tester);
+    final world = Place.names.indexOf('glow') + 1;
+    List<SlotPart> lights({required bool? ofRings}) => [
+      for (final slot in stage.renderer.slots)
+        if (slot.visible && slot.look.finish == SceneFinish.halo)
+          if (ofRings == null || (placeOf(slot).x == 0) == ofRings) slot,
+    ];
+    for (final ofRings in [true, false]) {
+      final counts = <int>[];
+      final covers = <double>[];
+      final largest = <double>[];
+      final deepest = <int>[];
+      for (var depth = 40.0; depth < 600; depth += 23) {
+        await stage.show(fullState(world, depth));
+        final camera = stage.renderer.cameraDepth % SceneSpace.originStep;
+        var covered = 0;
+        var points = 0;
+        var most = 0;
+        final each = <SlotPart, int>{};
+        final found = lights(ofRings: ofRings);
+        for (var y = 18; y < _height; y += 36) {
+          for (var x = 18; x < _width; x += 36) {
+            var count = 0;
+            for (final slot in found) {
+              final place = placeOf(slot);
+              final away = place.y - camera;
+              // The shader has faded it out closer than this.
+              if (away < 4) continue;
+              final scale = _pixels(away);
+              final dx = (x - _width / 2) / scale - place.x;
+              final dz = (y - _height / 2) / scale - place.z;
+              final far = math.sqrt(dx * dx + dz * dz);
+              if (far > slot.shape.radius || (ofRings && far < 2.55)) continue;
+              count++;
+              each[slot] = (each[slot] ?? 0) + 1;
+            }
+            points++;
+            if (count > 0) covered++;
+            most = math.max(most, count);
+          }
+        }
+        counts.add(each.length);
+        covers.add(100 * covered / points);
+        largest.add(100 * each.values.fold<int>(0, math.max) / points);
+        deepest.add(most);
+      }
+      double mean(List<num> list) =>
+          list.fold<double>(0, (a, b) => a + b) / list.length;
+      debugPrint(
+        'light of ${ofRings ? 'rings' : 'things'}: ${mean(counts).round()} in '
+        'view, at most ${counts.reduce(math.max)}; covers '
+        '${mean(covers).round()}%, at most ${covers.reduce(math.max).round()}%;'
+        ' the largest ${mean(largest).round()}%, at most '
+        '${largest.reduce(math.max).round()}%; at most '
+        '${deepest.reduce(math.max)} on each other',
+      );
+    }
+
+    // By turns, so that other work on this computer changes all alike.
+    final modes = <String, Set<bool?>>{
+      'all lights': {},
+      'none at rings': {true},
+      'none at things': {false},
+      'no light': {null},
+    };
+    final times = {for (final mode in modes.keys) mode: <double>[]};
+    for (var round = 0; round < 8; round++) {
+      for (final MapEntry(key: mode, value: off) in modes.entries) {
+        await stage.show(fullState(world, 45));
+        for (final which in off) {
+          for (final slot in lights(ofRings: which)) {
+            slot.visible = false;
+          }
+        }
+        await stage.redraw();
+        await stage.bytes();
+        final clock = Stopwatch()..start();
+        for (var i = 0; i < 4; i++) {
+          await stage.redraw();
+          await stage.bytes();
+        }
+        if (round > 0) {
+          times[mode]!.add(clock.elapsedMicroseconds / 4000);
+        }
+        if (round == 7) {
+          final list = times[mode]!..sort();
+          debugPrint(
+            'light, $mode: ${list[3].toStringAsFixed(1)} ms (from '
+            '${list.first.toStringAsFixed(1)} to '
+            '${list.last.toStringAsFixed(1)}), '
+            '${stage.renderer.stats.drawCalls} draw calls',
+          );
+        }
+      }
     }
   }, timeout: const Timeout(Duration(minutes: 20)));
 

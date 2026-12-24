@@ -41,7 +41,7 @@ void main() {
   final places = [for (final place in Place.all) place(_MeshRenderer())];
 
   test('a piece stands in the same place whenever it is asked for', () {
-    final scatter = places.last.scatters.first;
+    final scatter = places[4].scatters.first;
     final first = [
       for (var i = 0; i < 50; i++)
         (OpenWorld.depthOf(0, i), OpenWorld.standing(scatter, 0, i)),

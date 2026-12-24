@@ -14,7 +14,7 @@ import 'open_world_stage.dart';
 const _pictures = String.fromEnvironment('PICTURES');
 
 /// Numbers of [Place.all] to draw, from 1.
-const _worlds = String.fromEnvironment('WORLDS', defaultValue: '1,2,3,4');
+const _worlds = String.fromEnvironment('WORLDS', defaultValue: '5,6');
 
 /// Metres into the world.
 const _depths = String.fromEnvironment('DEPTHS', defaultValue: '45,380,660');
@@ -50,7 +50,7 @@ void main() {
     if (File(_gapPane).existsSync()) {
       late final List<Piece> pieces;
       await tester.runAsync(() async {
-        final place = Place.all.last(stage.renderer);
+        final place = Place.all[4](stage.renderer);
         pieces = [
           (
             model: await stage.renderer.loadModel(_gapPane),
@@ -61,7 +61,7 @@ void main() {
           ...gapRing(stage.renderer),
         ];
       });
-      final state = fullState(Place.all.length, 380);
+      final state = fullState(5, 380);
       state.panes.removeWhere((pane) => pane.depth < state.cameraDepth + 15);
       await stage.show(state);
       for (final (down, turn) in [(6.5, 0.9), (14.0, 3.4)]) {
