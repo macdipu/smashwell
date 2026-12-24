@@ -45,7 +45,7 @@ Endless rooms reuse a random world's look.
 
 | Item | Colour | Shape |
 | --- | --- | --- |
-| Glass | #E6F7FF at 25% opacity for the whole pane seen straight on, more at flat angles, edges #FFFFFF | 0.05 m thick |
+| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
 | Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
 | Amber gem | #FFB000 | Four-sided pyramid |
@@ -54,7 +54,7 @@ Endless rooms reuse a random world's look.
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
 
-Only the near side of glass is drawn, so each opacity is that of the whole pane, not of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the well.
+Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the well.
 
 Where glass breaks, up to 24 thin sparks (#FFF0C8, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
 
