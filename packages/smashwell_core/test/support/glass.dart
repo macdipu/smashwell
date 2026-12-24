@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:smashwell_core/src/sim/shard_layout.dart';
 
@@ -120,6 +121,44 @@ ShardLayout row({int pattern = 1}) => layout([
       touchesRim: i == 0,
     ),
 ], pattern: pattern);
+
+/// Rotating glass until the real files exist: 12 pieces between the opening,
+/// with its middle 0.45 m from the middle of the pane, and the rim.
+ShardLayout rotatingRing({int pattern = 1}) {
+  const count = 12;
+  const middle = 0.45;
+  // As far outside the circle of 0.9 m as inside it.
+  final inner = 0.9 * 2 / (1 + math.cos(math.pi / count));
+  (double, double) at(double side, {required bool isRim}) {
+    final angle = side * 2 * math.pi / count;
+    final (cos, sin) = (math.cos(angle), math.sin(angle));
+    // To the circle of 3 m around the middle of the pane.
+    final reach = isRim
+        ? math.sqrt(9 - middle * middle * sin * sin) - middle * cos
+        : inner;
+    return (middle + reach * cos, reach * sin);
+  }
+
+  return layout(
+    [
+      for (var i = 0; i < count; i++)
+        shardJson(
+          i,
+          [
+            at(i.toDouble(), isRim: false),
+            at(i.toDouble(), isRim: true),
+            at(i + 0.5, isRim: true),
+            at(i + 1.0, isRim: true),
+            at(i + 1.0, isRim: false),
+          ],
+          neighbours: [(i + 1) % count, (i - 1) % count]..sort(),
+          touchesRim: true,
+        ),
+    ],
+    type: 'rotating',
+    pattern: pattern,
+  );
+}
 
 /// The shards of a bit mask, lowest first.
 List<int> ids(int mask) => [

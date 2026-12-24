@@ -17,12 +17,52 @@ class PanePlacement {
     required this.gapZ,
   }) : type = PaneType.gap;
 
+  /// A pane that turns around its own middle, once in some beats. At the start
+  /// of each turn, counted from the start of the run, the middle of its opening
+  /// is at ([gapX], [gapZ]), as far from the axis as it gets. Half a turn later
+  /// it is on the axis. The distance must be twice that of the balance.
+  const PanePlacement.rotating({
+    required this.depth,
+    required this.gapX,
+    required this.gapZ,
+  }) : type = PaneType.rotating;
+
   final PaneType type;
   final double depth;
 
   /// Metres from the axis. 0 without an opening.
   final double gapX;
   final double gapZ;
+}
+
+/// A closed door, halfway through it at [depth], and the middle of the button
+/// that opens it. Metres, as in [GemPlacement].
+class DoorPlacement {
+  const DoorPlacement({
+    required this.depth,
+    required this.buttonX,
+    required this.buttonDepth,
+    required this.buttonZ,
+  });
+
+  final double depth;
+  final double buttonX;
+
+  /// Above the door, in the same room.
+  final double buttonDepth;
+  final double buttonZ;
+}
+
+/// Rods that hang level around the shaft. Their middle is at [depth], in metres
+/// from the top of the room.
+class RodsPlacement {
+  const RodsPlacement({required this.depth, required this.turn});
+
+  final double depth;
+
+  /// The direction of the first rod in radians, from +x towards +z. The others
+  /// follow evenly.
+  final double turn;
 }
 
 /// Where a gem is. Its [depth] is in metres from the top of its room, and its
@@ -56,7 +96,7 @@ class PowerUpPlacement {
   final double z;
 }
 
-/// One room of a run. [panes], [gems] and [powerUps] may be in any order.
+/// One room of a run. Each of its lists may be in any order.
 ///
 /// [world] says only how the room looks and what it is called. The fall speed
 /// is given apart from it, so a room can look like one world and be as fast as
@@ -69,6 +109,8 @@ class RoomPlan {
     this.panes = const [],
     this.gems = const [],
     this.powerUps = const [],
+    this.doors = const [],
+    this.rods = const [],
   });
 
   /// From 1 to the number of worlds in the balance, or 0 for Endless.
@@ -85,6 +127,8 @@ class RoomPlan {
   final List<PanePlacement> panes;
   final List<GemPlacement> gems;
   final List<PowerUpPlacement> powerUps;
+  final List<DoorPlacement> doors;
+  final List<RodsPlacement> rods;
 
   /// How long the camera takes to fall through it at normal speed.
   int get steps => stepsIn(depth / speed);
@@ -123,6 +167,21 @@ class RoomPlan {
       _checkDepth('power-up $i', item.depth);
       _checkFinite('power-up $i: x', item.x);
       _checkFinite('power-up $i: z', item.z);
+    }
+    for (final (i, door) in doors.indexed) {
+      _checkDepth('door $i', door.depth);
+      _checkFinite('door $i: buttonX', door.buttonX);
+      _checkFinite('door $i: buttonZ', door.buttonZ);
+      if (!(door.buttonDepth > 0 && door.buttonDepth < door.depth)) {
+        throw ArgumentError(
+          'door $i: buttonDepth must be above 0 and below ${door.depth}, not '
+          '${door.buttonDepth}',
+        );
+      }
+    }
+    for (final (i, item) in rods.indexed) {
+      _checkDepth('rods $i', item.depth);
+      _checkFinite('rods $i: turn', item.turn);
     }
   }
 

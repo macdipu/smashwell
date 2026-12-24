@@ -284,6 +284,22 @@ void main() {
       'gapPane.distance': [0, 1],
       // An opening of 0.45 would touch the wall.
       'gapPane.size': [0, 0.45],
+      // With 0.2 the camera of 0.6 m would never fit.
+      'rotatingPane.size': [0.19, 0.85],
+      'rotatingPane.distance': [0, 0.5],
+      'rotatingPane.turnBeats': [0, 0.02],
+      'beatsPerMinute': [0],
+      'door.thickness': [0],
+      'door.buttonRadius': [0, 3.0],
+      'rods.count': [0, 13, 2.5],
+      'rods.radius': [0, 0.6],
+      // Rods of 2.28 m would not reach the camera.
+      'rods.length': [2.28, 3.0],
+      // The camera touches rods that swing by less than 10.9 degrees.
+      'rods.swingDegrees': [10.8, 91],
+      'rods.swingBeats': [0, 0.02],
+      'paneHits.rods': [0],
+      'levels.doorOpenSeconds': [0],
       'physics.ballBounce': [1.1],
       'physics.ballSpeedKept': [0, 1.1],
       'physics.ballRadius': [0, 3.0],

@@ -20,15 +20,24 @@ export 'src/sim/game_sim.dart';
 export 'src/sim/game_state.dart'
     show
         BallState,
+        DoorState,
         GameState,
         GemState,
         PaneState,
         PowerUpState,
+        RodsState,
         RunEndReason,
         RunPhase,
         maxLiveBalls;
 export 'src/sim/kinds.dart';
 export 'src/sim/room_plan.dart'
-    show GemPlacement, PanePlacement, PowerUpPlacement, RoomPlan, RoomSource;
+    show
+        DoorPlacement,
+        GemPlacement,
+        PanePlacement,
+        PowerUpPlacement,
+        RodsPlacement,
+        RoomPlan,
+        RoomSource;
 export 'src/sim/shard_layout.dart' show ShardDataException, ShardLayout;
 export 'src/sim/well_game_sim.dart' show WellGameSim;

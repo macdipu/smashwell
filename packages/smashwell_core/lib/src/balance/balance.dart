@@ -45,7 +45,9 @@ class Balance {
       ),
       streakLevels = root.risingCounts('streakLevels'),
       thickPaneHits = root.group('paneHits', (hits) => hits.count('thick')),
+      rodHits = root.group('paneHits', (hits) => hits.count('rods')),
       heartPaneHits = root.group('paneHits', (hits) => hits.count('heart')),
+      beatsPerMinute = root.number('beatsPerMinute', above: 0),
       gapDistance = root.group(
         'gapPane',
         (gap) => gap.number('distance', above: 0, below: 1),
@@ -57,6 +59,55 @@ class Balance {
           above: 0,
           below: 1 - gap.number('distance', above: 0, below: 1),
         ),
+      ),
+      rotatingDistance = root.group(
+        'rotatingPane',
+        // The opening moves twice this far away from the axis.
+        (pane) => pane.number('distance', above: 0, below: 0.5),
+      ),
+      rotatingSize = root.group(
+        'rotatingPane',
+        (pane) => pane.number(
+          'size',
+          // Else the camera never fits.
+          above: root.group(
+            'physics',
+            (physics) =>
+                _insideShaft(physics, 'cameraRadius') / _shaftRadius(physics),
+          ),
+          below: 1 - pane.number('distance', above: 0, below: 0.5),
+        ),
+      ),
+      rotatingTurnBeats = root.group(
+        'rotatingPane',
+        (pane) => _beats(root, pane, 'turnBeats'),
+      ),
+      doorThickness = root.group(
+        'door',
+        (door) => door.number('thickness', above: 0),
+      ),
+      buttonRadius = root.group(
+        'door',
+        (door) => door.number(
+          'buttonRadius',
+          above: 0,
+          below: root.group('physics', _shaftRadius),
+        ),
+      ),
+      rodCount = root.group('rods', (rods) => rods.count('count', most: 12)),
+      rodRadius = root.group('rods', (rods) => _rodRadius(root, rods)),
+      rodLength = root.group('rods', (rods) => _rodLength(root, rods)),
+      rodSwingDegrees = root.group(
+        'rods',
+        (rods) => rods.number(
+          'swingDegrees',
+          above: _clearDegrees(root, rods),
+          most: 90,
+        ),
+      ),
+      rodSwingBeats = root.group(
+        'rods',
+        (rods) => _beats(root, rods, 'swingBeats'),
       ),
       maxThrowsPerSecond = root.count(
         'maxThrowsPerSecond',
@@ -115,7 +166,14 @@ class Balance {
   /// Gems in a row needed for each streak level, lowest first.
   final List<int> streakLevels;
   final int thickPaneHits;
+
+  /// Hits until rods break. Those before it only knock them aside.
+  final int rodHits;
   final int heartPaneHits;
+
+  /// Of the music and of everything that moves to it. The rules count steps and
+  /// never listen to the music.
+  final double beatsPerMinute;
 
   /// How far the middle of a gap pane's opening is from the axis, as a share of
   /// the shaft radius.
@@ -123,6 +181,35 @@ class Balance {
 
   /// The radius of that opening, as a share of the shaft radius.
   final double gapSize;
+
+  /// How far the middle of a rotating pane's opening is from the middle of the
+  /// pane, as a share of the shaft radius. The middle of the pane is as far
+  /// from the axis, so once in each turn the opening is right on the axis.
+  final double rotatingDistance;
+
+  /// The radius of that opening, as a share of the shaft radius.
+  final double rotatingSize;
+  final double rotatingTurnBeats;
+
+  /// Metres.
+  final double doorThickness;
+  final double buttonRadius;
+
+  /// How many rods hang together, evenly around the shaft.
+  final int rodCount;
+
+  /// Metres.
+  final double rodRadius;
+
+  /// Metres from the hinge, on the edge of the shaft, to the middle of the
+  /// round end.
+  final double rodLength;
+
+  /// How far aside a knock swings the rods.
+  final double rodSwingDegrees;
+
+  /// How long they are on the way, there and back.
+  final double rodSwingBeats;
   final int maxThrowsPerSecond;
   final int continueBalls;
   final double continueWaitSeconds;
@@ -143,11 +230,21 @@ class Balance {
 
   double powerUpSeconds(PowerUpKind kind) => _powerUpSeconds[kind.index];
 
+  /// Seconds of a number of beats.
+  double beatSeconds(double beats) => beats * 60 / beatsPerMinute;
+
   /// Whether the opening of a gap pane may have its middle at ([x], [z]), in
   /// metres from the axis. Any direction will do.
-  bool isGapPlace(double x, double z) {
+  bool isGapPlace(double x, double z) => _isAway(x, z, gapDistance);
+
+  /// The same for a rotating pane, where its opening is at the start of a turn.
+  /// That is as far from the axis as it gets.
+  bool isRotatingPlace(double x, double z) =>
+      _isAway(x, z, 2 * rotatingDistance);
+
+  bool _isAway(double x, double z, double distance) {
     final share = math.sqrt(x * x + z * z) / physics.shaftRadius;
-    return (share - gapDistance).abs() <= _gapRounding;
+    return (share - distance).abs() <= _gapRounding;
   }
 
   /// The level for a streak, from 0. A throw has one ball more than this.
@@ -189,6 +286,59 @@ class Balance {
 /// The share of the shaft radius by which a level file may round the distance
 /// of an opening. The extra bit is for rounding in the sums.
 const double _gapRounding = 0.01 + 1e-9;
+
+double _shaftRadius(JsonFields physics) =>
+    physics.number('shaftRadius', above: 0);
+
+/// Beats that last one step or more.
+double _beats(JsonFields root, JsonFields group, String key) {
+  final beats = group.number(key, above: 0);
+  final steps = beats * 60 * stepsPerSecond / root.number('beatsPerMinute');
+  if (steps < 1) {
+    group.fail(key, 'must last one step (1/$stepsPerSecond s) or more');
+  }
+  return beats;
+}
+
+double _rodRadius(JsonFields root, JsonFields rods) => rods.number(
+  'radius',
+  above: 0,
+  below: root.group(
+    'physics',
+    (physics) => _insideShaft(physics, 'cameraRadius'),
+  ),
+);
+
+/// Long enough to be in the way of the camera, but not past the middle.
+double _rodLength(JsonFields root, JsonFields rods) =>
+    root.group('physics', (physics) {
+      final shaft = _shaftRadius(physics);
+      final camera = _insideShaft(physics, 'cameraRadius');
+      return rods.number(
+        'length',
+        above: shaft - camera - _rodRadius(root, rods),
+        below: shaft,
+      );
+    });
+
+/// From here on, a rod is out of the way of the camera. Its end is then as far
+/// from the axis as the two together are wide.
+double _clearDegrees(
+  JsonFields root,
+  JsonFields rods,
+) => root.group('physics', (physics) {
+  final shaft = _shaftRadius(physics);
+  final length = _rodLength(root, rods);
+  final reach = _insideShaft(physics, 'cameraRadius') + _rodRadius(root, rods);
+  final cos =
+      (shaft * shaft + length * length - reach * reach) / (2 * shaft * length);
+  // The end is nearest only while the rod does not reach past the point
+  // beside the axis. After that, all of the rod must be far enough away.
+  final angle = shaft * cos >= length
+      ? math.acos(cos)
+      : math.asin(math.min(1, reach / shaft));
+  return angle * 180 / math.pi;
+});
 
 /// Sizes in metres and speeds in metres per second.
 class PhysicsBalance {

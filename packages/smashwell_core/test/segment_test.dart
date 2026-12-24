@@ -92,10 +92,11 @@ void main() {
         ObstacleType.rotatingPane => {
           'type': name,
           'y': 6,
-          'gapX': 0,
-          'gapZ': 0.2,
-          'gapSize': 0.4,
+          'gapX': -0.18,
+          'gapZ': 0.24,
+          'gapSize': 0.3,
         },
+        ObstacleType.rods => {'type': name, 'y': 6, 'turn': 90},
         _ => {'type': name, 'y': 6},
       };
       final loaded = withItem(item).items.single as ObstacleItem;
@@ -237,12 +238,15 @@ void main() {
       refused({
         'type': 'rotatingPane',
         'y': 3,
-        'gapX': 0,
+        'gapX': 0.3,
         'gapZ': 0,
         'gapSize': size,
       }, 'gapSize');
     }
     refused({...door, 'buttonX': 0.9}, 'buttonX');
+    // The middle is inside, but not the whole button.
+    refused({...door, 'buttonX': 0.81, 'buttonZ': 0}, 'buttonX');
+    withItem({...door, 'buttonX': 0.8, 'buttonZ': 0});
     // The button is above its door.
     refused({...door, 'buttonY': 11}, 'buttonY');
     refused({...door, 'buttonY': 0}, 'buttonY');
@@ -321,6 +325,63 @@ void main() {
       expect(() => load(gap(0, 0.55, 0.25)), _refuses('items[0].gapX', '0.6'));
       expect(() => load(gap(0, 0.6)), _refuses('items[0].gapSize', '0.25'));
     });
+  });
+
+  group('the opening of a rotating pane', () {
+    Map<String, Object> pane(double x, double z, [Object size = 0.3]) => {
+      'type': 'rotatingPane',
+      'y': 3,
+      'gapX': x,
+      'gapZ': z,
+      'gapSize': size,
+    };
+
+    test('starts in any direction, 0.3 from the axis within 0.01', () {
+      for (var turn = 0; turn < 360; turn += 15) {
+        final angle = turn * math.pi / 180;
+        for (final distance in [0.29, 0.3, 0.31]) {
+          final x = distance * math.cos(angle);
+          final z = distance * math.sin(angle);
+          final item = withItem(pane(x, z)).items.single as GapPaneItem;
+          expect(item.type, ObstacleType.rotatingPane);
+          expect(item.gapX, closeTo(3 * x, 1e-9));
+          expect(item.gapZ, closeTo(3 * z, 1e-9));
+        }
+      }
+    });
+
+    test('is refused at another distance or size, naming the field', () {
+      for (final (x, z) in [(0.0, 0.0), (0.289, 0.0), (0.0, 0.311)]) {
+        expect(
+          () => withItem(pane(x, z)),
+          _refuses('items[0].gapX', '0.3 from the axis'),
+        );
+      }
+      expect(
+        () => withItem(pane(0.3, 0, 0.4)),
+        _refuses('items[0].gapSize', 'must be 0.3'),
+      );
+    });
+  });
+
+  test('rods have the direction of the first one, in degrees', () {
+    Map<String, Object> rods(Object turn) => {
+      'type': 'rods',
+      'y': 3,
+      'turn': turn,
+    };
+    expect((withItem(rods(0)).items.single as RodsItem).turn, 0);
+    expect(
+      (withItem(rods(359.5)).items.single as RodsItem).turn,
+      closeTo(359.5 * math.pi / 180, 1e-12),
+    );
+    for (final turn in <Object>[-1, 360, 'left']) {
+      expect(() => withItem(rods(turn)), _refuses('items[0].turn', 'must be'));
+    }
+    expect(
+      () => withItem({'type': 'rods', 'y': 3}),
+      _refuses('items[0].turn', 'missing'),
+    );
   });
 
   test('a segment is refused in worlds before its obstacles', () {
