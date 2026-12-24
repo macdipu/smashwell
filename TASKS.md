@@ -138,7 +138,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
-- [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
+- [~] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
 - [~] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the 4 walls and 3 props of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
