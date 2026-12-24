@@ -193,7 +193,8 @@ void main() {
     final renderer = Flame3dSceneRenderer();
     final models = await WellView.prepare(renderer);
     final loaded = [
-      models.wall,
+      for (final wall in models.walls) wall.model,
+      ...models.props,
       models.ball,
       models.pane(PaneType.flat),
       models.gem(GemKind.amber),
@@ -239,7 +240,11 @@ void main() {
     await show(tester, renderer: renderer, onFailed: () => failures++);
     await frames(tester, 5);
     expect(failures, 0);
-    final models = (await tester.runAsync(() => WellModels.load(renderer)))!;
+    final ball =
+        (await tester.runAsync(
+              () => renderer.loadModel('assets/models/item_ball_01.glb'),
+            ))!
+            as LoadedModel;
     // Drawn by hand, because Flutter hides what a failure leaves behind.
     final game = tester
         .widget<GameWidget<Game>>(
@@ -250,7 +255,7 @@ void main() {
       ModelShape(
         name: 'broken',
         surface: _BadSurface(),
-        restTransform: (models.ball as LoadedModel).shapes.first.restTransform,
+        restTransform: ball.shapes.first.restTransform,
       ),
     ]);
     renderer

@@ -9,6 +9,7 @@ This is the art director's file. Every asset script reads its colours and shapes
 - Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
 - Walls are darker and duller than glass and gems.
 - Fog matches the dark colour and starts beyond 30 m for glass, gems and balls. Walls turn towards the dark colour from the camera on, so that things stand out in front of them.
+- Light falls softly around a wall. Even the side away from the light has shape, and no wall is as bright as its main colour.
 
 ## Quality bar
 

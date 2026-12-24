@@ -31,12 +31,13 @@ import walls  # noqa: E402
 SIZE = (540, 1200)
 FOG_END_M = 64.0
 SECTIONS = 12
-LIGHT_LEAST, LIGHT_SHARE = 0.42, 0.7
+LIGHT_LEAST, LIGHT_SHARE = 0.2, 0.65
 MODELS = asset_config.REPO / "assets" / "models"
 
 
 def game_wall(main, dark, texture=None):
-    """light = 0.42 + 0.7 * max(normal . light, 0), near = 1 - distance / fog end,
+    """wrap = 0.5 + 0.5 * normal . light, light = 0.2 + 0.65 * wrap * wrap,
+    near = 1 - distance / fog end,
     colour = mix(dark, main, light * near * near), all in screen colours.
     The game has no texture yet. With one, light * near * near is multiplied by it, so that the
     far end still fades to exactly the dark colour."""
@@ -60,7 +61,8 @@ def game_wall(main, dark, texture=None):
     towards.operation = "DOT_PRODUCT"
     links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], towards.inputs[0])
     towards.inputs[1].default_value = Vector(preview.GAME_LIGHT).normalized()
-    light = calculate("MULTIPLY_ADD", calculate("MAXIMUM", towards.outputs["Value"], 0.0),
+    wrap = calculate("MULTIPLY_ADD", towards.outputs["Value"], 0.5, 0.5)
+    light = calculate("MULTIPLY_ADD", calculate("MULTIPLY", wrap, wrap),
                       LIGHT_SHARE, LIGHT_LEAST)
     near = calculate("SUBTRACT", 1.0, calculate("MINIMUM", calculate(
         "DIVIDE", nodes.new("ShaderNodeCameraData").outputs["View Distance"], FOG_END_M), 1.0))

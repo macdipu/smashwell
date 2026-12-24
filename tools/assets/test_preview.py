@@ -1,4 +1,5 @@
-"""Tests for the glass in preview.py: its pixels, and that it still matches the game's shader.
+"""Tests for the glass in preview.py and the walls in preview_well.py: their pixels, and that
+they still match the game's shader.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/test_preview.py
@@ -17,6 +18,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
 import preview  # noqa: E402
+import preview_well  # noqa: E402
 import shards  # noqa: E402
 
 GLASS = asset_config.load()[0]["glass"]["glass"]
@@ -126,6 +128,33 @@ class Pixels(unittest.TestCase):
                         self.assertColour(colour(place.x, place.y), rgb(GLASS["edgeColour"]))
 
 
+class Walls(unittest.TestCase):
+    def test_pixels(self):
+        """A square 32 m away, half way to the end of the fog, turned to and from the light."""
+        main, dark = "#A9D3EE", "#35566E"
+        for turn in (0, 60, -80):
+            with self.subTest(turn=turn):
+                tools.clear_scene()
+                preview.set_up_render(8, True)
+                preview.set_up_light(0, (0, 0, -1))
+                obj = tools.mesh_object("wall", [(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)],
+                                        [(0, 1, 2, 3)])
+                obj.rotation_euler.y = math.radians(turn)
+                tools.set_material(obj, preview_well.game_wall(main, dark))
+                camera = preview.add_camera()
+                camera.data.angle = math.radians(2)
+                camera.location.z = 32
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder).resolve() / "wall.png"
+                    preview.render(path, (64, 64))
+                    found = preview.pixel(path, 32, 32)
+                angle = math.radians(turn)
+                towards = (0.3 * math.sin(angle) + 0.9 * math.cos(angle)) / math.sqrt(0.99)
+                share = (0.2 + 0.65 * (0.5 + 0.5 * towards) ** 2) * 0.25
+                for value, a, b in zip(found, rgb(dark), rgb(main)):
+                    self.assertAlmostEqual(value, a + (b - a) * share, delta=1)
+
+
 class SameAsTheGame(unittest.TestCase):
     """If one of these fails, the shader has changed: change game_glass and this test too."""
 
@@ -158,6 +187,19 @@ class SameAsTheGame(unittest.TestCase):
                             batch.read_text(encoding="utf-8"))
         x, y, z = (float(v) for v in towards[1].split(","))
         self.assertEqual((x, -z, y), preview.GAME_LIGHT)  # y up to Blender's Z up.
+
+    def test_walls(self):
+        wall = self.shader("surface_color.glsl").split("if (isSurface(WALL)) {")[1].split("}")[0]
+        self.assertEqual(
+            " ".join(wall.split()),
+            "float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz); "
+            f"float light = {preview_well.LIGHT_LEAST} + {preview_well.LIGHT_SHARE} * wrap * wrap; "
+            "float near = 1.0 - min(distance_m / look.light.w, 1.0); "
+            "vec3 rgb = mix(look.fog_color.rgb, look.color.rgb, light * near * near); "
+            "return vec4(rgb * fade, fade);")
+        scene = asset_config.REPO / "lib" / "render" / "well" / "well_scene.dart"
+        end = re.search(r"fogEnd = ([\d.]+);", scene.read_text(encoding="utf-8"))
+        self.assertEqual(float(end[1]), preview_well.FOG_END_M)
 
     def test_near_side_only(self):
         batch = (asset_config.REPO / "lib" / "render" / "flame3d" / "scene_batch.dart")

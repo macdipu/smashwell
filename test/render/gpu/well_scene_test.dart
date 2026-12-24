@@ -11,7 +11,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/scene_space.dart';
+import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -311,14 +315,49 @@ void main() {
     for (final (x, y) in [(180, 40), (180, 740), (8, 390), (351, 390)]) {
       final p = pixel(image, x, y, _width);
       // Between the two colours of the world, by the same share in each part.
-      // That share is the light, from 0.42, times how near the wall is. The
-      // sides of the screen show it 9 m down, where that is 0.74.
+      // That share is the light, from 0.2, times how near the wall is. The
+      // sides of the screen show it 10 m down, where that is 0.71.
       double share(int part, double from, double to) =>
           (p[part] / 255 - from) / (to - from);
       final red = share(0, dark.r, main.r);
-      expect(red, inInclusiveRange(0.29, 1), reason: '$p');
+      expect(red, inInclusiveRange(0.14, 1), reason: '$p');
       expect(share(1, dark.g, main.g), closeTo(red, 0.02), reason: '$p');
       expect(share(2, dark.b, main.b), closeTo(red, 0.02), reason: '$p');
+    }
+  });
+
+  // The background shows blue through any hole. The walls have none in them.
+  gpuTest('no gap shows between the sections of the shaft', () async {
+    final renderer = WatchedRenderer();
+    final models = await WellModels.load(renderer);
+    final shaft = Shaft(renderer, models, ItemLooks.ball);
+    const red = SceneLook(color: Color(0xFFFF0000), finish: SceneFinish.wall);
+    const size = 720;
+    for (final camera in [0.0, 3.0, 47.0, 1002.0, 2999.0]) {
+      renderer.placeCamera(depth: camera);
+      shaft.draw(camera, red);
+      final batch = SceneBatch()..fogEnd = 200;
+      for (final wall in renderer.walls(models)) {
+        batch.addUnit(SingleUnit(wall, red));
+      }
+      final height = camera % SceneSpace.originStep;
+      final image = await render(
+        batch,
+        size: size,
+        height: -height,
+        fieldOfView: 75,
+      );
+      // The far end of the last section is a hole 66 m or more away.
+      const hole = size / 2 / 0.767 * 3.6 / 65 + 2;
+      var blue = 0;
+      for (var y = 0; y < size; y++) {
+        for (var x = 0; x < size; x++) {
+          final (dx, dy) = (x - size / 2, y - size / 2);
+          if (dx * dx + dy * dy < hole * hole) continue;
+          if (pixel(image, x, y, size)[2] > 8) blue++;
+        }
+      }
+      expect(blue, 0, reason: 'camera at $camera m');
     }
   });
 
@@ -586,17 +625,30 @@ void main() {
     }
   });
 
-  stageTest('3,000 m down it looks the same as at the top', (stage) async {
+  stageTest('3,000 m down things look the same as at the top', (stage) async {
     FakeSim at(double depth) => FakeSim()
       ..state.cameraDepth = depth
       ..state.previousCameraDepth = depth
       ..state.panes.add(FakePane(id: 1, depth: depth + 9)..released.add(0))
       ..state.gems.add(FakeGem(id: 1, depth: depth + 6, x: 1));
+    // Without the walls, because every section has its own shape and turn.
+    Future<ByteData> withoutShaft() {
+      stage.scene.draw(stage.sim.state, 1);
+      final shaft = [
+        ...stage.renderer.walls(stage.models),
+        ...stage.renderer.props(stage.models),
+      ];
+      for (final part in shaft) {
+        part.fade = 0;
+      }
+      return stage.picture();
+    }
+
     stage.sim = at(0);
-    final top = await stage.draw();
+    final top = await withoutShaft();
     stage.scene.restart();
     stage.sim = at(3000);
-    expect(_Change(top, await stage.draw()).count, 0);
+    expect(_Change(top, await withoutShaft()).count, 0);
   });
 
   stageTest('glass is clear to see in every world, and gems behind it too', (
@@ -631,56 +683,80 @@ void main() {
       return [for (final value in sum) value / count];
     }
 
-    Future<ByteData> look(int world, List<double> panes, [double? gem]) {
-      final sim = FakeSim()..state.world = world;
+    /// Panes and gem are this far below the camera.
+    Future<ByteData> look(
+      int world,
+      List<double> panes, {
+      double? gem,
+      double camera = 0,
+    }) {
+      final sim = FakeSim();
+      sim.state
+        ..world = world
+        ..cameraDepth = camera
+        ..previousCameraDepth = camera;
       for (final (id, depth) in panes.indexed) {
-        sim.state.panes.add(FakePane(id: id, depth: depth));
+        sim.state.panes.add(FakePane(id: id, depth: camera + depth));
       }
-      if (gem != null) sim.state.gems.add(FakeGem(id: 9, depth: gem, z: 1));
+      if (gem != null) {
+        sim.state.gems.add(FakeGem(id: 9, depth: camera + gem, z: 1));
+      }
       stage.scene.restart();
       stage.sim = sim;
       return stage.draw();
     }
 
+    // The sections of the shaft differ, so this looks from several places.
+    const cameras = [0.0, 8.0, 16.0, 24.0, 32.0, 40.0];
+    const depths = [10.0, 20.0, 30.0, 45.0];
     for (var world = 1; world <= worldCount; world++) {
-      final bare = await look(world, const []);
-      final found = <double>[];
-      for (final depth in [10.0, 20.0, 30.0, 45.0]) {
-        // Well inside the edge, where only the body of the pane is seen.
-        final radius = 0.8 * 3 * stage.scaleAt(depth);
-        found.add(
-          _distance(
-            mean(bare, radius: radius),
-            mean(await look(world, [depth]), radius: radius),
-          ),
+      // For each depth, then for the body and the stripe of a near pane.
+      final found = List.generate(depths.length + 2, (_) => <double>[]);
+      for (final camera in cameras) {
+        final bare = await look(world, const [], camera: camera);
+        for (final (i, depth) in depths.indexed) {
+          // Well inside the edge, where only the body of the pane is seen.
+          final radius = 0.8 * 3 * stage.scaleAt(camera + depth);
+          final pane = await look(world, [depth], camera: camera);
+          found[i].add(
+            _distance(mean(bare, radius: radius), mean(pane, radius: radius)),
+          );
+        }
+
+        // So near that its edge is off the screen: it must still be noticed,
+        // by its body and even more by its stripe, and not wash out the well.
+        final near = await look(world, const [3], camera: camera);
+        found[4].add(
+          _distance(mean(bare, radius: 150), mean(near, radius: 150)),
         );
+        var stripe = 0.0;
+        for (var i = 0; i < 170; i++) {
+          final at = (x: _width / 2 + i, y: _height / 2 + i);
+          stripe = math.max(
+            stripe,
+            _distance(mean(bare, at: at), mean(near, at: at)),
+          );
+        }
+        found[5].add(stripe);
       }
+      final least = [for (final values in found) values.reduce(math.min)];
+      final average = [
+        for (final values in found)
+          values.reduce((a, b) => a + b) / values.length,
+      ];
+      String text(List<double> values) =>
+          values.map((v) => v.toStringAsFixed(3)).join(' ');
       debugPrint(
-        'pane against wall, world $world, at 10, 20, 30 and 45 m: '
-        '${found.map((v) => v.toStringAsFixed(3)).join(' ')}',
+        'pane against wall, world $world, at 10, 20, 30 and 45 m, then body '
+        'and stripe at 3 m: average ${text(average)}, least ${text(least)}',
       );
       // Rule R1 needs 30 m of clear view. Fog hides glass further away.
-      expect(found.take(3).reduce(math.min), greaterThan(0.08));
-      expect(found.last, greaterThan(0.06));
-
-      // So near that its edge is off the screen: it must still be noticed, by
-      // its body and even more by its stripe, and not wash out the well.
-      final near = await look(world, const [3]);
-      final body = _distance(mean(bare, radius: 150), mean(near, radius: 150));
-      var stripe = 0.0;
-      for (var i = 0; i < 170; i++) {
-        final at = (x: _width / 2 + i, y: _height / 2 + i);
-        stripe = math.max(
-          stripe,
-          _distance(mean(bare, at: at), mean(near, at: at)),
-        );
+      expect(least.take(3).reduce(math.min), greaterThan(0.08));
+      expect(least[3], greaterThan(0.06));
+      expect(least[4], greaterThan(0.05));
+      for (final (i, body) in found[4].indexed) {
+        expect(found[5][i], greaterThan(body * 1.3));
       }
-      debugPrint(
-        'pane 3 m away, world $world: body ${body.toStringAsFixed(3)}, '
-        'stripe ${stripe.toStringAsFixed(3)}',
-      );
-      expect(body, greaterThan(0.05));
-      expect(stripe, greaterThan(body * 1.3));
     }
 
     const depth = 20.0;
@@ -696,7 +772,7 @@ void main() {
       gems.add(
         _distance(
           mean(without, at: at),
-          mean(await look(1, panes, depth), at: at),
+          mean(await look(1, panes, gem: depth), at: at),
         ),
       );
     }
@@ -829,6 +905,37 @@ void main() {
         stage.scene.restart();
         stage.sim = near;
         await stage.draw('near_w0$world');
+      }
+    });
+    stageTest('pictures of props, and of panes that cross niches', (
+      stage,
+    ) async {
+      for (final world in [1, 3]) {
+        var made = 0;
+        for (var number = 1; made < 4; number++) {
+          final sim = FakeSim()..state.world = world;
+          void cameraAt(double depth) => sim.state
+            ..cameraDepth = depth
+            ..previousCameraDepth = depth;
+          cameraAt(number * 6);
+          stage.scene.restart();
+          stage.sim = sim;
+          stage.scene.draw(sim.state, 1);
+          final prop = stage.renderer
+              .props(stage.models)
+              .where((p) => placeOf(p).y ~/ 6 == number)
+              .firstOrNull;
+          if (prop == null) continue;
+          made++;
+          final place = placeOf(prop);
+          // Nearer if it is above or below the middle, where more is seen.
+          final away = place.z.abs() > place.x.abs() ? 5.0 : 9.5;
+          cameraAt(place.y - away);
+          sim.state.panes.add(FakePane(id: 1, depth: place.y - 0.4));
+          await stage.draw('niche_w0${world}_${made}_pane');
+          sim.state.panes.clear();
+          await stage.draw('niche_w0${world}_$made');
+        }
       }
     });
   }
