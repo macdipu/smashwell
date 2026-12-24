@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
@@ -19,10 +20,13 @@ class ReplayCountsDialog extends StatefulWidget {
 
 class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
   Future<void> _nextPlayer() async {
+    final look = LookScope.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) =>
-          _NextPlayerDialog(player: widget.save.players.length + 1),
+      builder: (_) => LookScope(
+        look: look,
+        child: _NextPlayerDialog(player: widget.save.players.length + 1),
+      ),
     );
     if (!mounted || confirmed != true) return;
     if (widget.save.startNextPlayer()) {
@@ -48,7 +52,7 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
           ),
         ),
     ];
-    return _GlassDialog(
+    return _DarkDialog(
       title: l10n.replayCountsTitle,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,7 +66,8 @@ class _ReplayCountsDialogState extends State<ReplayCountsDialog> {
         ],
       ),
       actions: [
-        MainButton(
+        QuietButton(
+          strong: true,
           label: l10n.nextPlayer,
           onPressed: () => unawaited(_nextPlayer()),
         ),
@@ -83,7 +88,7 @@ class _NextPlayerDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return _GlassDialog(
+    return _DarkDialog(
       title: l10n.startPlayerTitle(player),
       content: Text(l10n.startPlayerDetails(player - 1)),
       actions: [
@@ -91,7 +96,8 @@ class _NextPlayerDialog extends StatelessWidget {
           label: l10n.cancel,
           onPressed: () => Navigator.of(context).pop(false),
         ),
-        MainButton(
+        QuietButton(
+          strong: true,
           label: l10n.startPlayer(player),
           onPressed: () => Navigator.of(context).pop(true),
         ),
@@ -100,8 +106,8 @@ class _NextPlayerDialog extends StatelessWidget {
   }
 }
 
-class _GlassDialog extends StatelessWidget {
-  const _GlassDialog({
+class _DarkDialog extends StatelessWidget {
+  const _DarkDialog({
     required this.title,
     required this.content,
     required this.actions,
@@ -114,13 +120,16 @@ class _GlassDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    backgroundColor: ScreenColors.dialog,
+    // Not see-through: text of the screen behind would show between its lines.
+    backgroundColor: LookScope.of(context).fill,
     surfaceTintColor: Colors.transparent,
     elevation: 0,
-    shape: const GlassEdge(cut: 18, width: 6),
+    shape: BeveledRectangleBorder(
+      side: BorderSide(color: LookScope.of(context).quietLine, width: 1.5),
+      borderRadius: const BorderRadius.all(Radius.circular(14)),
+    ),
     title: Text(title, style: boldText(context, 26)),
-    contentTextStyle: Theme.of(context).textTheme.bodyLarge!
-        .copyWith(color: ScreenColors.text, letterSpacing: 0),
+    contentTextStyle: quietText(context),
     content: content,
     actions: actions,
     actionsOverflowButtonSpacing: 12,

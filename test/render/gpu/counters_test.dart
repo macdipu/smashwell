@@ -1,11 +1,12 @@
 // The counters of a run, drawn by Impeller above a plain background. Nothing
-// but the ball, the numbers and their contours may change it.
+// but their dark fill, with all that lies on it, may change it.
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -17,8 +18,20 @@ import 'harness.dart';
 void main() {
   if (!setUpGpuTests('counters')) return;
 
-  /// How far a contour or the ring reaches, with its soft last pixel.
-  const contour = 6.0;
+  // The blocks of the test font have only upright edges, which text
+  // drawing puts on whole pixels. This is the font of the phone.
+  setUpAll(() async {
+    final file = File(
+      '${Platform.environment['FLUTTER_ROOT']}'
+      '/bin/cache/artifacts/material_fonts/roboto-bold.ttf',
+    );
+    final loader = FontLoader('Roboto')
+      ..addFont(Future.syncValue(ByteData.sublistView(file.readAsBytesSync())));
+    await loader.load();
+  });
+
+  /// The soft last pixel of the line around the fill.
+  const soft = 1.0;
 
   for (final ratio in [2.0, 2.625, 3.0]) {
     testWidgets('a prepared number is as sharp as a painted one at ratio '
@@ -46,7 +59,22 @@ void main() {
                         const Offset(20, 20) + const Offset(0.5, 0.5) / ratio,
                     child: Transform.scale(
                       scale: scale,
-                      child: CutText.number('28', size: 56, prepared: prepared),
+                      child: prepared
+                          ? const PreparedText(
+                              '28',
+                              size: 44,
+                              color: Color(0xFFFFFFFF),
+                            )
+                          : Builder(
+                              builder: (context) => Text(
+                                '28',
+                                style: boldText(
+                                  context,
+                                  44,
+                                  color: const Color(0xFFFFFFFF),
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -117,14 +145,22 @@ void main() {
               ),
             ),
           );
-          final drawn = [
-            for (final part in [
-              find.byType(DrawnBall),
-              findLabel(l10n.ballCount(count)),
-              findLabel(l10n.depthMetres(127)),
-            ])
-              tester.getRect(part).inflate(contour),
-          ];
+          final fill = tester
+              .getRect(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is CustomPaint && widget.painter is LinePainter,
+                ),
+              )
+              .inflate(soft);
+          for (final part in [
+            find.byType(DrawnBall),
+            findLabel(l10n.ballCount(count)),
+            findLabel(l10n.depthMetres(127)),
+          ]) {
+            final rect = tester.getRect(part);
+            expect(fill.expandToInclude(rect), fill);
+          }
           final width = tester.view.physicalSize.width.toInt();
           final height = tester.view.physicalSize.height.toInt();
           final data = (await tester.runAsync(() async {
@@ -149,7 +185,7 @@ void main() {
               ].any((difference) => difference > 2);
               if (!differs) continue;
               final place = Offset(x + 0.5, y + 0.5) / ratio;
-              if (drawn.any((rect) => rect.contains(place))) {
+              if (fill.contains(place)) {
                 inside++;
               } else {
                 changed.add(place);

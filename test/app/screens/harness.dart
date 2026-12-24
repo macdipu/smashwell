@@ -6,14 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
-import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
+import 'package:smashwell/app/screens/game_name.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/glass_name.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
-import 'package:smashwell/app/screens/shaft.dart';
+import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
@@ -27,31 +27,42 @@ final l10n = AppLocalizationsEn();
 Balance loadBalance() =>
     Balance.parse(File('assets/config/balance.json').readAsStringSync());
 
-RunEnded runEnded([double depth = 110]) =>
-    RunEnded(depth: depth, world: 1, room: 1, steps: 1800);
+RunEnded runEnded([double depth = 110, int world = 1]) =>
+    RunEnded(depth: depth, world: world, room: 1, steps: 1800);
 
-/// The text [label], in the font or in our own letters, or the drawn name of
-/// the game.
+/// The text [label] as it is written or, for a title in capitals, as it is
+/// read aloud. Also a prepared number, or the drawn name of the game.
 Finder findLabel(String label) => find.byWidgetPredicate(
   (widget) => switch (widget) {
-    Text(:final data) => data == label,
-    CutText(:final text) => widget.isDrawn && text == label,
-    GlassName() => label == l10n.appTitle,
+    Text(:final data, :final semanticsLabel) =>
+      data == label || semanticsLabel == label,
+    PreparedText(:final text) => text == label,
+    GameName() => label == l10n.appTitle,
     _ => false,
   },
   description: 'label "$label"',
 );
 
+/// The world of Home, which moves.
+Finder findMovingWorld({bool skipOffstage = true}) => find.byWidgetPredicate(
+  (widget) => widget is WorldBackdrop && widget.moving,
+  description: 'moving world',
+  skipOffstage: skipOffstage,
+);
+
 extension Settle on WidgetTester {
   /// Waits for short animations. Not `pumpAndSettle`, which never comes back
-  /// while the well moves on the Home screen. Fails if anything else goes on
+  /// while the world moves on the Home screen. Fails if anything else goes on
   /// moving.
   Future<void> settle() async {
-    for (var i = 0; i == 0 || i < 5 && binding.hasScheduledFrame; i++) {
+    // Home takes no touches for its first 0.4 s, also while nothing moves.
+    bool goOn() =>
+        binding.hasScheduledFrame || findMovingWorld().evaluate().isNotEmpty;
+    for (var i = 0; i == 0 || i < 5 && goOn(); i++) {
       await pump(const Duration(milliseconds: 100));
     }
     final mayMove =
-        find.byType(MovingShaft).evaluate().isNotEmpty ||
+        findMovingWorld().evaluate().isNotEmpty ||
         find.byType(WellView).evaluate().isNotEmpty;
     if (!mayMove) {
       expect(binding.hasScheduledFrame, isFalse, reason: 'must stand still');
@@ -196,15 +207,15 @@ class TestApp {
   }
 
   /// Ends the run and waits until game over is there.
-  Future<void> endRun([double depth = 110]) async {
-    sendEvents.last([runEnded(depth)]);
+  Future<void> endRun([double depth = 110, int world = 1]) async {
+    sendEvents.last([runEnded(depth, world)]);
     await tester.pump(GameFlow.endHold);
     await tester.pump();
   }
 
   /// Ends the run and waits until Play again can be tapped.
-  Future<void> reachGameOver([double depth = 110]) async {
-    await endRun(depth);
+  Future<void> reachGameOver([double depth = 110, int world = 1]) async {
+    await endRun(depth, world);
     await tester.pump(GameOverScreen.tapGuard);
     await tester.settle();
   }

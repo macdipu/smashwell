@@ -142,6 +142,18 @@ abstract class AppLocalizations {
   /// **'Sound'**
   String get sound;
 
+  /// Beside a switch in Settings that is on.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get switchOn;
+
+  /// Beside a switch in Settings that is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get switchOff;
+
   /// Switch in Settings.
   ///
   /// In en, this message translates to:
@@ -207,6 +219,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play again'**
   String get playAgain;
+
+  /// Name of the world where a run ended, on the game over screen. After the last world comes Endless.
+  ///
+  /// In en, this message translates to:
+  /// **'{world, select, w1{Dawn Well} w2{Moss Valley} w3{Lantern Deep} w4{Tide Lights} w5{Ember Core} w6{Star Floor} w7{Frost Vault} w8{Clockwork Drop} w9{Mirror Hall} w10{Storm Throat} w11{Coral Night} w12{Glass Heart} w13{Tile Bath} w14{Paper Fold} w15{Willow Weave} w16{Velvet Drop} w17{Honey Hollow} w18{Fossil Bed} w19{Dune Drift} w20{Northern Veil} w21{Signal Tower} w22{Lilac Arbour} w23{Quiet Library} w24{Sun Crown} other{Endless}}'**
+  String worldName(String world);
 
   /// Depth reached in the well, in whole metres. It is the score. Shown while playing and at game over.
   ///

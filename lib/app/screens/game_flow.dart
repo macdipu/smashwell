@@ -6,6 +6,7 @@ import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/replay_counts_dialog.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -47,6 +48,9 @@ class _GameFlowState extends State<GameFlow> {
   _Stage _stage = _Stage.home;
   GameSim? _sim;
   double _depth = 0;
+
+  /// Where the last run ended.
+  int _world = 1;
 
   /// Whether the last run was deeper than all before it, as the player sees
   /// it: in whole metres.
@@ -100,13 +104,14 @@ class _GameFlowState extends State<GameFlow> {
 
   void _onEvents(GameSim sim, List<GameEvent> events) {
     for (final event in events) {
-      if (event is RunEnded) _endRun(sim, event.depth);
+      if (event is RunEnded) _endRun(sim, event);
     }
   }
 
-  void _endRun(GameSim sim, double depth) {
+  void _endRun(GameSim sim, RunEnded end) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
-    _depth = depth;
+    final depth = _depth = end.depth;
+    _world = end.world;
     // Nobody knows the best depth in a file that could not be read.
     _newBest =
         !widget.save.unreadable &&
@@ -114,7 +119,7 @@ class _GameFlowState extends State<GameFlow> {
     _stage = _Stage.ending;
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
-    widget.save.runFinished(depth);
+    widget.save.runFinished(depth, world: end.world);
   }
 
   /// The player must never be stuck on a picture that stands still.
@@ -122,6 +127,7 @@ class _GameFlowState extends State<GameFlow> {
     if (!identical(sim, _sim)) return;
     if (_stage == _Stage.playing) {
       _depth = sim.state.cameraDepth;
+      _world = sim.state.world;
       _broken = true;
       _showGameOver();
       widget.save.addBroken();
@@ -137,17 +143,30 @@ class _GameFlowState extends State<GameFlow> {
   }
 
   Future<void> _showReplayCounts() async {
+    final look = _look;
     final nextPlayerStarted = await showDialog<bool>(
       context: context,
-      builder: (context) => ReplayCountsDialog(save: widget.save),
+      builder: (_) => LookScope(
+        look: look,
+        child: ReplayCountsDialog(save: widget.save),
+      ),
     );
     if (!mounted || nextPlayerStarted != true) return;
     // Not game over, where the new player's first tap would be Play again.
     setState(() => _stage = _Stage.home);
   }
 
+  /// Home and Settings look like the world where the last finished run ended.
+  /// The counters follow the run by themselves, from world to world.
+  ScreenLook get _look => ScreenLook.of(
+    _stage == _Stage.gameOver ? _world : widget.save.worldReached,
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LookScope(look: _look, child: _screen());
+
+  Widget _screen() {
     void showReplayCounts() => unawaited(_showReplayCounts());
     switch (_stage) {
       case _Stage.home:
@@ -181,6 +200,7 @@ class _GameFlowState extends State<GameFlow> {
           depth: _depth,
           bestDepth: widget.save.unreadable ? 0 : widget.save.bestDepth,
           newBest: _newBest,
+          world: _world,
           onPlayAgain: _playAgain,
           onShowReplayCounts: showReplayCounts,
         );

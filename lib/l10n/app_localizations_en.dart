@@ -36,6 +36,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sound => 'Sound';
 
   @override
+  String get switchOn => 'On';
+
+  @override
+  String get switchOff => 'Off';
+
+  @override
   String get vibration => 'Vibration';
 
   @override
@@ -70,6 +76,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playAgain => 'Play again';
+
+  @override
+  String worldName(String world) {
+    String _temp0 = intl.Intl.selectLogic(world, {
+      'w1': 'Dawn Well',
+      'w2': 'Moss Valley',
+      'w3': 'Lantern Deep',
+      'w4': 'Tide Lights',
+      'w5': 'Ember Core',
+      'w6': 'Star Floor',
+      'w7': 'Frost Vault',
+      'w8': 'Clockwork Drop',
+      'w9': 'Mirror Hall',
+      'w10': 'Storm Throat',
+      'w11': 'Coral Night',
+      'w12': 'Glass Heart',
+      'w13': 'Tile Bath',
+      'w14': 'Paper Fold',
+      'w15': 'Willow Weave',
+      'w16': 'Velvet Drop',
+      'w17': 'Honey Hollow',
+      'w18': 'Fossil Bed',
+      'w19': 'Dune Drift',
+      'w20': 'Northern Veil',
+      'w21': 'Signal Tower',
+      'w22': 'Lilac Arbour',
+      'w23': 'Quiet Library',
+      'w24': 'Sun Crown',
+      'other': 'Endless',
+    });
+    return '$_temp0';
+  }
 
   @override
   String depthMetres(int depth) {

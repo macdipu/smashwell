@@ -48,6 +48,7 @@ void main() {
       ],
       'countsLost': false,
       'bestDepth': 0.0,
+      'worldReached': 1,
       'settings': {'sound': true, 'vibration': true, 'reducedMotion': false},
     });
     expect(SaveStore.open(folder).players, [counts(replays: 2)]);
@@ -68,7 +69,7 @@ void main() {
 
   test('a finished run and a reopening are saved for that player only', () {
     SaveStore.open(folder)
-      ..runFinished(0)
+      ..runFinished(0, world: 1)
       ..addReopened()
       ..startNextPlayer();
     expect(SaveStore.open(folder).players, [
@@ -97,7 +98,7 @@ void main() {
       ..addBroken()
       ..addBroken()
       ..addReplay()
-      ..runFinished(0)
+      ..runFinished(0, world: 1)
       ..addReopened()
       ..startNextPlayer();
     expect(SaveStore.open(folder).players, [
@@ -137,20 +138,20 @@ void main() {
 
     test('are in the file at once, and only a deeper run counts', () {
       SaveStore.open(folder)
-        ..runFinished(120.5)
-        ..runFinished(80)
+        ..runFinished(120.5, world: 1)
+        ..runFinished(80, world: 1)
         ..changeSettings(quiet);
       final save = SaveStore.open(folder);
       expect(save.bestDepth, 120.5);
       expect(save.settings, quiet);
       expect(save.players, [counts(ran: true)]);
-      save.runFinished(121);
+      save.runFinished(121, world: 1);
       expect(SaveStore.open(folder).bestDepth, 121);
     });
 
     test('are kept for the next player', () {
       SaveStore.open(folder)
-        ..runFinished(120)
+        ..runFinished(120, world: 1)
         ..changeSettings(quiet)
         ..startNextPlayer();
       expect(SaveStore.open(folder).bestDepth, 120);
@@ -159,7 +160,7 @@ void main() {
 
     test('a depth that is no number is not saved', () {
       for (final depth in [double.nan, double.infinity]) {
-        SaveStore.open(folder).runFinished(depth);
+        SaveStore.open(folder).runFinished(depth, world: 1);
         expect(SaveStore.open(folder).bestDepth, 0);
         expect(SaveStore.open(folder).countsLost, isFalse);
       }
@@ -180,6 +181,7 @@ void main() {
       expect(save.players, players);
       expect(save.countsLost, isFalse);
       expect(save.bestDepth, 0);
+      expect(save.worldReached, 1);
       expect(save.settings, usual);
       save.changeSettings(quiet);
 
@@ -194,7 +196,7 @@ void main() {
     Map<String, Object?> written() {
       SaveStore.open(folder)
         ..addReplay()
-        ..runFinished(120)
+        ..runFinished(120, world: 1)
         ..changeSettings(quiet);
       return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     }
@@ -208,6 +210,45 @@ void main() {
         file.writeAsStringSync(jsonEncode({...written(), 'bestDepth': depth}));
         final save = SaveStore.open(folder);
         expect(save.bestDepth, 0);
+        expect(save.settings, quiet);
+        expect(save.players, [counts(replays: 1, ran: true)]);
+        expect(save.countsLost, isFalse);
+      });
+    }
+
+    test('the world of the last finished run is in the file at once', () {
+      SaveStore.open(folder).runFinished(500, world: 3);
+      expect(SaveStore.open(folder).worldReached, 3);
+      // Not the deepest run, but the last one.
+      SaveStore.open(folder).runFinished(90, world: 1);
+      expect(SaveStore.open(folder).worldReached, 1);
+      expect(SaveStore.open(folder).bestDepth, 500);
+      // Endless.
+      SaveStore.open(folder).runFinished(100, world: 0);
+      expect(SaveStore.open(folder).worldReached, 0);
+      expect((jsonDecode(file.readAsStringSync()) as Map)['version'], 3);
+    });
+
+    test('a save of the build before worlds were kept loses nothing', () {
+      final json = written()..remove('worldReached');
+      file.writeAsStringSync(jsonEncode(json));
+      final save = SaveStore.open(folder);
+      expect(save.worldReached, 1);
+      expect(save.bestDepth, 120);
+      expect(save.settings, quiet);
+      expect(save.players, [counts(replays: 1, ran: true)]);
+      expect(save.countsLost, isFalse);
+      expect(damagedCopy.existsSync(), isFalse);
+    });
+
+    for (final world in ['two', -1, 2.5, null]) {
+      test('a world that is $world costs nothing else', () {
+        file.writeAsStringSync(
+          jsonEncode({...written(), 'worldReached': world}),
+        );
+        final save = SaveStore.open(folder);
+        expect(save.worldReached, 1);
+        expect(save.bestDepth, 120);
         expect(save.settings, quiet);
         expect(save.players, [counts(replays: 1, ran: true)]);
         expect(save.countsLost, isFalse);

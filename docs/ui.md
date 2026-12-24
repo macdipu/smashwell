@@ -16,7 +16,7 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 
 | Screen | Shows | Details |
 | --- | --- | --- |
-| Home | Logo, Play, best depth, World select, Settings | The logo is our own drawn lettering, now `lib/app/screens/glass_name.dart`. Light runs over it every 7 s, but not with reduced motion. The world moves slowly behind the menu. Best depth is shown after the first finished run. World select comes with its own task |
+| Home | Logo, Play, best depth, World select, Settings | The logo is our own drawn lettering, now `lib/app/screens/game_name.dart`. Light runs over it every 7 s, but not with reduced motion. The world moves slowly behind the menu. Best depth is shown after the first finished run. World select comes with its own task |
 | Playing | Ball count, depth, streak dots, power-up button, pause | Ball count top centre. Power-up button bottom right |
 | Paused | Resume, Restart, Home, sound switches | Resume starts a 3-second countdown |
 | Continue offer | Watch an ad for 15 balls, No thanks | Both buttons visible at once. Closes after 6 s |
@@ -28,7 +28,11 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. Until T029b the screens keep the cut glass of world 1.
+The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
+
+- **World last reached:** the world in which the last finished run ended, also if an earlier run got deeper. It is in the save as `worldReached`; before the first run, and in a save without it, it is 1. Home, Settings and its pages use it. The counters use the world that the run is in. Game over uses the world where its run ended and shows its name. A run that broke down does not change the saved world.
+- **Picture of Home:** `assets/home/wNN_home_01.webp`. A world has one only if it is in `ScreenLook.worldsWithHomePicture`. Without one, or if it cannot be loaded, the app draws the first landmark flat, in the colours of the style file.
+- **Endless:** it has the look of world 24 until its own looks are made (T029d).
 
 **Five parts build every screen.** Only colours and the outline of the main button change from world to world.
 

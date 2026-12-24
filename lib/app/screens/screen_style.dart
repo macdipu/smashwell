@@ -1,242 +1,319 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:smashwell/app/screens/cut_glass.dart';
-
-/// The look every screen shares: see-through cut glass with thick edges
-/// that catch the light.
-///
-/// The colours are those of world 1, copied from `tools/assets/style.json`. A
-/// test fails if they differ.
-abstract final class ScreenColors {
-  static const main = Color(0xFFA9D3EE);
-  static const dark = Color(0xFF35566E);
-  static const accent = Color(0xFFFFD9A0);
-  static const ball = Color(0xFFD9DDE2);
-  static const glass = Color(0xFFE6F7FF);
-
-  /// The bottom of the well: the dark colour with little light left.
-  static const Color deep = Color(0xFF0A1822);
-
-  static const text = Color(0xFFFFFFFF);
-
-  /// On [accent].
-  static const Color textOnAccent = deep;
-
-  /// Around the numbers above the running game.
-  static const contour = Color(0xFF0A1822);
-
-  /// Not see-through: text of the screen behind would show between its lines.
-  static const dialog = Color(0xFF0F2432);
-
-  /// The ball count when it is nearly used up.
-  static const low = Color(0xFFFF8A80);
-}
+import 'package:smashwell/app/screens/prepared_picture.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 
 /// Bold text with digits of equal width, so that a counter does not jump
 /// about. The size still follows the system font size.
-TextStyle boldText(
-  BuildContext context,
-  double size, {
-  Color color = ScreenColors.text,
-}) => Theme.of(context).textTheme.displayLarge!.copyWith(
-  color: color,
-  fontSize: size,
-  fontWeight: FontWeight.w900,
-  height: 1.1,
-  letterSpacing: -size / 50,
-  fontFeatures: const [FontFeature.tabularFigures()],
-);
+TextStyle boldText(BuildContext context, double size, {Color? color}) =>
+    Theme.of(context).textTheme.displayLarge!.copyWith(
+      color: color ?? LookScope.of(context).text,
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      height: 1.1,
+      letterSpacing: 0,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
 /// Text to read, not to glance at.
 TextStyle quietText(BuildContext context) =>
     Theme.of(context).textTheme.bodyLarge!
-        .copyWith(color: ScreenColors.glass, letterSpacing: 0);
+        .copyWith(color: LookScope.of(context).text, letterSpacing: 0);
 
-/// The outline of a piece of cut glass: cut corners, and a slanted edge whose
-/// sides catch the light in their own way.
-class GlassEdge extends BeveledRectangleBorder {
-  const GlassEdge({
-    this.tone = GlassTone.smoke,
-    this.cut = 13,
-    this.width = 4.5,
-  }) : super(borderRadius: BorderRadius.zero);
+/// The style of a title or button: capitals that stand a little apart.
+TextStyle _capitals(BuildContext context, double size, {Color? color}) =>
+    boldText(context, size, color: color).copyWith(letterSpacing: size * 0.06);
 
-  final GlassTone tone;
-  final double cut;
+/// A title in capitals. Read aloud as it is written.
+class TitleText extends StatelessWidget {
+  const TitleText(this.text, {required this.size, this.color, super.key});
 
-  /// Of the slanted edge.
-  final double width;
+  final String text;
+  final double size;
+  final Color? color;
 
   @override
-  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
-      outlinePath([cutCorners(rect, cut)]);
-
-  @override
-  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
-      outlinePath([insetOutline(cutCorners(rect, cut), width)]);
-
-  @override
-  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
-    final outline = cutCorners(rect, cut);
-    paintCut(canvas, outline, width, tone);
-    canvas.drawPath(
-      outlinePath([insetOutline(outline, 0.5)]),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [tone.light, tone.middle],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is GlassEdge &&
-      other.tone == tone &&
-      other.cut == cut &&
-      other.width == width;
-
-  @override
-  int get hashCode => Object.hash(tone, cut, width);
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    semanticsLabel: text,
+    style: _capitals(context, size, color: color),
+  );
 }
 
-/// A slab of cut glass that lies on the well. It does not blur what is behind
-/// it, because that is slow.
-class GlassSlab extends CustomPainter {
-  const GlassSlab({
-    required this.colors,
-    required this.side,
-    required this.edge,
-    this.thickness = 5,
-    this.gloss = 0.1,
-    this.sunk = 0,
+/// The corners of a rectangle whose corners are cut off by [cut].
+List<Offset> cutCorners(Rect rect, double cut) => [
+  rect.topLeft + Offset(cut, 0),
+  rect.topRight - Offset(cut, 0),
+  rect.topRight + Offset(0, cut),
+  rect.bottomRight - Offset(0, cut),
+  rect.bottomRight - Offset(cut, 0),
+  rect.bottomLeft + Offset(cut, 0),
+  rect.bottomLeft - Offset(0, cut),
+  rect.topLeft + Offset(0, cut),
+];
+
+/// A dark fill with a thin line, and a glow outside the line if [glow] is set.
+/// The glow never lies under the fill, so it does not brighten what is behind
+/// a text.
+class LinePainter extends CustomPainter {
+  const LinePainter({
+    required this.shape,
+    required this.fill,
+    required this.line,
+    this.width = 1.5,
+    this.glow = 0,
+    this.strokes,
+    this.strokeColor = const Color(0x00000000),
   });
 
-  /// The dark glass under text.
-  static const panel = GlassSlab(
-    colors: [Color(0xE61B3E54), Color(0xEB0E2230), Color(0xEB0A1A26)],
-    side: [Color(0xFF0B2130), Color(0xFF3F7796)],
-    edge: GlassEdge(cut: 16),
-  );
+  /// Always the same function for the same kind of shape.
+  final Path Function(Size size) shape;
+  final Color fill;
+  final Color line;
+  final double width;
 
-  /// The face, from top to bottom.
-  final List<Color> colors;
+  /// From 0 to 1.
+  final double glow;
 
-  /// The side towards the viewer, from the face down.
-  final List<Color> side;
-  final GlassEdge edge;
+  /// Thin extra strokes.
+  final Path Function(Size size)? strokes;
+  final Color strokeColor;
 
-  /// How high the side is. It is part of the size.
-  final double thickness;
-
-  /// How strongly the face mirrors the sky.
-  final double gloss;
-
-  /// How far a finger pushes it down.
-  final double sunk;
+  /// How far the glow reaches outside.
+  static const glowReach = 26.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final face = Rect.fromLTRB(
-      0,
-      sunk,
-      size.width,
-      size.height - thickness + sunk,
-    );
-    // A small slab has smaller corners.
-    final edge = GlassEdge(
-      tone: this.edge.tone,
-      cut: math.min(this.edge.cut, face.shortestSide * 0.26),
-      width: math.min(this.edge.width, face.shortestSide * 0.1),
-    );
-    final outline = cutCorners(face, edge.cut);
-    paintThickness(
-      canvas,
+    final outline = shape(size);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    final extra = strokes?.call(size);
+    if (glow > 0) {
+      canvas
+        ..save()
+        ..clipPath(
+          Path.combine(
+            PathOperation.difference,
+            Path()..addRect((Offset.zero & size).inflate(200)),
+            outline,
+          ),
+        );
+      for (final (blur, wide, opacity) in const [
+        (9.0, 12.0, 0.5),
+        (3.0, 5.0, 0.75),
+      ]) {
+        canvas.drawPath(
+          outline,
+          stroke
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur)
+            ..strokeWidth = wide
+            ..color = line.withValues(alpha: opacity * glow),
+        );
+      }
+      if (extra != null) {
+        canvas.drawPath(
+          extra,
+          stroke
+            ..strokeWidth = 4
+            ..color = strokeColor.withValues(alpha: 0.55 * glow),
+        );
+      }
+      canvas.restore();
+      stroke.maskFilter = null;
+    }
+    canvas.drawPath(outline, Paint()..color = fill);
+    if (extra != null) {
+      canvas.drawPath(
+        extra,
+        stroke
+          ..strokeWidth = 1.6
+          ..color = strokeColor,
+      );
+    }
+    canvas.drawPath(
       outline,
-      (_) => Offset(0, thickness - sunk),
-      front: side.first,
-      back: side.last,
+      stroke
+        ..strokeWidth = width
+        ..color = line,
     );
-    final path = outlinePath([outline]);
-    canvas
-      ..drawPath(
-        path,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors,
-          ).createShader(face),
-      )
-      ..save()
-      ..clipPath(path);
-    // The sky in it, with one sharp slanted side.
-    final reach = face.width * 0.62;
-    final slant = face.height * 0.35;
-    canvas
-      ..drawPath(
-        Path()..addPolygon([
-          face.topLeft,
-          face.topLeft + Offset(reach + slant, 0),
-          face.bottomLeft + Offset(reach - slant, 0),
-          face.bottomLeft,
-        ], true),
-        Paint()
-          ..shader = LinearGradient(
-            colors: [
-              Color.fromRGBO(255, 255, 255, gloss * 0.1),
-              Color.fromRGBO(255, 255, 255, gloss),
-            ],
-          ).createShader(Rect.fromLTWH(0, 0, reach, face.height)),
-      )
-      ..restore();
-    edge.paint(canvas, face);
   }
 
   @override
-  bool shouldRepaint(GlassSlab oldDelegate) =>
-      oldDelegate.colors != colors ||
-      oldDelegate.side != side ||
-      oldDelegate.edge != edge ||
-      oldDelegate.thickness != thickness ||
-      oldDelegate.gloss != gloss ||
-      oldDelegate.sunk != sunk;
+  bool shouldRepaint(LinePainter oldDelegate) =>
+      oldDelegate.shape != shape ||
+      oldDelegate.fill != fill ||
+      oldDelegate.line != line ||
+      oldDelegate.width != width ||
+      oldDelegate.glow != glow ||
+      oldDelegate.strokes != strokes ||
+      oldDelegate.strokeColor != strokeColor;
 }
 
-/// A panel of dark glass for text and rows.
-class GlassPanel extends StatelessWidget {
-  const GlassPanel({required this.child, this.warning = false, super.key});
-
-  final Widget child;
-  final bool warning;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: warning
-        ? const GlassSlab(
-            colors: [Color(0xF0401E22), Color(0xF0241217)],
-            side: [Color(0xFF33161A), Color(0xFFA2433C)],
-            edge: GlassEdge(cut: 16, tone: GlassTone.red),
-          )
-        : GlassSlab.panel,
-    child: Padding(
-      padding: EdgeInsets.only(bottom: GlassSlab.panel.thickness),
-      child: child,
+Path _pill(Size size) => Path()
+  ..addRRect(
+    RRect.fromRectAndRadius(
+      (Offset.zero & size).deflate(0.75),
+      Radius.circular(size.shortestSide / 2),
     ),
   );
+
+/// The outline of a panel, with its line inside the size.
+Path panelShape(Size size) => Path()
+  ..addPolygon(
+    cutCorners(
+      (Offset.zero & size).deflate(0.75),
+      math.min(14, size.shortestSide * 0.3),
+    ),
+    true,
+  );
+
+/// A dark panel for text and rows.
+class DarkPanel extends StatelessWidget {
+  const DarkPanel({
+    required this.child,
+    this.line,
+    this.glowing = false,
+    super.key,
+  });
+
+  /// Around a warning.
+  const DarkPanel.warning({required this.child, super.key})
+    : line = ScreenLook.low,
+      glowing = false;
+
+  final Widget child;
+
+  /// The quiet line of the world if this is null.
+  final Color? line;
+  final bool glowing;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = LookScope.of(context);
+    final painter = LinePainter(
+      shape: panelShape,
+      fill: look.screenFill,
+      line: line ?? look.quietLine,
+      width: glowing ? 2.5 : 1.5,
+      glow: glowing ? 1 : 0,
+    );
+    if (!glowing) return CustomPaint(painter: painter, child: child);
+    return Stack(
+      // As without the glow: the child has the constraints of the panel.
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: PreparedPicture(
+            painter: painter,
+            bleed: LinePainter.glowReach,
+          ),
+        ),
+        child,
+      ],
+    );
+  }
 }
 
-/// The one button of a screen that the player should see first.
+/// Bold text with a glow around it. The glow is painted once into a picture.
+class GlowingText extends StatelessWidget {
+  const GlowingText(
+    this.text, {
+    required this.size,
+    required this.color,
+    super.key,
+  });
+
+  final String text;
+  final double size;
+  final Color color;
+
+  /// How far the glow reaches.
+  static const _reach = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = boldText(context, size, color: color);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: PreparedPicture(
+            painter: _GlowPainter(
+              text,
+              style,
+              MediaQuery.textScalerOf(context),
+              Directionality.of(context),
+            ),
+            bleed: _reach,
+          ),
+        ),
+        Text(text, style: style),
+      ],
+    );
+  }
+}
+
+class _GlowPainter extends CustomPainter {
+  const _GlowPainter(this.text, this.style, this.scaler, this.direction);
+
+  final String text;
+  final TextStyle style;
+  final TextScaler scaler;
+  final TextDirection direction;
+
+  /// The most that the glow covers. More would leave the text less than 4.5
+  /// to 1 of contrast.
+  static const _opacity = 0.27;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: style.copyWith(
+          shadows: [
+            for (final blur in const [3.0, 6.0, 14.0])
+              Shadow(color: style.color!, blurRadius: blur),
+          ],
+        ),
+      ),
+      textScaler: scaler,
+      textDirection: direction,
+    )..layout(maxWidth: size.width + 1);
+    canvas.saveLayer(
+      (Offset.zero & size).inflate(GlowingText._reach),
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: _opacity),
+    );
+    painter
+      ..paint(canvas, Offset.zero)
+      ..dispose();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter oldDelegate) =>
+      oldDelegate.text != text ||
+      oldDelegate.style != style ||
+      oldDelegate.scaler != scaler ||
+      oldDelegate.direction != direction;
+}
+
+/// How large a main button and its text are.
+typedef _Fit = ({Size size, double fontSize});
+
+/// The one button of a screen that the player should see first, in the shape
+/// of the world.
+///
+/// It grows with its text: first wider, then with two lines. Only a text that
+/// still has no room gets smaller, down to 16 dp. The extra strokes of the
+/// shape are part of its size.
 class MainButton extends StatelessWidget {
   const MainButton({
     required this.label,
     required this.onPressed,
-    this.height = 48,
-    this.fontSize = 16,
+    this.fontSize = 30,
     super.key,
   });
 
@@ -244,49 +321,183 @@ class MainButton extends StatelessWidget {
 
   /// The button looks and is off if this is null.
   final VoidCallback? onPressed;
-  final double height;
   final double fontSize;
 
+  static const _least = Size(200, 80);
+  static const _round = 136.0;
+  static const _highest = 150.0;
+  static const _leastFont = 16.0;
+
+  /// How high the capitals of the font are.
+  static const _capital = 0.72;
+
+  static _Fit _fit(
+    ButtonShape shape,
+    double most,
+    double wanted,
+    Size Function(double fontSize, double room) measure,
+  ) {
+    final height = shape.isRound ? _round : _least.height;
+    final least = shape.isRound ? _round : _least.width;
+    for (var font = wanted; ; font = math.max(_leastFont, font - 1)) {
+      final line = measure(font, double.infinity);
+      final high = math.max(height, _capital * font / ButtonShape.textHeight);
+      final wide = math.max(least, shape.widthFor(line.width, high));
+      if (wide <= most) return (size: Size(wide, high), fontSize: font);
+
+      // On two lines, as wide as there is room.
+      final widest = Size(most, high);
+      final text = measure(font, shape.roomForText(widest));
+      final lines = text.height / line.height;
+      final both = math.max(
+        height,
+        (_capital + 1.1 * (lines - 1)) * font / ButtonShape.textHeight,
+      );
+      final smallest = font <= _leastFont;
+      if (smallest || lines <= 2.1 && both <= _highest) {
+        return (size: Size(most, math.min(both, _highest)), fontSize: font);
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: onPressed,
-    style: _style(
-      context,
-      height: height,
-      fontSize: fontSize,
-      textColor: ScreenColors.textOnAccent,
-      slab: (states) => switch (states) {
-        _ when states.contains(WidgetState.disabled) => const GlassSlab(
-          colors: [Color(0xB3234A61), Color(0xCC0F2636)],
-          side: [Color(0xFF0A1D2A), Color(0xFF356A87)],
-          edge: _buttonEdge,
-          thickness: 7,
-        ),
-        _ => GlassSlab(
-          colors: const [
-            Color(0xFFFFEBC6),
-            Color(0xFFFFD08A),
-            Color(0xFFF3AA52),
-          ],
-          side: const [Color(0xFF8A4E17), Color(0xFFE39A48)],
-          edge: const GlassEdge(tone: GlassTone.amber, cut: 16, width: 6),
-          thickness: 7,
-          gloss: 0.42,
-          sunk: states.contains(WidgetState.pressed) ? 4 : 0,
-        ),
+  Widget build(BuildContext context) {
+    final look = LookScope.of(context);
+    final shape = look.button;
+    final direction = Directionality.of(context);
+    final scaled = MediaQuery.textScalerOf(context).scale(fontSize);
+    final style = _capitals(context, 1);
+    TextStyle styleOf(double size) =>
+        style.copyWith(fontSize: size, letterSpacing: size * 0.06);
+    final text = label.toUpperCase();
+
+    Size measure(double fontSize, double room) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: styleOf(fontSize)),
+        textDirection: direction,
+        textAlign: TextAlign.center,
+      )..layout();
+      // A word is never broken, so it needs its whole width.
+      final enough = painter.width <= room || painter.minIntrinsicWidth <= room;
+      if (!enough) {
+        painter.dispose();
+        return Size.infinite;
+      }
+      painter.layout(maxWidth: room);
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The strokes beside the outline need room too.
+        final beside = shape.overhangOn(
+          Size(_least.width, shape.isRound ? _round : _least.height),
+        );
+        final most = constraints.maxWidth - beside.horizontal;
+        final (:size, fontSize: font) = _fit(shape, most, scaled, measure);
+        final reach = shape.overhangOn(size);
+        // The same above and below, so that the button is in the middle.
+        final overhang = EdgeInsets.fromLTRB(
+          reach.left,
+          math.max(reach.top, reach.bottom),
+          reach.right,
+          math.max(reach.top, reach.bottom),
+        );
+        return Padding(
+          padding: overhang,
+          child: FilledButton(
+            onPressed: onPressed,
+            style: ButtonStyle(
+              fixedSize: WidgetStatePropertyAll(size),
+              minimumSize: const WidgetStatePropertyAll(Size.zero),
+              maximumSize: const WidgetStatePropertyAll(Size.infinite),
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+              elevation: const WidgetStatePropertyAll(0),
+              backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+              splashFactory: NoSplash.splashFactory,
+              // The fill changes at once, so the label must too.
+              animationDuration: Duration.zero,
+              foregroundColor: WidgetStatePropertyAll(look.text),
+              // The painted line shows the state.
+              backgroundBuilder: (context, states, child) => Stack(
+                fit: StackFit.expand,
+                clipBehavior: Clip.none,
+                children: [
+                  PreparedPicture(
+                    painter: mainButtonPainter(look, states),
+                    bleed: math.max(
+                      LinePainter.glowReach,
+                      [
+                            overhang.left,
+                            overhang.top,
+                            overhang.right,
+                            overhang.bottom,
+                          ].reduce(math.max) +
+                          8,
+                    ),
+                  ),
+                  child!,
+                ],
+              ),
+            ),
+            child: SizedBox(
+              width: shape.roomForText(size),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: shape.roomForText(size) + 0.5,
+                  ),
+                  child: Text(
+                    text,
+                    semanticsLabel: label,
+                    textAlign: TextAlign.center,
+                    textScaler: TextScaler.noScaling,
+                    style: styleOf(font),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
       },
-    ),
-    child: _Label(label),
+    );
+  }
+}
+
+/// Dimmer and without glow while it is off, and lit from inside while a finger
+/// is on it.
+@visibleForTesting
+LinePainter mainButtonPainter(ScreenLook look, Set<WidgetState> states) {
+  final off = states.contains(WidgetState.disabled);
+  final pressed = states.contains(WidgetState.pressed);
+  return LinePainter(
+    shape: look.button.outlineOn,
+    strokes: look.button.strokesOn,
+    fill: pressed ? _pressed(look) : look.screenFill,
+    line: off ? look.quietLine : look.line,
+    width: off ? 1.5 : 2.5,
+    glow: off ? 0 : 1,
+    strokeColor: off ? look.secondLine.withValues(alpha: 0.5) : look.secondLine,
   );
 }
 
-/// Any other button. Dark enough to be read above the well.
+Color _pressed(ScreenLook look) =>
+    Color.lerp(look.fill, look.line, 0.22)!.withValues(alpha: 0.92);
+
+/// Any other button: a pill with a thin line.
 class QuietButton extends StatelessWidget {
   const QuietButton({
     required this.label,
     required this.onPressed,
     this.height = 48,
     this.fontSize = 16,
+    this.strong = false,
     super.key,
   });
 
@@ -295,21 +506,29 @@ class QuietButton extends StatelessWidget {
   final double height;
   final double fontSize;
 
+  /// Whether it is the first choice in a dialog, which has no room for a
+  /// [MainButton].
+  final bool strong;
+
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
-    style: _style(
+    style: _quietStyle(
       context,
-      height: height,
-      fontSize: fontSize,
-      textColor: ScreenColors.text,
-      slab: _quietSlab,
+      size: Size(120, height),
+      line: strong ? LookScope.of(context).line : null,
     ),
-    child: _Label(label),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: TitleText(label, size: fontSize),
+      ),
+    ),
   );
 }
 
-/// A square button with an arrow that points back.
+/// A round button with an arrow that points back.
 class BackArrowButton extends StatelessWidget {
   const BackArrowButton({
     required this.label,
@@ -324,19 +543,41 @@ class BackArrowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
-    style:
-        _style(
-          context,
-          height: 48,
-          fontSize: 16,
-          textColor: ScreenColors.text,
-          slab: _quietSlab,
-        ).copyWith(
-          fixedSize: const WidgetStatePropertyAll(Size.square(48)),
-          minimumSize: const WidgetStatePropertyAll(Size.square(48)),
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-        ),
+    style: _quietStyle(
+      context,
+      size: const Size.square(48),
+    ).copyWith(fixedSize: const WidgetStatePropertyAll(Size.square(48))),
     child: Semantics(label: label, child: const Arrow(back: true)),
+  );
+}
+
+ButtonStyle _quietStyle(
+  BuildContext context, {
+  required Size size,
+  Color? line,
+}) {
+  final look = LookScope.of(context);
+  return ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(size),
+    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    tapTargetSize: MaterialTapTargetSize.padded,
+    shape: const WidgetStatePropertyAll(StadiumBorder()),
+    elevation: const WidgetStatePropertyAll(0),
+    backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
+    animationDuration: Duration.zero,
+    foregroundColor: WidgetStatePropertyAll(look.text),
+    backgroundBuilder: (context, states, child) => CustomPaint(
+      painter: LinePainter(
+        shape: _pill,
+        fill: states.contains(WidgetState.pressed)
+            ? _pressed(look)
+            : look.screenFill,
+        line: line ?? look.quietLine,
+      ),
+      child: child,
+    ),
   );
 }
 
@@ -348,14 +589,15 @@ class Arrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: const Size(10, 18),
-    painter: _ArrowPainter(back: back),
+    size: const Size(9, 16),
+    painter: _ArrowPainter(LookScope.of(context).text, back: back),
   );
 }
 
 class _ArrowPainter extends CustomPainter {
-  const _ArrowPainter({required this.back});
+  const _ArrowPainter(this.color, {required this.back});
 
+  final Color color;
   final bool back;
 
   @override
@@ -369,83 +611,16 @@ class _ArrowPainter extends CustomPainter {
         ..lineTo(tail, size.height),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = ScreenColors.text,
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_ArrowPainter oldDelegate) => oldDelegate.back != back;
-}
-
-const _buttonEdge = GlassEdge(cut: 16, width: 6);
-
-GlassSlab _quietSlab(Set<WidgetState> states) {
-  final pressed = states.contains(WidgetState.pressed);
-  return GlassSlab(
-    colors: pressed
-        ? const [Color(0xF0335C75), Color(0xF0244559)]
-        : const [Color(0xE62A566F), Color(0xEB143244), Color(0xEB102836)],
-    side: const [Color(0xFF0B2130), Color(0xFF4C8AAC)],
-    edge: const GlassEdge(cut: 14, width: 5),
-    gloss: 0.12,
-    sunk: pressed ? 3 : 0,
-  );
-}
-
-ButtonStyle _style(
-  BuildContext context, {
-  required double height,
-  required double fontSize,
-  required Color textColor,
-  required GlassSlab Function(Set<WidgetState>) slab,
-}) => ButtonStyle(
-  minimumSize: WidgetStatePropertyAll(Size(88, height)),
-  padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20)),
-  tapTargetSize: MaterialTapTargetSize.padded,
-  shape: const WidgetStatePropertyAll(
-    BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
-  ),
-  side: const WidgetStatePropertyAll(BorderSide.none),
-  elevation: const WidgetStatePropertyAll(0),
-  backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-  splashFactory: NoSplash.splashFactory,
-  // The fill changes at once, so the label must too, or it cannot be read.
-  animationDuration: Duration.zero,
-  textStyle: WidgetStatePropertyAll(boldText(context, fontSize)),
-  foregroundColor: WidgetStateProperty.resolveWith(
-    (states) =>
-        states.contains(WidgetState.disabled) ? ScreenColors.text : textColor,
-  ),
-  backgroundBuilder: (context, states, child) {
-    final painter = slab(states);
-    return CustomPaint(
-      painter: painter,
-      child: Padding(
-        // The label stands in the middle of the face and sinks with it.
-        padding: EdgeInsets.only(
-          top: painter.sunk,
-          bottom: painter.thickness - painter.sunk,
-        ),
-        child: child,
-      ),
-    );
-  },
-);
-
-/// Stays on one line at any font size.
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    // Clear of the slanted edge at any font size.
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1)),
-  );
+  bool shouldRepaint(_ArrowPainter oldDelegate) =>
+      oldDelegate.back != back || oldDelegate.color != color;
 }
 
 /// The ball of [paintBall] as a widget.
@@ -455,108 +630,92 @@ class DrawnBall extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size.square(size), painter: const _BallPainter());
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.square(size),
+    painter: _BallPainter(LookScope.of(context)),
+  );
 }
 
 class _BallPainter extends CustomPainter {
-  const _BallPainter();
+  const _BallPainter(this.look);
+
+  final ScreenLook look;
 
   @override
   void paint(Canvas canvas, Size size) =>
-      paintBall(canvas, size.center(Offset.zero), size.shortestSide / 2);
+      paintBall(canvas, size.center(Offset.zero), size.shortestSide / 2, look);
 
   @override
-  bool shouldRepaint(_BallPainter oldDelegate) => false;
+  bool shouldRepaint(_BallPainter oldDelegate) => oldDelegate.look != look;
 }
 
-/// Draws a ball of polished metal in the well: bright sky above, the dark well
-/// as a curved band around it, and warm light from below.
-void paintBall(Canvas canvas, Offset center, double radius) {
+/// Draws a ball of polished metal that mirrors the world: its light above, a
+/// dark band across the middle, and its second light from below.
+void paintBall(Canvas canvas, Offset center, double radius, ScreenLook look) {
   final rect = Rect.fromCircle(center: center, radius: radius);
-  final sky = Rect.fromCenter(
-    center: center + Offset(radius * 0.05, -radius * 0.72),
-    width: radius * 3,
-    height: radius * 2,
+  const white = Color(0xFFFFFFFF);
+  Color tint(double share) => Color.lerp(white, look.light, share)!;
+  final dark = Color.lerp(look.fill, const Color(0xFF000000), 0.4)!;
+  // The horizon bends down over the ball.
+  final sky = Path.combine(
+    PathOperation.intersect,
+    Path()..addOval(rect),
+    Path()..addOval(
+      Rect.fromCenter(
+        center: center + Offset(-radius * 0.12, -radius * 0.98),
+        width: radius * 3.6,
+        height: radius * 2.3,
+      ),
+    ),
   );
   canvas
     ..drawCircle(
       center,
       radius,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment(-0.3, -1),
-          end: Alignment(0.3, 1),
-          colors: [
-            Color(0xFF6D93AC),
-            Color(0xFFB4CBD9),
-            Color(0xFFEFF6FA),
-            Color(0xFFFFFFFF),
-            Color(0xFF2A4A5F),
-            Color(0xFF0A1822),
-            Color(0xFF1F4A66),
-            Color(0xFF6FA5C6),
-          ],
-          stops: [0, 0.16, 0.36, 0.45, 0.52, 0.6, 0.76, 1],
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [dark, dark, tint(0.75), tint(0.35)],
+          stops: const [0, 0.6, 0.78, 1],
         ).createShader(rect),
     )
-    ..save()
-    ..clipPath(Path()..addOval(rect))
-    // The horizon bends down over the ball.
-    ..drawOval(
+    ..drawPath(
       sky,
       Paint()
-        ..shader = const RadialGradient(
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tint(0.8), tint(0.25), white],
+          stops: const [0, 0.35, 0.56],
+        ).createShader(rect),
+    )
+    // Darker towards the outline, which makes it round.
+    ..drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.15, -0.2),
+          radius: 0.62,
           colors: [
-            Color(0xFF6D93AC),
-            Color(0xFFA9C4D4),
-            Color(0xFFF4F9FC),
-            Color(0xFFFFFFFF),
-            Color(0x80C9DCE7),
-            Color(0x00203C50),
+            look.fill.withValues(alpha: 0),
+            look.fill.withValues(alpha: 0),
+            look.fill.withValues(alpha: 0.6),
           ],
-          stops: [0, 0.4, 0.78, 0.87, 0.93, 1],
-        ).createShader(sky),
-    )
-    ..restore()
-    // Darker towards the outline, which makes it round, with a warm light from
-    // below.
-    ..drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.1, -0.12),
-          radius: 0.6,
-          colors: [Color(0x0007131C), Color(0x0007131C), Color(0xB307131C)],
-          stops: [0, 0.72, 1],
+          stops: const [0, 0.7, 1],
         ).createShader(rect),
-    )
-    ..drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-0.12, -0.42),
-          radius: 0.74,
-          colors: [Color(0x00FFB64D), Color(0x00FFB64D), Color(0xD9FFC976)],
-          stops: [0, 0.84, 1],
-        ).createShader(rect),
-    )
-    // The sun, and its soft glow.
-    ..drawCircle(
-      center + Offset(-radius * 0.34, -radius * 0.5),
-      radius * 0.34,
-      Paint()
-        ..shader =
-            const RadialGradient(
-              colors: [Color(0xFFFFFFFF), Color(0xE6FFFFFF), Color(0x00FFFFFF)],
-              stops: [0, 0.38, 1],
-            ).createShader(
-              Rect.fromCircle(
-                center: center + Offset(-radius * 0.34, -radius * 0.5),
-                radius: radius * 0.34,
-              ),
-            ),
     );
+  final sun = Rect.fromCircle(
+    center: center + Offset(-radius * 0.36, -radius * 0.5),
+    radius: radius * 0.3,
+  );
+  canvas.drawOval(
+    sun,
+    Paint()
+      ..shader = const RadialGradient(
+        colors: [white, Color(0xE6FFFFFF), Color(0x00FFFFFF)],
+        stops: [0, 0.4, 1],
+      ).createShader(sun),
+  );
 }

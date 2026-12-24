@@ -35,6 +35,14 @@
   "@sound": {
     "description": "Switch in Settings for all game sounds."
   },
+  "switchOn": "On",
+  "@switchOn": {
+    "description": "Beside a switch in Settings that is on."
+  },
+  "switchOff": "Off",
+  "@switchOff": {
+    "description": "Beside a switch in Settings that is off."
+  },
   "vibration": "Vibration",
   "@vibration": {
     "description": "Switch in Settings."
@@ -78,6 +86,13 @@
   "playAgain": "Play again",
   "@playAgain": {
     "description": "Button on the game over screen that starts a new run."
+  },
+  "worldName": "{world, select, w1{Dawn Well} w2{Moss Valley} w3{Lantern Deep} w4{Tide Lights} w5{Ember Core} w6{Star Floor} w7{Frost Vault} w8{Clockwork Drop} w9{Mirror Hall} w10{Storm Throat} w11{Coral Night} w12{Glass Heart} w13{Tile Bath} w14{Paper Fold} w15{Willow Weave} w16{Velvet Drop} w17{Honey Hollow} w18{Fossil Bed} w19{Dune Drift} w20{Northern Veil} w21{Signal Tower} w22{Lilac Arbour} w23{Quiet Library} w24{Sun Crown} other{Endless}}",
+  "@worldName": {
+    "description": "Name of the world where a run ended, on the game over screen. After the last world comes Endless.",
+    "placeholders": {
+      "world": { "type": "String" }
+    }
   },
   "depthMetres": "{depth} m",
   "@depthMetres": {
