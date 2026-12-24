@@ -170,6 +170,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
 - [~] **T029f New direction for worlds and screens** · art-director · needs T029a · style, ui
   - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. All show open worlds, not a closed shaft. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
+  - Chosen by the owner on 2026-12-24: direction A, "Living places". The specs for the 24 worlds are being written.
 - [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
 - [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets
