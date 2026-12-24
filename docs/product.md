@@ -15,7 +15,7 @@ Prove that falling and breaking glass is fun enough to replay. Players are casua
 ## Version 1 scope
 
 - Android 10 or newer, portrait only, playable offline
-- 24 worlds of 4 rooms, each with its own walls, props and look of the screens, then endless worlds made from a seed
+- 24 worlds of 6 rooms, each with its own walls, props and look of the screens, then endless worlds made from a seed
 - 3 gem types, a streak bonus, 3 power-ups
 - Best depth and settings saved on the device
 - Sound, music, vibration, reduced motion

@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Each world has 6 rooms instead of 4. The name stays "room". Endless then starts at 38,124 m | Owner's decision |
+| 2026-12-24 | Default until the owner says otherwise: the rooms are 1 Meet, 2 Practise, 3 Calm, 4 Mix, 5 Push, 6 Test. Mix joins the new element with any earlier ones. Push has the normal budget, with its obstacles closer together towards the end. Calm stays the only easy one, and the Heart pane moves to the end of room 6 | A second calm room would give too many balls. The simulated player checks the budget in T022 |
 | 2026-12-24 | The game gets 24 designed worlds instead of 12, each with its own walls, props and look of the screens. After them come endless worlds that a seed makes from shapes, props, colours and light. This work starts before gate 2, which is not passed. It replaces "12 worlds" in the scope and the answer to Q6 | Owner's decision. The owner wants a practically unlimited number of worlds |
 | 2026-12-24 | Default until the owner says otherwise: worlds 13 to 24 bring no new obstacle. Each features a mix of 2 or 3 earlier ones | New rules for 12 more worlds would double the work on rules, glass and tests |
 | 2026-12-24 | Default until the owner says otherwise: worlds 13 to 24 rise from 9.6 to 11.8 m/s by 0.2 a world, and Endless stays at 12 m/s. The Heart pane stays at the end of world 12 | The steps of the old endless well, so nothing gets faster than planned |

@@ -68,7 +68,7 @@ When the shard pool is full, reuse the oldest shard.
 
 ## Loading
 
-Load the next world's assets during room 3 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps.
+Load the next world's assets during room 5 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps.
 
 ## flame_3d
 
