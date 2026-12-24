@@ -172,7 +172,7 @@
     {"name": "ui_feather_01", "script": "make_icon.py", "args": ["--type", "feather"], "seed": 9018, "outputs": ["ui_feather_01.png"], "status": "planned"},
     {"name": "ui_burst_01", "script": "make_icon.py", "args": ["--type", "burst"], "seed": 9019, "outputs": ["ui_burst_01.png"], "status": "planned"},
     {"name": "ui_rain_01", "script": "make_icon.py", "args": ["--type", "rain"], "seed": 9020, "outputs": ["ui_rain_01.png"], "status": "planned"},
-    {"name": "store_icon", "script": "make_store.py", "args": ["--type", "icon"], "seed": 10001, "outputs": ["store_icon.png"], "status": "planned"},
+    {"name": "store_icon", "script": "make_store.py", "args": ["--type", "icon"], "seed": 10001, "outputs": ["store_icon.png", "store_icon_foreground.png", "store_icon_background.png"], "status": "planned"},
     {"name": "store_feature", "script": "make_store.py", "args": ["--type", "feature"], "seed": 10002, "outputs": ["store_feature.png"], "status": "planned"},
     {"name": "sfx_throw_01", "script": "make_sfx.py", "args": ["--event", "throw", "--variant", "1"], "seed": 11001, "outputs": ["sfx_throw_01.ogg"], "status": "approved"},
     {"name": "sfx_throw_02", "script": "make_sfx.py", "args": ["--event", "throw", "--variant", "2"], "seed": 11002, "outputs": ["sfx_throw_02.ogg"], "status": "approved"},

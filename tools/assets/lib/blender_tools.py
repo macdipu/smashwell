@@ -139,7 +139,7 @@ def set_material(obj, *materials):
         obj.data.materials.append(item)
 
 
-def _points_and_triangles(obj):
+def points_and_triangles(obj):
     return [tuple(v.co) for v in obj.data.vertices], [tuple(p.vertices) for p in obj.data.polygons]
 
 
@@ -159,11 +159,11 @@ def finish(obj, centre=None, stay=False):
     shape.to_mesh(obj.data)
     shape.free()
 
-    problems = geometry.surface_problems(*_points_and_triangles(obj))
+    problems = geometry.surface_problems(*points_and_triangles(obj))
     if problems:
         sys.exit(f"ERROR: {obj.name}: {'; '.join(problems)}")
     if centre is None:
-        centre = geometry.volume_and_centre(*_points_and_triangles(obj))[1]
+        centre = geometry.volume_and_centre(*points_and_triangles(obj))[1]
     elif geometry.bad_points([centre]):
         sys.exit(f"ERROR: {obj.name}: centre {tuple(centre)} is not a finite number")
     obj.data.transform(Matrix.Translation(-Vector(centre)))
@@ -172,10 +172,10 @@ def finish(obj, centre=None, stay=False):
     obj.data.update()
 
 
-def set_surface(obj, triangles, normals, uvs):
-    """Gives every corner its own normal and texture position. Call it after finish().
+def set_surface(obj, triangles, normals, uvs, shades=None):
+    """Gives every corner its own normal, texture position and shade. Call it after finish().
 
-    normals and uvs hold one entry for each corner of each triangle, in the same order.
+    normals, uvs and shades hold one entry for each corner of each triangle, in the same order.
     """
     mesh = obj.data
     if [tuple(p.vertices) for p in mesh.polygons] != [tuple(t) for t in triangles]:
@@ -183,21 +183,38 @@ def set_surface(obj, triangles, normals, uvs):
     layer = mesh.uv_layers.new(name="UVMap")
     for loop, uv in zip(layer.data, uvs, strict=True):
         loop.uv = uv
+    if shades:
+        set_shades(obj, shades)
     mesh.normals_split_custom_set(normals)
     mesh.update()
+
+
+def set_shades(obj, shades):
+    """Stores how open each corner is, from 0 to 1, as a grey vertex colour. Its alpha is 1."""
+    layer = obj.data.color_attributes.new("Shade", "FLOAT_COLOR", "CORNER")
+    for loop, shade in zip(layer.data, shades, strict=True):
+        loop.color = (shade, shade, shade, 1.0)
+    obj.data.color_attributes.active_color = layer
+    obj.data.color_attributes.render_color_index = 0
+
+
+def triangle_normals(obj):
+    """The normal of each corner of each triangle, after finish()."""
+    return [tuple(n.vector) for n in obj.data.corner_normals]
 
 
 def export_glb(objects, path):
     """Writes the objects to one GLB file with +Y up. Stops first if any number is bad."""
     bpy.context.view_layer.update()
     for obj in objects:
-        problem = geometry.bad_points([*_points_and_triangles(obj)[0], *obj.matrix_world])
+        problem = geometry.bad_points([*points_and_triangles(obj)[0], *obj.matrix_world])
         if problem:
             sys.exit(f"ERROR: {obj.name}: {problem}")
     bpy.ops.object.select_all(action="DESELECT")
     for obj in objects:
         obj.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True,
-                              export_yup=True, export_animations=False)
+                              export_yup=True, export_animations=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False)
     triangles = sum(len(obj.data.polygons) for obj in objects)
     print(f"Wrote {path}: {len(objects)} objects, {triangles} triangles")

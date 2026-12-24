@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
 
-# Squares along each edge of the cube below. 5 gives 300 triangles, and the limit is 320.
-BALL_SQUARES = 5
+# Squares along each edge of the cube below. 7 gives 588 triangles, and the limit is 600.
+BALL_SQUARES = 7
 
 
 def ball(job):

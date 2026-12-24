@@ -15,7 +15,7 @@ Agents make every asset by writing and running Blender Python scripts. No person
 | Gems, whole and broken | 6 | `gem_jade_whole.glb` | GLB |
 | Ball and power-ups | 4 | `item_ball_01.glb` | GLB |
 | Menu and button icons | 20 | `ui_pause_01.png` | PNG, clear background |
-| App icon, feature graphic | 2 | `store_icon.png` | PNG, 512 x 512 and 1024 x 500 |
+| App icon, feature graphic | 2 | `store_icon.png` | PNG, 512 x 512 and 1024 x 500, and two icon layers of 432 x 432 |
 | Sound effects | 30 | `sfx_break_04.ogg` | OGG |
 | Music loops | 13 | `music_w07.ogg` | OGG |
 
@@ -33,10 +33,21 @@ Each wall section has a JSON file with the places where props can stand.
 - **Behind a pane's rim:** a pane can be at any height. At every height at least 50% of the rim has the wall within 0.15 m, at most 20% is over 0.2 m away, and one deep place is at most 1.65 m wide.
 - **Joining:** sections go in any order, but not the same one twice in a row. Section n from the top is turned by `n x 60 + k x 120` degrees around +y, for any whole k. Any other turn leaves gaps. Never turn one upside down.
 - **Light:** blocks look rounded because `make_wall.py` sets their normals. Along every triangle edge of a block the normals must open outwards, or the light shows a dent.
+- **Shape:** blocks of 4 x 5 cells or more have a raised panel, and niches are arches, so that no large block is bare.
+- **Baked shadow:** `tools/assets/lib/shadow.py` works out how open each corner is, and the scripts for walls and props keep it in the vertex colour `COLOR_0`: linear grey, 1 where it is open and near 0 in the deepest places. The game multiplies the light by the red channel. At the ends of a section the shade depends only on the depth, so that every section joins.
 - **Texture:** it repeats 6 times around and 2 times up a section, so it needs a repeating sampler. Multiply the wall's light by it, not the finished colour, or the far end no longer fades to the dark colour.
-- **Props** stand only at the `propSpots` of a wall's JSON, behind the shaft radius. They have the wall's colour and finish, so that they never look like something to hit.
+- **Props** stand only at the `propSpots` of a wall's JSON, behind the shaft radius. They have the wall's colour and finish, so that they never look like something to hit. A prop fits in a box of 1.2 x 0.76 x 0.32 m.
 
 A place has `x`, `y` and `z` in metres from the centre of its section, where the middle of the prop's base goes, and `turn`, the prop's turn around +y in radians. If a section is turned by `t`, turn the place by `t` around +y and add `t` to `turn`. `width` and `height` are the size of the niche.
+
+## App icon
+
+`make_store.py` writes the whole icon, `store_icon.png`, and two layers for an Android adaptive icon: `store_icon_foreground.png`, clear outside the middle circle of 264 px, and `store_icon_background.png`. Judge it at 48, 96 and 192 px with `preview_icon.py`, which cuts out the shapes that phones use:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_icon.py -- --dir build/assets --out build/previews
+```
 
 ## Folders
 
@@ -89,7 +100,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview.py -- gem_amber_whole item_ball_01 --world w01
 ```
 
-The shaft view of `preview.py` hides a wall behind its own plain tube. Judge walls and props with `preview_well.py`, which stacks 12 mixed sections and copies the game's wall formula, so change it with the shader:
+The shaft view of `preview.py` hides a wall behind its own plain tube. Judge walls and props with `preview_well.py`, which stacks 12 mixed sections and copies the game's wall formula and baked shadow, so change it with the shader. `--no-shadow` leaves the shadow out:
 
 ```bash
 blender --background --factory-startup --python-exit-code 1 \
@@ -106,17 +117,22 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 
 | Check | Limit |
 | --- | --- |
-| Wall section | 1,500 triangles |
-| Prop | 800 triangles |
+| Wall section | 3,000 triangles |
+| Prop | 720 triangles |
 | Whole pane | 200 triangles |
 | Broken pane | 12 to 24 shards, 40 triangles each |
-| Gem or ball | 320 triangles |
+| Gem | 320 triangles, at least 20 facets seen from above, none over 20% of the view |
+| Ball | 600 triangles |
+| Baked shadow | On every wall and prop. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
+| App icon | 1 MB, foreground inside the circle, light and dark parts far apart at 48 px |
 | Shape | No holes, no inside-out faces, size in metres, centre point set, transforms applied |
 | Shard fit | Shards fill at least 98% of the whole pane |
 | Shard data | Every shard has a path to the rim before breaking |
 | Sound effect | Under 1.5 s, no clipping, within 2 dB of the group's loudness |
 | Music | Whole number of beats, no click at the loop point |
 | All assets | 45 MB in total |
+
+Triangles with every pool full stay under the 60,000 of `docs/architecture.md`: 12 walls 36,000, 24 balls 14,112, 60 shards 2,400, 6 props 4,320, 20 gems 1,240, glints 192, which leaves about 1,700 for panes.
 
 ## Rules
 

@@ -15,8 +15,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
+import shadow  # noqa: E402
 
-LIMIT = 800
+LIMIT = 720
+FLOOR_M = 1.5  # A floor this wide under a prop gives shadow to its lower parts.
 
 
 class Shape:
@@ -75,25 +77,24 @@ class Shape:
 
 def cloud(shape):
     v = shape.vary
-    shape.stone((-0.2, 0, 0.1), (v(0.17), v(0.12), v(0.14)), 4)
-    shape.stone((0.01, 0.01, 0.19), (v(0.21), v(0.13), v(0.21)), 4)
-    shape.stone((0.22, 0, 0.09), (v(0.16), v(0.11), v(0.13)), 4)
-    shape.stone((0.06, -0.06, 0.07), (v(0.13), v(0.08), v(0.09)), 3)
+    shape.stone((0.0, 0.03, 0.34), (v(0.27), v(0.13), v(0.31)), 4)
+    shape.stone((-0.33, 0.02, 0.18), (v(0.24), v(0.13), v(0.22)), 4)
+    shape.stone((0.33, 0.02, 0.2), (v(0.25), v(0.13), v(0.24)), 4)
+    shape.stone((0.12, -0.04, 0.11), (v(0.2), v(0.1), v(0.14)), 3)
 
 
 def rings(shape):
     v = shape.vary
-    shape.ring(-0.12, 0.03, v(0.21), v(0.05), v(10), 24, 8)
-    shape.ring(0.25, 0.0, v(0.1), v(0.036), v(14), 18, 7)
+    shape.ring(-0.2, 0.05, v(0.27), v(0.065), v(10), 24, 8)
+    shape.ring(0.36, -0.01, v(0.155), v(0.05), v(14), 20, 7)
 
 
 def pebbles(shape):
-    v, turn = shape.vary, lambda: shape.random.uniform(-0.3, 0.3)
-    shape.stone((-0.04, 0.01, 0.085), (v(0.19), v(0.13), v(0.09)), turn=turn())
-    shape.stone((-0.02, 0.01, 0.225), (v(0.14), v(0.105), v(0.07)), turn=turn())
-    shape.stone((-0.05, 0.01, 0.335), (v(0.09), v(0.075), v(0.05)), turn=turn())
-    shape.stone((0.25, 0.0, 0.055), (v(0.11), v(0.09), v(0.06)), turn=turn())
-    shape.stone((-0.29, 0.02, 0.04), (v(0.08), v(0.07), v(0.045)), turn=turn())
+    v, turn = shape.vary, lambda: shape.random.uniform(-0.2, 0.2)
+    shape.stone((-0.14, 0.02, 0.14), (v(0.32), v(0.145), v(0.15)), 4, turn=turn())
+    shape.stone((-0.1, 0.02, 0.38), (v(0.23), v(0.13), v(0.115)), 4, turn=turn())
+    shape.stone((-0.15, 0.02, 0.56), (v(0.14), v(0.1), v(0.08)), turn=turn())
+    shape.stone((0.36, 0.0, 0.11), (v(0.2), v(0.135), v(0.125)), 4, turn=turn())
 
 
 PROPS = {("w01", 1): cloud, ("w01", 2): rings, ("w01", 3): pebbles}
@@ -116,6 +117,11 @@ def main():
     tools.finish(obj, centre=((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, 0))
     if len(obj.data.polygons) > LIMIT:
         sys.exit(f"ERROR: {job.name}: {len(obj.data.polygons)} triangles, limit {LIMIT}")
+    points, triangles = tools.points_and_triangles(obj)
+    around = [(x, y, -0.01) for x, y in ((-FLOOR_M, -FLOOR_M), (FLOOR_M, -FLOOR_M),
+                                         (FLOOR_M, FLOOR_M), (-FLOOR_M, FLOOR_M))]
+    tools.set_shades(obj, shadow.bake(points, triangles, tools.triangle_normals(obj),
+                                      around=[(around, [(0, 1, 2), (0, 2, 3)])]))
     tools.set_material(obj, tools.style_material(job))
     tools.export_glb([obj], job.output(".glb"))
 

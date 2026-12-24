@@ -14,6 +14,7 @@ from unittest import mock
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import blender_tools as tools  # noqa: E402
+import glb  # noqa: E402
 import preview  # noqa: E402
 
 POINTS = [(1, 0, 0), (0, 1, 0), (-1, -1, 0), (0, 0, 1)]
@@ -75,6 +76,19 @@ class BadShapes(unittest.TestCase):
             path = Path(folder) / "shape.glb"
             tools.export_glb([self.obj], path)
             self.assertTrue(path.exists())
+
+    def test_shades_reach_the_file(self):
+        """Blender can write a white COLOR_0 and put the real colours in COLOR_1."""
+        tools.finish(self.obj)
+        shades = [n / 11 for n in range(12)]
+        tools.set_shades(self.obj, shades)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "shape.glb"
+            tools.export_glb([self.obj], path)
+            part = glb.read(path).parts[0]
+            self.assertNotIn(b"COLOR_1", path.read_bytes())
+        self.assertEqual(sorted(round(c[0], 3) for c in part.colours),
+                         [round(s, 3) for s in shades])
 
 
 class PreviewFolder(unittest.TestCase):

@@ -27,6 +27,7 @@ class Part:
     points: list = field(default_factory=list)
     normals: list = field(default_factory=list)
     uvs: list = field(default_factory=list)  # Texture positions. Only 32-bit ones are read.
+    colours: list = field(default_factory=list)  # Red, green, blue and alpha, from 0 to 1.
     triangles: list = field(default_factory=list)
     materials: set = field(default_factory=set)  # Indexes, None for no material.
 
@@ -138,6 +139,16 @@ def _values(data, binary, number):
     return values
 
 
+def _colours(values, data, index):
+    """Vertex colours as numbers from 0 to 1, however the file stores them."""
+    kind = _item(data["accessors"], index, "vertex colours: accessor")["componentType"]
+    most = {5126: 1, 5123: 65535, 5121: 255}.get(kind)
+    found = values(index, "vertex colours", "VEC4", [5126, 5123, 5121])
+    if most > 1 and not data["accessors"][index].get("normalized"):
+        raise GlbError("vertex colours are not normalized")
+    return [tuple(v / most for v in colour) for colour in found]
+
+
 def _check_node(node):
     for key, count in (("translation", 3), ("rotation", 4), ("scale", 3), ("matrix", 16)):
         if key in node and (len(node[key]) != count
@@ -180,6 +191,8 @@ def _parse(raw):
             uvs = attributes.get("TEXCOORD_0")
             if uvs is not None and data["accessors"][uvs]["componentType"] == 5126:
                 part.uvs += values(uvs, "texture positions", "VEC2", [5126])
+            if "COLOR_0" in attributes:
+                part.colours += _colours(values, data, attributes["COLOR_0"])
             order = ([v[0] for v in values(primitive["indices"], "indexes", "SCALAR",
                                            [5121, 5123, 5125])]
                      if "indices" in primitive else list(range(len(points))))

@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import geometry  # noqa: E402
+import gems  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
@@ -41,8 +42,16 @@ SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
 FLAT_NORMAL_DEGREES = 1.0
 ROUND_NORMAL_DEGREES = 2.0  # Smooth normals are averages, so they differ a little.
-BALL_SIZE_TOLERANCE = 0.03  # Flat faces cut up to 2.4% off the width of a 300-triangle ball.
-BALL_VOLUME_SHARE = 0.955  # Our 300-triangle ball has 0.960 of a true sphere's volume.
+BALL_SIZE_TOLERANCE = 0.015  # Flat faces cut up to 1.3% off the width of our 588-triangle ball.
+BALL_VOLUME_SHARE = 0.975  # Our ball has 0.979 of a true sphere's volume.
+FACETS_FROM_ABOVE = 20  # At least this many on a cut gem.
+LARGEST_FACET = 0.2  # Share of what is seen from above. The rejected pyramid had 0.25.
+SHADE_TOLERANCE = 0.01  # A shade is rounded to 0.01 when it is baked.
+OPEN_SHADE, CLOSED_SHADE = 0.9, 0.35  # The lightest is over the first, the darkest under the other.
+WALL_LIGHT = 0.6  # Of the area. Darker on average, and a wall would only look dirty.
+JOINT_SHADE = 0.4  # The most in the joints of a wall, on average.
+BRIGHT_STEP = 0.35  # OKLab lightness, between the light and dark parts of the icon at 48 px.
+ICON_BYTES = 1_000_000  # The store takes up to 1 MB.
 OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded differently.
 BEVEL_TOLERANCE_M = 0.0002
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
@@ -290,17 +299,40 @@ def box(find, tolerance=SIZE_TOLERANCE):
 # --- Checks for one kind of asset ----------------------------------------------
 
 def points_up(asset):
-    """A pyramid is taller above its centre point than below it. This proves +Y is up."""
-    low, high = geometry.bounds([p for part in asset.model.parts for p in part.points])
-    return [] if high[1] > -low[1] * 1.5 else ["the tip does not point up (+Y)"]
+    """A cut gem has a flat table at the top (+Y) and a point at the bottom."""
+    points = {p for part in asset.model.parts for p in part.points}
+    low, high = geometry.bounds(points)
+    top, bottom = (sum(abs(p[1] - y) < 1e-4 for p in points) for y in (high[1], low[1]))
+    return [] if top > 2 and bottom == 1 else ["the table does not point up (+Y)"]
 
 
 def amber_size(style):
-    """Works out how big a pyramid with the style's sides, radius and bevel must be."""
-    points, _ = geometry.bevelled_pyramid(style["gems"]["amber"]["sides"],
-                                          style["sharedSizes"]["gemRadiusM"]["value"],
-                                          style["choices"]["bevelWidthM"])
-    return [b - a for a, b in zip(*geometry.bounds(points))]
+    points, _ = gems.cut_amber(style["gems"]["amber"]["sides"],
+                               style["sharedSizes"]["gemRadiusM"]["value"])
+    x, y, z = (b - a for a, b in zip(*geometry.bounds(points)))
+    return [x, z, y]  # That shape has z up.
+
+
+def cut_facets(asset):
+    """Seen from above there are many facets, and none of them is so large that it looks flat."""
+    seen = {}
+    for part in asset.model.parts:
+        for triangle in part.triangles:
+            normal = geometry.face_normal(part.points, triangle)
+            if normal[1] > 1e-9:
+                length = math.hypot(*normal)
+                key = tuple(round(v / length, 2) for v in normal)
+                seen[key] = seen.get(key, 0) + normal[1]
+    if not seen:
+        return ["has no facets on top"]
+    largest = max(seen.values()) / sum(seen.values())
+    problems = []
+    if len(seen) < FACETS_FROM_ABOVE:
+        problems.append(f"has {len(seen)} facets seen from above, needs {FACETS_FROM_ABOVE}")
+    if largest > LARGEST_FACET:
+        problems.append(f"one facet is {largest:.0%} of the gem seen from above, "
+                        f"the limit is {LARGEST_FACET:.0%}")
+    return problems
 
 
 def ball_size(style):
@@ -499,6 +531,122 @@ def fits_niche(asset):
     return [f"{label} is {b - a:.3f} m, but the place for a prop has {most} m"
             for label, a, b, most in zip(("width", "height", "depth"), low, high,
                                          walls.PROP_BOX_M) if b - a > most]
+
+
+# The shadow baked into walls and props. The game multiplies light by the red channel of COLOR_0.
+
+def baked_shadow(asset):
+    """Every corner has a grey shade: about 1 where it is open and near 0 in the deepest places."""
+    problems = []
+    for part in asset.model.parts:
+        if len(part.colours) != len(part.points):
+            problems.append(f"{part.name}: the baked shadow is missing")
+            continue
+        if any(max(c[:3]) - min(c[:3]) > SHADE_TOLERANCE or min(c) < 0 or max(c) > 1
+               or c[3] < 1 for c in part.colours):
+            problems.append(f"{part.name}: the baked shadow must be grey from 0 to 1, with alpha 1")
+        used = [part.colours[i][0] for t in part.triangles for i in t]
+        if max(used) < OPEN_SHADE:
+            problems.append(f"{part.name}: no place is lighter than {max(used):.2f}, "
+                            f"needs {OPEN_SHADE}")
+        if min(used) > CLOSED_SHADE:
+            problems.append(f"{part.name}: no place is darker than {min(used):.2f}, "
+                            f"needs {CLOSED_SHADE}")
+    return problems
+
+
+def wall_shadow(asset):
+    """Dark in the joints, light on the whole, and the same at the ends of every section."""
+    radius, height, _ = shaft_sizes(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        if len(part.colours) != len(part.points):
+            continue  # baked_shadow reports it.
+        light = area = 0.0
+        joints, wrong = [], 0
+        for triangle in part.triangles:
+            points = [part.points[i] for i in triangle]
+            depths = [math.hypot(x, z) - radius for x, _, z in points]
+            if max(depths) > walls.NICHE_M + 0.01:
+                continue  # The outside, which nobody sees.
+            shades = [part.colours[i][0] for i in triangle]
+            size = math.hypot(*geometry.face_normal(part.points, triangle))
+            light, area = light + size * sum(shades) / 3, area + size
+            joints += [s for d, s in zip(depths, shades) if abs(d - walls.JOINT_M) < 0.001]
+            wrong += sum(abs(s - walls.end_shade(d)) > SHADE_TOLERANCE
+                         for (_, y, _), d, s in zip(points, depths, shades)
+                         if abs(abs(y) - height / 2) < 1e-4)
+        if wrong:
+            problems.append(f"{part.name}: {wrong} corners at the ends have another shade than "
+                            "the next section")
+        if light < WALL_LIGHT * area:
+            problems.append(f"{part.name}: the baked shadow leaves {light / area:.2f} of the "
+                            f"light, needs {WALL_LIGHT}")
+        if sum(joints) > JOINT_SHADE * len(joints):
+            problems.append(f"{part.name}: joints have a shade of {sum(joints) / len(joints):.2f}, "
+                            f"the limit is {JOINT_SHADE}")
+    return problems
+
+
+# The app icon is three pictures. Each is rows of values, 3 or 4 for every pixel.
+
+@dataclass
+class Icon:
+    name: str
+    style: dict
+    sizes: list  # Bytes of each file.
+    whole: list
+    front: list
+    back: list
+
+
+def icon_sizes(icon):
+    sizes = icon.style["imageSizes"]
+    layer = sizes["adaptiveIconPx"]
+    return [f"{label} is {len(rows[0]) // values} x {len(rows)}, expected {wide} x {high}"
+            for label, rows, values, wide, high in (
+                ("icon", icon.whole, 3, sizes["storeIconWidthPx"], sizes["storeIconHeightPx"]),
+                ("foreground", icon.front, 4, layer, layer),
+                ("background", icon.back, 3, layer, layer))
+            if (len(rows[0]) // values, len(rows)) != (wide, high)]
+
+
+def icon_bytes(icon):
+    return [f"a file is {size} bytes, the limit is {ICON_BYTES}"
+            for size in icon.sizes if size > ICON_BYTES]
+
+
+def icon_circle(icon):
+    """Phones may cut off all but the middle circle, so the subject is inside it and fills it."""
+    layer, circle = (icon.style["imageSizes"][key]
+                     for key in ("adaptiveIconPx", "adaptiveIconCirclePx"))
+    reach = max((math.hypot(x + 0.5 - layer / 2, y + 0.5 - layer / 2)
+                 for y, row in enumerate(icon.front) for x, alpha in enumerate(row[3::4])
+                 if alpha > 8), default=0)
+    if reach > circle / 2 + 1:
+        return [f"foreground reaches {reach:.0f} px from the middle, the limit is {circle // 2}"]
+    return ([] if reach > circle * 0.45
+            else [f"foreground reaches only {reach:.0f} px, so the icon looks small"])
+
+
+def icon_reads_small(icon):
+    """At 48 px the lightest and darkest fifths of the middle circle are far apart."""
+    small, size = [], icon.style["appIcon"]["readableAtPx"]
+    side = len(icon.whole)
+    for v in range(size):
+        rows = icon.whole[v * side // size:(v + 1) * side // size]
+        for u in range(size):
+            if math.hypot(u + 0.5 - size / 2, v + 0.5 - size / 2) > size * 0.44:
+                continue
+            low, high = u * side // size, (u + 1) * side // size
+            colour = [sum(sum(row[3 * low + c:3 * high:3]) for row in rows)
+                      / (len(rows) * (high - low)) for c in range(3)]
+            small.append(asset_config.lightness("#%02X%02X%02X" % tuple(map(round, colour))))
+    small.sort()
+    fifth = len(small) // 5
+    step = (sum(small[-fifth:]) - sum(small[:fifth])) / fifth
+    return ([] if step >= BRIGHT_STEP
+            else [f"light and dark differ by {step:.2f} at {size} px, needs {BRIGHT_STEP}"])
 
 
 # Textures get the rows of pixels, from the top down.
@@ -868,23 +1016,26 @@ BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), so
                moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
                box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
 
-WALL = [one_object, triangles(1500), solid, moved(), centred_on_shaft, one_material,
-        style_material, box(wall_size), outside_shaft, rim_near_wall, joins, no_dents,
-        wall_texture_places, prop_places]
-PROP = [one_object, triangles(800), solid, moved(), one_material, style_material, stands,
-        fits_niche]
+WALL = [allow("COLOR_0"), one_object, triangles(3000), solid, moved(), centred_on_shaft,
+        one_material, style_material, box(wall_size), outside_shaft, rim_near_wall, joins, no_dents,
+        wall_texture_places, prop_places, baked_shadow, wall_shadow]
+PROP = [allow("COLOR_0"), one_object, triangles(720), solid, moved(), one_material, style_material,
+        stands, fits_niche, baked_shadow]
+ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
 RULES = {
     **{f"w01_wall_{variant:02d}": WALL for variant in walls.RECIPES},
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
+    "store_icon": ICON,
     "glass_flat_whole": WHOLE_PANE,
     **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
     "gem_amber_whole": [one_object, triangles(320), *COMMON,
                         radius(lambda style: style["sharedSizes"]["gemRadiusM"]["value"]),
-                        box(amber_size), flat_normals, points_up],
-    "item_ball_01": [one_object, triangles(320), *COMMON,
+                        box(amber_size), flat_normals, points_up,
+                        cut_facets],
+    "item_ball_01": [one_object, triangles(600), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
     **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()
@@ -926,6 +1077,18 @@ def check_texture(name, folder, style):
     return run([texture_size], texture) or run(RULES[name], texture), texture
 
 
+def check_icon(name, folder, style, entry):
+    try:
+        whole, front, back = (png.read_colour(folder / file, alpha="foreground" in file)
+                              for file in entry["outputs"])
+    except png.PngError as error:
+        return [str(error)], None
+    icon = Icon(name, style, [(folder / file).stat().st_size for file in entry["outputs"]],
+                whole, front, back)
+    # Wrong sizes are reported alone, because the others expect the right ones.
+    return run([icon_sizes], icon) or run(RULES[name], icon), icon
+
+
 def check_asset(name, folder, style, manifest):
     """Returns (list of problems, model or sound clip or None)."""
     entry = next((a for a in manifest["assets"] if a["name"] == name), None)
@@ -941,6 +1104,8 @@ def check_asset(name, folder, style, manifest):
         return check_sound(name, folder, entry)
     if "_tex_" in name:
         return check_texture(name, folder, style)
+    if name == "store_icon":
+        return check_icon(name, folder, style, entry)
     try:
         model = glb.read(folder / f"{name}.glb")
     except glb.GlbError as error:
@@ -963,6 +1128,8 @@ def describe(model):
     if isinstance(model, sounds.Clip):
         return (f"{model.seconds:.2f} s, {sounds.loudness(model.samples):.1f} LUFS, "
                 f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")
+    if isinstance(model, Icon):
+        return f"3 pictures, {' + '.join(map(str, model.sizes))} bytes"
     if isinstance(model, Texture):
         values = [v for row in model.rows for v in row]
         return (f"{len(model.rows[0])} x {len(model.rows)}, grey {min(values)} to {max(values)}, "
