@@ -1,0 +1,15 @@
+{
+  "world": 2,
+  "room": 1,
+  "segments": [
+    "moss_first_opening",
+    "moss_opening_below",
+    "dawn_side_step",
+    "moss_glimpse",
+    "dawn_once_more",
+    "moss_through_the_ring",
+    "dawn_behind_glass",
+    "moss_gate",
+    "dawn_quick_double"
+  ]
+}

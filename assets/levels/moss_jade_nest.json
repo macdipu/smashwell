@@ -1,0 +1,10 @@
+{
+  "id": "moss_jade_nest",
+  "depth": 11,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.2, "y": 5, "z": 0.5 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "dawn_left_and_right",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.6, "y": 3, "z": 0.1 },
+    { "type": "gem", "kind": "amber", "x": 0.6, "y": 8, "z": 0.1 },
+    { "type": "flatPane", "y": 11.9 }
+  ]
+}

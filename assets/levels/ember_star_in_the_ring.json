@@ -1,0 +1,11 @@
+{
+  "id": "ember_star_in_the_ring",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 5, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 },
+    { "type": "gem", "kind": "star", "x": 0, "y": 11, "z": -0.82 }
+  ]
+}

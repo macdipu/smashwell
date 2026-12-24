@@ -1,0 +1,12 @@
+{
+  "id": "dawn_slow_swing",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.4, "y": 3, "z": -0.5 },
+    { "type": "gem", "kind": "amber", "x": -0.55, "y": 8, "z": -0.1 },
+    { "type": "gem", "kind": "amber", "x": 0.3, "y": 13, "z": 0.6 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "moss_first_opening",
+  "depth": 13,
+  "minWorld": 2,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 6, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 }
+  ]
+}

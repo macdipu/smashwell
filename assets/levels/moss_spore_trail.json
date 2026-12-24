@@ -1,0 +1,12 @@
+{
+  "id": "moss_spore_trail",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.3, "y": 2.5, "z": -0.6 },
+    { "type": "gem", "kind": "jade", "x": 0.35, "y": 8, "z": -0.1 },
+    { "type": "gem", "kind": "amber", "x": -0.1, "y": 13, "z": 0.6 }
+  ]
+}

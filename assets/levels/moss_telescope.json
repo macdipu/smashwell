@@ -1,0 +1,12 @@
+{
+  "id": "moss_telescope",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 4, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 8, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "gem", "kind": "jade", "x": 0, "y": 12, "z": 0.78 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "dawn_once_more",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 4 },
+    { "type": "flatPane", "y": 11 }
+  ]
+}

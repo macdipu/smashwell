@@ -1,0 +1,12 @@
+{
+  "id": "moss_crossed_rings",
+  "depth": 15,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 3, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": -0.4, "y": 6, "z": -0.3 },
+    { "type": "gapPane", "y": 10, "gapX": -0.55, "gapZ": 0, "gapSize": 0.3 }
+  ]
+}

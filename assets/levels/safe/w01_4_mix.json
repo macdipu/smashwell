@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "room": 4,
+  "segments": [
+    "dawn_below_the_edge",
+    "dawn_in_line",
+    "dawn_sandwich",
+    "dawn_low_ledge",
+    "dawn_three_beats",
+    "dawn_long_look",
+    "dawn_side_step",
+    "dawn_short_breath"
+  ]
+}

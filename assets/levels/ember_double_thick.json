@@ -1,0 +1,12 @@
+{
+  "id": "ember_double_thick",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 3 },
+    { "type": "gem", "kind": "amber", "x": 0.4, "y": 7.5, "z": -0.4 },
+    { "type": "thickPane", "y": 12 }
+  ]
+}

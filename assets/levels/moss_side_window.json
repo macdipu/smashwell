@@ -1,0 +1,11 @@
+{
+  "id": "moss_side_window",
+  "depth": 13,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 6, "gapX": 0.55, "gapZ": 0, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.74, "y": 9.5, "z": 0 }
+  ]
+}

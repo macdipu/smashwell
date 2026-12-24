@@ -1,0 +1,16 @@
+{
+  "world": 2,
+  "room": 2,
+  "segments": [
+    "moss_through_the_ring",
+    "dawn_far_corner",
+    "moss_ring_then_wall",
+    "moss_jade_window",
+    "dawn_twins",
+    "dawn_sandwich",
+    "moss_feather",
+    "moss_opening_below",
+    "moss_under_the_cap",
+    "moss_wrong_side"
+  ]
+}

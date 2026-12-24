@@ -1,0 +1,11 @@
+{
+  "id": "moss_glimpse",
+  "depth": 14,
+  "minWorld": 2,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 5, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 },
+    { "type": "gem", "kind": "jade", "x": 0, "y": 11, "z": -0.82 }
+  ]
+}

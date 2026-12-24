@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "room": 1,
+  "segments": [
+    "dawn_first_light",
+    "dawn_twins",
+    "dawn_glass_then_prize",
+    "dawn_side_step",
+    "dawn_once_more",
+    "dawn_two_guards",
+    "dawn_behind_glass",
+    "dawn_long_look"
+  ]
+}

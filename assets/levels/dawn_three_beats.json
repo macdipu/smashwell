@@ -1,0 +1,12 @@
+{
+  "id": "dawn_three_beats",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 3.5 },
+    { "type": "flatPane", "y": 7.4 },
+    { "type": "flatPane", "y": 11.3 }
+  ]
+}

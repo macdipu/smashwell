@@ -1,0 +1,12 @@
+{
+  "id": "ember_ring_between",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 2.5 },
+    { "type": "gapPane", "y": 7.5, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "thickPane", "y": 13 }
+  ]
+}

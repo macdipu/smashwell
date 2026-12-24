@@ -1,0 +1,11 @@
+{
+  "id": "moss_jade_on_the_way",
+  "depth": 11,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0, "y": 3, "z": 0.43 },
+    { "type": "gapPane", "y": 6, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 }
+  ]
+}

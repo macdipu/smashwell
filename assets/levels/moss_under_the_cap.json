@@ -1,0 +1,11 @@
+{
+  "id": "moss_under_the_cap",
+  "depth": 11,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 3 },
+    { "type": "gem", "kind": "jade", "x": 0.25, "y": 7, "z": -0.3 }
+  ]
+}

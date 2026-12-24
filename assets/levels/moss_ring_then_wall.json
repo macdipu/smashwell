@@ -1,0 +1,11 @@
+{
+  "id": "moss_ring_then_wall",
+  "depth": 12,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gapPane", "y": 3.5, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 },
+    { "type": "flatPane", "y": 7.5 }
+  ]
+}

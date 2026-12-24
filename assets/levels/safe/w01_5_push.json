@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "room": 5,
+  "segments": [
+    "dawn_stairs",
+    "dawn_two_then_glass",
+    "dawn_long_look",
+    "dawn_in_line",
+    "dawn_short_breath",
+    "dawn_behind_glass",
+    "dawn_quick_double",
+    "dawn_closing_in"
+  ]
+}

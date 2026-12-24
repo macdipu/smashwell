@@ -1,0 +1,12 @@
+{
+  "id": "moss_gate",
+  "depth": 13,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.4, "y": 3, "z": 0 },
+    { "type": "gem", "kind": "amber", "x": 0.4, "y": 3, "z": 0 },
+    { "type": "gem", "kind": "jade", "x": 0, "y": 8, "z": 0 }
+  ]
+}

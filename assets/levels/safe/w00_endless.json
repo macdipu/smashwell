@@ -1,0 +1,24 @@
+{
+  "world": 0,
+  "room": 1,
+  "segments": [
+    "ember_two_hits",
+    "moss_opening_below",
+    "ember_jade_above",
+    "dawn_once_more",
+    "ember_star_in_the_ring",
+    "ember_thick_then_thin",
+    "moss_jade_nest",
+    "moss_turn_around",
+    "ember_double_thick",
+    "dawn_long_look",
+    "moss_first_opening",
+    "ember_jade_above",
+    "moss_feather",
+    "ember_thick_then_thin",
+    "dawn_low_ledge",
+    "moss_telescope",
+    "dawn_long_wait",
+    "ember_star_below"
+  ]
+}

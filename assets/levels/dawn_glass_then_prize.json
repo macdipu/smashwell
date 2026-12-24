@@ -1,0 +1,11 @@
+{
+  "id": "dawn_glass_then_prize",
+  "depth": 13,
+  "minWorld": 1,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 4.5 },
+    { "type": "gem", "kind": "amber", "x": 0.1, "y": 10.5, "z": -0.2 }
+  ]
+}

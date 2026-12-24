@@ -1,0 +1,11 @@
+{
+  "id": "dawn_first_light",
+  "depth": 14,
+  "minWorld": 1,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0, "y": 2, "z": 0 },
+    { "type": "flatPane", "y": 9 }
+  ]
+}

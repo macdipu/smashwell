@@ -1,0 +1,11 @@
+{
+  "id": "moss_opening_below",
+  "depth": 14,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.1, "y": 1.5, "z": 0.3 },
+    { "type": "gapPane", "y": 8, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ember_two_hits",
+  "depth": 14,
+  "minWorld": 5,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "thickPane", "y": 7 }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "world": 1,
+  "room": 3,
+  "segments": [
+    "dawn_spiral",
+    "dawn_first_light",
+    "dawn_stairs",
+    "dawn_long_wait",
+    "dawn_slow_swing",
+    "dawn_glass_then_prize",
+    "dawn_long_look"
+  ]
+}

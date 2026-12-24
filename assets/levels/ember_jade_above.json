@@ -1,0 +1,11 @@
+{
+  "id": "ember_jade_above",
+  "depth": 14,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0, "y": 3, "z": 0.35 },
+    { "type": "thickPane", "y": 9 }
+  ]
+}

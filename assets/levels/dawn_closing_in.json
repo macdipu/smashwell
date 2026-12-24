@@ -1,0 +1,13 @@
+{
+  "id": "dawn_closing_in",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "gem", "kind": "amber", "x": -0.4, "y": 4.5, "z": 0.4 },
+    { "type": "flatPane", "y": 7.5 },
+    { "type": "flatPane", "y": 11 }
+  ]
+}

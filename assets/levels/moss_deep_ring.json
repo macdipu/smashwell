@@ -1,0 +1,12 @@
+{
+  "id": "moss_deep_ring",
+  "depth": 15,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2.5 },
+    { "type": "gapPane", "y": 7, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 11, "z": -0.79 }
+  ]
+}

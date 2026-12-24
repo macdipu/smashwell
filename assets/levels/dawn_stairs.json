@@ -1,0 +1,12 @@
+{
+  "id": "dawn_stairs",
+  "depth": 15,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.5, "y": 2.5, "z": 0 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 7, "z": 0.1 },
+    { "type": "gem", "kind": "amber", "x": 0.5, "y": 11.5, "z": 0.2 }
+  ]
+}

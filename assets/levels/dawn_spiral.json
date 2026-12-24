@@ -1,0 +1,13 @@
+{
+  "id": "dawn_spiral",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.5, "y": 2, "z": 0 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 5.5, "z": 0.5 },
+    { "type": "gem", "kind": "amber", "x": -0.5, "y": 9, "z": 0 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 12.5, "z": -0.5 }
+  ]
+}

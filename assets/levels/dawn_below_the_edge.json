@@ -1,0 +1,12 @@
+{
+  "id": "dawn_below_the_edge",
+  "depth": 15,
+  "minWorld": 1,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 4 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 7.5, "z": 0.65 },
+    { "type": "gem", "kind": "amber", "x": 0.1, "y": 12, "z": -0.6 }
+  ]
+}

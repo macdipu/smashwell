@@ -1,0 +1,11 @@
+{
+  "id": "moss_turn_around",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 4, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 11, "gapX": 0, "gapZ": -0.55, "gapSize": 0.3 }
+  ]
+}

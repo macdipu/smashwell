@@ -1,0 +1,11 @@
+{
+  "id": "moss_ring_and_rest",
+  "depth": 14,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 5, "gapX": -0.33, "gapZ": 0.44, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0, "y": 11, "z": 0.1 }
+  ]
+}

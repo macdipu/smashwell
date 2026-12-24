@@ -1,0 +1,11 @@
+{
+  "id": "ember_star_below",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 4 },
+    { "type": "gem", "kind": "star", "x": 0.2, "y": 11, "z": -0.3 }
+  ]
+}

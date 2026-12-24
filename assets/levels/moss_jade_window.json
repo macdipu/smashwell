@@ -1,0 +1,11 @@
+{
+  "id": "moss_jade_window",
+  "depth": 14,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 6, "gapX": 0.33, "gapZ": -0.44, "gapSize": 0.3 },
+    { "type": "gem", "kind": "jade", "x": 0.456, "y": 10, "z": -0.608 }
+  ]
+}

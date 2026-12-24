@@ -1,0 +1,11 @@
+{
+  "id": "dawn_quick_double",
+  "depth": 10,
+  "minWorld": 1,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "flatPane", "y": 3 },
+    { "type": "flatPane", "y": 6 }
+  ]
+}

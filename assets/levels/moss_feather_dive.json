@@ -1,0 +1,12 @@
+{
+  "id": "moss_feather_dive",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "feather", "x": -0.2, "y": 2, "z": -0.35 },
+    { "type": "flatPane", "y": 7.5 },
+    { "type": "gapPane", "y": 12, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "world": 2,
+  "room": 3,
+  "segments": [
+    "moss_spore_trail",
+    "moss_glimpse",
+    "dawn_long_look",
+    "dawn_lone_pane",
+    "moss_gate",
+    "moss_opening_below",
+    "moss_feather",
+    "dawn_long_wait",
+    "moss_ring_and_rest"
+  ]
+}
