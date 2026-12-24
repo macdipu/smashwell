@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -21,52 +22,52 @@ class GlassPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const StillShaft(),
-        SafeArea(
-          minimum: const EdgeInsets.all(16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      BackArrowButton(
-                        label: AppLocalizations.of(context).back,
-                        onPressed: onBack,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Semantics(
-                            header: true,
-                            child: Text(title, style: boldText(context, 32)),
+    body: PageGuard(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const StillShaft(),
+          SafeArea(
+            minimum: const EdgeInsets.all(16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        BackArrowButton(
+                          label: AppLocalizations.of(context).back,
+                          onPressed: onBack,
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Semantics(
+                              header: true,
+                              child: Text(title, style: boldText(context, 32)),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(child: child),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(child: child),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
 
-/// Opens [page] above [context]'s screen. Does nothing if something is open
-/// above it already, so a double tap opens one page.
+/// Opens [page] above [context]'s screen.
 void openPage(BuildContext context, Widget page) {
-  if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
   final time = MediaQuery.disableAnimationsOf(context)
       ? Duration.zero
       : const Duration(milliseconds: 160);

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
+import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
@@ -29,55 +30,57 @@ class HomeScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final best = wholeMetres(bestDepth);
     return Scaffold(
-      body: WellScreen(
-        broken: false,
-        moving: true,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              flex: 3,
-              child: OwnerHold(
-                onHeld: onShowReplayCounts,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _Logo(l10n.appTitle),
-                ),
-              ),
-            ),
-            if (best > 0) ...[
-              const SizedBox(height: 12),
+      body: PageGuard(
+        child: WellScreen(
+          broken: false,
+          moving: true,
+          title: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Flexible(
-                flex: 2,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _BestDepth(
-                    label: l10n.bestDepth,
-                    depth: l10n.depthMetres(best),
+                flex: 3,
+                child: OwnerHold(
+                  onHeld: onShowReplayCounts,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _Logo(l10n.appTitle),
                   ),
                 ),
               ),
+              if (best > 0) ...[
+                const SizedBox(height: 12),
+                Flexible(
+                  flex: 2,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _BestDepth(
+                      label: l10n.bestDepth,
+                      depth: l10n.depthMetres(best),
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
-        button: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MainButton(
-              label: l10n.play,
-              onPressed: onPlay,
-              height: 72,
-              fontSize: 28,
-            ),
-            const SizedBox(height: 12),
-            QuietButton(
-              label: l10n.settings,
-              onPressed: onOpenSettings,
-              height: 52,
-              fontSize: 18,
-            ),
-          ],
+          ),
+          button: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MainButton(
+                label: l10n.play,
+                onPressed: onPlay,
+                height: 72,
+                fontSize: 28,
+              ),
+              const SizedBox(height: 12),
+              QuietButton(
+                label: l10n.settings,
+                onPressed: onOpenSettings,
+                height: 52,
+                fontSize: 18,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +10,7 @@ import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
+import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
 import 'package:smashwell/app/screens/well_screen.dart';
@@ -19,6 +20,10 @@ import '../../render/well/fake_sim.dart';
 import 'harness.dart';
 
 void main() {
+  // Otherwise a tap on nothing only prints a warning.
+  setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
+  tearDownAll(() => WidgetController.hitTestWarningShouldBeFatal = false);
+
   Settings saved(TestApp app) => SaveStore.open(app.folder).settings;
 
   Future<void> tap(WidgetTester tester, String label) async {
@@ -26,6 +31,8 @@ void main() {
     await tester.settle();
     await tester.tap(find.text(label));
     await tester.settle();
+    // The page that may have opened takes taps from now on.
+    await tester.pump(PageGuard.time);
   }
 
   bool isOn(WidgetTester tester, String label) =>
@@ -149,27 +156,56 @@ void main() {
     expect(app.player.started, isFalse);
   });
 
-  testWidgets('reduced motion of the phone cannot be turned off here', (
-    tester,
-  ) async {
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    final app = TestApp(tester)..makeSim = crashSim;
-    await app.launchGame();
-    await tap(tester, l10n.settings);
-    expect(find.text(l10n.reducedMotionByPhone), findsOneWidget);
-    expect(isOn(tester, l10n.reducedMotion), isTrue);
-    await tap(tester, l10n.reducedMotion);
-    expect(isOn(tester, l10n.reducedMotion), isTrue);
-    expect(saved(app).reducedMotion, isFalse);
+  group('reduced motion of the phone', () {
+    void phoneAsks(WidgetTester tester, {required bool still}) {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+    }
 
-    // The phone changes its mind while the screen is open.
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures();
-    await tester.settle();
-    expect(find.text(l10n.reducedMotionDetails), findsOneWidget);
-    expect(isOn(tester, l10n.reducedMotion), isFalse);
+    for (final still in [true, false]) {
+      testWidgets('$still: a crash shakes the well: ${!still}', (tester) async {
+        phoneAsks(tester, still: still);
+        final app = TestApp(tester)..makeSim = crashSim;
+        await app.launchGame();
+        expect(saved(app).reducedMotion, isFalse);
+        await app.startGame(l10n.play);
+        await app.frames(20);
+        expect(app.sims.single.state.step, greaterThan(10));
+        expect(app.renderer.tilt, still ? 0 : greaterThan(0));
+      });
+    }
+
+    for (final chosen in [true, false]) {
+      testWidgets('fixes the switch when the player chose $chosen', (
+        tester,
+      ) async {
+        phoneAsks(tester, still: true);
+        final app = TestApp(tester);
+        SaveStore.open(
+          app.folder,
+        ).changeSettings((sound: true, vibration: true, reducedMotion: chosen));
+        await app.launch();
+        await tap(tester, l10n.settings);
+        expect(find.text(l10n.reducedMotionByPhone), findsOneWidget);
+        await tap(tester, l10n.reducedMotion);
+        expect(saved(app).reducedMotion, chosen);
+        final heard = tester
+            .getSemantics(find.text(l10n.reducedMotion))
+            .getSemanticsData();
+        expect(heard.flagsCollection.isToggled, Tristate.isTrue);
+        expect(heard.flagsCollection.isEnabled, Tristate.isFalse);
+        expect(heard.hasAction(SemanticsAction.tap), isFalse);
+
+        // The phone changes its mind while the screen is open.
+        phoneAsks(tester, still: false);
+        await tester.settle();
+        expect(find.text(l10n.reducedMotionDetails), findsOneWidget);
+        expect(isOn(tester, l10n.reducedMotion), chosen);
+        await tap(tester, l10n.reducedMotion);
+        expect(saved(app).reducedMotion, !chosen);
+      });
+    }
   });
 
   testWidgets('the well moves behind Home, and slower with reduced motion', (
@@ -273,30 +309,186 @@ void main() {
     expect(app.sims, isEmpty);
   });
 
-  testWidgets('quick double taps open one page and start no run', (
+  /// Taps [place] [times] times, with [gap] milliseconds between two taps. The
+  /// new page is drawn right after the first tap, unless the gap is 0.
+  Future<void> tapQuickly(
+    WidgetTester tester,
+    Offset place,
+    int gap, {
+    int times = 2,
+  }) async {
+    for (var i = 0; i < times; i++) {
+      if (i > 0 && gap > 0) {
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: gap));
+      }
+      await tester.tapAt(place);
+    }
+    await tester.settle();
+  }
+
+  for (final size in const [
+    Size(320, 480),
+    Size(320, 568),
+    Size(360, 640),
+    Size(360, 780),
+  ]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('quick taps do one thing at $size and font scale $scale', (
+        tester,
+      ) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final app = TestApp(tester);
+        await app.launch();
+        final before = saved(app);
+        // Those behind another page too.
+        Finder anywhere(Type page) => find.byType(page, skipOffstage: false);
+        for (final (gap, times) in [
+          (0, 2),
+          (40, 2),
+          (100, 2),
+          (150, 2),
+          (200, 2),
+          (250, 2),
+          (250, 4),
+        ]) {
+          final reason = '$times taps, $gap ms apart';
+          Future<void> quickly(Finder target) async {
+            await tapQuickly(
+              tester,
+              tester.getCenter(target),
+              gap,
+              times: times,
+            );
+          }
+
+          await quickly(find.text(l10n.settings));
+          expect(anywhere(SettingsScreen), findsOneWidget, reason: reason);
+          expect(anywhere(PrivacyScreen), findsNothing, reason: reason);
+          expect(anywhere(CreditsScreen), findsNothing, reason: reason);
+          expect(saved(app), before, reason: reason);
+          await tester.pump(PageGuard.time);
+
+          for (final (label, page) in [
+            (l10n.privacy, PrivacyScreen),
+            (l10n.credits, CreditsScreen),
+          ]) {
+            await tester.ensureVisible(find.text(label));
+            await tester.settle();
+            await quickly(find.text(label));
+            expect(anywhere(page), findsOneWidget, reason: reason);
+            await tester.pump(PageGuard.time);
+            await quickly(find.byType(BackArrowButton));
+            expect(anywhere(page), findsNothing, reason: reason);
+            expect(find.byType(SettingsScreen), findsOneWidget, reason: reason);
+            await tester.pump(PageGuard.time);
+          }
+
+          await quickly(find.byType(BackArrowButton));
+          expect(find.byType(HomeScreen), findsOneWidget, reason: reason);
+          expect(saved(app), before, reason: reason);
+          await tester.pump(PageGuard.time);
+        }
+        expect(app.sims, isEmpty);
+
+        // Nor does a second tap where the buttons of Home are.
+        for (final label in [l10n.play, l10n.settings]) {
+          final place = tester.getCenter(find.text(label));
+          await tap(tester, l10n.settings);
+          await tester.tap(find.byType(BackArrowButton));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.tapAt(place);
+          await tester.settle();
+          expect(find.byType(HomeScreen), findsOneWidget, reason: label);
+          await tester.pump(PageGuard.time);
+        }
+        expect(app.sims, isEmpty);
+        await app.play();
+        expect(app.sims, hasLength(1));
+      });
+    }
+  }
+
+  testWidgets('a tap a moment after a page opens works, and then quick taps '
+      'do too', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await tester.tap(find.text(l10n.settings));
+    await tester.pump();
+    await tester.pump(PageGuard.time);
+    for (var taps = 1; taps <= 5; taps++) {
+      await tester.tap(find.text(l10n.sound));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(saved(app).sound, taps.isEven);
+    }
+    await tester.settle();
+  });
+
+  testWidgets('a screen reader can tap at once', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await tester.tap(find.text(l10n.settings));
+    await tester.pump();
+    tester.semantics.tap(find.semantics.byLabel(l10n.sound));
+    await tester.settle();
+    expect(saved(app).sound, isFalse);
+  });
+
+  testWidgets('a quick tap after the replay counts close starts no run', (
     tester,
   ) async {
     final app = TestApp(tester);
     await app.launch();
-    Future<void> doubleTap(Offset place) async {
-      await tester.tapAt(place);
-      await tester.tapAt(place);
-      await tester.pump(const Duration(milliseconds: 80));
-      await tester.tapAt(place);
-      await tester.settle();
-    }
-
-    await doubleTap(tester.getCenter(find.text(l10n.settings)));
-    expect(find.byType(SettingsScreen), findsOneWidget);
-    await doubleTap(tester.getCenter(find.text(l10n.privacy)));
-    expect(find.byType(PrivacyScreen), findsOneWidget);
-    await tester.binding.handlePopRoute();
+    final play = tester.getCenter(find.text(l10n.play));
+    await app.openReplayCounts(l10n.appTitle);
+    await tester.tap(find.text(l10n.close));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(play);
     await tester.settle();
-    expect(find.byType(PrivacyScreen), findsNothing);
-
-    await doubleTap(tester.getCenter(find.byType(BackArrowButton)));
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(app.sims, isEmpty);
+    await tester.pump(PageGuard.time);
+    await app.play();
+    expect(app.sims, hasLength(1));
+  });
+
+  testWidgets('the well moves on Home only', (tester) async {
+    final app = TestApp(tester);
+    final moving = find.byType(MovingShaft, skipOffstage: false);
+    void expectStill() {
+      expect(moving, findsNothing);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    }
+
+    await app.launch();
+    expect(moving, findsOneWidget);
+    await tap(tester, l10n.settings);
+    expectStill();
+    await tap(tester, l10n.privacy);
+    expectStill();
+    await tester.tap(find.byType(BackArrowButton));
+    await tester.settle();
+    await tester.pump(PageGuard.time);
+    await tap(tester, l10n.credits);
+    expectStill();
+    await tester.tap(find.byType(BackArrowButton));
+    await tester.settle();
+    await tester.pump(PageGuard.time);
+    await tester.tap(find.byType(BackArrowButton));
+    await tester.settle();
+    expect(moving, findsOneWidget);
+
+    await app.play();
+    expectStill();
+    await app.reachGameOver();
+    expectStill();
   });
 
   testWidgets('Play and Settings in the same frame do one thing', (
@@ -422,11 +614,14 @@ void main() {
           expectInside(find.text(label));
         }
         await tap(tester, l10n.privacy);
-        expectInside(find.text(l10n.privacy).last);
+        expect(find.byType(PrivacyScreen), findsOneWidget);
+        expectInside(find.text(l10n.privacy));
         await tester.binding.handlePopRoute();
         await tester.settle();
+        await tester.pump(PageGuard.time);
         await tap(tester, l10n.credits);
-        expectInside(find.text(l10n.credits).last);
+        expect(find.byType(CreditsScreen), findsOneWidget);
+        expectInside(find.text(l10n.credits));
       });
     }
   }

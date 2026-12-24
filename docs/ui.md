@@ -38,6 +38,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 - Portrait only. Text and buttons stay inside the safe area.
 - Touch targets are at least 48 dp. A tap on a button never throws a ball.
+- When Home, Settings or a page of Settings appears, it takes no touches until no finger was down for 0.4 s, so a double tap does one thing. Taps from a screen reader always work.
 - A tap throws when the finger goes down. In Android's gesture areas at the screen edges it throws when the finger lifts, and not at all after 0.5 s or a swipe, so a back swipe costs no ball.
 - A new ball is hidden for its first 0.75 m and fully visible at 2.5 m, about 0.08 s after the tap, so it does not flash in front of the camera. The ball count changes at once.
 - When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing.

@@ -11,7 +11,9 @@ import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
+import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
+import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -28,10 +30,17 @@ RunEnded runEnded([double depth = 110]) =>
 
 extension Settle on WidgetTester {
   /// Waits for short animations. Not `pumpAndSettle`, which never comes back
-  /// while the well moves on the Home screen.
+  /// while the well moves on the Home screen. Fails if anything else goes on
+  /// moving.
   Future<void> settle() async {
     for (var i = 0; i == 0 || i < 5 && binding.hasScheduledFrame; i++) {
       await pump(const Duration(milliseconds: 100));
+    }
+    final mayMove =
+        find.byType(MovingShaft).evaluate().isNotEmpty ||
+        find.byType(WellView).evaluate().isNotEmpty;
+    if (!mayMove) {
+      expect(binding.hasScheduledFrame, isFalse, reason: 'must stand still');
     }
   }
 }
