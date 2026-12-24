@@ -112,7 +112,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 3: first two worlds
 
-- [ ] **T020 Level loader and checker** · game-core · needs GATE 2 · levels
+- [~] **T020 Level loader and checker** · game-core · needs GATE 2 · levels
   - Accept: a bad file fails with its name and field, and R1 to R7 each have a passing and a failing test.
   - `assets/levels/w01_room.json` is the gate 2 room, not a segment file. See `docs/levels.md`.
 - [ ] **T021 Room builder** · game-core · needs T020 · levels
@@ -133,11 +133,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
   - Accept: world 1 to 2 shows no loading screen.
-- [ ] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
+- [~] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
 - [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
-- [ ] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
+- [~] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
 - [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
   - Accept: every event except `continue_offer` is written to a local file during a run.

@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | T020, T027a and T028a start before gate 2. The owner was asked and said to keep going. All other stage 3 tasks still wait, and gate 2 is not passed | They are useful even if the difficulty changes. Gate 2 uses the saved build of `e5fccfb`, without this work |
 | 2026-12-24 | Wall light wraps around the shaft: `0.2 + 0.65 × wrap²` | The side away from the light was one flat colour. Lit walls are a little darker too, so that glass stays the clearest thing |
 | 2026-12-24 | Worlds 2 to 12 use the wall and prop shapes of world 1 in their own colours until they have their own | It looks better than the stand-in grid and needs no extra files |
 | 2026-12-24 | The wall, turn, prop and place of a section follow from its number alone, so every run has the same shaft | `GameState` holds no seed. It is the same at any frame rate and after a restart |
