@@ -52,7 +52,7 @@ def _numbered(prefix, count):
 # Group: (exact names, file extensions). Counts follow docs/assets.md.
 # Menu icons are not itemised in the specs, so only their pattern and count are fixed.
 GROUPS = {
-    "wall": ([n for w in WORLDS for n in _numbered(f"{w}_wall", 4)], [".glb"]),
+    "wall": ([n for w in WORLDS for n in _numbered(f"{w}_wall", 4)], [".glb", ".json"]),
     "prop": ([n for w in WORLDS for n in _numbered(f"{w}_prop", 3)], [".glb"]),
     "texture": ([f"{w}_tex_01" for w in WORLDS], [".png"]),
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
@@ -184,9 +184,10 @@ def linear(colour):
 
 
 def material_values(style, name):
-    """The style's material values for a gem, item or pane, from its asset name.
+    """The style's material values for a gem, item, pane, wall or prop, from its asset name.
 
-    Returns colour, opacity, metallic, roughness and glow.
+    Returns colour, opacity, metallic, roughness and glow. Props have the colour of the walls,
+    so that they never look like something to hit.
     """
     group, _, rest = name.partition("_")
     kind = rest.split("_")[0]
@@ -203,6 +204,8 @@ def material_values(style, name):
     elif group == "glass" and kind in PANES:
         glass = style["glass"][kind if kind in style["glass"] else "glass"]
         values["colour"], values["opacity"] = glass["colour"], glass["opacity"]
+    elif group in WORLDS and kind in ("wall", "prop"):
+        values["colour"] = style["worlds"][group]["main"]
     else:
         raise ConfigError(f"style.json: no single material for {name!r}")
     return values

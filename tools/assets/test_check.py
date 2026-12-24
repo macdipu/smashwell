@@ -28,6 +28,8 @@ import geometry  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
+import png  # noqa: E402
+import walls  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
 GEM_RADIUS = STYLE["sharedSizes"]["gemRadiusM"]["value"]
@@ -38,6 +40,7 @@ def write_glb(path, meshes, materials, nodes=None, extra=None, edit=None):
     """meshes: list of (points, triangles, normals or None, material index or None).
 
     extra: more attributes for every mesh, as {name: (value for every point, "VEC2" or other)}.
+    A list of values gives each point its own.
     edit(data) changes the JSON part just before it is written.
     """
     binary, views, accessors, entries = b"", [], [], []
@@ -59,7 +62,8 @@ def write_glb(path, meshes, materials, nodes=None, extra=None, edit=None):
         if normals:
             primitive["attributes"]["NORMAL"] = add(normals, 5126, "VEC3")
         for name, (value, kind) in (extra or {}).items():
-            primitive["attributes"][name] = add([value] * len(points), 5126, kind)
+            primitive["attributes"][name] = add(
+                value if isinstance(value, list) else [value] * len(points), 5126, kind)
         if material is not None:
             primitive["material"] = material
         entries.append({"primitives": [primitive]})
@@ -1157,8 +1161,8 @@ class Files(CheckTest):
         self.assertIn("1 passed, 1 failed", output.getvalue())
 
     def test_no_rules_and_unknown_name(self):
-        (self.folder / "w01_wall_01.glb").write_bytes(b"")
-        self.assertIn("no rules", self.check("w01_wall_01")[0])
+        (self.folder / "w02_prop_01.glb").write_bytes(b"")
+        self.assertIn("no rules", self.check("w02_prop_01")[0])
         self.assertEqual(self.check("gem_ruby_whole"), ["not in manifest.json"])
 
     def test_exit_code(self):
@@ -1168,6 +1172,222 @@ class Files(CheckTest):
             with contextlib.redirect_stdout(output):
                 self.assertEqual(check.main([*names, "--dir", str(self.folder)]), code)
         self.assertIn("FAIL item_ball_01: item_ball_01.glb is missing", output.getvalue())
+
+
+# --- Walls, props and textures -----------------------------------------------------
+
+SHAFT = STYLE["sharedSizes"]["shaftRadiusM"]["value"]
+SECTION = STYLE["choices"]["wallSectionHeightM"]
+WALL = "w01_wall_04"
+
+
+@cache
+def test_blocks():
+    with mock.patch.object(walls, "TRIES", 1200):  # Less tidy than the real one, but quick.
+        return walls.layout(4, 1004)
+
+
+def test_wall(blocks=None):
+    """(points, triangles, normals, uvs) with a point of its own for each corner, in GLB axes."""
+    made = walls.section(blocks or test_blocks(), SHAFT, SECTION,
+                         STYLE["choices"]["wallThicknessM"])
+
+    def turned(v):
+        return (v[0], v[2], -v[1])
+    points = [turned(made.points[i]) for t in made.triangles for i in t]
+    return (points, [(n, n + 1, n + 2) for n in range(0, len(points), 3)],
+            [turned(v) for v in made.normals], [(u, 1 - v) for u, v in made.uvs])
+
+
+def test_places():
+    return {"name": WALL, "seed": SEEDS[WALL], "twistDegrees": walls.TWIST_DEGREES,
+            "turnDegrees": walls.TURN_DEGREES,
+            "propSpots": walls.prop_spots(test_blocks(), SHAFT, SECTION)}
+
+
+class WorldOne(CheckTest):
+    def wall_problems(self, change=None, normals=None, uvs=None, places=None, blocks=None,
+                      **options):
+        """change, normals and uvs take one value and return another. places changes the file."""
+        points, triangles, own_normals, own_uvs = test_wall(blocks)
+        data = test_places()
+        if change:
+            points = [change(*p) for p in points]
+        if normals:
+            own_normals = [normals(p, n) for p, n in zip(points, own_normals)]
+        if uvs:
+            own_uvs = [uvs(*uv) for uv in own_uvs]
+        if places:
+            places(data)
+        copies = options.pop("copies", 1)
+        triangles = triangles[:options.pop("triangles", None)]
+        materials = options.pop("materials", None) or [material(WALL)]
+        write_glb(self.folder / f"{WALL}.glb", [(points, triangles, own_normals, 0)] * copies,
+                  materials, options.pop("nodes", None), {"TEXCOORD_0": (own_uvs, "VEC2")},
+                  options.pop("edit", None))
+        (self.folder / f"{WALL}.json").write_text(json.dumps(data), encoding="utf-8")
+        return check.check_asset(WALL, self.folder, STYLE, MANIFEST)[0]
+
+    def cases(self):
+        wrong = material(WALL)
+        wrong["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
+        ring = walls.plain_layout()  # Its joint goes all the way round halfway up.
+
+        def closer(x, y, z):
+            share = 0.99 if math.hypot(x, z) < SHAFT + 0.03 and abs(y) < 2.9 else 1
+            return x * share, y, z * share
+
+        def spot(**changes):
+            return lambda data: data["propSpots"][0].update(changes)
+
+        def nearer(data):
+            for key in ("x", "z"):
+                data["propSpots"][0][key] *= 0.95
+        return [
+            ("has 2 objects", {"copies": 2}),
+            ("the limit is 1500", {"copies": 2}),
+            ("not closed", {"triangles": -1}),
+            ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
+                                                          "scale": [2, 2, 2]}]}),
+            ("from the middle of the section", {"change": lambda x, y, z: (x, y + 0.01, z)}),
+            ("uses 2 materials", {"materials": [material(WALL)] * 2, "edit": add_second_material}),
+            ("material colour is", {"materials": [wrong]}),
+            ("y size is", {"change": lambda x, y, z: (x, y * 0.95, z)}),
+            ("m into the shaft", {"change": closer}),
+            ("of a pane's rim is over 0.15 m", {"blocks": ring}),
+            ("corners of the upper end do not fit", {"change": lambda x, y, z: (
+                (x * 1.002, y, z * 1.002) if y > 2.99 and math.hypot(x, z) < 3.3 else (x, y, z))}),
+            ("texture is out of place", {"uvs": lambda u, v: (u + 0.1, v)}),
+            ("place 0: a prop would stand", {"places": nearer}),
+            ("place 0: a prop would not face", {"places": spot(turn=0.0)}),
+            ("m into the wall", {"places": spot(y=2.0)}),
+            ("place file: seed is", {"places": lambda data: data.update(seed=1)}),
+            ("has no places", {"places": lambda data: data.update(propSpots=[])}),
+            ("place file: KeyError", {"places": lambda data: data.pop("turnDegrees")}),
+        ]
+
+    def test_good_wall_passes(self):
+        self.assertEqual(self.wall_problems(), [])
+
+    def test_every_wall_rule_is_in_use(self):
+        """Each case is found, and each rule finds something that no other rule does."""
+        alone = set()
+        for text, case in self.cases():
+            finders = set()
+
+            def run(checks, asset):
+                problems = []
+                for rule in checks:
+                    found = real_run([rule], asset)
+                    if any(text in p for p in found):
+                        finders.add(rule)
+                    problems += found
+                return problems
+            real_run = check.run
+            with self.subTest(problem=text), mock.patch.object(check, "run", run):
+                problems = self.wall_problems(**case)
+                self.assertTrue(finders, f"{text!r} not in {problems}")
+            if len(finders) == 1:
+                alone |= finders
+        self.assertEqual([rule for rule in check.WALL if rule not in alone], [])
+
+    def test_wrong_normals_at_a_joint(self):
+        def lean(point, normal):
+            return (normal[0], normal[1] + 0.05, normal[2]) if point[1] < -2.99 else normal
+        problems = self.wall_problems(normals=lean)
+        self.assertTrue(any("lower end do not fit" in p for p in problems), problems)
+
+    def test_a_wide_niche(self):
+        blocks = copy.deepcopy(test_blocks())
+        wide = max((b for b in blocks if b.low and b.high < walls.ROWS and not b.niche),
+                   key=lambda b: b.columns)
+        self.assertGreaterEqual(wide.columns, 4)
+        wide.niche, wide.back = True, walls.NICHE_M
+        self.assertTrue(any("a deep place is" in p for p in self.wall_problems(blocks=blocks)))
+
+    def test_a_missing_place_file(self):
+        self.wall_problems()
+        (self.folder / f"{WALL}.json").unlink()
+        self.assertIn(f"{WALL}.json is missing",
+                      check.check_asset(WALL, self.folder, STYLE, MANIFEST)[0][0])
+
+    def test_sections_fit_after_the_allowed_turns(self):
+        """The lower end, turned as the next section must be, is that section's upper end."""
+        made = walls.section(test_blocks(), SHAFT, SECTION, 0.5)
+        ends = {up: walls.end_corners(made.points, made.triangles, made.normals, up, SECTION,
+                                      SHAFT) for up in (1, -1)}
+
+        def turned(corners, degrees):
+            c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+            return [(x * c - y * s, x * s + y * c, nx * c - ny * s, nx * s + ny * c, nz)
+                    for x, y, nx, ny, nz in corners]
+        for n in range(3):
+            next_top = turned(ends[1], walls.TWIST_DEGREES + n * walls.TURN_DEGREES)
+            self.assertEqual(len(next_top), len(ends[-1]))
+            for corner in ends[-1]:
+                self.assertLess(min(math.dist(corner, other) for other in next_top), 0.001)
+        self.assertGreater(max(min(math.dist(a, b) for b in ends[1]) for a in ends[-1]), 0.01)
+
+    def test_same_seed_same_wall(self):
+        with mock.patch.object(walls, "TRIES", 200):
+            self.assertEqual(walls.layout(2, 5), walls.layout(2, 5))
+            self.assertNotEqual(walls.layout(2, 5), walls.layout(2, 6))
+
+    def test_props(self):
+        def prop(x=0.35, y=0.3, z=0.12, up=0.0, copies=1, rounds=1, **options):
+            points, triangles = octahedron(1, rounds)
+            points = [(a * x, b * y + y + up, c * z) for a, b, c in points]
+            name = "w01_prop_01"
+            write_glb(self.folder / f"{name}.glb", [(*split(points, triangles), 0)] * copies,
+                      options.get("materials", [material(name)]))
+            return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+        self.assertEqual(prop(), [])
+        for text, case in (("width is", {"x": 0.45}), ("height is", {"y": 0.4}),
+                           ("depth is", {"z": 0.2}), ("middle of the base", {"up": 0.05}),
+                           ("has 2 objects", {"copies": 2}), ("the limit is 800", {"rounds": 4}),
+                           ("material colour", {"materials": [material("gem_amber_whole")]})):
+            with self.subTest(problem=text):
+                problems = prop(**case)
+                self.assertTrue(any(text in p for p in problems), problems)
+
+    def test_texture(self):
+        size = STYLE["imageSizes"]["wallTexturePx"]
+        wave = [round(6 * math.sin(math.tau * i / size)) for i in range(size)]
+        good = [[244 + a + b - 2 for a in wave] for b in wave]
+        good[size // 4 + 1][size // 4 + 1] = 254
+
+        def problems(rows):
+            png.write_grey(self.folder / "w01_tex_01.png", rows)
+            return check.check_asset("w01_tex_01", self.folder, STYLE, MANIFEST)[0]
+        self.assertEqual(problems(good), [])
+        dot = copy.deepcopy(good)
+        dot[100][100] = 230
+        for text, rows in (("square", good[1:]), ("as dark as", [[v - 40 for v in r] for r in good]),
+                           ("nowhere brighter", [[v - 10 for v in r] for r in good]),
+                           ("one flat colour", [[252] * size] * size),
+                           ("has a seam", [[252 - x // 32 for x in range(size)]] * size),
+                           ("hard edge", dot)):
+            with self.subTest(problem=text):
+                found = problems(rows)
+                self.assertTrue(any(text in p for p in found), found)
+        path = self.folder / "w01_tex_01.png"
+        for damaged in (b"", b"not an image", path.read_bytes()[:500]):
+            path.write_bytes(damaged)
+            self.assertEqual(len(check.check_asset("w01_tex_01", self.folder, STYLE, MANIFEST)[0]), 1)
+
+    def test_png_filters(self):
+        """Packing tools use the other row filters, so reading must undo them."""
+        rows = [[(x * 7 + y * 13) % 256 for x in range(9)] for y in range(9)]
+        data = b""
+        for y, row in enumerate(rows):
+            kind, above = y % 5, rows[y - 1] if y else [0] * 9
+            out = []
+            for x, v in enumerate(row):
+                a, b, c = (row[x - 1] if x else 0), above[x], (above[x - 1] if x else 0)
+                near = min((a, b, c), key=lambda n: abs(a + b - c - n))
+                out.append((v - (0, a, b, (a + b) // 2, near)[kind]) % 256)
+            data += bytes([kind, *out])
+        self.assertEqual(png._unfilter(data, 9), rows)
 
 
 # --- Sounds ----------------------------------------------------------------------
