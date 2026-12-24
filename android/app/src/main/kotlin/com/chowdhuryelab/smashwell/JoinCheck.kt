@@ -1,7 +1,6 @@
 package com.chowdhuryelab.smashwell
 
 import android.media.AudioTimestamp
-import java.nio.ShortBuffer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -26,7 +25,7 @@ class JoinCheck {
     /** Returns a line for the log if a join is complete. */
     fun onTaken(
         samples: FloatArray, from: Int, size: Int,
-        loop: ShortBuffer, stamp: AudioTimestamp, underruns: Int,
+        loop: Loop, stamp: AudioTimestamp, underruns: Int,
     ): String? {
         for (i in from until from + size) taken[(count++ % taken.size).toInt()] = samples[i]
         val join = joinAt * LoopFormat.CHANNELS
@@ -62,7 +61,7 @@ class JoinCheck {
         val after = (0..2).map { whole(join + it * LoopFormat.CHANNELS) }
         return "join at frame $frame, $since: left $before then $after, step $step, " +
             "largest beside it $largest, $different of ${taken.size} samples differ from the " +
-            "loop, $underruns underruns$clock"
+            "loop, $underruns underruns, ${loop.decoded} frames decoded$clock"
     }
 
     private fun whole(at: Long) = (taken[(at % taken.size).toInt()] * 32_768).roundToInt()

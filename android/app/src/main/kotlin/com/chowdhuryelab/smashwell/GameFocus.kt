@@ -5,23 +5,51 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 
+/** What [GameFocus] needs from Android. A test has its own. */
+interface AudioSystem {
+    val mode: Int
+
+    /** Those of all sounds that play now, in any app. */
+    fun usages(): List<Int>
+
+    /** Asks for the audio focus. [onChange] is told what becomes of it. */
+    fun request(onChange: (Int) -> Unit): Int
+    fun abandon()
+}
+
+class AndroidAudio(context: Context) : AudioSystem {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private var request: AudioFocusRequest? = null
+
+    override val mode get() = audio.mode
+
+    override fun usages() = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
+
+    override fun request(onChange: (Int) -> Unit): Int {
+        val asked = request ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(GameFocus.attributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
+            .setAcceptsDelayedFocusGain(true)
+            .setOnAudioFocusChangeListener(onChange)
+            .build()
+            .also { request = it }
+        return audio.requestAudioFocus(asked)
+    }
+
+    override fun abandon() {
+        request?.let(audio::abandonAudioFocusRequest)
+    }
+}
+
 /**
  * What the game may play beside other apps. The sounds and the music share one, because two
  * requests for the audio focus would take it from each other.
  */
-class GameFocus(context: Context) {
-    private val audio = context.getSystemService(AudioManager::class.java)
+class GameFocus(private val audio: AudioSystem) {
     private val quiet = Quiet()
 
     /** Who plays, and what to do for each when all must be quiet at once. */
     private val users = mutableMapOf<Any, () -> Unit>()
     private var isHeld = false
-
-    private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(attributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
-        .setAcceptsDelayedFocusGain(true)
-        .setOnAudioFocusChangeListener(::onChange)
-        .build()
 
     /**
      * Call when [user] starts to play. Also looks if another app plays music, which then goes on.
@@ -30,10 +58,10 @@ class GameFocus(context: Context) {
     @Synchronized
     fun take(user: Any, onQuiet: () -> Unit = {}): Int? {
         users[user] = onQuiet
-        val usages = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
+        val usages = audio.usages()
         quiet.onStart(usages)
         if (isHeld || !Quiet.shouldRequestFocus(audio.mode, usages)) return null
-        return audio.requestAudioFocus(request).also {
+        return audio.request(::onChange).also {
             isHeld = it != AudioManager.AUDIOFOCUS_REQUEST_FAILED
             quiet.onRequested(it)
         }
@@ -42,9 +70,9 @@ class GameFocus(context: Context) {
     @Synchronized
     fun leave(user: Any) {
         if (users.remove(user) == null || users.isNotEmpty()) return
-        audio.abandonAudioFocusRequest(request)
         isHeld = false
         quiet.onStop()
+        audio.abandon()
     }
 
     @Synchronized

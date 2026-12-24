@@ -23,6 +23,10 @@ typedef Settings = ({
   bool reducedMotion,
 });
 
+/// Takes a change and not the new settings, because a screen may not have been
+/// built again since the last one.
+typedef ChangeSettings = void Function(Settings Function(Settings now) change);
+
 extension SettingsChange on Settings {
   Settings copyWith({
     bool? music,
@@ -169,8 +173,8 @@ class SaveStore {
     ));
   }
 
-  void changeSettings(Settings settings) {
-    _settings = settings;
+  void changeSettings(Settings Function(Settings now) change) {
+    _settings = change(_settings);
     _write();
   }
 

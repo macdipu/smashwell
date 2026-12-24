@@ -155,7 +155,7 @@ void main() {
       SaveStore.open(folder)
         ..runFinished(120.5, world: 1)
         ..runFinished(80, world: 1)
-        ..changeSettings(quiet);
+        ..changeSettings((_) => quiet);
       final save = SaveStore.open(folder);
       expect(save.bestDepth, 120.5);
       expect(save.settings, quiet);
@@ -167,7 +167,7 @@ void main() {
     test('are kept for the next player', () {
       SaveStore.open(folder)
         ..runFinished(120, world: 1)
-        ..changeSettings(quiet)
+        ..changeSettings((_) => quiet)
         ..startNextPlayer();
       expect(SaveStore.open(folder).bestDepth, 120);
       expect(SaveStore.open(folder).settings, quiet);
@@ -198,7 +198,7 @@ void main() {
       expect(save.bestDepth, 0);
       expect(save.worldReached, 1);
       expect(save.settings, usual);
-      save.changeSettings(quiet);
+      save.changeSettings((_) => quiet);
 
       final again = SaveStore.open(folder);
       expect(again.players, players);
@@ -212,7 +212,7 @@ void main() {
       SaveStore.open(folder)
         ..addReplay()
         ..runFinished(120, world: 1)
-        ..changeSettings(quiet);
+        ..changeSettings((_) => quiet);
       return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     }
 

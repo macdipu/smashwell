@@ -6,15 +6,15 @@ import 'package:smashwell/app/audio/sound_player.dart' show StepTime;
 /// the place of the simulation: its first beat is the first step of the run.
 /// Levels are in decibels, and 0 is the file as it is.
 abstract interface class MusicPlayer {
-  /// Gets [file] ready, which may take some seconds. Returns whether it can be
-  /// played. Never throws.
+  /// Gets [file] ready, which may take some seconds. Returns whether all of it
+  /// can be played. Never throws.
   Future<bool> load(String file);
 
   /// Frees the memory of [file]. If it is playing, it goes on to its end.
   void unload(String file);
 
-  /// Plays a loaded loop from the place that belongs to [from], in place of
-  /// anything that still plays.
+  /// Plays a loop that is loaded, or that is loading and comes in as soon as it
+  /// can. The place in it belongs to [from]. Ends anything that still plays.
   void start(String file, {required StepTime from, required double level});
 
   /// Fades over to another loaded loop, at the same place.

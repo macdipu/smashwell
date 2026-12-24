@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -108,6 +109,9 @@ class TestApp {
   final vibrator = FakeVibrator();
   FakeMusic musicPlayer = FakeMusic();
 
+  /// The well is prepared when this is complete, if set.
+  Completer<void>? preparing;
+
   /// What the running app has, from the last start.
   late FeedbackService feedback;
   late MusicService music;
@@ -169,9 +173,9 @@ class TestApp {
               sendFailure = onFailed;
               return const Placeholder();
             },
+        prepareWell: () => preparing?.future ?? Future.value(),
       ),
     );
-    music.prepare();
     await tester.settle();
   }
 

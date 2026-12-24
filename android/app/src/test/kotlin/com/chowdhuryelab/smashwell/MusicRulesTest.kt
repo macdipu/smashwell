@@ -1,6 +1,5 @@
 package com.chowdhuryelab.smashwell
 
-import java.nio.ShortBuffer
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -15,12 +14,10 @@ private const val BAR = LoopFormat.BAR
 
 class MusicRulesTest {
     /** A tone that fits into the loop [rounds] times, the right ear quieter than the left. */
-    private fun tone(rounds: Int): ShortBuffer = ShortBuffer.wrap(
-        ShortArray(FRAMES * 2) {
-            val full = if (it % 2 == 0) 16_000 else 4_000
-            (full * sin(2 * PI * rounds * (it / 2) / FRAMES)).roundToInt().toShort()
-        },
-    )
+    private fun tone(rounds: Int) = wholeLoop {
+        val full = if (it % 2 == 0) 16_000 else 4_000
+        (full * sin(2 * PI * rounds * (it / 2) / FRAMES)).roundToInt().toShort()
+    }
 
     /** 200 and 300 Hz. */
     private val low = tone(12_000)
@@ -35,7 +32,7 @@ class MusicRulesTest {
         (2 until samples.size).maxOf { abs(samples[it] - samples[it - 2]) }
 
     /** Past its soft start, at [frame]. */
-    private fun mixerAt(frame: Int, loop: ShortBuffer = low) = LoopMixer(loop).apply {
+    private fun mixerAt(frame: Int, loop: Loop = low) = LoopMixer(loop).apply {
         start(Math.floorMod(frame - LoopMixer.START_FRAMES, FRAMES))
         take(LoopMixer.START_FRAMES)
         assertEquals(frame, position)
@@ -86,16 +83,28 @@ class MusicRulesTest {
 
     @Test
     fun aJumpWaitsForTheBarAndDoesNotClick() {
-        for (by in listOf(3_000, -3_000)) {
+        for (by in listOf(3_060, -3_060)) {
             val mixer = mixerAt(BAR - 500)
             assertEquals(500, mixer.framesToBar)
-            assertEquals(by, mixer.drift(BAR + by))
-            mixer.jumpAtBar(BAR + by)
-            val before = mixer.take(500).whole()
-            assertEquals((0 until 1_000).map { low[(BAR - 500) * 2 + it].toInt() }, before)
+            assertEquals(by, mixer.keepTime(BAR + by))
+            val before = mixer.take(500)
+            assertEquals((0 until 1_000).map { low[(BAR - 500) * 2 + it].toInt() }, before.whole())
             assertEquals(BAR, mixer.position)
-            assertTrue(largestStep(mixer.take(2_000)) < steepest * 2)
+            // Together, because a click would be between the two.
+            assertTrue(largestStep(before + mixer.take(2_000)) < steepest * 2)
             assertEquals(BAR + by + 2_000, mixer.position)
+        }
+    }
+
+    @Test
+    fun aSmallDriftIsLeftAlone() {
+        for (by in listOf(2_400, -2_400, 2_401, -2_401)) {
+            val jumps = abs(by) > 2_400
+            val mixer = mixerAt(BAR - 500)
+            assertEquals(by, mixer.keepTime(BAR + by))
+            assertEquals(jumps, mixer.isJumping)
+            mixer.take(500 + 1_000)
+            assertEquals(BAR + 1_000 + if (jumps) by else 0, mixer.position)
         }
     }
 

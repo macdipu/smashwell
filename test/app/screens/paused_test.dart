@@ -536,6 +536,22 @@ void main() {
     expect(app.musicPlayer.playing, 'music_w01');
   });
 
+  testWidgets('switches tapped in the same frame all count', (tester) async {
+    final app = await start(tester);
+    await app.pause();
+    for (final label in [l10n.music, l10n.sound, l10n.vibration]) {
+      await tester.tap(findLabel(label));
+    }
+    await tester.pump();
+    final (:music, :sound, :vibration, reducedMotion: _) = SaveStore.open(
+      app.folder,
+    ).settings;
+    expect([music, sound, vibration], [false, false, false]);
+    expect(app.music.on, isFalse);
+    expect(app.feedback.soundOn, isFalse);
+    expect(app.feedback.vibrationOn, isFalse);
+  });
+
   testWidgets('a screen reader finds the panel and not the run behind it, and '
       'can tap at once', (tester) async {
     final app = await start(tester);
@@ -625,6 +641,48 @@ void main() {
       expect(music.playing, isNull);
     },
   );
+
+  group('the music of a run', () {
+    /// A crash in step 20 and the end in step 45.
+    GameSim shortSim() => FakeSim((state) {
+      if (state.step == 20) {
+        return const [
+          Crashed(paneId: 1, type: PaneType.flat, ballsLost: 8, ballsLeft: 9),
+        ];
+      }
+      if (state.step != 45) return const [];
+      state.phase = RunPhase.ended;
+      return [runEnded(20)];
+    });
+
+    testWidgets('dips at a crash, and at the end fades out over game '
+        'over', (tester) async {
+      final app = await start(tester, sim: shortSim, frames: 25);
+      final music = app.musicPlayer;
+      expect(music.take().last, 'dip -6.0 for 500');
+      await app.frames(30);
+      expect(music.take(), ['stop in 2000']);
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(music.take(), isEmpty, reason: 'fades on');
+      app.leaveApp();
+      expect(music.take(), ['stop in 0']);
+      app.returnToApp();
+      await tester.pump(GameOverScreen.tapGuard);
+    });
+
+    testWidgets('is silent at once when the run breaks down', (tester) async {
+      final app = await start(tester);
+      app.musicPlayer.take();
+      app.renderer.onDrawFailed!();
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      expect(app.musicPlayer.take(), ['stop in 0']);
+      await tester.pump(GameOverScreen.tapGuard);
+    });
+  });
 
   testWidgets('an error in the music does not stop the run', (tester) async {
     final app = TestApp(tester)..makeSim = FakeSim.new;

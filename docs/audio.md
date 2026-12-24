@@ -79,21 +79,23 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 
 - **When:** only while a run goes on. Home, Settings, Paused, the countdown and game over have no music. At the end of a run it fades out in 2 s, over game over too. It is silent at once when the run is paused, given up or breaks down, or the app is left.
 - **Where in the loop:** the first beat is the first step of a run, so a new run starts at the beginning, and after a pause the music goes on where the run does. A new world goes on at the same beat in its own loop.
-- **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of a new world loads when the world begins, and the old one plays until it is ready.
+- **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of a new world loads when the world begins, and the old one plays until all of it is ready, also after a pause.
 - **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s at -24 (world 1) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
 - **Other apps:** a call or a short interruption makes music silent, like the sounds. If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The sounds go on.
-- **Memory:** a loop is decoded once, 11.5 MB, and two are held only during a change of world. That is 4% of the limit of 300 MB. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing.
-- **Loading:** after everything that the first run needs. A run never waits for it, and the music comes in when it is ready. A file that fails is tried again in the next run.
+- **Memory:** a loop is decoded once, 11.5 MB. Two are held only while the world changes, or while the last one fades out after a run. That is 4% of the limit of 300 MB. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing.
+- **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run.
 
 ### Measuring the loop
 
 Prepare as in steps 1 to 3 above, wait 20 s on Home, then play a run of over 2 minutes. Then:
 
-`adb shell "logcat -d -s SmashwellSound | grep -E 'join|music'"`
+`adb shell "logcat -d -s SmashwellSound | grep -E 'join|music|frames'"`
 
-- `join`: compares the samples that Android took with the loop. Good are 0 samples that differ, 0 underruns, and from the second join on 2880000 frames after the last and an output within 1000 us of the clock.
+- `join`: compares the samples that Android took with the loop. Good are 0 samples that differ, 0 underruns, and from the second join on 2880000 frames after the last and an output within 1000 us of the clock. `frames decoded` must be 2880000: with fewer, the rest of the loop is a real gap, which the comparison cannot see.
 - `ms ahead`: how far the music is from the run at each bar. `corrected: true` should be rare.
-- `decoded in`: how long the loop took to load.
+- `decoded in`: how long the loop took to load, and how many frames it gave. A warning with `frames decoded, not 2880000` means that this phone's decoder leaves some out.
+- `music comes in`: how long after the start of the run the music is heard. Aim for 2 s, also when Play is tapped right after the app starts.
+- `music waits for the decoder`: should never come.
 
 ## Beat timing
 

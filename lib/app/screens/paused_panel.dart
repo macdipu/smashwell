@@ -24,7 +24,7 @@ class PausedPanel extends StatelessWidget {
   });
 
   final Settings settings;
-  final ValueChanged<Settings> onSettingsChanged;
+  final ChangeSettings onSettingsChanged;
   final VoidCallback onResume;
   final VoidCallback onRestart;
   final VoidCallback onHome;
@@ -85,21 +85,21 @@ class PausedPanel extends StatelessWidget {
                               label: l10n.music,
                               on: music,
                               onChanged: (value) => onSettingsChanged(
-                                settings.copyWith(music: value),
+                                (now) => now.copyWith(music: value),
                               ),
                             ),
                             _SwitchTile(
                               label: l10n.sound,
                               on: sound,
                               onChanged: (value) => onSettingsChanged(
-                                settings.copyWith(sound: value),
+                                (now) => now.copyWith(sound: value),
                               ),
                             ),
                             _SwitchTile(
                               label: l10n.vibration,
                               on: vibration,
                               onChanged: (value) => onSettingsChanged(
-                                settings.copyWith(vibration: value),
+                                (now) => now.copyWith(vibration: value),
                               ),
                             ),
                           ]),

@@ -5,10 +5,9 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
-import java.nio.ByteBuffer
+import android.os.Process
 import java.nio.ByteOrder
 import java.nio.ShortBuffer
-import kotlin.math.abs
 
 /** Decodes a short mono sound file. */
 class SoundDecoder(source: AssetFileDescriptor) {
@@ -27,33 +26,30 @@ class SoundDecoder(source: AssetFileDescriptor) {
 }
 
 /**
- * Decodes a whole music loop, 11.5 MB. Decoded once, it can be played in a circle and from any
- * place without a gap. A decoder that runs along would have to start again in each round, exactly
- * in time, and differs from phone to phone.
+ * Decodes a whole music loop into [loop], from the start on. Decoded once, it can be played in a
+ * circle and from any place without a gap. A decoder that runs along would have to start again in
+ * each round, exactly in time, and differs from phone to phone.
  *
- * Gives up with an error if [isWanted] says no.
+ * The first seconds come as fast as they can, because a run may wait for them. The rest leaves the
+ * phone to the game, on the thread of the caller. Gives up with an error if [isWanted] says no.
  */
-fun decodeLoop(source: AssetFileDescriptor, isWanted: () -> Boolean): ShortBuffer {
-    val size = LoopFormat.FRAMES * LoopFormat.CHANNELS
-    val loop = ByteBuffer.allocateDirect(size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
-    var decoded = 0
-    val rate = decodeSound(source, LoopFormat.CHANNELS) { part ->
+fun decodeLoop(source: AssetFileDescriptor, loop: Loop, isWanted: () -> Boolean) {
+    var isBehind = false
+    decodeSound(source, LoopFormat.CHANNELS, LoopFormat.RATE) { part ->
         check(isWanted()) { "no longer wanted" }
-        decoded += part.remaining()
-        if (part.remaining() > loop.remaining()) part.limit(part.position() + loop.remaining())
-        loop.put(part)
+        loop.put(part, System.nanoTime())
+        if (!isBehind && loop.frames >= FIRST_FRAMES) {
+            isBehind = true
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+        }
     }
-    check(rate == LoopFormat.RATE) { "$rate Hz" }
-    // The rest of the buffer is silent. A phone whose decoder leaves out a little may click.
-    check(abs(decoded - size) < rate / 5) { "${decoded / LoopFormat.CHANNELS} frames" }
-    loop.clear()
-    return loop
 }
 
 /** Gives the 16 bit samples of a file to [onPart], bit by bit. Returns the sample rate. */
 private fun decodeSound(
     source: AssetFileDescriptor,
     channels: Int,
+    rate: Int? = null,
     onPart: (ShortBuffer) -> Unit,
 ): Int {
     val extractor = MediaExtractor()
@@ -63,8 +59,10 @@ private fun decodeSound(
         extractor.selectTrack(0)
         val found = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         check(found == channels) { "$found channels" }
+        val foundRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        check(rate == null || foundRate == rate) { "$foundRate Hz" }
         decode(extractor, format, onPart)
-        return format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        return foundRate
     } finally {
         extractor.release()
     }
@@ -77,9 +75,10 @@ private fun decode(extractor: MediaExtractor, format: MediaFormat, onPart: (Shor
         codec.start()
         val info = MediaCodec.BufferInfo()
         var allSent = false
-        var giveUp = System.nanoTime() + LONGEST_WAIT_NS
+        // Counted, because the clock goes on while Android has frozen the app.
+        var waits = 0
         while (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM == 0) {
-            check(System.nanoTime() < giveUp) { "the decoder hangs" }
+            check(waits++ < MOST_WAITS) { "the decoder hangs" }
             // All that it takes, because waiting for each packet alone is many times slower.
             var sent = false
             while (!allSent) {
@@ -103,7 +102,7 @@ private fun decode(extractor: MediaExtractor, format: MediaFormat, onPart: (Shor
                 val part = codec.getOutputBuffer(output)!!.order(ByteOrder.nativeOrder())
                 onPart(part.asShortBuffer().apply { limit(info.size / 2) })
                 codec.releaseOutputBuffer(output, false)
-                giveUp = System.nanoTime() + LONGEST_WAIT_NS
+                waits = 0
             }
         }
     } finally {
@@ -111,5 +110,9 @@ private fun decode(extractor: MediaExtractor, format: MediaFormat, onPart: (Shor
     }
 }
 
+/** 5 s of music. */
+private const val FIRST_FRAMES = 5 * LoopFormat.RATE
 private const val WAIT_US = 5_000L
-private const val LONGEST_WAIT_NS = 5_000_000_000
+
+/** 5 s. */
+private const val MOST_WAITS = 1_000

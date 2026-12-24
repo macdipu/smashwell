@@ -115,6 +115,38 @@ void main() {
     });
   });
 
+  testWidgets('switches tapped in the same frame all count', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await tap(tester, l10n.settings);
+    for (final label in [
+      l10n.music,
+      l10n.sound,
+      l10n.vibration,
+      l10n.reducedMotion,
+    ]) {
+      await tester.tap(findLabel(label));
+    }
+    await tester.pump();
+    expect(saved(app), (
+      music: false,
+      sound: false,
+      vibration: false,
+      reducedMotion: true,
+    ));
+  });
+
+  testWidgets('music loads on Home, after the well is prepared', (
+    tester,
+  ) async {
+    final app = TestApp(tester)..preparing = Completer();
+    await app.launch();
+    expect(app.musicPlayer.take(), isEmpty);
+    app.preparing!.complete();
+    await tester.pump();
+    expect(app.musicPlayer.take(), ['load music_w01']);
+  });
+
   testWidgets('every setting survives a restart', (tester) async {
     final app = TestApp(tester);
     await app.launch();
@@ -223,12 +255,8 @@ void main() {
       ) async {
         phoneAsks(tester, still: true);
         final app = TestApp(tester);
-        SaveStore.open(app.folder).changeSettings((
-          music: true,
-          sound: true,
-          vibration: true,
-          reducedMotion: chosen,
-        ));
+        SaveStore.open(app.folder)
+            .changeSettings((now) => now.copyWith(reducedMotion: chosen));
         await app.launch();
         await tap(tester, l10n.settings);
         expect(findLabel(l10n.reducedMotionByPhone), findsOneWidget);

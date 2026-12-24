@@ -78,18 +78,18 @@ Future<void> main() async {
         onEvents: onEvents,
         onFailed: onFailed,
       ),
+      prepareWell: () async {
+        // So that the first run does not have to wait.
+        await binding.waitUntilFirstFrameRasterized;
+        try {
+          await WellView.prepare(Flame3dSceneRenderer());
+        } on Object catch (error) {
+          // The first run tries again, and reports it if that fails too.
+          debugPrint('SMASHWELL could not prepare the well: $error');
+        }
+      },
     ),
   );
-  // Behind the start screen, so that the first run does not have to wait.
-  await binding.waitUntilFirstFrameRasterized;
-  try {
-    await WellView.prepare(Flame3dSceneRenderer());
-  } on Object catch (error) {
-    // The first run tries again, and reports it if that fails too.
-    debugPrint('SMASHWELL could not prepare the well: $error');
-  }
-  // Last, because it takes longest and a run can start without it.
-  music.prepare();
 }
 
 /// Only where a run begins comes from the clock. The rules never see it.

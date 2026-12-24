@@ -11,7 +11,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         EngineTestChannel(this).attach(messenger)
-        val focus = GameFocus(applicationContext)
+        val focus = GameFocus(AndroidAudio(applicationContext))
         feedback = FeedbackChannel(applicationContext, messenger, focus)
         music = MusicChannel(applicationContext, messenger, focus)
     }

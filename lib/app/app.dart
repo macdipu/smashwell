@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/music_service.dart';
@@ -14,6 +16,7 @@ class App extends StatefulWidget {
     required this.music,
     required this.newSim,
     required this.buildPlayingView,
+    required this.prepareWell,
     super.key,
   });
 
@@ -27,6 +30,10 @@ class App extends StatefulWidget {
   final GameSim Function() newSim;
   final PlayingViewBuilder buildPlayingView;
 
+  /// Gets ready what the first run draws, behind the start screen. Music loads
+  /// after it, because that takes longest and a run can start without it.
+  final Future<void> Function() prepareWell;
+
   @override
   State<App> createState() => _AppState();
 }
@@ -36,6 +43,7 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
     _applySettings();
+    unawaited(widget.prepareWell().whenComplete(widget.music.prepare));
   }
 
   void _applySettings() {
@@ -46,8 +54,8 @@ class _AppState extends State<App> {
     widget.music.on = settings.music;
   }
 
-  void _changeSettings(Settings settings) {
-    setState(() => widget.save.changeSettings(settings));
+  void _changeSettings(Settings Function(Settings now) change) {
+    setState(() => widget.save.changeSettings(change));
     _applySettings();
   }
 

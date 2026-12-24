@@ -66,8 +66,14 @@ class MusicService {
   /// Not tried again before the next run.
   final Set<String> _failed = {};
 
+  /// What the run needs now. Other loops are freed.
+  String? _wanted;
+
   /// What plays now, or null.
   String? _playing;
+
+  /// Whether music may still be fading out after a run.
+  bool _fading = false;
   bool _calm = false;
   int _syncedStep = 0;
 
@@ -82,7 +88,8 @@ class MusicService {
     if (value == _on) return;
     _on = value;
     if (value) {
-      prepare();
+      _wanted ??= _fileOf(1);
+      _loadWanted();
     } else {
       _stop();
       _keepOnly(null);
@@ -112,10 +119,15 @@ class MusicService {
 
   /// Loads the loop that every run starts with. Call it when nothing else has
   /// to be loaded, because it keeps the phone busy for a while. Without it the
-  /// loop loads in the first run, and the music starts late.
+  /// loop loads in the first run, and the music starts a little later.
   void prepare() {
+    _wanted = _fileOf(1);
+    _loadWanted();
+  }
+
+  void _loadWanted() {
     _failed.clear();
-    if (_fileOf(1) case final file?) unawaited(_load(file));
+    if (_wanted case final file?) unawaited(_load(file));
   }
 
   Future<void> _load(String file) async {
@@ -126,7 +138,9 @@ class MusicService {
     _loading.remove(file);
     if (!ready) {
       _failed.add(file);
-    } else if (_on && !_disposed) {
+      // It may have started already.
+      if (_playing == file) _stop();
+    } else if (_on && !_disposed && (file == _wanted || file == _playing)) {
       _loaded.add(file);
     } else {
       _player.unload(file);
@@ -147,26 +161,28 @@ class MusicService {
     if (!_on || !_inFront || _paused || _ended || _disposed) return;
     final file = _fileOf(state.world);
     if (file == null) return;
+    _wanted = file;
+    // Until it is ready, the loop of the world before goes on.
+    if (!_loaded.contains(file)) unawaited(_load(file));
     final calm = _isCalm(state);
-    if (!_loaded.contains(file)) {
-      // Until it is ready, the loop of the world before goes on.
-      unawaited(_load(file));
-    } else if (_playing == null) {
+    if (_playing == null) {
+      final first = _firstFor(file);
+      if (first == null) return;
       _syncedStep = state.step;
       _player.start(
-        file,
+        first,
         from: _place(state),
         level: _levelIn(calm: calm),
       );
+      _fading = false;
       _calm = calm;
-      _playing = file;
-      _keepOnly(file);
-    } else if (_playing != file) {
+      _playing = first;
+      if (first == file) _keepOnly(file);
+    } else if (_playing != file && _loaded.contains(file)) {
       _player.change(file, fade: worldFade);
       _playing = file;
       _keepOnly(file);
     }
-    if (_playing == null) return;
     if (calm != _calm) {
       _calm = calm;
       _player.setLevel(_levelIn(calm: calm), fade: calmFade);
@@ -175,6 +191,14 @@ class MusicService {
       _syncedStep = state.step;
       _player.sync(_place(state));
     }
+  }
+
+  /// What to start when the world has [file]. If that is not there yet, it is
+  /// the loop of the world before, for example after a pause. Without that,
+  /// [file] starts while it loads.
+  String? _firstFor(String file) {
+    if (_loaded.contains(file)) return file;
+    return _loaded.lastOrNull ?? (_loading.contains(file) ? file : null);
   }
 
   StepTime _place(GameState state) => (step: state.step, at: _now());
@@ -204,13 +228,16 @@ class MusicService {
     _ended = false;
     _paused = false;
     // The run may have ended in another world.
+    _keepOnly(_fileOf(1));
     prepare();
   }
 
   void _stop({Duration fade = Duration.zero}) {
-    // Also while it fades out and [_playing] is null.
-    if (_playing == null && fade > Duration.zero) return;
+    final fades = fade > Duration.zero;
+    // Music that fades out can still be ended at once.
+    if (_playing == null && (fades || !_fading)) return;
     _playing = null;
+    _fading = fades;
     _player.stop(fade: fade);
   }
 

@@ -25,7 +25,7 @@ class SettingsScreen extends StatelessWidget {
 
   /// Shows a warning.
   final bool notSaved;
-  final ValueChanged<Settings> onChanged;
+  final ChangeSettings onChanged;
   final VoidCallback onClose;
 
   @override
@@ -61,19 +61,19 @@ class SettingsScreen extends StatelessWidget {
                     label: l10n.music,
                     value: music,
                     onChanged: (value) =>
-                        onChanged(settings.copyWith(music: value)),
+                        onChanged((now) => now.copyWith(music: value)),
                   ),
                   _SwitchRow(
                     label: l10n.sound,
                     value: sound,
                     onChanged: (value) =>
-                        onChanged(settings.copyWith(sound: value)),
+                        onChanged((now) => now.copyWith(sound: value)),
                   ),
                   _SwitchRow(
                     label: l10n.vibration,
                     value: vibration,
                     onChanged: (value) =>
-                        onChanged(settings.copyWith(vibration: value)),
+                        onChanged((now) => now.copyWith(vibration: value)),
                   ),
                   _SwitchRow(
                     label: l10n.reducedMotion,
@@ -84,7 +84,7 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: motionReducedByPhone
                         ? null
                         : (value) => onChanged(
-                            settings.copyWith(reducedMotion: value),
+                            (now) => now.copyWith(reducedMotion: value),
                           ),
                   ),
                 ],

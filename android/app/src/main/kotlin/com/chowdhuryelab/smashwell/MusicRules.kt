@@ -1,22 +1,12 @@
 package com.chowdhuryelab.smashwell
 
-import java.nio.ShortBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
-// Nothing here uses Android, so it runs in a plain test. A frame is one sample for each ear.
-
-/** What every loop file has, by docs/audio.md. */
-object LoopFormat {
-    const val RATE = 48_000
-    const val CHANNELS = 2
-    const val FRAMES = 2_880_000
-
-    /** 4 beats at 96 a minute. */
-    const val BAR = 120_000
-}
+// Nothing here uses Android, so it runs in a plain test.
 
 /**
  * Where the run is, as a place in the loop. The first step of a run is the first beat, and the
@@ -41,9 +31,10 @@ class RunClock(private var step: Long, private var atNanos: Long) {
 
 /**
  * Reads a loop round and round, without a click where it joins, where it changes to another loop,
- * and where it jumps to another place.
+ * and where it jumps to another place. It is silent while the loop is not decoded far enough, but
+ * goes on counting, so it comes in at the right place.
  */
-class LoopMixer(first: ShortBuffer) {
+class LoopMixer(first: Loop) {
     var loop = first
         private set
 
@@ -51,8 +42,8 @@ class LoopMixer(first: ShortBuffer) {
     var position = 0
         private set
 
-    private var old: ShortBuffer? = null
-    private var next: ShortBuffer? = null
+    private var old: Loop? = null
+    private var next: Loop? = null
     private var fadeLength = 0
     private var nextLength = 0
     private var faded = 0
@@ -60,18 +51,28 @@ class LoopMixer(first: ShortBuffer) {
     private var jumpTo = -1
     private var jumpedFrom = 0
     private var jumped = JUMP_FRAMES
-    private var started = 0
+
+    /** From 0, silent, to [START_FRAMES]. */
+    private var gain = 0
+
+    /** Whether it is heard, or on the way to it. */
+    var isOpen = false
+        private set
 
     /** Goes to [frame] and starts softly there. */
     fun start(frame: Int) {
         position = frame
-        started = 0
+        gain = 0
+        isOpen = false
         jumpTo = -1
         jumped = JUMP_FRAMES
     }
 
-    /** Fades over to the same place in [to]. If a fade is still running, that one ends first. */
-    fun change(to: ShortBuffer, frames: Int) {
+    /**
+     * Fades over to the same place in [to], which must be whole. If a fade is still running, that
+     * one ends first.
+     */
+    fun change(to: Loop, frames: Int) {
         next = to.takeIf { it !== loop }
         nextLength = frames
     }
@@ -84,10 +85,27 @@ class LoopMixer(first: ShortBuffer) {
         return Math.floorMod(frame - position - framesToBar + half, LoopFormat.FRAMES) - half
     }
 
-    /** At the next bar line, goes on at [frame] instead. */
-    fun jumpAtBar(frame: Int) {
-        jumpTo = frame
+    /** Whether it goes on at another place after this bar. */
+    val isJumping get() = jumpTo >= 0
+
+    /**
+     * Goes on at [frame] from the next bar line, if that is too far from where it would be. Only to
+     * a place that is decoded. Returns how far that is.
+     */
+    fun keepTime(frame: Int): Int {
+        val drift = drift(frame)
+        if (abs(drift) > MAX_DRIFT && (!isOpen || mayPlayAt(frame))) jumpTo = frame
+        return drift
     }
+
+    private fun mayPlayAt(frame: Int) = loop.mayStartAt(frame) && old?.mayStartAt(frame) != false
+
+    /** How many frames can be played without a stop. */
+    private fun ahead() = minOf(
+        loop.ahead(position),
+        old?.ahead(position) ?: Int.MAX_VALUE,
+        if (jumped < JUMP_FRAMES) loop.ahead(jumpedFrom) else Int.MAX_VALUE,
+    )
 
     /** Fills [out] with the next frames, from -1 to 1. */
     fun read(out: FloatArray) {
@@ -99,9 +117,10 @@ class LoopMixer(first: ShortBuffer) {
                 jumpTo = -1
                 jumped = 0
             }
+            isOpen = if (isOpen) ahead() > gain else mayPlayAt(position)
             val fade = quarter(faded, fadeLength)
             val jump = quarter(jumped, JUMP_FRAMES)
-            val start = started.toFloat() / START_FRAMES
+            val start = gain.toFloat() / START_FRAMES
             for (ear in 0 until LoopFormat.CHANNELS) {
                 var value = sample(position, ear, fade)
                 if (jumped < JUMP_FRAMES) {
@@ -110,7 +129,7 @@ class LoopMixer(first: ShortBuffer) {
                 out[i + ear] = value * start
             }
             position = (position + 1) % LoopFormat.FRAMES
-            if (started < START_FRAMES) started++
+            gain = if (isOpen) minOf(gain + 1, START_FRAMES) else maxOf(gain - 1, 0)
             if (jumped < JUMP_FRAMES) {
                 jumped++
                 jumpedFrom = (jumpedFrom + 1) % LoopFormat.FRAMES
@@ -141,6 +160,9 @@ class LoopMixer(first: ShortBuffer) {
     companion object {
         const val JUMP_FRAMES = LoopFormat.RATE / 50
         const val START_FRAMES = LoopFormat.RATE / 20
+
+        /** 50 ms, docs/audio.md. */
+        private const val MAX_DRIFT = LoopFormat.RATE / 20
         private const val FULL = 32_768f
         private const val HALF_PI = (PI / 2).toFloat()
     }
