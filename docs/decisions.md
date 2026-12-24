@@ -23,10 +23,12 @@ Agents use the default until the owner answers.
 | Date | Decision | Reason |
 | --- | --- | --- |
 | 2026-12-24 | Corner colours of open kits, `COLOR_0`: red is the shadow as before, green the light received from glowing things, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner | The modeller and the renderer can work at the same time |
-| 2026-12-24 | In play, glowing things are at most 0.50 light in OKLCH, and every text lies on a dark fill | Gems, balls, glass and texts stay the clearest things |
-| 2026-12-24 | No blur or bloom. Glow is a surface colour, baked light, or at most 8 halos that cover 40% of the picture together. The numbers are a first guess | Must be measured on the lowest-spec phone |
+| 2026-12-24 | In play, large glowing areas such as rivers and caps are at most 0.50 light in OKLCH, and spots, lines, rims and points at most 0.80. A light whose colour is near a gem's stays at 0.50. Every text lies on a dark fill | With 0.50 for all, the engine's pictures lost the look the owner chose, and gems and glass were hardly clearer (T026c) |
+| 2026-12-24 | No blur or bloom. Glow is a surface colour, baked light or a halo. Halos add 0.5 to 0.8 of their light. First guess: at most 8, covering 40% of the picture together, none around frames nearer than 12 m | Covered area costs time, strength does not. Must be measured on the lowest-spec phone |
+| 2026-12-24 | The opening of a gap pane has a thin glowing ring, which nothing else in a world looks like | It read clearly in the engine at every distance, and glass in the dark is too clear to show the opening alone |
+| 2026-12-24 | Pieces of open worlds come from pools: place, turn and model follow from the piece number. Every world uses the same spacing | Nothing jumps at a world border (T026c) |
 | 2026-12-24 | w02 is called Moss Valley and w04 Tide Lights | "Shaft" and "pipe" do not fit open places |
-| 2026-12-24 | Open, judge in play: balls still bounce off an invisible wall at 3 m | It may look odd in an open place |
+| 2026-12-24 | Open, judge in play: balls still bounce off an invisible wall at 3 m. Advice from T026c: let them fly on and fade outside the ring, with the ball budget checked again | It may look odd in an open place, but without the bounce 37 to 48% of the pane hits of those throws are lost |
 | 2026-12-24 | Gap panes have one opening: radius 0.3 and distance 0.55 from the axis, as shares of the shaft radius, in any direction. Balls pass through it, the camera does not | One whole model and 4 breaks fit every gap pane. `docs/levels.md` already asks the player to break the middle |
 | 2026-12-24 | Open, settle before the rotating pane is made: how the player falls through it. The opening of the gap pane never reaches the middle when it turns | It needs another opening or another rule |
 | 2026-12-24 | A whole gap pane may have 420 triangles instead of 220 | The bevel and inner side of the opening need 202. The totals per frame must be counted again for open worlds |
