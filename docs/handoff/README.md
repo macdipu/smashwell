@@ -48,7 +48,7 @@ Notes from T022 for later tasks:
 ## Waiting for the owner
 
 - The ball budget (step 1).
-- Whether they like the Home picture of Moss Valley (`pictures/moss_valley_home_first.jpg`) and the names Moss Valley (was Moss Shaft) and Tide Lights (was Tide Pipe).
+- Whether they like the Home picture of Moss Valley (`pictures/moss_valley_home.jpg`) and the names Moss Valley (was Moss Shaft) and Tide Lights (was Tide Pipe).
 - Phone measurements (T016b, T017b): frame rate, memory, load time, sound delay. Gate 2 with 10 players. Whether the name Smashwell stays.
 - Whether balls should go on bouncing off the invisible wall at 3 m in open places. Judge it in play.
 
