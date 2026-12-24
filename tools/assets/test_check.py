@@ -1975,9 +1975,36 @@ TEST_BREAKS = [(2200, 0.2, 0.1), (3200, 0.6, 0.3), (4600, 0.2, 0.5),
                (6000, 0.6, 0.7), (7800, 0.2, 0.2), (3700, 0.3, 0.9)]
 
 
+# Notes as (Hz, start) and the fade of each, for the sounds that move up or down.
+TEST_TUNES = {("power", 1): ([(330, 0), (392, 0.2), (659.3, 0.4)], 0.6),
+              ("power", 2): ([(440, 0), (880, 0.06), (1760, 0.12)], 0.15),
+              ("power", 3): ([(1046.5, 0), (2093, 0.6), (4186, 0.9)], 0.2),
+              ("menu", 1): ([(880, 0)], 0.06),
+              ("menu", 2): ([(659.3, 0), (440, 0.1)], 0.1),
+              ("menu", 3): ([(523.3, 0), (784, 0.3), (1174.7, 0.6)], 1.0)}
+
+
+def tune(notes, fade):
+    end = notes[-1][1] + min(fade * 1.2, 0.6)
+    return tones([(hz, 1, fade, at) for hz, at in notes], end)
+
+
+def chord(notes, levels=(1, 1, 1)):
+    return tones([(sounds.note_hz(note), level, 0.9, 0) for note, level in zip(notes, levels)], 0.9)
+
+
 @cache
 def good_sound(name):
     event, number = sounds.event_and_number(name)
+    if (event, number) in TEST_TUNES:
+        return tune(*TEST_TUNES[event, number])
+    if event == "crack":
+        return tones([[(500, 1, 0.25, 0), (870, 1, 0.25, 0)],
+                      [(900, 1, 0.05, 0), (1500, 1, 0.05, 0.08)]][number - 1], 0.3)
+    if event == "streak":
+        return chord(sounds.STREAK_CHORDS[number])
+    if event == "low":
+        return tones([(400, 1, 0.25, 0), (440, 0.8, 0.25, 0.2)], 0.45)
     if event == "throw":
         return tones([([600, 1400][number - 1], 1, 0.06, 0)], 0.1)
     if event == "gem":
@@ -2001,11 +2028,11 @@ class Sounds(CheckTest):
     def problems(self, name="sfx_gem_01", change=None, lufs=None, others=True, **options):
         """Checks one sound after change(samples). lufs=None sets the right loudness first."""
         event = sounds.event_and_number(name)[0]
-        want = sounds.LOUDNESS[event]
+        want = sounds.wanted_loudness(name)
         for other in self.NAMES if others else []:
             path = self.folder / f"{other}.ogg"
             if other.startswith(f"sfx_{event}_") and other != name and not path.exists():
-                sounds.write(path, scaled(good_sound(other), want))
+                sounds.write(path, scaled(good_sound(other), sounds.wanted_loudness(other)))
         samples = scaled(good_sound(name), want)
         if change:
             samples = change(samples)
@@ -2015,7 +2042,7 @@ class Sounds(CheckTest):
         return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
 
     def test_good_sounds_pass(self):
-        self.assertEqual(len(self.NAMES), 18)
+        self.assertEqual(len(self.NAMES), 30)
         for name in self.NAMES:
             with self.subTest(name):
                 self.assertEqual(self.problems(name), [])
@@ -2073,6 +2100,27 @@ class Sounds(CheckTest):
         self.assertOnly("looks clipped", lufs=-18,
                         change=lambda s: np.clip(s, -0.1 * s.max(), 0.1 * s.max()))
 
+    def test_clipped_and_faded(self):
+        """A fast fade leaves one peak and no later one as high, however flat the tops are."""
+        def clipped(samples, fade):
+            top = np.max(np.abs(samples))
+            times = np.arange(len(samples)) / sounds.RATE
+            return np.clip(3 * samples, -top, top) * 10 ** (-3 * times / fade)
+        for name in ("sfx_gem_01", "sfx_throw_01", "sfx_break_02", "sfx_crash_01", "sfx_streak_01"):
+            for fade in (0.06, 0.15, 0.4):
+                with self.subTest(name, fade=fade):
+                    if name == "sfx_crash_01" and fade < 0.4:
+                        continue  # Too short to keep the rest of a crash.
+                    self.assertIn("looks clipped", " ".join(self.problems(
+                        name, lambda s: clipped(s, fade), sounds.wanted_loudness(name))))
+
+    def test_faded_only(self):
+        """The same fades without clipping are no reason to fail."""
+        for fade in (0.25, 0.4):
+            with self.subTest(fade=fade):
+                self.assertEqual(self.problems(lufs=-19.5, change=lambda s: s * 10 ** (
+                    -3 * np.arange(len(s)) / sounds.RATE / fade)), [])
+
     def test_loudness(self):
         for off, good in ((-2.5, False), (-1.5, True), (1.5, True), (2.5, False)):
             with self.subTest(off=off):
@@ -2083,6 +2131,26 @@ class Sounds(CheckTest):
 
     def test_leading_silence(self):
         self.assertOnly("starts after 8.", change=lambda s: np.append(np.zeros(400), s))
+
+    def test_faint_tick_before_a_late_break(self):
+        """The tick is over a tenth of the peak, so it counts as a start by itself."""
+        for late_s, tick_db in ((0.02, -17), (0.15, -17), (0.15, -8)):
+            def late(samples):
+                result = np.append(np.zeros(round(late_s * sounds.RATE)), samples)
+                tick = tones([(3000, 1, 0.01, 0)], 0.01)
+                tick *= np.max(np.abs(samples)) * 10 ** (tick_db / 20) / np.max(np.abs(tick))
+                result[:len(tick)] += tick
+                return result
+            with self.subTest(late_s=late_s, tick_db=tick_db):
+                self.assertOnly("starts too faintly", name="sfx_break_01", change=late, lufs=-20)
+
+    def test_two_steps(self):
+        """A first step 4 dB under the second is a start. One 8 dB under it is not."""
+        for step_db, good in ((-4, True), (-8, False)):
+            found = self.problems("sfx_crack_02", lambda s: tones(
+                [(900, 10 ** (step_db / 20), 0.05, 0), (1500, 1, 0.05, 0.08)], 0.3), -22)
+            with self.subTest(step_db=step_db):
+                self.assertEqual(found == [], good, found)
 
     def test_slow_start(self):
         self.assertOnly("starts after", lufs=-18, change=lambda s: s * np.minimum(
@@ -2114,13 +2182,62 @@ class Sounds(CheckTest):
         """A copy, a quieter copy and a copy played 6% faster are not a new sound."""
         def faster(samples):
             return np.interp(np.arange(0, len(samples) - 1, 1.06), np.arange(len(samples)), samples)
-        for event in ("throw", "break", "crash"):
+        for event in ("throw", "break", "crash", "crack"):
             source = good_sound(f"sfx_{event}_01")
             for label, copied, off in (("copy", source, 0), ("quieter", source, -1.5),
                                        ("faster", faster(source), 0)):
                 with self.subTest(event, label=label):
                     self.assertOnly(f"is too much like sfx_{event}_01", name=f"sfx_{event}_02",
                                     change=lambda s: copied, lufs=sounds.LOUDNESS[event] + off)
+
+    def test_same_power_up_twice(self):
+        self.assertOnly("is too much like sfx_power_01", name="sfx_power_02", lufs=-18,
+                        change=lambda s: good_sound("sfx_power_01"))
+
+    def test_streak_chords(self):
+        """The chord of another level, a missing note and a note between two others all fail."""
+        chords = sounds.STREAK_CHORDS
+        self.assertEqual({note % 12 for notes in chords.values() for note in notes} - sounds.SCALE,
+                         set())
+        for low, high in ((1, 2), (2, 3)):
+            self.assertTrue(all(a < b for a, b in zip(chords[low], chords[high])))
+        for wrong in (chord(chords[1]), chord(chords[3]), chord(chords[2], (1, 0.1, 1)),
+                      chord((*chords[2], 77), (1, 1, 1, 0.8))):
+            self.assertOnly("is not the chord of its level", name="sfx_streak_02", lufs=-17,
+                            change=lambda s: wrong)
+
+    def test_power_up_rises(self):
+        for text, notes in (("moves by -12.0 half tones", [(880, 0), (440, 0.2)]),
+                            ("moves by +0.0 half tones", [(880, 0), (880, 0.2)]),
+                            ("cents from the scale", [(440, 0), (932.3, 0.2)])):
+            with self.subTest(text):
+                self.assertOnly(text, name="sfx_power_01", lufs=-18,
+                                change=lambda s: tune(notes, 0.3))
+
+    def test_menu_tunes(self):
+        """A back that rises, a record that falls, and a tap that moves."""
+        up, down = [(440, 0), (659.3, 0.08)], [(1046.5, 0), (784, 0.3), (523.3, 0.7)]
+        for number, notes, fade in ((1, [(880, 0), (1046.5, 0.05)], 0.05), (2, up, 0.1),
+                                    (3, down, 0.8)):
+            name = f"sfx_menu_{number:02d}"
+            with self.subTest(name):
+                self.assertOnly("half tones from its first note", name=name,
+                                change=lambda s: tune(notes, fade),
+                                lufs=sounds.wanted_loudness(name))
+
+    def test_record_is_louder_than_a_tap(self):
+        self.assertEqual((sounds.wanted_loudness("sfx_menu_01"),
+                          sounds.wanted_loudness("sfx_menu_03")), (-28, -18))
+
+    def test_bright_crack(self):
+        self.assertOnly("is too bright for a dull crack", name="sfx_crack_01", lufs=-22,
+                        change=lambda s: s + tones([(3000, 0.8, 0.25, 0)], 0.3))
+
+    def test_heartbeat(self):
+        self.assertOnly("is too sharp for a soft heartbeat", name="sfx_low_01", lufs=-28,
+                        change=lambda s: s + tones([(2500, 0.3, 0.25, 0)], 0.45))
+        self.assertOnly("must be under 0.6 s here", name="sfx_low_01", lufs=-28,
+                        change=lambda s: np.append(s, np.zeros(10000)))
 
     def test_nothing_to_compare_with(self):
         self.assertOnly("sfx_throw_02.ogg is missing", name="sfx_throw_01", others=False)

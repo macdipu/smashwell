@@ -25,10 +25,16 @@ PHONE_LOW_HZ = 300  # Small speakers are weak below about here.
 
 # How loud each event is, in LUFS: the loudest 0.4 s, with silence around shorter sounds.
 # Our choice. A crash is the loudest and a throw, heard up to 8 times a second, the quietest.
-LOUDNESS = {"throw": -30.0, "break": -20.0, "gem": -18.0, "crash": -14.0}
+# A sound with an entry of its own differs from the rest of its event.
+LOUDNESS = {"throw": -30.0, "break": -20.0, "gem": -18.0, "crash": -14.0,
+            "crack": -22.0, "streak": -17.0, "power": -18.0, "low": -28.0,
+            "menu": -28.0, "sfx_menu_03": -18.0}
 
 # C major pentatonic from C5, which has the same notes as A minor pentatonic.
 CHIME_NOTES = [72, 74, 76, 79, 81, 84, 86, 88]
+SCALE = {note % 12 for note in CHIME_NOTES}
+# A C major chord that climbs. From the 8th gem on, the chime that sounds with it is E6, in all.
+STREAK_CHORDS = {1: (72, 76, 79), 2: (76, 79, 84), 3: (79, 84, 88)}
 
 
 class SoundError(Exception):
@@ -39,6 +45,10 @@ def event_and_number(name):
     """("break", 4) for sfx_break_04."""
     match = re.fullmatch(r"sfx_([a-z]+)_(\d\d)", name)
     return match[1], int(match[2])
+
+
+def wanted_loudness(name):
+    return LOUDNESS.get(name, LOUDNESS[event_and_number(name)[0]])
 
 
 def note_hz(note):
@@ -212,6 +222,60 @@ def flat_tops(samples):
     """How many separate times the sound comes within 2% of its peak. Clipping gives many."""
     near = np.abs(samples) >= 0.98 * np.max(np.abs(samples))
     return int(near[0]) + int(np.sum(near[1:] & ~near[:-1]))
+
+
+def windows(samples, length, step):
+    """Overlapping parts of a sound, a row for each. Silence fills up the last ones."""
+    padded = np.append(samples, np.zeros(length))
+    return np.lib.stride_tricks.sliding_window_view(padded, length)[::step]
+
+
+def time_at_top(samples):
+    """The largest share of any 5 ms that the sound spends within 3% of its top there.
+
+    One pure tone spends 16 to 19%, a mix of tones far less, and a clipped sound more, because its
+    tops are flat. Each 5 ms is measured by itself and with every fade from 0 to 1.2 dB a ms
+    taken out, so it does not matter whether the sound faded after it was clipped. Parts more
+    than 14 dB under the peak are left out.
+    """
+    length = RATE // 200
+    parts = np.abs(windows(samples, length, length // 2))
+    parts = parts[parts.max(axis=1) >= 0.2 * np.max(np.abs(samples))]
+    most = 0.0
+    for fall_db in np.arange(0, 1.2, 0.04):
+        level = parts * 10 ** (fall_db * np.arange(length) * 1000 / RATE / 20)
+        near = level >= 0.97 * level.max(axis=1, keepdims=True)
+        most = max(most, float(near.mean(axis=1).max()))
+    return most
+
+
+def start_level_db(samples, seconds):
+    """The loudest 5 ms that begin within `seconds`, compared with the loudest 5 ms of all."""
+    energy = (windows(samples, RATE // 200, RATE // 2000) ** 2).sum(axis=1)
+    return 10 * math.log10(max(energy[:round(seconds * 2000) + 1].max() / energy.max(), 1e-10))
+
+
+def strongest_hz(part):
+    """The strongest frequency above 100 Hz in a short part, to a few cents."""
+    size = 1 << 17
+    power = np.abs(np.fft.rfft(part * np.hanning(len(part)), size))
+    low = 100 * size // RATE
+    return (low + int(np.argmax(power[low:]))) * RATE / size
+
+
+def first_and_last_hz(samples, seconds=0.06):
+    """The strongest frequency at the start, and in the last part within 20 dB of the loudest."""
+    parts = windows(samples, round(seconds * RATE), RATE // 200)
+    energy = (parts ** 2).sum(axis=1)
+    last = int(np.flatnonzero(energy >= energy.max() / 100)[-1])
+    return strongest_hz(parts[0]), strongest_hz(parts[last])
+
+
+def cents_off_scale(hz):
+    """How far a frequency is from the nearest note of the scale."""
+    note = 69 + 12 * math.log2(hz / 440)
+    near = [n for n in range(math.floor(note) - 3, math.ceil(note) + 4) if n % 12 in SCALE]
+    return 100 * min((note - n for n in near), key=abs)
 
 
 PRINT_TIMES = (0, 0.02, 0.06, 0.12, 0.2, 0.35, 0.55, 0.8, 1.5)

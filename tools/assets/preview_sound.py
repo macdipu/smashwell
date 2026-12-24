@@ -9,6 +9,13 @@ time from left to right with a line every 0.1 s, and pitch from 100 Hz to 20 kHz
 musical scale. Darker is louder, over 70 dB. Every column covers 1.5 s and uses the same
 colours, so sounds can be compared by eye. It also prints the measurements.
 
+    ... -- sfx_low_01 --over assets/audio/music_w01.ogg assets/audio/music_w02.ogg
+
+--over also prints how far each sound stands out from this music on a small speaker, with the
+music 12 dB lower, as the game plays it. For every moment of the loop it takes the pitch range
+of a third of an octave where the sound stands out most, among those within 12 dB of its loudest.
+At 0 dB it is as loud there as the music.
+
 Music loops, such as music_w01, are drawn below each other instead, each 60 s wide with a line
 every 4 bars and numbers in seconds. On the right is the loop point in the middle of its own
 picture, the end on the left of it and the start on the right: above 5 ms on each side, below 1 s.
@@ -33,6 +40,7 @@ LEFT, TOP, GAP, BOTTOM = 40, 24, 14, 24
 LOW_HZ, HIGH_HZ, RANGE_DB = 100, 20000, 70
 MUSIC_WIDTH, SEAM_WIDTH = 1440, 360
 SEAM_WAVE_S, SEAM_S = 0.005, 1  # On each side of the loop point.
+MUSIC_GAIN_DB = -12  # How much lower than its file the game plays music.
 BANDS = (("under 300 Hz", 0, 300), ("to 1 kHz", 300, 1000), ("to 2 kHz", 1000, 2000),
          ("above", 2000, 24000))
 PAPER, GRID, INK = (252, 252, 251), (222, 222, 218), (60, 60, 58)
@@ -146,6 +154,24 @@ def music_sheet(names, folder):
     return image
 
 
+def band_levels(samples):
+    """Levels in dB of the pitch ranges of sounds.PRINT_BANDS, a row for every 50 ms."""
+    parts = sounds.windows(samples, sounds.RATE // 10, sounds.RATE // 20)
+    power = np.abs(np.fft.rfft(parts * np.hanning(parts.shape[1]), axis=1)) ** 2
+    frequencies = np.fft.rfftfreq(parts.shape[1], 1 / sounds.RATE)
+    bands = [power[:, (frequencies >= low) & (frequencies < high)].sum(axis=1)
+             for low, high in zip(sounds.PRINT_BANDS, sounds.PRINT_BANDS[1:])]
+    return 10 * np.log10(np.stack(bands, axis=1) + 1e-9)
+
+
+def standing_out(samples, loop):
+    """How far a sound rises over the music, in dB, for each moment at which it could start."""
+    own = band_levels(sounds.on_a_phone(samples)).max(axis=0)
+    own[own < own.max() - 12] = -np.inf
+    played = loop.mean(axis=1) * 10 ** (MUSIC_GAIN_DB / 20)
+    return (own - band_levels(sounds.on_a_phone(played))).max(axis=1)
+
+
 def read(folder, name):
     try:
         return sounds.read(folder / f"{name}.ogg")
@@ -169,12 +195,21 @@ def main():
     parser.add_argument("names", nargs="+", metavar="name", help="sound names from manifest.json")
     parser.add_argument("--dir", type=tools.folder, default=asset_config.REPO / "build" / "assets")
     parser.add_argument("--out", type=tools.folder)
+    parser.add_argument("--over", type=tools.folder, nargs="+", default=[], metavar="FILE",
+                        help="music files, to print how far each sound stands out from them")
     args = parser.parse_args(tools.script_args())
     out = args.out or asset_config.REPO / "build" / "previews" / f"{args.names[0]}_sheet.png"
     loops = [name for name in args.names if name.startswith("music_")]
     if loops and loops != args.names:
         sys.exit("ERROR: draw music and sound effects in separate pictures")
     save(out, music_sheet(loops, args.dir) if loops else effects_sheet(args.names, args.dir))
+    for path in [] if loops else args.over:
+        loop = read(path.parent, path.stem).every
+        for name in args.names:
+            over = standing_out(read(args.dir, name).samples, loop)
+            print(f"{name} over {path.stem}: {np.median(over):.0f} dB, "
+                  f"{np.percentile(over, 5):.0f} dB or more in 95% of the loop, "
+                  f"{over.min():.0f} dB at the least")
 
 
 def effects_sheet(names, folder):
