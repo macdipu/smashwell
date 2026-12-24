@@ -3,20 +3,23 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/replay_counts_dialog.dart';
-import 'package:smashwell/app/screens/start_screen.dart';
+import 'package:smashwell/app/screens/settings_screen.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// While `ending`, the run is over but the player still sees how it ended.
-enum _Stage { start, playing, ending, gameOver }
+enum _Stage { home, settings, playing, ending, gameOver }
 
-/// Moves between start, playing and game over, and counts replays.
+/// Moves between Home, Settings, playing and game over, and counts replays.
 class GameFlow extends StatefulWidget {
   const GameFlow({
     required this.save,
     required this.newSim,
     required this.buildPlayingView,
+    required this.motionReducedByPhone,
+    required this.onSettingsChanged,
     super.key,
   });
 
@@ -29,12 +32,18 @@ class GameFlow extends StatefulWidget {
   final GameSim Function() newSim;
   final PlayingViewBuilder buildPlayingView;
 
+  /// Whether the phone itself asks for less motion, whatever the player chose.
+  final bool motionReducedByPhone;
+
+  /// Saves the settings, makes them work and builds this again.
+  final ValueChanged<Settings> onSettingsChanged;
+
   @override
   State<GameFlow> createState() => _GameFlowState();
 }
 
 class _GameFlowState extends State<GameFlow> {
-  _Stage _stage = _Stage.start;
+  _Stage _stage = _Stage.home;
   GameSim? _sim;
   double _depth = 0;
   Timer? _endTimer;
@@ -46,7 +55,7 @@ class _GameFlowState extends State<GameFlow> {
   // second RunEnded finds the wrong stage and does nothing.
 
   void _play() {
-    if (_stage != _Stage.start) return;
+    if (_stage != _Stage.home) return;
     final sim = widget.newSim();
     if (widget.save.players.last.finishedRun) widget.save.addReopened();
     _startRun(sim);
@@ -59,6 +68,16 @@ class _GameFlowState extends State<GameFlow> {
     // The player did not get to choose after a run that broke down.
     if (!_broken) widget.save.addReplay();
     _startRun(sim);
+  }
+
+  void _openSettings() {
+    if (_stage != _Stage.home) return;
+    setState(() => _stage = _Stage.settings);
+  }
+
+  void _closeSettings() {
+    if (_stage != _Stage.settings) return;
+    setState(() => _stage = _Stage.home);
   }
 
   void _startRun(GameSim sim) => setState(() {
@@ -85,7 +104,7 @@ class _GameFlowState extends State<GameFlow> {
     _stage = _Stage.ending;
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
-    widget.save.runFinished();
+    widget.save.runFinished(depth);
   }
 
   /// The player must never be stuck on a picture that stands still.
@@ -114,15 +133,28 @@ class _GameFlowState extends State<GameFlow> {
     );
     if (!mounted || nextPlayerStarted != true) return;
     // Not game over, where the new player's first tap would be Play again.
-    setState(() => _stage = _Stage.start);
+    setState(() => _stage = _Stage.home);
   }
 
   @override
   Widget build(BuildContext context) {
     void showReplayCounts() => unawaited(_showReplayCounts());
     switch (_stage) {
-      case _Stage.start:
-        return StartScreen(onPlay: _play, onShowReplayCounts: showReplayCounts);
+      case _Stage.home:
+        return HomeScreen(
+          bestDepth: widget.save.bestDepth,
+          onPlay: _play,
+          onOpenSettings: _openSettings,
+          onShowReplayCounts: showReplayCounts,
+        );
+      case _Stage.settings:
+        return SettingsScreen(
+          settings: widget.save.settings,
+          motionReducedByPhone: widget.motionReducedByPhone,
+          notSaved: widget.save.notSaved,
+          onChanged: widget.onSettingsChanged,
+          onClose: _closeSettings,
+        );
       case _Stage.playing:
       case _Stage.ending:
         final sim = _sim!;

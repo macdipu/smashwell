@@ -47,6 +47,10 @@ TextStyle boldText(
   fontFeatures: const [FontFeature.tabularFigures()],
 );
 
+/// Text to read, not to glance at.
+TextStyle quietText(BuildContext context) =>
+    Theme.of(context).textTheme.bodyLarge!.copyWith(color: ScreenColors.glass);
+
 /// The outline of a piece of cut glass: cut corners and a thin edge that
 /// catches the light at the top.
 class GlassEdge extends BeveledRectangleBorder {
@@ -183,28 +187,114 @@ class MainButton extends StatelessWidget {
   );
 }
 
-/// Any other button.
+/// Any other button. Dark enough to be read above the well.
 class QuietButton extends StatelessWidget {
-  const QuietButton({required this.label, required this.onPressed, super.key});
+  const QuietButton({
+    required this.label,
+    required this.onPressed,
+    this.height = 48,
+    this.fontSize = 16,
+    super.key,
+  });
 
   final String label;
   final VoidCallback? onPressed;
+  final double height;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: _style(
       context,
-      height: 48,
-      fontSize: 16,
+      height: height,
+      fontSize: fontSize,
       textColor: ScreenColors.text,
-      fill: (states) => states.contains(WidgetState.pressed)
-          ? const [Color(0x66A9D3EE), Color(0x40A9D3EE)]
-          : const [Color(0x33A9D3EE), Color(0x14A9D3EE)],
+      fill: _quietFill,
     ),
     child: _Label(label),
   );
 }
+
+/// A square button with an arrow that points back.
+class BackArrowButton extends StatelessWidget {
+  const BackArrowButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
+
+  /// Only read aloud.
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: onPressed,
+    style:
+        _style(
+          context,
+          height: 48,
+          fontSize: 16,
+          textColor: ScreenColors.text,
+          fill: _quietFill,
+        ).copyWith(
+          fixedSize: const WidgetStatePropertyAll(Size.square(48)),
+          minimumSize: const WidgetStatePropertyAll(Size.square(48)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        ),
+    child: Semantics(label: label, child: const Arrow(back: true)),
+  );
+}
+
+/// A small arrow head that points on, or [back].
+class Arrow extends StatelessWidget {
+  const Arrow({this.back = false, super.key});
+
+  final bool back;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(10, 18),
+    painter: _ArrowPainter(back: back),
+  );
+}
+
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter({required this.back});
+
+  final bool back;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tail = back ? size.width : 0.0;
+    final tip = size.width - tail;
+    canvas.drawPath(
+      Path()
+        ..moveTo(tail, 0)
+        ..lineTo(tip, size.height / 2)
+        ..lineTo(tail, size.height),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = ScreenColors.text,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter oldDelegate) => oldDelegate.back != back;
+}
+
+List<Color> _quietFill(Set<WidgetState> states) => [
+  for (final light
+      in states.contains(WidgetState.pressed)
+          ? const [0.4, 0.25]
+          : const [0.2, 0.08])
+    Color.alphaBlend(
+      ScreenColors.main.withValues(alpha: light),
+      ScreenColors.shade,
+    ),
+];
 
 ButtonStyle _style(
   BuildContext context, {
@@ -251,6 +341,28 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
+}
+
+/// The ball of [paintBall] as a widget.
+class DrawnBall extends StatelessWidget {
+  const DrawnBall({required this.size, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: const _BallPainter());
+}
+
+class _BallPainter extends CustomPainter {
+  const _BallPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintBall(canvas, size.center(Offset.zero), size.shortestSide / 2);
+
+  @override
+  bool shouldRepaint(_BallPainter oldDelegate) => false;
 }
 
 /// Draws a ball of polished metal, lit from above.

@@ -125,10 +125,7 @@ class _RunCountersState extends State<RunCounters>
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const CustomPaint(
-                              size: Size.square(30),
-                              painter: _BallPainter(),
-                            ),
+                            const DrawnBall(size: 30),
                             const SizedBox(width: 10),
                             ValueListenableBuilder(
                               valueListenable: _motion,
@@ -163,15 +160,4 @@ class _RunCountersState extends State<RunCounters>
       ),
     );
   }
-}
-
-class _BallPainter extends CustomPainter {
-  const _BallPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) =>
-      paintBall(canvas, size.center(Offset.zero), size.shortestSide / 2);
-
-  @override
-  bool shouldRepaint(_BallPainter oldDelegate) => false;
 }

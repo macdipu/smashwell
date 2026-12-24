@@ -106,6 +106,84 @@ abstract class AppLocalizations {
   /// **'Play'**
   String get play;
 
+  /// Label beside the depth of the deepest run, on the Home screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Best depth'**
+  String get bestDepth;
+
+  /// Button on the Home screen, and the title of the screen it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// Read aloud by a screen reader for the arrow that goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// Switch in Settings for all game sounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get sound;
+
+  /// Switch in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibration'**
+  String get vibration;
+
+  /// Switch in Settings that makes the picture calmer.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduced motion'**
+  String get reducedMotion;
+
+  /// Under the switch for reduced motion.
+  ///
+  /// In en, this message translates to:
+  /// **'No shake, pulsing or sparks'**
+  String get reducedMotionDetails;
+
+  /// Under the switch for reduced motion when the phone asks for less motion, so the switch cannot be turned off here.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned on in your phone\'s settings'**
+  String get reducedMotionByPhone;
+
+  /// Warning in Settings, for example when the phone is full.
+  ///
+  /// In en, this message translates to:
+  /// **'The game could not save. Changes may be lost when you close it.'**
+  String get settingsNotSaved;
+
+  /// Row in Settings, and the title of the screen it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacy;
+
+  /// Text of the Privacy screen. It must stay true, so change it when ads or analytics that send data are added.
+  ///
+  /// In en, this message translates to:
+  /// **'Smashwell saves your best depth, your settings and how many runs were played. All of it stays on this phone.\n\nThe game does not use the internet. It has no accounts and no ads, and it does not ask who or where you are.\n\nRemoving the game from your phone deletes everything it saved.'**
+  String get privacyText;
+
+  /// Row in Settings, and the title of the screen it opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get credits;
+
+  /// Text at the top of the Credits screen, above a list of software packages.
+  ///
+  /// In en, this message translates to:
+  /// **'Smashwell is made with Flutter, Flame, flame_3d and other open-source software. Tap a name to read its licence.'**
+  String get creditsText;
+
   /// Title shown when a run has ended.
   ///
   /// In en, this message translates to:

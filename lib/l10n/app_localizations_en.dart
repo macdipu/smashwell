@@ -16,6 +16,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get play => 'Play';
 
   @override
+  String get bestDepth => 'Best depth';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get sound => 'Sound';
+
+  @override
+  String get vibration => 'Vibration';
+
+  @override
+  String get reducedMotion => 'Reduced motion';
+
+  @override
+  String get reducedMotionDetails => 'No shake, pulsing or sparks';
+
+  @override
+  String get reducedMotionByPhone => 'Turned on in your phone\'s settings';
+
+  @override
+  String get settingsNotSaved =>
+      'The game could not save. Changes may be lost when you close it.';
+
+  @override
+  String get privacy => 'Privacy';
+
+  @override
+  String get privacyText =>
+      'Smashwell saves your best depth, your settings and how many runs were played. All of it stays on this phone.\n\nThe game does not use the internet. It has no accounts and no ads, and it does not ask who or where you are.\n\nRemoving the game from your phone deletes everything it saved.';
+
+  @override
+  String get credits => 'Credits';
+
+  @override
+  String get creditsText =>
+      'Smashwell is made with Flutter, Flame, flame_3d and other open-source software. Tap a name to read its licence.';
+
+  @override
   String get gameOver => 'Game over';
 
   @override

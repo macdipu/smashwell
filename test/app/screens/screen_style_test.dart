@@ -46,9 +46,9 @@ void main() {
   });
 
   for (final size in [const Size(360, 800), const Size(320, 568)]) {
-    for (final broken in [false, true]) {
+    for (final (broken, frames) in [(false, 0), (true, 0), (false, 60)]) {
       testWidgets('white text can be read on the well at $size, '
-          'broken: $broken', (tester) async {
+          'broken: $broken, after $frames moving frames', (tester) async {
         tester.view
           ..devicePixelRatio = 1
           ..physicalSize = size;
@@ -59,6 +59,7 @@ void main() {
             home: RepaintBoundary(
               child: WellScreen(
                 broken: broken,
+                moving: frames > 0,
                 title: const SizedBox(),
                 // Looks off, so its white text stands on see-through glass.
                 button: const MainButton(
@@ -70,6 +71,9 @@ void main() {
             ),
           ),
         );
+        for (var i = 0; i < frames; i++) {
+          await tester.pump(const Duration(milliseconds: 40));
+        }
         final boundary = tester.renderObject<RenderRepaintBoundary>(
           find
               .ancestor(

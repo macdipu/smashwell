@@ -14,6 +14,10 @@ typedef PlayerCounts = ({
   bool finishedRun,
 });
 
+/// What the player chose on the Settings screen. `reducedMotion` can also be
+/// asked for by the phone, which is not saved here.
+typedef Settings = ({bool sound, bool vibration, bool reducedMotion});
+
 /// The save file, `save.json`.
 ///
 /// Every change is on disk before the method that makes it returns, so the app
@@ -45,8 +49,11 @@ class SaveStore {
     return store;
   }
 
-  /// Raise this when the file's shape changes, and convert older files in
-  /// [_read].
+  /// Raise this when an older app could no longer read the file, and convert
+  /// older files in [_read].
+  ///
+  /// `bestDepth` and `settings` came later, but are only extra entries. So the
+  /// build of the fun test (e5fccfb) and this one can read each other's file.
   static const _version = 3;
 
   static const PlayerCounts _newPlayer = (
@@ -56,8 +63,16 @@ class SaveStore {
     finishedRun: false,
   );
 
+  static const Settings _defaultSettings = (
+    sound: true,
+    vibration: true,
+    reducedMotion: false,
+  );
+
   final Directory _folder;
   List<PlayerCounts> _players = [_newPlayer];
+  double _bestDepth = 0;
+  Settings _settings = _defaultSettings;
   bool _countsLost = false;
   bool _unreadable = false;
   bool _notSaved = false;
@@ -66,6 +81,11 @@ class SaveStore {
 
   /// Every player so far. The last one is playing now.
   List<PlayerCounts> get players => List.unmodifiable(_players);
+
+  /// The deepest finished run on this phone, in metres. 0 before the first.
+  double get bestDepth => _bestDepth;
+
+  Settings get settings => _settings;
 
   /// Whether earlier counts were lost with a damaged file. Stays set.
   bool get countsLost => _countsLost;
@@ -108,15 +128,23 @@ class SaveStore {
     ));
   }
 
-  void runFinished() {
+  /// The run ended by the rules at [depth] metres.
+  void runFinished(double depth) {
     final now = _players.last;
-    if (now.finishedRun) return;
+    final deeper = depth.isFinite && depth > _bestDepth;
+    if (now.finishedRun && !deeper) return;
+    if (deeper) _bestDepth = depth;
     _setCurrent((
       replays: now.replays,
       reopened: now.reopened,
       broken: now.broken,
       finishedRun: true,
     ));
+  }
+
+  void changeSettings(Settings settings) {
+    _settings = settings;
+    _write();
   }
 
   /// Returns false, with the same player still current, if this cannot be
@@ -135,9 +163,12 @@ class SaveStore {
   }
 
   void _read(String text) {
+    final json = jsonDecode(text);
+    // First, and each on its own, so that damaged counts do not cost them.
+    if (json is Map<String, Object?>) _readExtras(json);
     final List<PlayerCounts> players;
     final bool lost;
-    switch (jsonDecode(text)) {
+    switch (json) {
       case {
         'version': _version,
         'players': final List<Object?> saved,
@@ -183,6 +214,28 @@ class SaveStore {
     _countsLost = lost;
   }
 
+  /// Whatever is missing or damaged stays at its default.
+  void _readExtras(Map<String, Object?> json) {
+    if (json['bestDepth'] case final num depth
+        when depth.isFinite && depth >= 0) {
+      _bestDepth = depth.toDouble();
+    }
+    if (json['settings'] case final Map<String, Object?> saved) {
+      bool read(String name, {required bool orElse}) => switch (saved[name]) {
+        final bool value => value,
+        _ => orElse,
+      };
+      _settings = (
+        sound: read('sound', orElse: _defaultSettings.sound),
+        vibration: read('vibration', orElse: _defaultSettings.vibration),
+        reducedMotion: read(
+          'reducedMotion',
+          orElse: _defaultSettings.reducedMotion,
+        ),
+      );
+    }
+  }
+
   static PlayerCounts _readPlayer(Object? json) => switch (json) {
     {
       'replays': final int replays,
@@ -221,6 +274,12 @@ class SaveStore {
                 },
             ],
             'countsLost': _countsLost,
+            'bestDepth': _bestDepth,
+            'settings': {
+              'sound': _settings.sound,
+              'vibration': _settings.vibration,
+              'reducedMotion': _settings.reducedMotion,
+            },
           }),
           flush: true,
         )

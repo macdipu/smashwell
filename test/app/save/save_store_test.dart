@@ -47,6 +47,8 @@ void main() {
         {'replays': 2, 'reopened': 0, 'broken': 0, 'finishedRun': false},
       ],
       'countsLost': false,
+      'bestDepth': 0.0,
+      'settings': {'sound': true, 'vibration': true, 'reducedMotion': false},
     });
     expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
@@ -66,7 +68,7 @@ void main() {
 
   test('a finished run and a reopening are saved for that player only', () {
     SaveStore.open(folder)
-      ..runFinished()
+      ..runFinished(0)
       ..addReopened()
       ..startNextPlayer();
     expect(SaveStore.open(folder).players, [
@@ -95,7 +97,7 @@ void main() {
       ..addBroken()
       ..addBroken()
       ..addReplay()
-      ..runFinished()
+      ..runFinished(0)
       ..addReopened()
       ..startNextPlayer();
     expect(SaveStore.open(folder).players, [
@@ -121,6 +123,147 @@ void main() {
       counts(replays: 3, reopened: 1, ran: true),
       counts(broken: 1),
     ]);
+  });
+
+  group('best depth and settings', () {
+    const quiet = (sound: false, vibration: false, reducedMotion: true);
+    const usual = (sound: true, vibration: true, reducedMotion: false);
+
+    test('start at 0 and with everything on', () {
+      final save = SaveStore.open(folder);
+      expect(save.bestDepth, 0);
+      expect(save.settings, usual);
+    });
+
+    test('are in the file at once, and only a deeper run counts', () {
+      SaveStore.open(folder)
+        ..runFinished(120.5)
+        ..runFinished(80)
+        ..changeSettings(quiet);
+      final save = SaveStore.open(folder);
+      expect(save.bestDepth, 120.5);
+      expect(save.settings, quiet);
+      expect(save.players, [counts(ran: true)]);
+      save.runFinished(121);
+      expect(SaveStore.open(folder).bestDepth, 121);
+    });
+
+    test('are kept for the next player', () {
+      SaveStore.open(folder)
+        ..runFinished(120)
+        ..changeSettings(quiet)
+        ..startNextPlayer();
+      expect(SaveStore.open(folder).bestDepth, 120);
+      expect(SaveStore.open(folder).settings, quiet);
+    });
+
+    test('a depth that is no number is not saved', () {
+      for (final depth in [double.nan, double.infinity]) {
+        SaveStore.open(folder).runFinished(depth);
+        expect(SaveStore.open(folder).bestDepth, 0);
+        expect(SaveStore.open(folder).countsLost, isFalse);
+      }
+    });
+
+    test('join a file of the fun test build e5fccfb with its counts', () {
+      // Written by that build.
+      file.writeAsStringSync(
+        '{"version":3,"players":[{"replays":2,"reopened":1,"broken":0,'
+        '"finishedRun":true},{"replays":0,"reopened":0,"broken":1,'
+        '"finishedRun":false}],"countsLost":false}',
+      );
+      final players = [
+        counts(replays: 2, reopened: 1, ran: true),
+        counts(broken: 1),
+      ];
+      final save = SaveStore.open(folder);
+      expect(save.players, players);
+      expect(save.countsLost, isFalse);
+      expect(save.bestDepth, 0);
+      expect(save.settings, usual);
+      save.changeSettings(quiet);
+
+      final again = SaveStore.open(folder);
+      expect(again.players, players);
+      expect(again.settings, quiet);
+      expect(damagedCopy.existsSync(), isFalse);
+      // That build reads only this version, so it can still go back on.
+      expect((jsonDecode(file.readAsStringSync()) as Map)['version'], 3);
+    });
+
+    Map<String, Object?> written() {
+      SaveStore.open(folder)
+        ..addReplay()
+        ..runFinished(120)
+        ..changeSettings(quiet);
+      return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+    }
+
+    for (final (name, depth) in [
+      ('text', 'deep'),
+      ('negative', -1),
+      ('missing', null),
+    ]) {
+      test('a best depth that is $name costs nothing else', () {
+        file.writeAsStringSync(jsonEncode({...written(), 'bestDepth': depth}));
+        final save = SaveStore.open(folder);
+        expect(save.bestDepth, 0);
+        expect(save.settings, quiet);
+        expect(save.players, [counts(replays: 1, ran: true)]);
+        expect(save.countsLost, isFalse);
+      });
+    }
+
+    test('a best depth too large for a number costs nothing else', () {
+      written();
+      file.writeAsStringSync(
+        file.readAsStringSync().replaceFirst('120.0', '1e999'),
+      );
+      final save = SaveStore.open(folder);
+      expect(save.bestDepth, 0);
+      expect(save.players, [counts(replays: 1, ran: true)]);
+    });
+
+    test('a damaged setting costs only itself', () {
+      final json = written();
+      file.writeAsStringSync(
+        jsonEncode({
+          ...json,
+          'settings': {'sound': 'no', 'reducedMotion': true},
+        }),
+      );
+      final save = SaveStore.open(folder);
+      expect(save.settings, (
+        sound: true,
+        vibration: true,
+        reducedMotion: true,
+      ));
+      expect(save.bestDepth, 120);
+      file.writeAsStringSync(jsonEncode({...json, 'settings': 3}));
+      expect(SaveStore.open(folder).settings, usual);
+      expect(SaveStore.open(folder).players, [counts(replays: 1, ran: true)]);
+    });
+
+    test('outlive damaged counts', () {
+      file.writeAsStringSync(jsonEncode({...written(), 'players': 'none'}));
+      expect(SaveStore.open(folder).countsLost, isTrue);
+      final save = SaveStore.open(folder);
+      expect(save.players, [counts()]);
+      expect(save.countsLost, isTrue);
+      expect(save.bestDepth, 120);
+      expect(save.settings, quiet);
+    });
+
+    test('a file cut short starts new and is kept aside', () {
+      written();
+      final text = file.readAsStringSync();
+      file.writeAsStringSync(text.substring(0, text.length - 5));
+      final save = SaveStore.open(folder);
+      expect(save.countsLost, isTrue);
+      expect(save.bestDepth, 0);
+      expect(save.settings, usual);
+      expect(damagedCopy.existsSync(), isTrue);
+    });
   });
 
   test('a half-written new file does not touch the saved count', () {

@@ -58,6 +58,7 @@ Future<void> main() async {
   runApp(
     App(
       save: SaveStore.open(Directory(folder!)),
+      feedback: feedback,
       newSim: () {
         final seed = _fixedSeed >= 0 ? _fixedSeed : _newSeed();
         debugPrint('SMASHWELL RUN seed $seed: starts');

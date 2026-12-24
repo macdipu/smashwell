@@ -11,7 +11,9 @@ import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
+import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
+import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -25,6 +27,23 @@ Balance loadBalance() =>
 
 RunEnded runEnded([double depth = 110]) =>
     RunEnded(depth: depth, world: 1, room: 1, steps: 1800);
+
+extension Settle on WidgetTester {
+  /// Waits for short animations. Not `pumpAndSettle`, which never comes back
+  /// while the well moves on the Home screen. Fails if anything else goes on
+  /// moving.
+  Future<void> settle() async {
+    for (var i = 0; i == 0 || i < 5 && binding.hasScheduledFrame; i++) {
+      await pump(const Duration(milliseconds: 100));
+    }
+    final mayMove =
+        find.byType(MovingShaft).evaluate().isNotEmpty ||
+        find.byType(WellView).evaluate().isNotEmpty;
+    if (!mayMove) {
+      expect(binding.hasScheduledFrame, isFalse, reason: 'must stand still');
+    }
+  }
+}
 
 /// The app with a playing view that does nothing by itself. Tests send its
 /// events.
@@ -54,6 +73,9 @@ class TestApp {
   FakePlayer player = FakePlayer();
   final vibrator = FakeVibrator();
 
+  /// What the running app has, from the last start.
+  late FeedbackService feedback;
+
   File get saveFile => File('${folder.path}/save.json');
 
   /// Puts a folder where the new save file goes, so writing fails.
@@ -76,12 +98,24 @@ class TestApp {
   final logLines = <String>[];
 
   /// Starts the app as a new process would, from the saved file.
-  Future<void> launch({PlayingViewBuilder? buildView}) async {
+  Future<void> launch({
+    PlayingViewBuilder? buildView,
+    Map<Sfx, int> soundFiles = shippedFiles,
+  }) async {
     await tester.pumpWidget(const SizedBox());
+    feedback = FeedbackService(
+      player: player,
+      vibrator: vibrator,
+      lowBalls: loadBalance().lowBalls,
+      files: soundFiles,
+    );
+    addTearDown(feedback.dispose);
+    await feedback.preload();
     final balance = loadBalance();
     await tester.pumpWidget(
       App(
         save: SaveStore.open(folder),
+        feedback: feedback,
         newSim: () {
           sims.add(makeSim?.call() ?? ScriptedGameSim(balance));
           return sims.last;
@@ -95,7 +129,7 @@ class TestApp {
             },
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 
   /// Starts the app with the game's own view. Only the drawing is not real.
@@ -105,15 +139,8 @@ class TestApp {
   }) async {
     // A file cached in one test never arrives in the next one.
     rootBundle.clear();
-    final feedback = FeedbackService(
-      player: player,
-      vibrator: vibrator,
-      lowBalls: loadBalance().lowBalls,
-      files: soundFiles,
-    );
-    addTearDown(feedback.dispose);
-    await feedback.preload();
     await launch(
+      soundFiles: soundFiles,
       buildView: (sim, onEvents, onFailed) => PlayingView(
         sim: sim,
         name: 'test',
@@ -151,7 +178,7 @@ class TestApp {
 
   Future<void> play() async {
     await tester.tap(find.text(l10n.play));
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 
   /// Ends the run and waits until game over is there.
@@ -165,13 +192,13 @@ class TestApp {
   Future<void> reachGameOver([double depth = 110]) async {
     await endRun(depth);
     await tester.pump(GameOverScreen.tapGuard);
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 
   Future<void> playAgain() async {
     await tester.pump(GameOverScreen.quietTime);
     await tester.tap(find.text(l10n.playAgain));
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 
   Future<void> openReplayCounts(String title) async {
@@ -185,15 +212,15 @@ class TestApp {
     );
     await tester.pump(time);
     await finger.up();
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 
   /// In the open replay counts.
   Future<void> startNextPlayer(int player) async {
     await tester.tap(find.text(l10n.nextPlayer));
-    await tester.pumpAndSettle();
+    await tester.settle();
     await tester.tap(find.text(l10n.startPlayer(player)));
-    await tester.pumpAndSettle();
+    await tester.settle();
   }
 }
 
