@@ -36,6 +36,15 @@ class RealFiles(unittest.TestCase):
         config.require_blender(manifest)
         self.assertEqual(len(manifest["assets"]), 310)
 
+    def test_only_the_glass_of_the_button_is_glass(self):
+        glass = config.material_values(STYLE, "glass_flat_whole")
+        self.assertEqual(config.material_values(STYLE, "mech_button_01", "glass"), glass)
+        for name, part in (("mech_button_01", "sign"), ("mech_button_01", ""),
+                           ("mech_door_01", "half_left"), ("mech_rods_01", "rod_0")):
+            values = config.material_values(STYLE, name, part)
+            self.assertEqual(values["colour"], STYLE["mechanical"][name.split("_")[1]]["colour"])
+            self.assertEqual(values["opacity"], 1)
+
     def test_worlds_match_doc(self):
         doc = {key: [name, main, dark, accent, shape, props.split(", "), mood]
                for key, name, main, dark, accent, shape, props, mood
@@ -156,6 +165,10 @@ class BrokenCopies(unittest.TestCase):
         self.style("worlds.w03", None, "style.json: worlds.w03: missing")
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
         self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
+        self.style("sharedSizes.powerUpRadiusM", None, "sharedSizes.powerUpRadiusM: missing")
+        self.style("sharedSizes.powerUpRadiusM.value", 0.5, "sharedSizes.powerUpRadiusM.value: is 0.5")
+        self.style("mechanical.rods", None, "style.json: mechanical.rods: missing")
+        self.style("mechanical.door.colour", "grey", "style.json: mechanical.door.colour")
         self.style("fog.startBeyondM", True, "style.json: fog.startBeyondM")
         self.style("fog.brightness", 1.5, "style.json: fog.brightness")
 
