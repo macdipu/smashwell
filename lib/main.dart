@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_android/path_provider_android.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/android_feedback.dart';
+import 'package:smashwell/app/audio/android_music.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/orientation.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
@@ -38,14 +40,15 @@ Future<void> main() async {
   final balance = Balance.parse(
     await rootBundle.loadString('assets/config/balance.json'),
   );
-  // Never disposed: it lasts as long as the app, and Android frees the sounds
-  // with the engine.
+  // None of these is disposed: they last as long as the app, and Android frees
+  // the sounds with the engine.
   final android = AndroidFeedback();
   final feedback = FeedbackService(
     player: android,
     vibrator: android,
     lowBalls: balance.lowBalls,
   );
+  final music = MusicService(player: AndroidMusic());
   // Beside the other files, so that it hardly makes the start longer.
   final sounds = feedback.preload().timeout(_soundLimit, onTimeout: () {});
   final runs = await RoomRuns.load(
@@ -59,6 +62,7 @@ Future<void> main() async {
     App(
       save: SaveStore.open(Directory(folder!)),
       feedback: feedback,
+      music: music,
       newSim: () {
         final seed = _fixedSeed >= 0 ? _fixedSeed : _newSeed();
         debugPrint('SMASHWELL RUN seed $seed: starts');
@@ -70,6 +74,7 @@ Future<void> main() async {
         lowBalls: balance.lowBalls,
         streakLevels: balance.streakLevels,
         feedback: feedback,
+        music: music,
         onEvents: onEvents,
         onFailed: onFailed,
       ),
@@ -83,6 +88,8 @@ Future<void> main() async {
     // The first run tries again, and reports it if that fails too.
     debugPrint('SMASHWELL could not prepare the well: $error');
   }
+  // Last, because it takes longest and a run can start without it.
+  music.prepare();
 }
 
 /// Only where a run begins comes from the clock. The rules never see it.

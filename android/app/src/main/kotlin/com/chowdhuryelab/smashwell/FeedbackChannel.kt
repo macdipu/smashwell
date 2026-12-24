@@ -2,9 +2,7 @@ package com.chowdhuryelab.smashwell
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioFocusRequest
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.SoundPool
 import android.os.Build
@@ -29,12 +27,12 @@ import kotlin.concurrent.thread
  * To log every sound and vibration, also in a release build:
  * adb shell setprop log.tag.SmashwellSound DEBUG
  */
-class FeedbackChannel(private val context: Context, messenger: BinaryMessenger) {
-    private val audio = context.getSystemService(AudioManager::class.java)
-    private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_GAME)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
+class FeedbackChannel(
+    private val context: Context,
+    messenger: BinaryMessenger,
+    private val focus: GameFocus,
+) {
+    private val attributes = GameFocus.attributes(AudioAttributes.CONTENT_TYPE_SONIFICATION)
 
     private val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= 31) {
         context.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -55,17 +53,10 @@ class FeedbackChannel(private val context: Context, messenger: BinaryMessenger) 
     private val sampleIds = mutableMapOf<Int, Int>()
     private var isRunning = false
     private var silence: AudioTrack? = null
-    private val quiet = Quiet()
     private val started = StartedSounds()
 
     /** How the loading of each SoundPool sample ended. 0 is good. */
     private val loadStatus = mutableMapOf<Int, Int>()
-
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-        .setAudioAttributes(attributes)
-        .setAcceptsDelayedFocusGain(true)
-        .setOnAudioFocusChangeListener(::onFocusChange)
-        .build()
 
     init {
         channel.setMethodCallHandler(::onCall)
@@ -210,10 +201,9 @@ class FeedbackChannel(private val context: Context, messenger: BinaryMessenger) 
     private fun start() {
         if (isRunning) return
         isRunning = true
-        val usages = audio.activePlaybackConfigurations.map { it.audioAttributes.usage }
-        val asks = Quiet.shouldRequestFocus(audio.mode, usages)
-        val answer = if (asks) audio.requestAudioFocus(focus) else null
-        if (answer != null) quiet.onRequested(answer)
+        val answer = focus.take(this) {
+            synchronized(lock) { stopSounds() }
+        }
         silence = runCatching(::playSilence)
             .onFailure { Log.w(TAG, "the output may sleep", it) }.getOrNull()
         debug { "started, focus ${answer ?: "not asked for"}" }
@@ -225,8 +215,7 @@ class FeedbackChannel(private val context: Context, messenger: BinaryMessenger) 
         stopSounds()
         silence?.release()
         silence = null
-        audio.abandonAudioFocusRequest(focus)
-        quiet.onStop()
+        focus.leave(this)
         debug { "stopped" }
     }
 
@@ -256,18 +245,13 @@ class FeedbackChannel(private val context: Context, messenger: BinaryMessenger) 
         return track
     }
 
-    private fun onFocusChange(change: Int) = synchronized(lock) {
-        debug { "focus $change" }
-        if (quiet.onFocusChange(change)) stopSounds()
-    }
-
     private fun stopSounds() {
         started.takeAll().forEach { pool?.stop(it) }
     }
 
     private fun play(id: Int, priority: Int, delays: () -> String) {
         val sample = sampleIds[id] ?: return
-        if (!isRunning || quiet.isQuiet(audio.mode)) {
+        if (!isRunning || focus.isQuiet()) {
             debug { "sound $id not played" }
             return
         }

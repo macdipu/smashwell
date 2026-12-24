@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_name.dart';
@@ -22,7 +23,7 @@ import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_renderer.dart';
-import '../audio/fakes.dart' show FakePlayer, FakeVibrator;
+import '../audio/fakes.dart' show FakeMusic, FakePlayer, FakeVibrator;
 
 final l10n = AppLocalizationsEn();
 
@@ -105,9 +106,11 @@ class TestApp {
   /// What [launchGame] plays its sounds and vibrations with.
   FakePlayer player = FakePlayer();
   final vibrator = FakeVibrator();
+  FakeMusic musicPlayer = FakeMusic();
 
   /// What the running app has, from the last start.
   late FeedbackService feedback;
+  late MusicService music;
 
   File get saveFile => File('${folder.path}/save.json');
 
@@ -144,11 +147,17 @@ class TestApp {
     );
     addTearDown(feedback.dispose);
     await feedback.preload();
+    // A new process has nothing loaded.
+    musicPlayer = FakeMusic(missing: musicPlayer.missing)
+      ..loading = musicPlayer.loading;
+    music = MusicService(player: musicPlayer);
+    addTearDown(music.dispose);
     final balance = loadBalance();
     await tester.pumpWidget(
       App(
         save: SaveStore.open(folder),
         feedback: feedback,
+        music: music,
         newSim: () {
           sims.add(makeSim?.call() ?? ScriptedGameSim(balance));
           return sims.last;
@@ -162,6 +171,7 @@ class TestApp {
             },
       ),
     );
+    music.prepare();
     await tester.settle();
   }
 
@@ -180,6 +190,7 @@ class TestApp {
         lowBalls: loadBalance().lowBalls,
         streakLevels: loadBalance().streakLevels,
         feedback: feedback,
+        music: music,
         renderer: renderer,
         writeLog: logLines.add,
         onEvents: (events) {

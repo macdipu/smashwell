@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
@@ -10,6 +11,7 @@ class App extends StatefulWidget {
   const App({
     required this.save,
     required this.feedback,
+    required this.music,
     required this.newSim,
     required this.buildPlayingView,
     super.key,
@@ -17,8 +19,9 @@ class App extends StatefulWidget {
 
   final SaveStore save;
 
-  /// Follows the settings. Outlives this widget.
+  /// Both follow the settings and outlive this widget.
   final FeedbackService feedback;
+  final MusicService music;
 
   /// Makes the simulation for one run.
   final GameSim Function() newSim;
@@ -32,19 +35,20 @@ class _AppState extends State<App> {
   @override
   void initState() {
     super.initState();
-    _applyToFeedback();
+    _applySettings();
   }
 
-  void _applyToFeedback() {
+  void _applySettings() {
     final settings = widget.save.settings;
     final feedback = widget.feedback..vibrationOn = settings.vibration;
     // Setting it wakes or stops the sound output, even if nothing changes.
     if (feedback.soundOn != settings.sound) feedback.soundOn = settings.sound;
+    widget.music.on = settings.music;
   }
 
   void _changeSettings(Settings settings) {
     setState(() => widget.save.changeSettings(settings));
-    _applyToFeedback();
+    _applySettings();
   }
 
   @override

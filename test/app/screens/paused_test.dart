@@ -9,6 +9,7 @@ import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/paused_panel.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -16,6 +17,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../../render/well/fake_renderer.dart';
 import '../../render/well/fake_sim.dart';
 import 'harness.dart';
+import 'world_screens.dart';
 
 void main() {
   setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
@@ -407,6 +409,43 @@ void main() {
     expect(app.player.files, hasLength(beats + 1));
   });
 
+  testWidgets(
+    'leaving the app and coming back before a frame is drawn starts no '
+    'sound and no music',
+    (tester) async {
+      final app = await start(
+        tester,
+        soundFiles: {Sfx.low: 1},
+        sim: () => FakeSim((state) {
+          state.ballCount = 3;
+          return state.step == 5
+              ? const [BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 3)]
+              : const [];
+        }),
+      );
+      expect(app.player.files, hasLength(1));
+      expect(app.musicPlayer.playing, 'music_w01');
+      app.musicPlayer.take();
+      app
+        ..leaveApp()
+        ..returnToApp();
+      expect(app.player.started, isFalse);
+      await app.frames(3);
+      expect(panel, findsOneWidget);
+      expect(app.player.files, hasLength(1), reason: 'no heartbeat');
+      expect(app.player.started, isFalse);
+      expect(app.musicPlayer.take(), ['stop in 0']);
+      // And both go on with the run.
+      await tester.pump(PageGuard.time);
+      await tester.pump();
+      await tester.tap(findLabel(l10n.resume));
+      await tester.pump(second * 3);
+      await app.frames(3);
+      expect(app.player.started, isTrue);
+      expect(app.musicPlayer.playing, 'music_w01');
+    },
+  );
+
   group('the end of a run', () {
     /// Ends in step 45.
     GameSim shortSim() => FakeSim((state) {
@@ -468,25 +507,33 @@ void main() {
   testWidgets('the switches work at once and are saved', (tester) async {
     final app = await start(tester);
     await app.pause();
-    await tester.tap(findLabel(l10n.sound));
-    await tester.pump(PageGuard.time);
+    for (final label in [l10n.music, l10n.sound]) {
+      await tester.tap(findLabel(label));
+      await tester.pump(PageGuard.time);
+    }
     await tester.tap(findLabel(l10n.vibration));
     await tester.pump(PageGuard.time);
     expect(SaveStore.open(app.folder).settings, (
+      music: false,
       sound: false,
       vibration: false,
       reducedMotion: false,
     ));
+    expect(app.music.on, isFalse);
     expect(app.feedback.soundOn, isFalse);
     expect(app.feedback.vibrationOn, isFalse);
     expect(panel, findsOneWidget);
     await tester.tap(findLabel(l10n.sound));
     await tester.pump();
+    await tester.tap(findLabel(l10n.music));
+    await tester.pump();
     expect(app.player.started, isFalse, reason: 'still paused');
+    expect(app.musicPlayer.playing, isNull);
     await tester.tap(findLabel(l10n.resume));
     await tester.pump(second * 3);
-    await tester.pump();
+    await app.frames(2);
     expect(app.player.started, isTrue);
+    expect(app.musicPlayer.playing, 'music_w01');
   });
 
   testWidgets('a screen reader finds the panel and not the run behind it, and '
@@ -544,6 +591,68 @@ void main() {
     await app.pause();
     final button = tester.getSize(find.byType(FilledButton));
     expect(button.height, greaterThanOrEqualTo(136));
+  });
+
+  testWidgets(
+    'music stops with the run and goes on after the countdown, at the '
+    'place of the run',
+    (tester) async {
+      final app = await start(tester);
+      final music = app.musicPlayer;
+      expect(music.take(), ['load music_w01', 'start music_w01 at 0']);
+      for (var i = 0; i < 2; i++) {
+        await app.pause();
+        expect(music.take(), ['stop in 0']);
+        await tester.tap(findLabel(l10n.resume));
+        await tester.pump(second * 2);
+        expect(music.take(), isEmpty, reason: 'silent in the countdown');
+        final step = app.sims.single.state.step;
+        await tester.pump(second);
+        await app.frames(30);
+        final from = int.parse(music.take().single.split(' ').last);
+        expect(from - step, inInclusiveRange(0, 1));
+      }
+      await app.pause();
+      app.renderer = FakeRenderer();
+      music.take();
+      await app.startGame(l10n.restart);
+      await app.frames(5);
+      expect(music.take().single, matches(r'^start music_w01 at [01]$'));
+      await app.pause();
+      await tester.tap(findLabel(l10n.home));
+      await tester.pump(second);
+      expect(music.take(), ['stop in 0']);
+      expect(music.playing, isNull);
+    },
+  );
+
+  testWidgets('an error in the music does not stop the run', (tester) async {
+    final app = TestApp(tester)..makeSim = FakeSim.new;
+    await app.launchGame();
+    app.musicPlayer.fails = true;
+    await app.startGame(l10n.play);
+    expect(tester.takeException(), isStateError);
+    app.musicPlayer.fails = false;
+    await app.frames(20);
+    expect(app.sims.single.state.step, greaterThan(10));
+    expect(find.byType(PlayingScreen), findsOneWidget);
+  });
+
+  testWidgets('the panel fits without scrolling at 320 x 640 and font scale '
+      '1.3 in every world', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(320, 640)
+      ..padding = const FakeViewPadding(top: 28, bottom: 24);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    for (var world = 1; world <= ScreenLook.worldCount; world++) {
+      await showWorldScreen(tester, WorldScreen.paused, ScreenLook.of(world));
+      expect(tester.takeException(), isNull);
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+      expect(scroll.position.maxScrollExtent, 0, reason: 'world $world');
+    }
   });
 
   group('from game over', () {
@@ -652,6 +761,7 @@ void main() {
           l10n.resume,
           l10n.restart,
           l10n.home,
+          l10n.music,
           l10n.sound,
           l10n.vibration,
         ]) {

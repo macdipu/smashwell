@@ -102,9 +102,13 @@
   "@back": {
     "description": "Read aloud by a screen reader for the arrow that goes back."
   },
+  "music": "Music",
+  "@music": {
+    "description": "Switch in Settings and while paused, for the music that plays in a run."
+  },
   "sound": "Sound",
   "@sound": {
-    "description": "Switch in Settings and while paused, for all game sounds."
+    "description": "Switch in Settings and while paused, for all game sounds but the music."
   },
   "switchOn": "On",
   "@switchOn": {

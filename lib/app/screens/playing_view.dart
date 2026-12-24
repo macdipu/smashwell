@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/screens/power_up_button.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -8,7 +9,7 @@ import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// One run on the screen: the well, with the counters and the power-up button
-/// above it. Plays its sounds and vibrations, and is silent while the
+/// above it. Plays its sounds, vibrations and music, and is silent while the
 /// [TickerMode] around it is off. Writes how the run went, and how fast it was
 /// drawn, to the phone's log.
 class PlayingView extends StatefulWidget {
@@ -18,6 +19,7 @@ class PlayingView extends StatefulWidget {
     required this.lowBalls,
     required this.streakLevels,
     required this.feedback,
+    required this.music,
     required this.onEvents,
     required this.onFailed,
     this.renderer,
@@ -32,8 +34,9 @@ class PlayingView extends StatefulWidget {
   final int lowBalls;
   final List<int> streakLevels;
 
-  /// Outlives this view. An error in it does not stop the run.
+  /// Both outlive this view. An error in them does not stop the run.
   final FeedbackService feedback;
+  final MusicService music;
   final void Function(List<GameEvent>) onEvents;
   final VoidCallback onFailed;
 
@@ -51,6 +54,7 @@ class PlayingView extends StatefulWidget {
 class _PlayingViewState extends State<PlayingView> {
   late final RunLog _log = RunLog(widget.name, write: widget.writeLog);
   bool _ended = false;
+  late final AppLifecycleListener _lifecycle;
 
   /// A run never depends on its sounds, so an error in them is only reported.
   static void _guard(VoidCallback useFeedback) {
@@ -76,6 +80,7 @@ class _PlayingViewState extends State<PlayingView> {
         stepBegan: stepBegan,
       ),
     );
+    _guard(() => widget.music.onEvents(events));
     if (events.last is RunEnded) {
       _ended = true;
       _log.end('ended', widget.sim.state);
@@ -90,12 +95,32 @@ class _PlayingViewState extends State<PlayingView> {
 
   bool get _standsStill => !TickerMode.valuesOf(context).enabled;
 
+  void _setPaused({required bool paused}) {
+    if (paused != widget.music.paused) {
+      _guard(() => widget.music.paused = paused);
+    }
+    if (paused != widget.feedback.paused) {
+      _guard(() => widget.feedback.paused = paused);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // The screen around this view pauses the run when the app is left, but the
+    // [TickerMode] changes only with the next frame. If the app is back before
+    // that frame, nothing may sound in between.
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) _setPaused(paused: true);
+      },
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final paused = _standsStill;
-    if (paused == widget.feedback.paused) return;
-    _guard(() => widget.feedback.paused = paused);
+    _setPaused(paused: _standsStill);
   }
 
   /// A tap while the run stands still must not wait until it goes on.
@@ -108,11 +133,13 @@ class _PlayingViewState extends State<PlayingView> {
   @override
   void deactivate() {
     _guard(() => widget.feedback.leaveRun(ended: _ended));
+    _guard(() => widget.music.leaveRun(ended: _ended));
     super.deactivate();
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     // Does nothing if the run is over already.
     _log.end('left', widget.sim.state);
     super.dispose();
@@ -126,6 +153,7 @@ class _PlayingViewState extends State<PlayingView> {
         sim: widget.sim,
         onEvents: _onEvents,
         onFailed: _onFailed,
+        onFrame: (_) => _guard(() => widget.music.onFrame(widget.sim.state)),
         log: _log,
         renderer: widget.renderer,
       ),

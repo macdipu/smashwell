@@ -6,8 +6,7 @@ import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/world_page.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
-/// Every change works at once. The switch for music comes with the music
-/// (T025).
+/// Every change works at once.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     required this.settings,
@@ -32,7 +31,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final (:sound, :vibration, :reducedMotion) = settings;
+    final (:music, :sound, :vibration, :reducedMotion) = settings;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -59,22 +58,22 @@ class SettingsScreen extends StatelessWidget {
               PanelRows(
                 children: [
                   _SwitchRow(
+                    label: l10n.music,
+                    value: music,
+                    onChanged: (value) =>
+                        onChanged(settings.copyWith(music: value)),
+                  ),
+                  _SwitchRow(
                     label: l10n.sound,
                     value: sound,
-                    onChanged: (value) => onChanged((
-                      sound: value,
-                      vibration: vibration,
-                      reducedMotion: reducedMotion,
-                    )),
+                    onChanged: (value) =>
+                        onChanged(settings.copyWith(sound: value)),
                   ),
                   _SwitchRow(
                     label: l10n.vibration,
                     value: vibration,
-                    onChanged: (value) => onChanged((
-                      sound: sound,
-                      vibration: value,
-                      reducedMotion: reducedMotion,
-                    )),
+                    onChanged: (value) =>
+                        onChanged(settings.copyWith(vibration: value)),
                   ),
                   _SwitchRow(
                     label: l10n.reducedMotion,
@@ -84,11 +83,9 @@ class SettingsScreen extends StatelessWidget {
                     value: reducedMotion || motionReducedByPhone,
                     onChanged: motionReducedByPhone
                         ? null
-                        : (value) => onChanged((
-                            sound: sound,
-                            vibration: vibration,
-                            reducedMotion: value,
-                          )),
+                        : (value) => onChanged(
+                            settings.copyWith(reducedMotion: value),
+                          ),
                   ),
                 ],
               ),

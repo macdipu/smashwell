@@ -49,7 +49,12 @@ void main() {
       'countsLost': false,
       'bestDepth': 0.0,
       'worldReached': 1,
-      'settings': {'sound': true, 'vibration': true, 'reducedMotion': false},
+      'settings': {
+        'music': true,
+        'sound': true,
+        'vibration': true,
+        'reducedMotion': false,
+      },
     });
     expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
@@ -127,8 +132,18 @@ void main() {
   });
 
   group('best depth and settings', () {
-    const quiet = (sound: false, vibration: false, reducedMotion: true);
-    const usual = (sound: true, vibration: true, reducedMotion: false);
+    const quiet = (
+      music: false,
+      sound: false,
+      vibration: false,
+      reducedMotion: true,
+    );
+    const usual = (
+      music: true,
+      sound: true,
+      vibration: true,
+      reducedMotion: false,
+    );
 
     test('start at 0 and with everything on', () {
       final save = SaveStore.open(folder);
@@ -265,6 +280,16 @@ void main() {
       expect(save.players, [counts(replays: 1, ran: true)]);
     });
 
+    test('a save of the build without music has it on', () {
+      final json = written();
+      (json['settings']! as Map).remove('music');
+      file.writeAsStringSync(jsonEncode(json));
+      final save = SaveStore.open(folder);
+      expect(save.settings, quiet.copyWith(music: true));
+      expect(save.bestDepth, 120);
+      expect(save.countsLost, isFalse);
+    });
+
     test('a damaged setting costs only itself', () {
       final json = written();
       file.writeAsStringSync(
@@ -275,6 +300,7 @@ void main() {
       );
       final save = SaveStore.open(folder);
       expect(save.settings, (
+        music: true,
         sound: true,
         vibration: true,
         reducedMotion: true,

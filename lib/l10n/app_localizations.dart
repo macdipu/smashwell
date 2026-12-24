@@ -208,7 +208,13 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get back;
 
-  /// Switch in Settings and while paused, for all game sounds.
+  /// Switch in Settings and while paused, for the music that plays in a run.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get music;
+
+  /// Switch in Settings and while paused, for all game sounds but the music.
   ///
   /// In en, this message translates to:
   /// **'Sound'**

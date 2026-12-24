@@ -16,7 +16,26 @@ typedef PlayerCounts = ({
 
 /// What the player chose on the Settings screen. `reducedMotion` can also be
 /// asked for by the phone, which is not saved here.
-typedef Settings = ({bool sound, bool vibration, bool reducedMotion});
+typedef Settings = ({
+  bool music,
+  bool sound,
+  bool vibration,
+  bool reducedMotion,
+});
+
+extension SettingsChange on Settings {
+  Settings copyWith({
+    bool? music,
+    bool? sound,
+    bool? vibration,
+    bool? reducedMotion,
+  }) => (
+    music: music ?? this.music,
+    sound: sound ?? this.sound,
+    vibration: vibration ?? this.vibration,
+    reducedMotion: reducedMotion ?? this.reducedMotion,
+  );
+}
 
 /// The save file, `save.json`.
 ///
@@ -52,9 +71,9 @@ class SaveStore {
   /// Raise this when an older app could no longer read the file, and convert
   /// older files in [_read].
   ///
-  /// `bestDepth`, `settings` and `worldReached` came later, but are only extra
-  /// entries. So the build of the fun test (e5fccfb) and this one can read each
-  /// other's file.
+  /// `bestDepth`, `settings`, `worldReached` and `music` in the settings came
+  /// later, but are only extra entries. So the build of the fun test (e5fccfb)
+  /// and this one can read each other's file.
   static const _version = 3;
 
   static const PlayerCounts _newPlayer = (
@@ -65,6 +84,7 @@ class SaveStore {
   );
 
   static const Settings _defaultSettings = (
+    music: true,
     sound: true,
     vibration: true,
     reducedMotion: false,
@@ -236,6 +256,7 @@ class SaveStore {
         _ => orElse,
       };
       _settings = (
+        music: read('music', orElse: _defaultSettings.music),
         sound: read('sound', orElse: _defaultSettings.sound),
         vibration: read('vibration', orElse: _defaultSettings.vibration),
         reducedMotion: read(
@@ -287,6 +308,7 @@ class SaveStore {
             'bestDepth': _bestDepth,
             'worldReached': _worldReached,
             'settings': {
+              'music': _settings.music,
               'sound': _settings.sound,
               'vibration': _settings.vibration,
               'reducedMotion': _settings.reducedMotion,

@@ -9,7 +9,7 @@ import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// Lies above a run that stands still. The switches work at once, like those
-/// of Settings. The one for music comes with the music (T025b).
+/// of Settings.
 ///
 /// The run may have been paused while the player was tapping, so touches do
 /// nothing until there was no finger for a moment.
@@ -36,7 +36,7 @@ class PausedPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final look = LookScope.of(context);
-    final (:sound, :vibration, :reducedMotion) = settings;
+    final (:music, :sound, :vibration, reducedMotion: _) = settings;
     // A screen reader must not find the game behind the panel.
     return BlockSemantics(
       child: ColoredBox(
@@ -67,7 +67,7 @@ class PausedPanel extends StatelessWidget {
                             fontSize: 28,
                           ),
                           const SizedBox(height: 18),
-                          _Pair(
+                          _SideBySide([
                             QuietButton(
                               label: l10n.restart,
                               onPressed: onRestart,
@@ -78,28 +78,31 @@ class PausedPanel extends StatelessWidget {
                               onPressed: onHome,
                               height: 52,
                             ),
-                          ),
+                          ]),
                           const SizedBox(height: 14),
-                          _Pair(
+                          _SideBySide([
+                            _SwitchTile(
+                              label: l10n.music,
+                              on: music,
+                              onChanged: (value) => onSettingsChanged(
+                                settings.copyWith(music: value),
+                              ),
+                            ),
                             _SwitchTile(
                               label: l10n.sound,
                               on: sound,
-                              onChanged: (value) => onSettingsChanged((
-                                sound: value,
-                                vibration: vibration,
-                                reducedMotion: reducedMotion,
-                              )),
+                              onChanged: (value) => onSettingsChanged(
+                                settings.copyWith(sound: value),
+                              ),
                             ),
                             _SwitchTile(
                               label: l10n.vibration,
                               on: vibration,
-                              onChanged: (value) => onSettingsChanged((
-                                sound: sound,
-                                vibration: value,
-                                reducedMotion: reducedMotion,
-                              )),
+                              onChanged: (value) => onSettingsChanged(
+                                settings.copyWith(vibration: value),
+                              ),
                             ),
-                          ),
+                          ]),
                         ],
                       ),
                     ),
@@ -114,20 +117,16 @@ class PausedPanel extends StatelessWidget {
   }
 }
 
-/// Two things side by side, equally wide.
-class _Pair extends StatelessWidget {
-  const _Pair(this.left, this.right);
+/// Some things side by side, equally wide.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide(this.children);
 
-  final Widget left;
-  final Widget right;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: left),
-      const SizedBox(width: 12),
-      Expanded(child: right),
-    ],
+    spacing: 12,
+    children: [for (final child in children) Expanded(child: child)],
   );
 }
 
@@ -159,24 +158,21 @@ class _SwitchTile extends StatelessWidget {
             focusColor: touched,
             borderRadius: const BorderRadius.all(Radius.circular(12)),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Column(
                 children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(label, style: boldText(context, 18)),
-                  ),
-                  const SizedBox(height: 8),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      children: [
-                        PillSwitch(on: on),
-                        const SizedBox(width: 10),
-                        SwitchState(on: on),
-                      ],
+                  // As high as the others also if the name must shrink.
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(23),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label, style: boldText(context, 18)),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  PillSwitch(on: on),
+                  const SizedBox(height: 4),
+                  SwitchState(on: on),
                 ],
               ),
             ),

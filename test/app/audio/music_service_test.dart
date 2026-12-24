@@ -1,0 +1,357 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/app/audio/music_service.dart';
+import 'package:smashwell_core/smashwell_core.dart';
+
+import '../../render/well/fake_sim.dart' show FakeState;
+import 'fakes.dart' show FakeMusic;
+
+const _crash = Crashed(
+  paneId: 1,
+  type: PaneType.flat,
+  ballsLost: 8,
+  ballsLeft: 20,
+);
+const _end = RunEnded(depth: 100, world: 1, room: 1, steps: 600);
+
+class _Rig {
+  _Rig({
+    Set<int> loops = shippedLoops,
+    Set<String> missing = const {},
+    bool Function(GameState)? isCalm,
+  }) : player = FakeMusic(missing: missing) {
+    service = MusicService(
+      player: player,
+      loops: loops,
+      isCalm: isCalm ?? (_) => false,
+      now: () => time,
+    );
+    addTearDown(service.dispose);
+  }
+
+  final FakeMusic player;
+  late final MusicService service;
+  Duration time = Duration.zero;
+  final state = FakeState();
+
+  /// Plays [count] frames of one step, and returns what the player was asked.
+  List<String> frames(int count) {
+    for (var i = 0; i < count; i++) {
+      state.step++;
+      time += const Duration(microseconds: 16667);
+      service.onFrame(state);
+    }
+    return player.take();
+  }
+
+  /// With the first loop loaded and playing.
+  Future<void> play() async {
+    service.prepare();
+    await pumpEventQueue();
+    frames(1);
+    expect(player.playing, 'music_w01');
+  }
+}
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('every shipped loop has its file, and every file is shipped', () {
+    final files = {
+      for (final file in Directory('assets/audio').listSync())
+        if (file.path.contains('music_')) file.uri.pathSegments.last,
+    };
+    expect(files, {
+      for (final loop in shippedLoops) 'music_w${'$loop'.padLeft(2, '0')}.ogg',
+    });
+  });
+
+  test('plays from the first frame of a run, at its place', () async {
+    final rig = _Rig();
+    rig.service.prepare();
+    await pumpEventQueue();
+    expect(rig.player.take(), ['load music_w01']);
+    rig.state.step = 90;
+    expect(rig.frames(1), ['start music_w01 at 91']);
+    expect(rig.player.level, MusicService.level);
+    expect(rig.player.syncs.single, (step: 91, at: rig.time));
+  });
+
+  test('tells the place of the run twice a second', () async {
+    final rig = _Rig();
+    await rig.play();
+    expect(rig.frames(300), isEmpty);
+    expect(rig.player.syncs, hasLength(11));
+    final (:step, :at) = rig.player.syncs.last;
+    expect(step, 301);
+    expect(at, rig.time);
+  });
+
+  test('comes in late if a run starts before the loop is ready', () async {
+    final rig = _Rig()..player.loading = Completer();
+    rig.service.prepare();
+    expect(rig.frames(30), ['load music_w01']);
+    rig.player.loading!.complete();
+    await pumpEventQueue();
+    expect(rig.frames(1), ['start music_w01 at 31']);
+  });
+
+  test('without prepare, the first run loads it once', () async {
+    final rig = _Rig();
+    expect(rig.frames(5), ['load music_w01']);
+    await pumpEventQueue();
+    expect(rig.frames(1), ['start music_w01 at 6']);
+  });
+
+  group('a loop that does not load', () {
+    test('is tried once in each run', () async {
+      final rig = _Rig(missing: {'music_w01'});
+      rig.service.prepare();
+      await pumpEventQueue();
+      rig.player.take();
+      expect(rig.frames(100), isEmpty);
+      rig.service.leaveRun(ended: true);
+      await pumpEventQueue();
+      expect(rig.player.take(), ['load music_w01']);
+      expect(rig.frames(100), isEmpty);
+    });
+
+    test('leaves the loop of the world before', () async {
+      final rig = _Rig(missing: {'music_w02'});
+      await rig.play();
+      rig.state.world = 2;
+      rig.frames(5);
+      await pumpEventQueue();
+      expect(rig.frames(100), isEmpty);
+      expect(rig.player.playing, 'music_w01');
+    });
+  });
+
+  group('a new world', () {
+    test('fades over in 2 s once its loop is ready, and frees the old '
+        'one', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.state.world = 2;
+      expect(rig.frames(3), ['load music_w02']);
+      expect(rig.player.playing, 'music_w01');
+      await pumpEventQueue();
+      expect(rig.frames(100), [
+        'change to music_w02 in 2000',
+        'unload music_w01',
+      ]);
+      expect(rig.player.loaded, {'music_w02'});
+      rig.service.leaveRun(ended: false);
+      await pumpEventQueue();
+      expect(rig.player.take(), ['stop in 0', 'load music_w01']);
+      rig.state.world = 1;
+      expect(rig.frames(1), ['start music_w01 at 105', 'unload music_w02']);
+    });
+
+    for (final (loops, world, file) in [
+      (shippedLoops, 1, 'music_w01'),
+      (shippedLoops, 2, 'music_w02'),
+      (shippedLoops, 3, 'music_w02'),
+      (shippedLoops, 24, 'music_w02'),
+      (shippedLoops, 0, 'music_w02'),
+      ({0, 1, 2}, 0, 'music_w00'),
+      ({0, 1, 2}, 9, 'music_w02'),
+      ({0, 4}, 3, 'music_w00'),
+      ({1, 12}, 11, 'music_w01'),
+      ({1, 12}, 12, 'music_w12'),
+    ]) {
+      test('$world has $file if there are $loops', () async {
+        final rig = _Rig(loops: loops)
+          ..state.world = world
+          ..frames(1);
+        await pumpEventQueue();
+        rig.frames(1);
+        expect(rig.player.playing, file);
+      });
+    }
+
+    test('without any loop at all is silent', () {
+      for (final loops in [
+        <int>{},
+        {5},
+      ]) {
+        final rig = _Rig(loops: loops)..service.prepare();
+        expect(rig.frames(10), isEmpty);
+      }
+    });
+  });
+
+  test('a calm room is 4 dB quieter', () async {
+    final rig = _Rig(isCalm: (state) => state.room == 3);
+    await rig.play();
+    rig.state.room = 3;
+    expect(rig.frames(50), ['level -16.0 in 1000']);
+    rig.service.paused = true;
+    rig.service.paused = false;
+    rig.player.take();
+    rig.frames(1);
+    expect(rig.player.level, -16, reason: 'also after a pause');
+    rig.state.room = 4;
+    expect(rig.frames(50), ['level -12.0 in 1000']);
+  });
+
+  test('a crash lowers the music by 6 dB for half a second', () async {
+    final rig = _Rig();
+    await rig.play();
+    rig.service.onEvents(const [_crash]);
+    expect(rig.player.take(), ['dip -6.0 for 500']);
+    rig.service
+      ..on = false
+      ..onEvents(const [_crash]);
+    expect(rig.player.take(), ['stop in 0', 'unload music_w01']);
+  });
+
+  group('the end of a run', () {
+    test('fades out in 2 s, and the frames after it start nothing', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.service.onEvents(const [_crash, _end]);
+      expect(rig.player.take(), ['dip -6.0 for 500', 'stop in 2000']);
+      expect(rig.frames(48), isEmpty);
+      rig.service.leaveRun(ended: true);
+      expect(rig.player.take(), isEmpty, reason: 'fades on at game over');
+      rig.state.step = 0;
+      expect(rig.frames(1), ['start music_w01 at 1']);
+    });
+
+    test('by a breakdown or by the player is silent at once', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.service.leaveRun(ended: false);
+      expect(rig.player.take(), ['stop in 0']);
+    });
+  });
+
+  test('is silent while the run is paused, and goes on at its place', () async {
+    final rig = _Rig();
+    await rig.play();
+    for (var i = 0; i < 3; i++) {
+      rig.service.paused = true;
+      expect(rig.player.take(), ['stop in 0']);
+      // A frame that was on its way.
+      expect(rig.frames(1), isEmpty);
+      rig.service.paused = false;
+      expect(rig.player.take(), isEmpty, reason: 'only with the next frame');
+      expect(rig.frames(1), ['start music_w01 at ${rig.state.step}']);
+    }
+  });
+
+  group('leaving the app', () {
+    void leave() =>
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    void back() =>
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tearDown(back);
+
+    test('is silent at once, whatever the run does', () async {
+      final rig = _Rig();
+      await rig.play();
+      leave();
+      expect(rig.player.take(), ['stop in 0']);
+      expect(rig.frames(3), isEmpty);
+      back();
+      expect(rig.player.take(), isEmpty);
+      expect(rig.frames(1), ['start music_w01 at 5']);
+    });
+
+    test('while it loads', () async {
+      final rig = _Rig()
+        ..player.loading = Completer()
+        ..frames(1);
+      leave();
+      rig.player.loading!.complete();
+      await pumpEventQueue();
+      expect(rig.player.playing, isNull);
+      back();
+      rig.frames(1);
+      expect(rig.player.playing, 'music_w01');
+    });
+
+    test('while it fades to a new world or out', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.state.world = 2;
+      rig.frames(1);
+      await pumpEventQueue();
+      rig.frames(1);
+      rig.player.take();
+      leave();
+      expect(rig.player.take(), ['stop in 0']);
+      back();
+      expect(rig.frames(1).single, startsWith('start music_w02'));
+    });
+  });
+
+  group('the switch', () {
+    test('ends and frees the music, and it comes back in the run', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.service.on = false;
+      expect(rig.player.take(), ['stop in 0', 'unload music_w01']);
+      expect(rig.frames(100), isEmpty);
+      rig.service.on = true;
+      await pumpEventQueue();
+      expect(rig.frames(1), ['load music_w01', 'start music_w01 at 102']);
+    });
+
+    test('off, nothing is ever loaded', () async {
+      final rig = _Rig()..service.on = false;
+      rig.service.prepare();
+      rig.frames(5);
+      rig.service.leaveRun(ended: true);
+      await pumpEventQueue();
+      expect(rig.player.take(), isEmpty);
+    });
+
+    test('off and on while it loads', () async {
+      for (final last in [false, true]) {
+        final rig = _Rig()..player.loading = Completer();
+        rig.service
+          ..prepare()
+          ..on = false;
+        if (last) rig.service.on = true;
+        rig.player.loading!.complete();
+        await pumpEventQueue();
+        expect(rig.player.take(), [
+          'load music_w01',
+          if (!last) 'unload music_w01',
+        ]);
+        expect(rig.frames(1), [if (last) 'start music_w01 at 1']);
+      }
+    });
+
+    test('off and on while it is paused stays silent', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.service
+        ..paused = true
+        ..on = false
+        ..on = true;
+      await pumpEventQueue();
+      expect(rig.player.playing, isNull);
+      rig.service.paused = false;
+      rig.frames(1);
+      expect(rig.player.playing, 'music_w01');
+    });
+  });
+
+  test('after the end of the app nothing plays or loads', () async {
+    final rig = _Rig()..player.loading = Completer();
+    rig.service
+      ..prepare()
+      ..dispose();
+    rig.player.loading!.complete();
+    await pumpEventQueue();
+    expect(rig.player.loaded, isEmpty);
+    rig.player.take();
+    expect(rig.frames(3), isEmpty);
+  });
+}
