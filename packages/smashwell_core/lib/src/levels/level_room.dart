@@ -62,6 +62,8 @@ class LevelRoom {
           panes.add(PanePlacement(type: PaneType.flat, depth: depth));
         case ObstacleItem(type: ObstacleType.thickPane):
           panes.add(PanePlacement(type: PaneType.thick, depth: depth));
+        case GapPaneItem(type: ObstacleType.gapPane, :final gapX, :final gapZ):
+          panes.add(PanePlacement.gap(depth: depth, gapX: gapX, gapZ: gapZ));
         case ObstacleItem(:final type):
           refuse(type.name);
         case GemItem(:final kind, :final x, :final z):

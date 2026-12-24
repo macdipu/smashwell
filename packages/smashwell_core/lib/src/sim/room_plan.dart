@@ -4,10 +4,25 @@ import 'package:smashwell_core/src/sim/kinds.dart';
 /// Where a pane is. Its [depth] is halfway through the glass, in metres from
 /// the top of its room. The rest comes from the shard files and the seed.
 class PanePlacement {
-  const PanePlacement({required this.type, required this.depth});
+  /// For a gap pane use [PanePlacement.gap].
+  const PanePlacement({required this.type, required this.depth})
+    : gapX = 0,
+      gapZ = 0;
+
+  /// A gap pane, turned so that the middle of its opening is at ([gapX],
+  /// [gapZ]). The distance from the axis must be that of the balance.
+  const PanePlacement.gap({
+    required this.depth,
+    required this.gapX,
+    required this.gapZ,
+  }) : type = PaneType.gap;
 
   final PaneType type;
   final double depth;
+
+  /// Metres from the axis. 0 without an opening.
+  final double gapX;
+  final double gapZ;
 }
 
 /// Where a gem is. Its [depth] is in metres from the top of its room, and its

@@ -837,6 +837,23 @@ void main() {
       expect(sim.step(), contains(const RoomEntered(world: 1, room: 1)));
     });
 
+    test('a gap pane keeps its depth and its opening', () {
+      final plan = LevelRoom(
+        world: 2,
+        purpose: RoomPurpose.practise,
+        speed: 4.6,
+        segments: [
+          const Segment.spacer(20),
+          segments.firstWhere((segment) => segment.id == 'gapPane_1'),
+        ],
+      ).toPlan()..check();
+      final pane = plan.panes.single;
+      expect(pane.type, PaneType.gap);
+      expect(pane.depth, 24);
+      expect(pane.gapX, closeTo(0.55 * 3, 1e-9));
+      expect(pane.gapZ, 0);
+    });
+
     test('anything else is refused by its type and place', () {
       for (final type in ObstacleType.values) {
         final room = LevelRoom(
@@ -851,11 +868,27 @@ void main() {
               minWorld: 12,
               weight: 1,
               maxPerRoom: 1,
-              items: [ObstacleItem(type: type, y: 5)],
+              items: [
+                if (type == ObstacleType.gapPane ||
+                    type == ObstacleType.rotatingPane)
+                  GapPaneItem(
+                    type: type,
+                    y: 5,
+                    gapX: 1.65,
+                    gapZ: 0,
+                    gapSize: 0.3,
+                  )
+                else
+                  ObstacleItem(type: type, y: 5),
+              ],
             ),
           ],
         );
-        if (type == ObstacleType.flatPane || type == ObstacleType.thickPane) {
+        if (const {
+          ObstacleType.flatPane,
+          ObstacleType.thickPane,
+          ObstacleType.gapPane,
+        }.contains(type)) {
           room.toPlan();
           continue;
         }
