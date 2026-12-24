@@ -40,9 +40,10 @@ LEVELS_M = (NEAREST_M, 0.045, 0.085, 0.12)  # Fronts of blocks.
 JOINT_M = 0.17  # The joints between blocks.
 NICHE_M = 0.44  # The backs of niches. The wall is 0.5 m thick.
 
-ROUNDING_M = 0.3  # Width of the soft edge of a block, along the wall.
-CORNER_M = 0.2  # How far a corner of a block's front is cut round.
-JOINT_CORNER_M = 0.12  # The same where the block meets the joint. Under half a row.
+ROUNDING_M = 0.3  # Width of the soft edge at the sides of a block. At the top it is one row.
+# How far the upper corners of a block, and all corners of a niche, are cut at the joint. Under
+# half a row. The camera looks down, so it hardly sees the lower corners of blocks.
+JOINT_CORNER_M = 0.12
 EDGE_TILT = (42, 66)  # Degrees a normal leans at the joint, for the flattest and highest block.
 # How the normals of a front lean, in degrees, so that a large one is not a single flat colour.
 # Up is more than down: the light comes from above, and half the shaft would get none of it.
@@ -328,10 +329,12 @@ def _normal(turn, tilt, around, up):
             -inward * math.sin(turn) + lean * around * math.cos(turn), lean * up)
 
 
-def _front_lean(around, up):
-    """The lean of a front's normal at a side, the top (up > 0), the bottom or an end (0)."""
-    rise = {1: TOP_TILT, 0: END_TILT, -1: BOTTOM_TILT}[(up > 0) - (up < 0)]
-    return math.hypot(SIDE_TILT * around, rise), SIDE_TILT * around, rise
+def _between(value, places, values):
+    """Reads a line drawn through points. `places` go up, and outside them the line is level."""
+    for (a, b), (x, y) in zip(zip(places, places[1:]), zip(values, values[1:])):
+        if value <= b:
+            return x + (y - x) * max(0.0, value - a) / (b - a)
+    return values[-1]
 
 
 class _Mesh:
@@ -376,126 +379,176 @@ class _Mesh:
 
 
 class _Edges:
-    """Where the outlines of blocks have points. Blocks that touch must use the same ones."""
+    """Where the outlines of blocks have points. Blocks that touch must use the same ones.
+
+    Every corner of a block gives its edges points where the corner is cut, if it is, and where
+    the soft edge of the other side ends.
+    """
 
     def __init__(self, blocks, radius, height):
-        self.step, self.cut = math.tau / COLUMNS, JOINT_CORNER_M / radius
-        self.row, self.half = height / ROWS, height / 2
-        self.sides = {}  # Column and row of each corner: which ways a block lies from it.
+        self.step, self.row, self.half = math.tau / COLUMNS, height / ROWS, height / 2
+        self.radius = radius
+        self.across, self.along = {}, {}  # For each row and column: distances from its corners.
         for block in blocks:
             for sign, column in ((1, block.column), (-1, block.column + block.columns)):
                 for up, row in ((1, block.low), (-1, block.high)):
-                    if 0 < row < ROWS:
-                        self.sides.setdefault((column % COLUMNS, row), set()).add((sign, up))
+                    if not 0 < row < ROWS:
+                        continue
+                    beside = self.across.setdefault((column % COLUMNS, row), {0.0})
+                    above = self.along.setdefault((column % COLUMNS, row), {0.0})
+                    if block.niche or up < 0:
+                        beside.add(sign * JOINT_CORNER_M / radius)
+                        above.add(up * JOINT_CORNER_M)
+                    if not block.niche:
+                        beside.add(sign * ROUNDING_M / radius)
+                        above.add(up * self.row)
 
-    def level(self, column, columns, row):
-        """Angles along the bottom or top of a block, between its cut corners."""
-        turns = [column * self.step + self.cut]
-        for c in range(column + 1, column + columns):
-            ways = {sign for sign, _ in self.sides.get((c % COLUMNS, row), ())}
-            turns += ([c * self.step - self.cut] * (-1 in ways) + [c * self.step]
-                      + [c * self.step + self.cut] * (1 in ways))
-        return turns + [(column + columns) * self.step - self.cut]
+    def level(self, column, columns, row, cut):
+        """Angles along the bottom or top of a block, between corners cut by `cut` metres."""
+        first = column * self.step + cut / self.radius
+        last = (column + columns) * self.step - cut / self.radius
+        turns = {round(c * self.step + off, 9) for c in range(column, column + columns + 1)
+                 for off in self.across.get((c % COLUMNS, row), {0.0})}
+        return [first, *sorted(t for t in turns if first + 1e-6 < t < last - 1e-6), last]
 
-    def upright(self, column, low, high):
-        """Heights along the side of a block, between its cut corners or the ends."""
-        heights = [low * self.row + (JOINT_CORNER_M if low else 0)]
-        for r in range(low + 1, high):
-            ways = {up for _, up in self.sides.get((column % COLUMNS, r), ())}
-            if ways:
-                heights += ([r * self.row - JOINT_CORNER_M] * (-1 in ways) + [r * self.row]
-                            + [r * self.row + JOINT_CORNER_M] * (1 in ways))
-        heights.append(high * self.row - (JOINT_CORNER_M if high < ROWS else 0))
-        return [z - self.half for z in heights]
+    def heights(self, column, low, high):
+        """Every height with a point on the side of a block, corners included."""
+        found = {round(r * self.row + off - self.half, 6) for r in range(ROWS + 1)
+                 for off in self.along.get((column % COLUMNS, r), ())}
+        low, high = (round(r * self.row - self.half, 6) for r in (low, high))
+        return sorted({low, high} | {z for z in found if low < z < high})
+
+
+def _rounded(mesh, block, radius, edges):
+    """The lines of a block's front, and its normals.
+
+    The front starts at two upright and two level lines, and the soft edge around it is one
+    strip on each side. The normal of any point leans sideways by its angle alone and up or down
+    by its height alone, both along straight lines that bend only at those four lines. All
+    triangles end there, so they show that shape and no creases of their own.
+    """
+    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
+    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
+    side, soft = ROUNDING_M / radius, edges.row
+    bottom = low if block.low == 0 else low + soft
+    top = high if block.high == ROWS else high - soft
+    share = (JOINT_M - block.back) / (JOINT_M - NEAREST_M)
+    steep, gentle, rise, end, fall = (math.tan(math.radians(tilt)) for tilt in (
+        EDGE_TILT[0] + (EDGE_TILT[1] - EDGE_TILT[0]) * share, SIDE_TILT, TOP_TILT, END_TILT,
+        BOTTOM_TILT))
+    turns = [left + side, *(c * edges.step for c in range(block.column + 1,
+                                                          block.column + block.columns)),
+             right - side]
+    calm = [-gentle] + [0.0] * (len(turns) - 2) + [gentle]
+    heights, ups = [bottom, top], [end if bottom == low else fall, end if top == high else rise]
+    if bottom != low:
+        heights, ups = [low, *heights], [-steep, *ups]
+    if top != high:
+        heights, ups = [*heights, high], [*ups, steep]
+
+    def normal(turn, z):
+        around = _between(turn, [left, *turns, right], [-steep, *calm, steep])
+        up = _between(z, heights, ups)
+        return _normal(turn, math.degrees(math.atan(math.hypot(around, up))), around, up)
+    return turns, bottom, top, normal
 
 
 def _add_block(mesh, block, radius, edges):
-    """One block or niche: soft edges from the joints to its front, then the front."""
-    step, row = edges.step, edges.row
-    left, right = block.column * step, (block.column + block.columns) * step
-    low, high = (r * row - mesh.height / 2 for r in (block.low, block.high))
+    """One block: soft edges from the joints to its front, then the front."""
     joint, front = radius + JOINT_M, radius + block.back
-    if block.niche:
-        side, floor, roof, cut = 0.08, 0.02, 0.12, 0.16
-        edge = lambda around, up: (76, -around, -up)  # noqa: E731
-        inner = lambda around, up: (62, -around, -up)  # noqa: E731
-        face = lambda around, up: (14, -around, -up)  # noqa: E731
-    else:
-        side = ROUNDING_M
-        # Low blocks have less of it, so that some of the front is left.
-        floor = roof = min(ROUNDING_M, 0.3 * (high - low))
-        cut = min(CORNER_M, 0.15 * (high - low))
-        share = (JOINT_M - block.back) / (JOINT_M - NEAREST_M)
-        tilt = EDGE_TILT[0] + (EDGE_TILT[1] - EDGE_TILT[0]) * share
-        edge = lambda around, up: (tilt, around, up)  # noqa: E731
-        inner = face = _front_lean
-    side, cut_turn = side / radius, cut / radius
+    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
+    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
+    turns, bottom, top, normal = _rounded(mesh, block, radius, edges)
 
-    def inside(at_end, z, up):
-        """The front's edge along the top or bottom: (angle, height, lean) from left to right."""
-        if at_end:  # The block runs on into the next section.
-            return ([(left + side, z, (-1, 0))]
-                    + [(c * step, z, (0, 0))
-                       for c in range(block.column + 1, block.column + block.columns)]
-                    + [(right - side, z, (1, 0))])
-        z -= up * (roof if up > 0 else floor)
-        first, last = left + side + cut_turn, right - side - cut_turn
-        middle = [(c * step, z, (0, up))
-                  for c in range(block.column + 1, block.column + block.columns)
-                  if first + 0.025 < c * step < last - 0.025]
-        return [(left + side, z - up * cut, (-1, up / 2)), (first, z, (-0.6, up)), *middle,
-                (last, z, (0.6, up)), (right - side, z - up * cut, (1, up / 2))]
+    def corner(at, turn, z):
+        return mesh.corner(at, turn, z, normal(turn, z))
 
-    def corner(at, spot, lean):
-        turn, z, direction = spot
-        return mesh.corner(at, turn, z, _normal(turn, *lean(*direction)))
+    for z, inner, row, up in ((low, bottom, block.low, -1), (high, top, block.high, 1)):
+        if inner == z:  # The block runs on into the next section.
+            continue
+        cut = JOINT_CORNER_M if up > 0 else 0.0
+        across = edges.level(block.column, block.columns, row, cut)
+        outer = [(t, corner(joint, t, z)) for t in across
+                 if turns[0] - 1e-6 < t < turns[-1] + 1e-6]
+        mesh.between(outer, [(t, corner(front, t, inner)) for t in turns])
+        for sign, column, turn, line in ((-1, block.column, left, turns[0]),
+                                         (1, block.column + block.columns, right, turns[-1])):
+            # Round the corner from one line to the other, as a fan from the front's corner.
+            beside = [t for t in across if (t - line) * sign > -1e-6]
+            above = [h for h in edges.heights(column, block.low, block.high)
+                     if abs(h - z) < abs(inner - z) + 1e-6]
+            beside.sort(key=lambda t: abs(t - line))
+            above.sort(key=lambda h: abs(h - z))
+            around = ([corner(joint, t, z) for t in beside]
+                      + [corner(joint, turn, h) for h in above
+                         if abs(h - z) > max(cut, 1e-3) - 1e-6])
+            tip = corner(front, line, inner)
+            for a, b in zip(around, around[1:]):
+                mesh.triangle(tip, a, b)
+            if cut:
+                _fill_cut_corner(mesh, joint, turn, beside[-1], z, above)
 
-    def side_corner(turn, z, sign):
-        """At a side joint. Its normal also rises with the height, as the front's do.
+    for column, turn, line in ((block.column, left, turns[0]),
+                               (block.column + block.columns, right, turns[-1])):
+        outer = [(h, corner(joint, turn, h))
+                 for h in edges.heights(column, block.low, block.high)
+                 if bottom - 1e-6 < h < top + 1e-6]
+        mesh.between(outer, [(h, corner(front, line, h)) for h in (bottom, top)])
+    mesh.between(*([(t, corner(front, t, h)) for t in turns] for h in (bottom, top)))
 
-        Without that, the long thin triangles beside the front show as dark spikes.
-        """
-        x, y, _ = _normal(turn, *edge(sign, 0))
-        if block.niche:
-            return mesh.corner(joint, turn, z, (x, y, 0.0))
-        bottom = END_TILT if block.low == 0 else BOTTOM_TILT
-        top = END_TILT if block.high == ROWS else TOP_TILT
-        rise = math.sin(math.radians(bottom + (top - bottom) * (z - low) / (high - low)))
-        for up, end in ((-1, low), (1, high)):
-            if abs(abs(z - end) - JOINT_CORNER_M) < 1e-6:
-                rise += 0.6 * up
-        length = math.hypot(1, rise)
-        return mesh.corner(joint, turn, z, (x / length, y / length, rise / length))
+
+def _fill_cut_corner(mesh, joint, turn, beside, z, heights):
+    """The flat patch at the bottom of the joint, where the corner of a block is cut."""
+    flat = _normal(turn, 0, 0, 0)
+    points = [mesh.corner(joint, turn, h, flat) for h in heights
+              if abs(h - z) < JOINT_CORNER_M + 1e-6]
+    for a, b in zip(points, points[1:]):
+        mesh.triangle(mesh.corner(joint, beside, z, flat), a, b, flat)
+
+
+def _add_niche(mesh, block, radius, edges):
+    """One niche: a floor, a roof and two sides that go back to a flat wall."""
+    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
+    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
+    joint, back = radius + JOINT_M, radius + block.back
+    side, cut, floor, roof = 0.08 / radius, 0.16, 0.02, 0.12
+
+    def corner(at, turn, z, tilt, around, up):
+        return mesh.corner(at, turn, z, _normal(turn, tilt, -around, -up))
 
     ends = {}
-    for up, z, at_end in ((-1, low, block.low == 0), (1, high, block.high == ROWS)):
-        spots = inside(at_end, z, up)
+    for z, row, up in ((low + floor, block.low, -1), (high - roof, block.high, 1)):
+        first, last = left + side + cut / radius, right - side - cut / radius
+        spots = [(left + side, z - up * cut, -1, up / 2), (first, z, -0.6, up),
+                 *((c * edges.step, z, 0, up)
+                   for c in range(block.column + 1, block.column + block.columns)
+                   if first + 0.025 < c * edges.step < last - 0.025),
+                 (last, z, 0.6, up), (right - side, z - up * cut, 1, up / 2)]
         ends[up] = spots
-        if at_end:
-            continue
-        # From the joint to the front, then the corners.
-        # At a cut corner the normals already lean half way round it.
-        turns = edges.level(block.column, block.columns, block.low if up < 0 else block.high)
-        outer = [(turn, corner(joint, (turn, z, (-1 if turn == turns[0] else
-                                                 1 if turn == turns[-1] else 0, up)), edge))
-                 for turn in turns]
-        mesh.between(outer, [(s[0], corner(front, s, inner)) for s in spots[1:-1]])
-        for sign, turn, spot, beside in ((-1, left, spots[0], spots[1]),
-                                         (1, right, spots[-1], spots[-2])):
-            along = outer[0 if sign < 0 else -1][1]
-            above = side_corner(turn, z - up * JOINT_CORNER_M, sign)
-            first, second = corner(front, beside, inner), corner(front, spot, inner)
-            mesh.triangle(along, above, first)
-            mesh.triangle(above, first, second)
-            flat = _normal(turn, 0, 0, 0)
-            mesh.triangle(mesh.corner(joint, turn, z, flat), along, above, flat)
-
-    for sign, column, spot in ((-1, block.column, 0), (1, block.column + block.columns, -1)):
-        outer = [(z, side_corner(column * step, z, sign))
-                 for z in edges.upright(column, block.low, block.high)]
-        mesh.between(outer, [(ends[up][spot][1], corner(front, ends[up][spot], inner))
-                             for up in (-1, 1)])
-    mesh.between(*([(s[0], corner(front, s, face)) for s in ends[up]] for up in (-1, 1)))
+        edge = low if up < 0 else high
+        across = edges.level(block.column, block.columns, row, JOINT_CORNER_M)
+        outer = [(t, corner(joint, t, edge, 76, -1 if t == across[0] else
+                            1 if t == across[-1] else 0, up)) for t in across]
+        mesh.between(outer, [(s[0], corner(back, *s[:2], 62, *s[2:])) for s in spots[1:-1]])
+        for sign, column, turn, spot, inner, along in (
+                (-1, block.column, left, spots[0], spots[1], outer[0][1]),
+                (1, block.column + block.columns, right, spots[-1], spots[-2], outer[-1][1])):
+            heights = sorted(edges.heights(column, block.low, block.high),
+                             key=lambda h: abs(h - edge))
+            above = corner(joint, turn, edge - up * JOINT_CORNER_M, 76, sign, 0)
+            first_, second = (corner(back, *s[:2], 62, *s[2:]) for s in (inner, spot))
+            mesh.triangle(along, above, first_)
+            mesh.triangle(above, first_, second)
+            _fill_cut_corner(mesh, joint, turn, across[0 if sign < 0 else -1], edge, heights)
+    for sign, column, turn, spot in ((-1, block.column, left, 0),
+                                     (1, block.column + block.columns, right, -1)):
+        outer = [(h, corner(joint, turn, h, 76, sign, 0))
+                 for h in edges.heights(column, block.low, block.high)
+                 if low + JOINT_CORNER_M - 1e-6 < h < high - JOINT_CORNER_M + 1e-6]
+        mesh.between(outer, [(s[1], corner(back, *s[:2], 62, *s[2:]))
+                             for s in (ends[-1][spot], ends[1][spot])])
+    mesh.between(*([(s[0], corner(back, *s[:2], 14, *s[2:])) for s in ends[up]]
+                   for up in (-1, 1)))
 
 
 def seam_outline(radius, up):
@@ -521,7 +574,7 @@ def section(blocks, radius, height, thickness):
     mesh = _Mesh(height)
     edges = _Edges(blocks, radius, height)
     for block in blocks:
-        _add_block(mesh, block, radius, edges)
+        (_add_niche if block.niche else _add_block)(mesh, block, radius, edges)
 
     shell = shell_radius(radius, thickness)
     rims = {}
@@ -609,6 +662,28 @@ def end_corners(points, triangles, normals, up, height, radius):
                     and math.hypot(x, y) < radius + NICHE_M):
                 found.add((*(round(v, 5) for v in (x, y)), *(round(v, 4) for v in normal)))
     return found
+
+
+def most_closing(points, triangles, normals, radius):
+    """How much the normals of blocks lean towards each other along the worst triangle edge.
+
+    A block is rounded outwards, so along every edge its normals must open, or stay level. Where
+    they close, the light shows a dent that is not in the shape. The curve of the shaft itself
+    closes them a little, which is allowed for. Niches are hollow and are left out.
+    Returns (the amount, where), with normals as in Section. 0 is right and 0.1 is easy to see.
+    """
+    worst = (0.0, None)
+    for n, triangle in enumerate(triangles):
+        corners = [points[i] for i in triangle]
+        if max(math.hypot(x, y) for x, y, _ in corners) > radius + JOINT_M + 0.005:
+            continue
+        for k in range(3):
+            j = (k + 1) % 3
+            edge = subtract(corners[j], corners[k])
+            length = math.hypot(*edge)
+            opening = dot(subtract(normals[3 * n + j], normals[3 * n + k]), edge) / length
+            worst = max(worst, (-opening - length / radius, corners[k]), key=lambda v: v[0])
+    return worst
 
 
 def nearest_distance(points, triangles):
