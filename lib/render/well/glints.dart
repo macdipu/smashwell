@@ -36,13 +36,13 @@ class Glints {
   static const capacity = 24;
   static const lifeSeconds = 0.3;
 
-  /// Every face of a spark is an edge, so it is plain edge colour and unlit: a
-  /// warm white, to tell it from the white edges of shards. The other colour is
-  /// see-through only to keep all glints in the pass for see-through things.
+  /// A warm glow, to tell a glint from the white edges of shards. The other
+  /// colour is see-through only to keep all glints in the pass for see-through
+  /// things.
   static const look = SceneLook(
     color: Color(0x80FFFFFF),
+    finish: SceneFinish.spark,
     edgeColor: Color(0xFFFFF0C8),
-    edgeStrength: 1,
   );
 
   // How it looks, chosen by eye. None of this changes the game.

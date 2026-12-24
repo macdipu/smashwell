@@ -37,7 +37,11 @@ class WellModels {
     final walls = <WallModel>[
       for (final name in _numbered('w01_wall', wallCount))
         (
-          model: await model(name),
+          // The light on an end would show through as a line where two meet.
+          model: await renderer.loadModel(
+            'assets/models/$name.glb',
+            openEnds: true,
+          ),
           propSpots: parsePropSpots(
             await rootBundle.loadString(
               'assets/models/$name.json',

@@ -12,6 +12,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/glints.dart';
+import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -764,9 +765,9 @@ void main() {
       state.world = world;
       scene.draw(state, 1);
       final look = WorldLook.of(world: world, room: 1);
-      expect(renderer.fog, look.dark);
+      expect(renderer.fog, look.fog);
       final walls = renderer.walls(models);
-      expect(walls, hasLength(12));
+      expect(walls, hasLength(Shaft.sections));
       expect(walls.map((w) => w.look).toSet(), {look.wall});
     }
   });
@@ -784,7 +785,8 @@ void main() {
         for (final wall in renderer.walls(models)) origin + placeOf(wall).y - 3,
       ]..sort();
       expect(tops.first, lessThanOrEqualTo(camera));
-      expect(tops.last + 6, greaterThanOrEqualTo(camera + WellScene.fogEnd));
+      // Walls further away than this cannot be told from the fog.
+      expect(tops.last + 6, greaterThanOrEqualTo(camera + 54));
       for (var i = 1; i < tops.length; i++) {
         expect(tops[i] - tops[i - 1], closeTo(6, 1e-3));
       }
@@ -816,7 +818,7 @@ void main() {
         var shardFrames = 0;
         final slots = renderer.slots;
         final ballSlots = slots
-            .sublist(12 + 6 + 16 + 20 + 4)
+            .sublist(Shaft.sections + 6 + 16 + 20 + 4)
             .take(maxLiveBalls);
 
         for (var i = 0; sim.state.phase == RunPhase.playing; i++) {

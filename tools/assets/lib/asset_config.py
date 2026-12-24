@@ -224,6 +224,8 @@ def check_style(style, file="style.json"):
     f.texts("look.rules")
     f.text("look.endlessWorlds")
     f.positive("fog.startBeyondM")
+    if f.positive("fog.brightness") > 1:
+        f.fail("fog.brightness", "must be 1 or less")
     if f.text("fog.colourFrom") not in ("main", "dark", "accent"):
         f.fail("fog.colourFrom", "must be main, dark or accent")
 

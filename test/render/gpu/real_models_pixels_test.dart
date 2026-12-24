@@ -16,7 +16,7 @@ import 'package:smashwell/render/scene_renderer.dart';
 import '../style_colors.dart';
 import 'harness.dart';
 
-const _size = 960;
+const _size = 1600;
 
 /// The game's field of view, and the preview's distance (2.5 s of falling).
 const _fieldOfView = 75.0;
@@ -54,11 +54,13 @@ bool _isWhite(List<int> p) => p[0] > 250 && p[1] > 250 && p[2] > 250;
 
 bool _isBackground(List<int> p) => p[0] < 3 && p[1] < 3 && p[2] > 252;
 
-/// Whether white is at this place or one pixel beside it.
+/// Whether a white line is at this place or up to two pixels beside it. It is
+/// thin, so its pixels are mixed with the glass beside it, which has red under
+/// 90.
 bool _whiteNear(ByteData image, (int, int) place) => [
-  for (var dx = -1; dx <= 1; dx++)
-    for (var dy = -1; dy <= 1; dy++) _at(image, (place.$1 + dx, place.$2 + dy)),
-].any(_isWhite);
+  for (var dx = -2; dx <= 2; dx++)
+    for (var dy = -2; dy <= 2; dy++) _at(image, (place.$1 + dx, place.$2 + dy)),
+].any((p) => p[0] > 200);
 
 typedef _Shard = ({Vector2 centre, List<Vector2> outline});
 
@@ -111,13 +113,16 @@ void main() {
     'seams and rim are white from above, and flat glass is not',
     () async {
       final shapes = await _load('glass_flat_break_01');
+      // So near that the 0.025 m bevel is 5 pixels wide.
+      const height = 5.0;
+      (int, int) at(Vector2 p) => _project(p.x, p.y, y: 0.02, height: height);
       final image = await _fromAbove([
         for (final shape in shapes) SingleUnit(place(shape), glass),
-      ]);
+      ], height: height);
       var checked = 0;
       for (final (i, shard) in shards.indexed) {
         expect(
-          _isWhite(_at(image, _project(shard.centre.x, shard.centre.y))),
+          _isWhite(_at(image, at(shard.centre))),
           isFalse,
           reason: 'flat part of shard $i',
         );
@@ -126,10 +131,12 @@ void main() {
           final to = shard.outline[(a + 1) % shard.outline.length];
           for (final t in [0.25, 0.5, 0.75]) {
             final edge = from + (to - from) * t;
-            // Half way across the 0.025 m bevel.
-            final p = edge + ((shard.centre - edge)..normalize()) * 0.0125;
+            // The bright line on the inner side of the bevel.
+            final inward = Vector2(from.y - to.y, to.x - from.x)..normalize();
+            if (inward.dot(shard.centre - edge) < 0) inward.negate();
+            final p = edge + inward * 0.02;
             expect(
-              _whiteNear(image, _project(p.x, p.y)),
+              _whiteNear(image, at(p)),
               isTrue,
               reason: 'shard $i edge $a at $t',
             );
@@ -143,20 +150,24 @@ void main() {
 
   gpuTest('the whole pane has a white rim and pale flat glass', () async {
     final shape = (await _load('glass_flat_whole')).single;
-    final image = await _fromAbove([SingleUnit(place(shape), glass)]);
+    const height = 5.0;
+    final image = await _fromAbove([
+      SingleUnit(place(shape), glass),
+    ], height: height);
     for (var i = 0; i < 24; i++) {
-      // The middle of each of the 24 sides, 0.0125 m in.
+      // The bright line in the middle of each of the 24 sides, 0.02 m in.
       final angle = (i + 0.5) * math.pi / 12;
-      final across = 3 * math.cos(math.pi / 24) - 0.0125;
+      final across = 3 * math.cos(math.pi / 24) - 0.02;
       final p = _project(
         across * math.cos(angle),
         across * math.sin(angle),
-        y: 0.0125,
+        y: 0.02,
+        height: height,
       );
       expect(_whiteNear(image, p), isTrue, reason: 'side $i');
     }
     // One layer at 25%, of a red that is 0.9 in this light.
-    final flat = _at(image, _project(1, 1));
+    final flat = _at(image, _project(-1, -1, height: height));
     expect(flat[0], inInclusiveRange(50, 60), reason: 'got $flat');
     expect(flat[2], greaterThan(235), reason: 'got $flat');
   });
@@ -182,7 +193,8 @@ void main() {
     final shapes = await _load('glass_flat_break_01');
     List<PlacedPart> parts() => [
       // Fading shards that still touch do differ, along their shared sides,
-      // because a batch draws its parts in a fixed order.
+      // because a batch draws its parts in a fixed order. So do a few pixels
+      // here, where one shard's edge shows through the edge of its neighbour.
       for (final shape in shapes) place(shape),
     ];
     final separate = await _fromAbove([
@@ -200,7 +212,7 @@ void main() {
       }
     }
     expect(drawn, greaterThan(50000));
-    expect(different, 0, reason: 'of $drawn');
+    expect(different, lessThan(drawn * 0.01), reason: 'of $drawn');
   });
 
   gpuTest('the gem has the style colour and its point is nearest', () async {
@@ -208,10 +220,16 @@ void main() {
     final look = SceneLook(color: style.amber);
     final image = await _fromAbove([SingleUnit(place(shape), look)], height: 3);
     var drawn = 0;
+    var mixed = 0;
     for (var y = 0; y < _size; y++) {
       for (var x = 0; x < _size; x++) {
         final p = _at(image, (x, y));
         if (_isBackground(p)) continue;
+        // A smooth edge, which the blue behind shows through.
+        if (p[2] >= 3) {
+          mixed++;
+          continue;
+        }
         drawn++;
         // Light only scales the colour, from 55% to 100%.
         expect(p[0] / 255, inInclusiveRange(0.54, 1.0), reason: 'got $p');
@@ -220,10 +238,10 @@ void main() {
           closeTo(style.amber.g / style.amber.r, 0.02),
           reason: 'got $p',
         );
-        expect(p[2], lessThan(3), reason: 'got $p');
       }
     }
     expect(drawn, greaterThan(10000));
+    expect(mixed, lessThan(drawn * 0.05));
 
     // Fog turns distance into brightness: the point is near, the base far.
     final batch = SceneBatch()
@@ -281,26 +299,26 @@ void main() {
         ),
       ),
     ], height: 1);
-    // Half a pixel beside the top, it mirrors 0.734 of its colour and 0.05 of
-    // the highlight.
+    // Straight up it mirrors a sky that is 0.912 red and 0.837 of the rest.
     final p = _at(image, _project(0, 0, height: 1));
-    expect(p[0], closeTo((style.ball.r * 0.734 + 0.05) * 255, 3));
-    expect(p[1], closeTo((style.ball.g * 0.734 + 0.05) * 255, 3));
-    expect(p[2], closeTo((style.ball.b * 0.734 + 0.05) * 255, 3));
+    expect(p[0], closeTo(style.ball.r * 0.912 * 255, 3));
+    expect(p[1], closeTo(style.ball.g * 0.837 * 255, 3));
+    expect(p[2], closeTo(style.ball.b * 0.837 * 255, 3));
     var white = 0;
     var red = 0;
     var darkest = 255;
     for (var y = 0; y < _size; y++) {
       for (var x = 0; x < _size; x++) {
         final q = _at(image, (x, y));
-        if (_isBackground(q)) continue;
+        // Nor the smooth edge, which the blue behind shows through.
+        if (q[2] > q[0] + 10) continue;
         darkest = math.min(darkest, q[0]);
         if (_isWhite(q)) white++;
         if (q[0] > 2 * q[1]) red++;
       }
     }
-    // The band is 0.26 of its colour.
-    expect(darkest, inInclusiveRange(50, 90));
+    // The line between the sky and the walls.
+    expect(darkest, inInclusiveRange(15, 60));
     expect(white, greaterThan(20), reason: 'highlight');
     expect(red, greaterThan(1000), reason: 'mirrored walls');
   });

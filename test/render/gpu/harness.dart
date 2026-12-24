@@ -11,6 +11,7 @@ import 'package:flame_3d/graphics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -31,7 +32,7 @@ bool setUpGpuTests(String name) {
     return false;
   }
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(GpuBackend.initialize);
+  setUpAll(SmoothBackend.initialize);
   return true;
 }
 

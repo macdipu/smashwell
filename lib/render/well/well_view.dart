@@ -274,7 +274,7 @@ class _WellViewState extends State<WellView>
     if (_scene == null) {
       final state = widget.sim.state;
       return ColoredBox(
-        color: WorldLook.of(world: state.world, room: state.room).dark,
+        color: WorldLook.of(world: state.world, room: state.room).fog,
         child: const SizedBox.expand(),
       );
     }

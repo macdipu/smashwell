@@ -22,6 +22,7 @@ ModelShape _box({
   double width = 2,
   double height = 0.05,
   Matrix4? restTransform,
+  double? shade,
 }) {
   const corners = [
     [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], //
@@ -33,6 +34,7 @@ ModelShape _box({
   ];
   return ModelShape(
     name: 'box',
+    shades: shade == null ? null : List.filled(24, shade),
     restTransform: restTransform ?? Matrix4.identity(),
     surface: Surface(
       vertices: [
@@ -45,6 +47,7 @@ ModelShape _box({
                 corners[corner][2] * width / 2,
               ),
               texCoord: Vector2.zero(),
+              color: ModelShape.shadeAsColor(shade ?? 1),
             ),
       ],
       indices: [
@@ -155,7 +158,7 @@ void main() {
     );
     final batch = SceneBatch()..addUnit(SingleUnit(place(_box()), glass));
     final p = pixel(await render(batch));
-    expect(p, near([61, 0, 191, 255]), reason: 'got $p');
+    expect(p, near([57, 0, 194, 255]), reason: 'got $p');
     expect(batch.stats.drawCalls, 1);
   });
 
@@ -198,11 +201,98 @@ void main() {
         color: ui.Color(0xFFFF0000),
         finish: SceneFinish.wall,
       );
-      // 0.789 of light, times 0.5025 squared, half way to the end of the fog.
+      // 0.87 of its colour and 0.28 of shine, times 0.5025 squared, half way to
+      // the end of the fog.
       final p = pixel(await draw(wall, fogStart: 9, fogEnd: 10));
-      expect(p, near([51, 0, 204, 255]), reason: 'got $p');
+      expect(p, near([79, 18, 209, 255]), reason: 'got $p');
       final end = pixel(await draw(wall, fogStart: 3, fogEnd: 4));
       expect(end, near([0, 0, 255, 255]), reason: 'got $end');
+    });
+
+    gpuTest('a wall is shaded by its file, and shifts to its shade', () async {
+      const wall = SceneLook(
+        color: ui.Color(0xFFFF0000),
+        finish: SceneFinish.wall,
+        shadeColor: ui.Color(0xFF00FF00),
+        edgeColor: ui.Color(0xFF000000),
+      );
+      for (final (shade, colour) in [
+        (null, [59, 7, 189, 255]),
+        (1.0, [59, 7, 189, 255]),
+        (0.5, [19, 25, 189, 255]),
+        (0.0, [0, 24, 190, 255]),
+      ]) {
+        final part = place(_box(shade: shade));
+        // Alone, and as a part of a batch.
+        for (final unit in [
+          SingleUnit(part, wall),
+          MergedUnit([part], wall),
+        ]) {
+          final batch = SceneBatch()
+            ..addUnit(unit)
+            ..fogColor.setColor(blue, 1)
+            ..fogStart = 9
+            ..fogEnd = 10;
+          final p = pixel(await render(batch));
+          expect(p, near(colour), reason: 'shade $shade of $unit got $p');
+        }
+      }
+    });
+
+    gpuTest('a near edge of glass is dark between two bright lines', () async {
+      const glass = SceneLook(
+        color: ui.Color(0x40FFFFFF),
+        finish: SceneFinish.glass,
+        edgeStrength: 1,
+      );
+      // One side of a pane, 0.05 m high, from 0.2 m away. That is 27 pixels.
+      // Like the models, it has corners where the two bevels meet.
+      final side = ModelShape(
+        name: 'side',
+        restTransform: Matrix4.identity(),
+        surface: Surface(
+          vertices: [
+            for (final y in [-0.025, 0.0, 0.025])
+              for (final z in [-1.0, 1.0])
+                Vertex(position: Vector3(1, y, z), texCoord: Vector2.zero()),
+          ],
+          indices: [0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5],
+        ),
+      );
+      final batch = SceneBatch()
+        ..addUnit(
+          SingleUnit(place(side)..turnTo(x: 0, y: 0, z: math.pi / 2), glass),
+        );
+      final image = await render(batch, height: 1.2);
+      // Its middle, where two bevels would meet, and 8 and 21 mm from there.
+      final [outer, inside, inner] = [
+        for (final x in [0, 4, 12]) pixel(image, 64 + x),
+      ];
+      expect(inner, near([255, 255, 255, 255]), reason: 'got $inner');
+      expect(inside[0], lessThan(80), reason: 'got $inside');
+      expect(outer[0], inInclusiveRange(130, 200), reason: 'got $outer');
+      // It is tinted, not grey.
+      expect(inside[2], greaterThan(inside[0] + 40), reason: 'got $inside');
+    });
+
+    gpuTest('a spark is white in the middle and hides little', () async {
+      const spark = SceneLook(
+        color: ui.Color(0x80FFFFFF),
+        finish: SceneFinish.spark,
+        edgeColor: ui.Color(0xFFFF0000),
+      );
+      // The top of the box is 0.025 m up, which is the middle of a spark.
+      final batch = SceneBatch()..addUnit(SingleUnit(place(_box()), spark));
+      final p = pixel(await render(batch));
+      // Opacity 0.4 over the blue, and all of its own light on top.
+      expect(p, near([255, 255, 255, 255]), reason: 'got $p');
+      expect(batch.stats.drawCalls, 1);
+      final tip = pixel(
+        await render(
+          SceneBatch()..addUnit(SingleUnit(place(_box(height: 0)), spark)),
+        ),
+      );
+      expect(tip, near([102, 0, 153, 255]), reason: 'got $tip');
     });
 
     gpuTest('glass is brighter and less clear at a flat angle', () async {
@@ -211,10 +301,10 @@ void main() {
         finish: SceneFinish.glass,
       );
       final level = pixel(await draw(glass));
-      expect(level, near([61, 0, 191, 255]), reason: 'got $level');
-      // At 60 degrees it shines by 0.275, so it hides 0.456.
+      expect(level, near([57, 0, 194, 255]), reason: 'got $level');
+      // At 60 degrees it shines by 0.272, so it hides 0.448.
       final tilted = pixel(await draw(glass, turn: math.pi / 3));
-      expect(tilted, near([86, 32, 171, 255]), reason: 'got $tilted');
+      expect(tilted, near([83, 31, 172, 255]), reason: 'got $tilted');
     });
 
     gpuTest('glass mirrors a bright stripe at one angle only', () async {
@@ -227,9 +317,9 @@ void main() {
       final on = pixel(await draw(glass, turn: -turn));
       final off = pixel(await draw(glass, turn: turn));
       // Only the stripe adds green. This pixel's middle is half a pixel beside
-      // the middle of the view, where the stripe has 0.91 of its strength. So
-      // 0.182 of light.
-      expect(on[1], closeTo(47, 3), reason: 'got $on');
+      // the middle of the view, where the stripe has 0.87 of its strength. So
+      // 0.173 of light.
+      expect(on[1], closeTo(44, 3), reason: 'got $on');
       expect(off[1], lessThan(4), reason: 'got $off');
     });
 
@@ -278,12 +368,13 @@ void main() {
         finish: SceneFinish.metal,
         mirrorColor: ui.Color(0xFFFF0000),
       );
+      // It fades from 0.95 at the horizon to a mix with the walls above.
       final sky = pixel(await draw(metal));
-      expect(sky, near([195, 195, 195, 255]), reason: 'got $sky');
+      expect(sky, near([232, 212, 212, 255]), reason: 'got $sky');
       final band = pixel(await draw(metal, turn: 24 * math.pi / 180));
-      expect(band, near([101, 67, 67, 255]), reason: 'got $band');
+      expect(band, near([83, 7, 7, 255]), reason: 'got $band');
       final walls = pixel(await draw(metal, turn: math.pi / 4));
-      expect(walls, near([238, 66, 66, 255]), reason: 'got $walls');
+      expect(walls, near([216, 8, 8, 255]), reason: 'got $walls');
     });
 
     gpuTest('a gem glows at its heart and shows through fog', () async {
@@ -291,13 +382,13 @@ void main() {
       const gem = SceneLook(color: color, finish: SceneFinish.gem);
       final clear = await draw(gem);
       final heart = pixel(clear);
-      expect(heart, near([231, 183, 102, 255]), reason: 'got $heart');
+      expect(heart, near([158, 122, 63, 255]), reason: 'got $heart');
       // 0.95 m to the right, on the same flat face.
       final side = pixel(clear, 64 + 21);
-      expect(side, near([98, 62, 0, 255]), reason: 'got $side');
+      expect(side, near([75, 46, 0, 255]), reason: 'got $side');
       // Half way into the fog, which hides half of anything else.
       final inFog = pixel(await draw(gem, fogStart: 1, fogEnd: 8.95));
-      expect(inFog, near([173, 137, 140, 255]), reason: 'got $inFog');
+      expect(inFog, near([119, 92, 111, 255]), reason: 'got $inFog');
       final dull = pixel(
         await draw(const SceneLook(color: color), fogStart: 1, fogEnd: 8.95),
       );

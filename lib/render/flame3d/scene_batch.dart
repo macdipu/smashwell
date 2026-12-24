@@ -129,6 +129,7 @@ class MergedUnit extends DrawUnit {
           Vertex(
             position: Vector3(positions[i], positions[i + 1], positions[i + 2]),
             texCoord: Vector2.zero(),
+            color: ModelShape.shadeAsColor(part.shape.shades?[i ~/ 3] ?? 1),
             joints: Vector4(number.toDouble(), 0, 0, 0),
           ),
         );
@@ -230,14 +231,20 @@ class SceneBatch extends Object3D {
     _measure(_seeThrough, context.cameraPosition, seeThrough: true);
     _seeThrough.sort((a, b) => b.distance.compareTo(a.distance));
     for (final entry in _seeThrough) {
-      // Glass shows only its near side. The far side would hide more of what is
-      // behind it, and draw every pixel twice.
-      if (entry.unit.look.finish != SceneFinish.glass) {
+      if (!_nearSideOnly(entry.unit.look.finish)) {
         _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
       }
       _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: true);
     }
   }
+
+  /// Glass shows only its near side. The far side would hide more of what is
+  /// behind it, and draw every pixel twice. A ball coming into view must not
+  /// show two reflections, and sparks have no far side to see.
+  static bool _nearSideOnly(SceneFinish finish) =>
+      finish == SceneFinish.glass ||
+      finish == SceneFinish.metal ||
+      finish == SceneFinish.spark;
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
     // Reading `resource` loads the shader, which must come before uniforms.
@@ -286,7 +293,7 @@ class SceneBatch extends Object3D {
         final placed =
             seeThrough &&
             cull == CullMode.backFace &&
-            unit.look.finish != SceneFinish.glass;
+            !_nearSideOnly(unit.look.finish);
         if (!placed) {
           for (var i = 0; i < list.length; i++) {
             // Parts of the other pass shrink to nothing here.
@@ -314,7 +321,9 @@ class SceneBatch extends Object3D {
           heart.z,
           1 / (unit.radius * unit.radius),
         );
-      case SceneFinish.matte || SceneFinish.wall || SceneFinish.glass:
+      case SceneFinish.wall:
+        material.detail.setColor(unit.look.shadeColor, 0);
+      case SceneFinish.matte || SceneFinish.glass || SceneFinish.spark:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

@@ -65,7 +65,10 @@ class _Renderer implements SceneRenderer {
   @override
   Widget buildView() => const SizedBox();
   @override
-  Future<SceneModel> loadModel(String assetPath) async => _Model([
+  Future<SceneModel> loadModel(
+    String assetPath, {
+    bool openEnds = false,
+  }) async => _Model([
     for (var i = 0; i < (assetPath.contains('break') ? 22 : 1); i++) 'part_$i',
   ]);
   @override

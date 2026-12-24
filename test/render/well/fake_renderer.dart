@@ -75,7 +75,10 @@ class FakeRenderer implements SceneRenderer {
   @override
   Widget buildView() => const Text('well', textDirection: TextDirection.ltr);
   @override
-  Future<SceneModel> loadModel(String assetPath) async => FakeModel();
+  Future<SceneModel> loadModel(
+    String assetPath, {
+    bool openEnds = false,
+  }) async => FakeModel();
   @override
   SceneModel sparks(List<double> lengths) =>
       FakeModel(List.filled(lengths.length, 'spark'));

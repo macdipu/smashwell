@@ -7,12 +7,13 @@ import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
-import 'package:flame_3d/parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/flame3d/shaded_model.dart';
+import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
@@ -52,7 +53,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
   Future<void> initialize() async {
     if (_ready) return;
     try {
-      await (_started ??= GpuBackend.initialize());
+      await (_started ??= SmoothBackend.initialize());
       _ready = true;
     } on Object {
       _started = null;
@@ -83,34 +84,43 @@ class Flame3dSceneRenderer implements SceneRenderer {
   set paused(bool value) => _game.paused = value;
 
   @override
-  Future<SceneModel> loadModel(String assetPath) async {
-    if (_models[assetPath] case final model?) return model;
+  Future<SceneModel> loadModel(
+    String assetPath, {
+    bool openEnds = false,
+  }) async {
+    final key = openEnds ? '$assetPath open' : assetPath;
+    if (_models[key] case final model?) return model;
     try {
-      return _models[assetPath] = await (_loading[assetPath] ??= _parse(
+      return _models[key] = await (_loading[key] ??= _parse(
         assetPath,
+        openEnds: openEnds,
       ));
     } finally {
-      unawaited(_loading.remove(assetPath));
+      unawaited(_loading.remove(key));
     }
   }
 
-  Future<LoadedModel> _parse(String assetPath) async {
+  Future<LoadedModel> _parse(String assetPath, {required bool openEnds}) async {
     // flame_3d adds this prefix to every path.
     final prefix = Flame.assets.prefix;
-    final model = await ModelParser.parse(
+    final model = await ShadedModel.read(
       assetPath.startsWith(prefix)
           ? assetPath.substring(prefix.length)
           : assetPath,
     );
-    final placed = model.processNodes(AnimationState());
+    final placed = model.model.processNodes(AnimationState());
     return LoadedModel([
-      for (final MapEntry(:key, :value) in model.nodes.entries)
-        for (final surface in value.mesh?.surfaces ?? const <Never>[])
-          ModelShape(
-            name: value.name ?? 'node_$key',
-            surface: surface,
-            restTransform: placed[key]!.combinedTransform,
-          ),
+      for (final MapEntry(:key, :value) in model.model.nodes.entries)
+        for (final (i, surface) in (value.mesh?.surfaces ?? const []).indexed)
+          if (model.shadesOf(key, i) case final shades)
+            ModelShape(
+              name: value.name ?? 'node_$key',
+              surface: shades == null && !openEnds
+                  ? surface
+                  : model.rebuild(key, i, shades: shades, openEnds: openEnds),
+              restTransform: placed[key]!.combinedTransform,
+              shades: shades,
+            ),
     ]);
   }
 

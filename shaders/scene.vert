@@ -4,8 +4,7 @@
 
 out vec3 fragPosition;
 out vec3 fragNormal;
-out float fragFade;
-out float fragEdge;
+out vec4 fragDetail;
 
 uniform SceneInfo {
   mat4 model;
@@ -18,6 +17,5 @@ void main() {
   fragPosition = position.xyz;
   // Rigid moves and even scaling only, so no inverse transpose is needed.
   fragNormal = mat3(scene.model) * vertexNormal;
-  fragFade = usedVertexAlpha();
-  fragEdge = glassEdge();
+  fragDetail = surfaceDetail(1.0);
 }

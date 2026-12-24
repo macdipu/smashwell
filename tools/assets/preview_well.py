@@ -30,55 +30,95 @@ import walls  # noqa: E402
 
 SIZE = (540, 1200)
 FOG_END_M = 64.0
-SECTIONS = 12
-LIGHT_LEAST, LIGHT_SHARE = 0.2, 0.65
+SECTIONS = 10
+FILL_LIGHT = (-0.74, 0.66, 0.1)  # The second light, Z up.
+# fogBrightness and _accentInLight in lib/render/well/world_look.dart.
+FOG_BRIGHTNESS, ACCENT_IN_LIGHT = 0.4, 0.85
+SHADE = "shade"
 MODELS = asset_config.REPO / "assets" / "models"
 
 
-def game_wall(main, dark, texture=None):
-    """wrap = 0.5 + 0.5 * normal . light, light = 0.2 + 0.65 * wrap * wrap,
-    near = 1 - distance / fog end,
-    colour = mix(dark, main, light * near * near), all in screen colours.
-    The game has no texture yet. With one, light * near * near is multiplied by it, so that the
-    far end still fades to exactly the dark colour."""
+def screen(colour):
+    return tuple(preview.shown(asset_config.linear(colour)))
+
+
+def deep(dark):
+    """The colour at the end of the fog, darker than the dark colour. In screen colours."""
+    return tuple(FOG_BRIGHTNESS * v for v in screen(dark))
+
+
+def add_shade(obj):
+    """Copies the baked shadow of a model to where game_wall reads it. None counts as open."""
+    mesh = obj.data
+    if SHADE in mesh.attributes:
+        return
+    baked = mesh.color_attributes[0] if mesh.color_attributes else None
+    shade = mesh.attributes.new(SHADE, "FLOAT", baked.domain if baked else "POINT")
+    for i, item in enumerate(shade.data):
+        item.value = mesh.color_attributes[0].data[i].color[0] if baked else 1.0
+
+
+def game_wall(main, dark, accent, texture=None):
+    """The game's walls, all in screen colours. Needs add_shade on the object.
+
+        open = the baked shadow, from 0 in the shade to 1 in the open
+        wrap = 0.5 + 0.5 * normal . light
+        near = (1 - distance / fog end) squared
+        sheen = max(normal . the middle between light and camera, 0) to the power of 4
+        fill = max(normal . second light, 0)
+        shine = white with 0.85 of the accent
+        colour = mix(dark, main, (0.04 + 0.92 * wrap * wrap) * open) * (0.35 + 0.65 * open)
+                 + shine * ((0.08 + 0.28 * sheen) * sheen + 0.12 * fill * fill) * open
+        colour += (colour - its grey) * 0.35 * near
+        colour = mix(deep, colour, near)
+
+    The game has no texture yet. With one, the share of the main colour is multiplied by it."""
     material = bpy.data.materials.new("game wall")
     material.use_nodes = True
     material.use_backface_culling = True
     nodes, links = material.node_tree.nodes, material.node_tree.links
     nodes.clear()
+    calculate, vector, dot = preview.node_maths(nodes, links)
 
-    def calculate(operation, *values):
-        node = nodes.new("ShaderNodeMath")
-        node.operation = operation
-        for value, socket in zip(values, node.inputs):
-            if isinstance(value, (int, float)):
-                socket.default_value = value
-            else:
-                links.new(value, socket)
-        return node.outputs[0]
-
-    towards = nodes.new("ShaderNodeVectorMath")
-    towards.operation = "DOT_PRODUCT"
-    links.new(nodes.new("ShaderNodeNewGeometry").outputs["Normal"], towards.inputs[0])
-    towards.inputs[1].default_value = Vector(preview.GAME_LIGHT).normalized()
-    wrap = calculate("MULTIPLY_ADD", towards.outputs["Value"], 0.5, 0.5)
-    light = calculate("MULTIPLY_ADD", calculate("MULTIPLY", wrap, wrap),
-                      LIGHT_SHARE, LIGHT_LEAST)
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    normal, light = geometry.outputs["Normal"], tuple(Vector(preview.GAME_LIGHT).normalized())
+    shade = nodes.new("ShaderNodeAttribute")
+    shade.attribute_name = SHADE
+    is_open = shade.outputs["Fac"]
+    wrap = calculate("MULTIPLY_ADD", dot(normal, light), 0.5, 0.5)
     near = calculate("SUBTRACT", 1.0, calculate("MINIMUM", calculate(
         "DIVIDE", nodes.new("ShaderNodeCameraData").outputs["View Distance"], FOG_END_M), 1.0))
-    mixed = nodes.new("ShaderNodeMix")
-    mixed.data_type, mixed.clamp_factor = "RGBA", False
-    share = calculate("MULTIPLY", light, calculate("MULTIPLY", near, near))
+    near = calculate("MULTIPLY", near, near)
+    between = vector("NORMALIZE", vector("ADD", geometry.outputs["Incoming"], light))
+    sheen = calculate("POWER", calculate("MAXIMUM", dot(normal, between), 0.0), 4.0)
+    fill = calculate("MAXIMUM", dot(normal, FILL_LIGHT), 0.0)
+
+    share = calculate("MULTIPLY", is_open, calculate(
+        "MULTIPLY_ADD", calculate("MULTIPLY", wrap, wrap), 0.92, 0.04))
     if texture:
         image = nodes.new("ShaderNodeTexImage")
         image.image = bpy.data.images.load(str(texture))
         image.image.colorspace_settings.name = "Non-Color"
         share = calculate("MULTIPLY", share, image.outputs["Color"])
-    links.new(share, mixed.inputs["Factor"])
-    mixed.inputs["A"].default_value = (*preview.shown(asset_config.linear(dark)), 1)
-    mixed.inputs["B"].default_value = (*preview.shown(asset_config.linear(main)), 1)
+    first, second = screen(dark), screen(main)
+    rgb = vector("MULTIPLY_ADD", vector("SCALE", tuple(b - a for a, b in zip(first, second)),
+                                        scale=share), (1.0, 1.0, 1.0), first)
+    rgb = vector("SCALE", rgb, scale=calculate("MULTIPLY_ADD", is_open, 0.65, 0.35))
+    shine = calculate("MULTIPLY_ADD", calculate("MULTIPLY_ADD", sheen, 0.28, 0.08), sheen,
+                      calculate("MULTIPLY", 0.12, calculate("MULTIPLY", fill, fill)))
+    warm = tuple(1 + (v - 1) * ACCENT_IN_LIGHT for v in screen(accent))
+    rgb = vector("ADD", rgb, vector("SCALE", warm, scale=calculate("MULTIPLY", shine, is_open)))
+    # This much of the colour, less this much of its grey.
+    more = calculate("MULTIPLY", 0.35, near)
+    grey = nodes.new("ShaderNodeCombineXYZ")
+    for socket in grey.inputs:
+        links.new(calculate("MULTIPLY", dot(rgb, (0.333, 0.333, 0.333)), more), socket)
+    rgb = vector("SUBTRACT", vector("SCALE", rgb, scale=calculate("ADD", 1.0, more)),
+                 grey.outputs[0])
+    end = deep(dark)
+    rgb = vector("ADD", vector("SCALE", vector("SUBTRACT", rgb, end), scale=near), end)
     surface = nodes.new("ShaderNodeEmission")
-    links.new(mixed.outputs["Result"], surface.inputs["Color"])
+    links.new(rgb, surface.inputs["Color"])
     links.new(surface.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
     return material
 
@@ -88,6 +128,7 @@ def load(path, material):
     objects, _ = preview.add_asset(path)
     for obj in objects:
         tools.set_material(obj, material)
+        add_shade(obj)
         bpy.context.scene.collection.objects.unlink(obj)
     return objects
 
@@ -129,12 +170,12 @@ def main():
     world = bpy.data.worlds.new("dark")
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs[0].default_value = (
-        *preview.shown(asset_config.linear(colours["dark"])), 1)
+        *deep(colours["dark"]), 1)
     bpy.context.scene.world = world
 
-    plain = game_wall(colours["main"], colours["dark"])
-    wall = game_wall(colours["main"], colours["dark"],
-                     args.dir / f"{args.world}_tex_01.png") if args.texture else plain
+    three = [colours[key] for key in ("main", "dark", "accent")]
+    plain = game_wall(*three)
+    wall = game_wall(*three, args.dir / f"{args.world}_tex_01.png") if args.texture else plain
     height = style["choices"]["wallSectionHeightM"]
     rng, before = random.Random(args.mix), None
     models = {}

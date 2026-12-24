@@ -36,14 +36,24 @@ abstract final class ItemLooks {
 
 /// The colours of one world.
 class WorldLook {
-  WorldLook._(int main, int dark, [this.gemNeedingRim])
-    : wall = SceneLook(color: Color(main), finish: SceneFinish.wall),
+  WorldLook._(int main, int dark, int accent, [this.gemNeedingRim])
+    : wall = SceneLook(
+        color: Color(main),
+        finish: SceneFinish.wall,
+        shadeColor: Color(dark),
+        // White light with a hint of the accent.
+        edgeColor: Color.lerp(
+          const Color(0xFFFFFFFF),
+          Color(accent),
+          _accentInLight,
+        )!,
+      ),
       ball = SceneLook(
         color: ItemLooks.ball.color,
         finish: SceneFinish.metal,
         mirrorColor: Color(main),
       ),
-      dark = Color(dark),
+      fog = Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
       gems = [
         for (final kind in GemKind.values)
           SceneLook(
@@ -53,6 +63,12 @@ class WorldLook {
           ),
       ];
 
+  /// How bright [fog] is, as a share of the dark colour.
+  static const fogBrightness = 0.4;
+
+  /// Chosen by eye.
+  static const _accentInLight = 0.85;
+
   /// Chosen by eye. The specs give no width.
   static const _rimWidth = 0.06;
 
@@ -61,8 +77,9 @@ class WorldLook {
   /// [ItemLooks.ball], mirroring this world's walls.
   final SceneLook ball;
 
-  /// Also the colour of the fog.
-  final Color dark;
+  /// The world's dark colour, but darker still. The middle of the well has this
+  /// colour, so that glass and gems stand out in front of it.
+  final Color fog;
 
   /// The gem whose colour is too close to the wall's.
   final GemKind? gemNeedingRim;
@@ -78,17 +95,17 @@ class WorldLook {
   }
 
   static final List<WorldLook> _all = [
-    WorldLook._(0xFFA9D3EE, 0xFF35566E),
-    WorldLook._(0xFF7FB069, 0xFF23402B, GemKind.jade),
-    WorldLook._(0xFF8A5A3C, 0xFF1F1626),
-    WorldLook._(0xFF3FA7A3, 0xFF0F3D4C, GemKind.jade),
-    WorldLook._(0xFFC8402F, 0xFF1C0F12),
-    WorldLook._(0xFF7C5CD6, 0xFF170F35),
-    WorldLook._(0xFFDCEFF8, 0xFF46718A),
-    WorldLook._(0xFFB98B4B, 0xFF33251A),
-    WorldLook._(0xFFC3CAD3, 0xFF2D3340),
-    WorldLook._(0xFF5D6B7A, 0xFF14181F),
-    WorldLook._(0xFFF07C9B, 0xFF16204A, GemKind.star),
-    WorldLook._(0xFFF1D9A0, 0xFF6B4A1E, GemKind.amber),
+    WorldLook._(0xFFA9D3EE, 0xFF35566E, 0xFFFFD9A0),
+    WorldLook._(0xFF7FB069, 0xFF23402B, 0xFFF2E8B6, GemKind.jade),
+    WorldLook._(0xFF8A5A3C, 0xFF1F1626, 0xFFFFB347),
+    WorldLook._(0xFF3FA7A3, 0xFF0F3D4C, 0xFFF6F1D1, GemKind.jade),
+    WorldLook._(0xFFC8402F, 0xFF1C0F12, 0xFFFFC14D),
+    WorldLook._(0xFF7C5CD6, 0xFF170F35, 0xFFF7E27C),
+    WorldLook._(0xFFDCEFF8, 0xFF46718A, 0xFF7FE3FF),
+    WorldLook._(0xFFB98B4B, 0xFF33251A, 0xFFE8E3D5),
+    WorldLook._(0xFFC3CAD3, 0xFF2D3340, 0xFFE68AB8),
+    WorldLook._(0xFF5D6B7A, 0xFF14181F, 0xFFF4F06B),
+    WorldLook._(0xFFF07C9B, 0xFF16204A, 0xFF66F2D5, GemKind.star),
+    WorldLook._(0xFFF1D9A0, 0xFF6B4A1E, 0xFFFFFFFF, GemKind.amber),
   ];
 }

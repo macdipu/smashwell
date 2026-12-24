@@ -25,6 +25,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 import 'harness.dart';
+import 'in_world.dart';
 
 const _pictures = String.fromEnvironment('PICTURES');
 const _width = 360;
@@ -183,9 +184,12 @@ _Spot _shardSpot(_Stage stage, PaneState pane, double x, double z) {
   return stage.spot(x * cos - z * sin, pane.depth, x * sin + z * cos);
 }
 
-/// The share of the middles of these shards' edges that is white, for edges
-/// that are inside the pane and on the screen.
-double _whiteEdges(
+/// The share of these shards' edges with a bright line half way along, for
+/// edges that are inside the pane and on the screen.
+///
+/// The line lies on the inner side of the 0.025 m bevel. This picture is so
+/// small that the line can be thinner than a pixel, so it need not be white.
+double _brightEdges(
   _Stage stage,
   ByteData image,
   PaneState pane,
@@ -202,16 +206,25 @@ double _whiteEdges(
       final x = (a.x + b.x) / 2;
       final z = (a.z + b.z) / 2;
       if (math.sqrt(x * x + z * z) > 2.5) continue;
-      final at = _shardSpot(stage, pane, x, z);
-      final (px, py) = (at.x.round(), at.y.round());
-      if (px < 2 || py < 2 || px > _width - 3 || py > _height - 3) continue;
+      final along = math.sqrt(math.pow(b.x - a.x, 2) + math.pow(b.z - a.z, 2));
+      final (acrossX, acrossZ) = ((a.z - b.z) / along, (b.x - a.x) / along);
+      final spots = [
+        for (final side in [-0.02, 0.0, 0.02])
+          _shardSpot(stage, pane, x + acrossX * side, z + acrossZ * side),
+      ];
+      if (spots.any(
+        (s) => s.x < 2 || s.y < 2 || s.x > _width - 3 || s.y > _height - 3,
+      )) {
+        continue;
+      }
       seen++;
       final near = [
-        for (var dx = -1; dx <= 1; dx++)
-          for (var dy = -1; dy <= 1; dy++)
-            pixel(image, px + dx, py + dy, _width),
+        for (final spot in spots)
+          for (var dx = -1; dx <= 1; dx++)
+            for (var dy = -1; dy <= 1; dy++)
+              pixel(image, spot.x.round() + dx, spot.y.round() + dy, _width),
       ];
-      if (near.any(_isWhite)) found++;
+      if (near.any((p) => p.take(3).reduce(math.min) > 180)) found++;
     }
   }
   expect(seen, greaterThan(8));
@@ -248,55 +261,6 @@ double _distance(List<double> a, List<double> b) {
   return math.sqrt(sum);
 }
 
-/// The same state in another world, for its colours. The script knows only
-/// world 1.
-class _InWorld implements GameState {
-  _InWorld(this.world, this._state);
-
-  final GameState _state;
-
-  @override
-  final int world;
-  @override
-  int get step => _state.step;
-  @override
-  RunPhase get phase => _state.phase;
-  @override
-  double get cameraDepth => _state.cameraDepth;
-  @override
-  double get previousCameraDepth => _state.previousCameraDepth;
-  @override
-  double get fallSpeed => _state.fallSpeed;
-  @override
-  int get ballCount => _state.ballCount;
-  @override
-  int get streak => _state.streak;
-  @override
-  int get streakLevel => _state.streakLevel;
-  @override
-  int get ballsPerThrow => _state.ballsPerThrow;
-  @override
-  int get room => _state.room;
-  @override
-  double get roomStartDepth => _state.roomStartDepth;
-  @override
-  double get roomEndDepth => _state.roomEndDepth;
-  @override
-  PowerUpKind? get heldPowerUp => _state.heldPowerUp;
-  @override
-  PowerUpKind? get activePowerUp => _state.activePowerUp;
-  @override
-  int get activePowerUpStepsLeft => _state.activePowerUpStepsLeft;
-  @override
-  List<BallState> get balls => _state.balls;
-  @override
-  List<PaneState> get panes => _state.panes;
-  @override
-  List<GemState> get gems => _state.gems;
-  @override
-  List<PowerUpState> get powerUps => _state.powerUps;
-}
-
 void main() {
   if (!setUpGpuTests('scripted run')) return;
 
@@ -311,18 +275,20 @@ void main() {
     stage.playTo(60);
     final image = await stage.draw('start');
     final look = WorldLook.of(world: 1, room: 1);
-    final (main, dark) = (look.wall.color, look.dark);
+    final (main, dark) = (look.wall.color, look.wall.shadeColor);
     for (final (x, y) in [(180, 40), (180, 740), (8, 390), (351, 390)]) {
       final p = pixel(image, x, y, _width);
       // Between the two colours of the world, by the same share in each part.
-      // That share is the light, from 0.2, times how near the wall is. The
-      // sides of the screen show it 10 m down, where that is 0.71.
+      // That share is the light, times how near the wall is. The sides of the
+      // screen show it 10 m down, where that is 0.71. The light on the edges
+      // has its own colour, and near walls are richer, so the parts differ a
+      // little. In a baked shadow a wall is darker than the dark colour.
       double share(int part, double from, double to) =>
           (p[part] / 255 - from) / (to - from);
       final red = share(0, dark.r, main.r);
-      expect(red, inInclusiveRange(0.14, 1), reason: '$p');
-      expect(share(1, dark.g, main.g), closeTo(red, 0.02), reason: '$p');
-      expect(share(2, dark.b, main.b), closeTo(red, 0.02), reason: '$p');
+      expect(red, inInclusiveRange(-0.4, 1), reason: '$p');
+      expect(share(1, dark.g, main.g), closeTo(red, 0.15), reason: '$p');
+      expect(share(2, dark.b, main.b), closeTo(red, 0.15), reason: '$p');
     }
   });
 
@@ -331,7 +297,11 @@ void main() {
     final renderer = WatchedRenderer();
     final models = await WellModels.load(renderer);
     final shaft = Shaft(renderer, models, ItemLooks.ball);
-    const red = SceneLook(color: Color(0xFFFF0000), finish: SceneFinish.wall);
+    const red = SceneLook(
+      color: Color(0xFFFF0000),
+      finish: SceneFinish.wall,
+      edgeColor: Color(0xFFFF0000),
+    );
     const size = 720;
     for (final camera in [0.0, 3.0, 47.0, 1002.0, 2999.0]) {
       renderer.placeCamera(depth: camera);
@@ -347,8 +317,8 @@ void main() {
         height: -height,
         fieldOfView: 75,
       );
-      // The far end of the last section is a hole 66 m or more away.
-      const hole = size / 2 / 0.767 * 3.6 / 65 + 2;
+      // The far end of the last section is a hole 54 m or more away.
+      const hole = size / 2 / 0.767 * 3.6 / 53 + 2;
       var blue = 0;
       for (var y = 0; y < size; y++) {
         for (var x = 0; x < size; x++) {
@@ -367,7 +337,7 @@ void main() {
     for (final world in [1, 3]) {
       stage.sim = FakeSim()..state.world = world;
       final image = await stage.draw('empty_w0$world');
-      final dark = WorldLook.of(world: world, room: 1).dark;
+      final dark = WorldLook.of(world: world, room: 1).fog;
 
       /// How far a ring of the picture is from the dark colour, from 0 to 3.
       double brightness(int radius) {
@@ -419,8 +389,8 @@ void main() {
     );
     expect(amber[0], greaterThan(130));
     expect(amber[1], inInclusiveRange(amber[2] + 40, amber[0]));
-    // The light at its heart adds at most 0.4 of white.
-    expect(amber[2], inInclusiveRange(40, 105));
+    // The light at its heart adds at most 0.25 of white.
+    expect(amber[2], inInclusiveRange(10, 105));
 
     // Its ball is on the way.
     stage.playTo(130);
@@ -465,7 +435,7 @@ void main() {
   ) async {
     final shards = _outlines(1);
     double white(ByteData image, PaneState pane, Iterable<int> ids) =>
-        _whiteEdges(stage, image, pane, shards, ids);
+        _brightEdges(stage, image, pane, shards, ids);
     final all = [for (var id = 0; id < shards.length; id++) id];
     PaneState thick() =>
         stage.sim.state.panes.firstWhere((p) => p.type == PaneType.thick);
@@ -527,7 +497,7 @@ void main() {
 
       for (var other = 1; other <= 4; other++) {
         final outlines = _outlines(other);
-        final share = _whiteEdges(stage, image, pane, outlines, [
+        final share = _brightEdges(stage, image, pane, outlines, [
           for (var id = 0; id < outlines.length; id++) id,
         ]);
         expect(
@@ -544,7 +514,12 @@ void main() {
       );
       expect(flying.map((p) => int.parse(p.name.substring(6))), released);
       expect(inPlace, hasLength(outlines.length - released.length));
-      for (final part in [...inPlace, ...flying]) {
+      final all = [...inPlace, ...flying];
+      for (final part in all) {
+        // Alone, because what is missing changes the order of the rest.
+        for (final other in all) {
+          other.visible = identical(other, part);
+        }
         final spots = [
           for (final corner in outlines[int.parse(part.name.substring(6))])
             _shardSpot(stage, pane, corner.x, corner.z),
@@ -618,7 +593,8 @@ void main() {
       for (var i = 0; i < 3; i++) {
         expect(
           counts[i],
-          i == rimmed ? inInclusiveRange(200, 3000) : 0,
+          // Without a rim, only a flash on a facet is white.
+          i == rimmed ? inInclusiveRange(200, 3000) : lessThan(60),
           reason: 'world $world: $counts',
         );
       }
@@ -688,6 +664,7 @@ void main() {
       int world,
       List<double> panes, {
       double? gem,
+      GemKind kind = GemKind.amber,
       double camera = 0,
     }) {
       final sim = FakeSim();
@@ -699,7 +676,9 @@ void main() {
         sim.state.panes.add(FakePane(id: id, depth: camera + depth));
       }
       if (gem != null) {
-        sim.state.gems.add(FakeGem(id: 9, depth: camera + gem, z: 1));
+        sim.state.gems.add(
+          FakeGem(id: 9, depth: camera + gem, z: 1, kind: kind),
+        );
       }
       stage.scene.restart();
       stage.sim = sim;
@@ -783,6 +762,29 @@ void main() {
     expect(gems[1], greaterThan(0.38));
     expect(gems[2], greaterThan(0.2));
     expect(gems[3], greaterThan(0.13));
+
+    // Every gem in every world, in the open and behind three panes.
+    for (var world = 1; world <= worldCount; world++) {
+      final open = <double>[];
+      final behind = <double>[];
+      for (final kind in GemKind.values) {
+        for (final (panes, found) in [
+          (const <double>[], open),
+          (const [8.0, 12.0, 16.0], behind),
+        ]) {
+          final without = await look(world, panes);
+          final at = stage.spot(0, depth, 1);
+          final gem = await look(world, panes, gem: depth, kind: kind);
+          found.add(_distance(mean(without, at: at), mean(gem, at: at)));
+        }
+      }
+      String text(List<double> values) =>
+          values.map((v) => v.toStringAsFixed(3)).join(' ');
+      debugPrint(
+        'amber, jade and star gem in world $world: in the open '
+        '${text(open)}, behind 3 panes ${text(behind)}',
+      );
+    }
   });
 
   stageTest('glints burst from the hit, for one more draw call', (stage) async {
@@ -827,7 +829,7 @@ void main() {
         stage.sim = ScriptedGameSim(stage.balance);
         for (final step in [60, 130, 215, 340, 425, 655, 685, 1000, 1326]) {
           stage.playTo(step);
-          stage.scene.draw(_InWorld(world, stage.sim.state), 1);
+          stage.scene.draw(InWorld(world, stage.sim.state), 1);
           await stage.picture('run_w0${world}_$step');
         }
         // Right after a ball breaks glass, and right after a crash.
@@ -845,7 +847,7 @@ void main() {
           final first = stage.sim.state.step;
           for (final later in [0, 2, 4, 6, 9, 12, 15, 18]) {
             stage.playTo(first + later);
-            stage.scene.draw(_InWorld(world, stage.sim.state), 1);
+            stage.scene.draw(InWorld(world, stage.sim.state), 1);
             await stage.picture('break_w0${world}_${cause.name}_+$later');
           }
         }

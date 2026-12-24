@@ -25,13 +25,14 @@ abstract interface class SceneRenderer {
   bool get paused;
   set paused(bool value);
 
-  /// Loads a GLB file. [assetPath] is the full asset key.
-  Future<SceneModel> loadModel(String assetPath);
+  /// Loads a GLB file. [assetPath] is the full asset key. With [openEnds], the
+  /// faces that lie flat on the top and bottom of each shape are left out, for
+  /// sections that stand on each other.
+  Future<SceneModel> loadModel(String assetPath, {bool openEnds});
 
   /// Makes sparks for glints: one thin dart of 8 triangles for each of
   /// [lengths], in metres. It lies flat and points to +x, with its thickest
-  /// place at its origin. Give them a look with full edge strength, and every
-  /// face is plain edge colour.
+  /// place at its origin. Give them [SceneFinish.spark].
   SceneModel sparks(List<double> lengths);
 
   /// Adds one copy of every part of [model], each with its own draw call.
@@ -111,19 +112,25 @@ enum SceneFinish {
   /// Dull, in its own colour. The fog reaches it late.
   matte,
 
-  /// Dull, and darker with depth from the camera on. Never see-through.
+  /// Darker with depth from the camera on, with a soft shine on edges that
+  /// face it. Shows the shadow that is baked into the model. Never see-through.
   wall,
 
   /// Brighter and less clear at flat angles, with the reflection of a window.
-  /// Only the side towards the camera is drawn.
+  /// Its bevels and sides are bands of thick glass with a bright line. Only the
+  /// side towards the camera is drawn.
   glass,
 
   /// Polished. Mirrors a bright sky and [SceneLook.mirrorColor].
   metal,
 
-  /// Lit from inside, and seen from further away than the rest. Not for parts
-  /// that are batched.
+  /// Lit from inside, with facets that flash as they turn, and seen from
+  /// further away than the rest. Not for parts that are batched.
   gem,
+
+  /// Glows in [SceneLook.edgeColor] and is white in the middle. Only for
+  /// [SceneRenderer.sparks].
+  spark,
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because
@@ -133,6 +140,7 @@ class SceneLook {
     required this.color,
     SceneFinish? finish,
     this.mirrorColor = const Color(0xFF808080),
+    this.shadeColor = const Color(0xFF000000),
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
     this.rimWidth = 0,
@@ -148,6 +156,11 @@ class SceneLook {
   /// The walls around a metal thing. Only for [SceneFinish.metal].
   final Color mirrorColor;
 
+  /// Its colour where little light comes. Only for [SceneFinish.wall].
+  final Color shadeColor;
+
+  /// The edges of glass, the light on the edges of a wall, the glow of a spark
+  /// or the rim of a gem.
   final Color edgeColor;
 
   /// How strongly bevels and sides take [edgeColor], from 0 to 1. Only for
