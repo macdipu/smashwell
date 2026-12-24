@@ -99,10 +99,11 @@ Map<String, Object> _obstacle(String type, double y) => {
   'type': type,
   'y': y,
   if (type == 'gapPane' || type == 'rotatingPane') ...{
-    'gapX': 0.55,
+    'gapX': type == 'gapPane' ? 0.55 : 0.3,
     'gapZ': 0,
     'gapSize': 0.3,
   },
+  if (type == 'rods') 'turn': 30,
 };
 
 Map<String, Object> _door(double y, double button) => {

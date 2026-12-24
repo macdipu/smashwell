@@ -140,8 +140,9 @@ class WellModels {
   /// The whole pane.
   SceneModel pane(PaneType type) => _panes[type]!;
 
-  /// The patterns that [brokenPane] has for this type.
-  Iterable<int> patterns(PaneType type) => _brokenPanes[type]!.keys;
+  /// The patterns that [brokenPane] has for this type. None for a type that is
+  /// not drawn yet.
+  Iterable<int> patterns(PaneType type) => _brokenPanes[type]?.keys ?? const [];
 
   /// One part for each shard, in the order of their IDs.
   ///

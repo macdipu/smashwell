@@ -49,4 +49,8 @@ class InWorld implements GameState {
   List<GemState> get gems => _state.gems;
   @override
   List<PowerUpState> get powerUps => _state.powerUps;
+  @override
+  List<DoorState> get doors => _state.doors;
+  @override
+  List<RodsState> get rods => _state.rods;
 }

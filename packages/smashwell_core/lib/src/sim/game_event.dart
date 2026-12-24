@@ -11,8 +11,8 @@ import 'package:smashwell_core/src/sim/kinds.dart';
 /// Positions are metres: `x` and `z` from the middle of the shaft, `depth`
 /// from the top of the well.
 ///
-/// The pane, gem or power-up an event names can be looked up by its ID in the
-/// game state until the next step.
+/// The pane, door, rods, gem or power-up an event names can be looked up by its
+/// ID in the game state until the next step.
 sealed class GameEvent {
   const GameEvent();
 
@@ -67,19 +67,34 @@ final class BallThrown extends GameEvent {
   List<Object?> get _data => [ballsInThrow, cost, ballsLeft];
 }
 
-/// Thick glass was hit but holds. No shard is released.
+/// Something was hit but holds: thick glass cracks, or rods swing aside. No
+/// shard is released.
 final class PaneCracked extends GameEvent {
   const PaneCracked({
     required this.paneId,
-    required this.type,
+    required PaneType this.type,
     required this.hitsLeft,
     required this.x,
     required this.depth,
     required this.z,
   });
 
+  /// Rods were knocked aside. [paneId] is their ID.
+  const PaneCracked.rods({
+    required this.paneId,
+    required this.hitsLeft,
+    required this.x,
+    required this.depth,
+    required this.z,
+  }) : type = null;
+
+  /// The ID of the pane or the rods.
   final int paneId;
-  final PaneType type;
+
+  /// Null for rods.
+  final PaneType? type;
+
+  ObstacleType get obstacle => type?.obstacle ?? ObstacleType.rods;
 
   /// Hits still needed to break it.
   final int hitsLeft;
@@ -88,30 +103,62 @@ final class PaneCracked extends GameEvent {
   final double z;
 
   @override
-  List<Object?> get _data => [paneId, type, hitsLeft, x, depth, z];
+  List<Object?> get _data => [paneId, type ?? obstacle, hitsLeft, x, depth, z];
 }
 
-/// Shards came loose. A pane can break more than once, each time losing more.
+/// Something broke: shards of a pane came loose, rods broke, or the button of a
+/// door broke. A pane can break more than once, each time losing more. All else
+/// breaks as a whole.
 final class PaneBroken extends GameEvent {
   const PaneBroken({
     required this.paneId,
-    required this.type,
+    required PaneType this.type,
     required this.cause,
     required this.releasedShards,
     required this.x,
     required this.depth,
     required this.z,
-  });
+  }) : _other = null;
 
+  /// The door [paneId] begins to open, because a ball broke its glass button at
+  /// ([x], [depth], [z]), or because the camera burst through it there.
+  const PaneBroken.door({
+    required this.paneId,
+    required this.cause,
+    required this.x,
+    required this.depth,
+    required this.z,
+  }) : type = null,
+       releasedShards = const [],
+       _other = ObstacleType.door;
+
+  /// All the rods [paneId] are gone.
+  const PaneBroken.rods({
+    required this.paneId,
+    required this.cause,
+    required this.x,
+    required this.depth,
+    required this.z,
+  }) : type = null,
+       releasedShards = const [],
+       _other = ObstacleType.rods;
+
+  /// The ID of the pane, the door or the rods.
   final int paneId;
-  final PaneType type;
+
+  /// Null for a door or rods.
+  final PaneType? type;
+  final ObstacleType? _other;
+
+  ObstacleType get obstacle => _other ?? type!.obstacle;
 
   /// A crash also releases every remaining shard, right after its [Crashed].
   /// Glass that the camera meets just after a crash shatters in the same way,
   /// but without a [Crashed], because it costs nothing.
   final BreakCause cause;
 
-  /// Only the shards released now, by their ID in the shard file.
+  /// Only the shards released now, by their ID in the shard file. Empty for a
+  /// door or rods.
   final List<int> releasedShards;
 
   /// The hit point.
@@ -120,7 +167,15 @@ final class PaneBroken extends GameEvent {
   final double z;
 
   @override
-  List<Object?> get _data => [paneId, type, cause, releasedShards, x, depth, z];
+  List<Object?> get _data => [
+    paneId,
+    type ?? _other,
+    cause,
+    releasedShards,
+    x,
+    depth,
+    z,
+  ];
 }
 
 final class GemBroken extends GameEvent {
@@ -182,24 +237,44 @@ final class StreakLevelChanged extends GameEvent {
   List<Object?> get _data => [level, ballsPerThrow];
 }
 
-/// The camera hit glass. The streak is now 0.
+/// The camera hit glass, a closed door or rods. The streak is now 0.
 final class Crashed extends GameEvent {
   const Crashed({
     required this.paneId,
-    required this.type,
+    required PaneType this.type,
     required this.ballsLost,
     required this.ballsLeft,
-  });
+  }) : _other = null;
 
+  const Crashed.door({
+    required this.paneId,
+    required this.ballsLost,
+    required this.ballsLeft,
+  }) : type = null,
+       _other = ObstacleType.door;
+
+  const Crashed.rods({
+    required this.paneId,
+    required this.ballsLost,
+    required this.ballsLeft,
+  }) : type = null,
+       _other = ObstacleType.rods;
+
+  /// The ID of the pane, the door or the rods.
   final int paneId;
-  final PaneType type;
+
+  /// Null for a door or rods.
+  final PaneType? type;
+  final ObstacleType? _other;
+
+  ObstacleType get obstacle => _other ?? type!.obstacle;
 
   /// Less than the full cost when the count was already low.
   final int ballsLost;
   final int ballsLeft;
 
   @override
-  List<Object?> get _data => [paneId, type, ballsLost, ballsLeft];
+  List<Object?> get _data => [paneId, type ?? _other, ballsLost, ballsLeft];
 }
 
 /// A power-up was hit and is now held, in place of any other.

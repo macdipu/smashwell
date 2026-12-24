@@ -22,6 +22,23 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T033c starts before gate 3, like T031 and T033a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the rules of door, button, rods, Burst and Rain fix the shapes |
+| 2026-12-25 | In every pane file the bevel starts at height 0. Thick glass runs from -0.12 to +0.03 m, with a bevel of 0.03 m. This settles the entry for T033a | The shader takes the edge band from the height of the corners. Shards spin 0.045 m above their middle, which is not seen |
+| 2026-12-25 | Patterns 2 to 4 of rotating panes have their own makers, and the daggers of the burst point outwards from the opening. "Smaller near the middle" there compares shards nearer to the opening with those nearer to the rim | The middle of the pane has no glass |
+| 2026-12-25 | Frosted panes have the shape of flat ones, with their own break seeds. Cracked thick glass has no model: its shards are shown in place | The look of frosted glass comes from the style and the shader, and the renderer already shows cracked panes this way |
+| 2026-12-25 | A hit beside the axis may clear the way up to 0.10 less often on a rotating pane than on a gap pane | No spec asks for a number. The largest difference in the first files is 0.096, at 0.6 m, and up to 0.29 m every hit clears the way |
+| 2026-12-25 | Open, settle in T035a: whole thick glass looks almost like flat glass from above, so the renderer needs a cue, such as a stronger or double rim line | 0.15 m of thickness cannot be seen from straight above |
+| 2026-12-25 | Open, settle in T035a: the rim of a rotating pane swings out to 3.45 m, but frames start at 3.005 m and the world is kept only 3.3 m away | Found in the review of T033a |
+| 2026-12-25 | Open, settle in T035b: frosted glass must not get clearer towards the middle. The shared glass formula cuts its opacity there from 85% to about 9% from 14 m on | It must hide the next obstacle until arrival |
+| 2026-12-25 | T031 starts before gate 3, like T030, T033a and T039a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the game needs both power-ups whatever the test players say |
+| 2026-12-25 | A rotating pane hangs 0.45 m beside the axis and turns around its own middle, once in 4 beats. Its opening is over the axis on the third beat, counted from the start of the run, and it stops turning when it first breaks. This settles the open entry on how the player falls through it | Around the axis, no opening could ever line up |
+| 2026-12-25 | Open, settle in T035a: a strip of up to 0.45 m on one side of a rotating pane has no glass, and the pane reaches 0.45 m past the play zone on the other | It follows from the pane beside the axis. How it looks beside the frames is not known |
+| 2026-12-25 | The gap of a door reaches the width of the camera exactly at `levels.doorOpenSeconds`, 1 s after the hit | It keeps rule R6 as it was |
+| 2026-12-25 | R1 counts a door as open from the last useful moment for its button. After a hit that late, the whole way at the next obstacle can come into view about 0.3 s later than R1 says. The checker stays as it is | It needs a hit at the last moment, and `docs/levels.md` says so |
+| 2026-12-25 | Rods are 3 level bars that swing aside together by one fixed curve at the first hit, for 2.5 s, and break at the second. A file gives them `turn`. This replaces "only `y`" for rods | Upright rods can hardly be seen from above, and a fixed curve is the same in every run |
+| 2026-12-25 | Every ball counts as a hit on thick glass, also two of one throw | It settles the note left for T030 |
+| 2026-12-25 | Doors and rods are reported through the events of panes, with `obstacle` | No new event class, so sounds and displays go on working |
+| 2026-12-25 | The sizes of door, button and rod are under `sharedSizes` in `style.json` | They are checked against the balance |
 | 2026-12-25 | T033a starts before gate 3 too, once the review of T030 confirmed its shapes | The owner asked for other work in parallel |
 | 2026-12-25 | Loudness of the new effects: cracks -22, streaks -17, power-ups and new record -18, heartbeat, tap and back -28 LUFS | They sit between the approved ones, and the heartbeat repeats |
 | 2026-12-25 | Streak chords are one C major chord that climbs: C5 E5 G5, E5 G5 C6, G5 C6 E6. Power-ups and menu sounds also stay in tune, without the 6% change of pitch | They sound over the music and the gem chimes |

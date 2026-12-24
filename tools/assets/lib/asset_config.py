@@ -288,16 +288,17 @@ def check_style(style, file="style.json"):
                 f.positive(path)
     for path in ("sharedSizes.shaftRadiusM", "sharedSizes.ballRadiusM",
                  "sharedSizes.cameraRadiusM", "sharedSizes.breakRadiusM",
-                 "sharedSizes.gemRadiusM", "sharedSizes.verticalFovDegrees"):
+                 "sharedSizes.gemRadiusM", "sharedSizes.doorThicknessM",
+                 "sharedSizes.buttonRadiusM", "sharedSizes.rodRadiusM",
+                 "sharedSizes.rodLengthM", "sharedSizes.verticalFovDegrees"):
         f.get(path, dict)
     for path in ("imageSizes.wallTexturePx", "imageSizes.storeIconWidthPx",
                  "imageSizes.storeIconHeightPx", "imageSizes.adaptiveIconPx",
                  "imageSizes.adaptiveIconCirclePx", "imageSizes.storeFeatureWidthPx",
                  "imageSizes.storeFeatureHeightPx", "choices.wallSectionHeightM",
                  "choices.wallThicknessM", "choices.bevelWidthM", "choices.propMaxSizeM",
-                 "choices.powerUpRadiusM", "choices.doorThicknessM",
-                 "choices.buttonRadiusM", "choices.rodRadiusM", "choices.rodLengthM",
-                 "choices.gemGlowStrength", "choices.ballRoughness", "choices.uiIconPx"):
+                 "choices.powerUpRadiusM", "choices.gemGlowStrength",
+                 "choices.ballRoughness", "choices.uiIconPx"):
         f.positive(path)
     f.colour("choices.uiIconColour")
     f.colour("choices.appIconShaftColour")

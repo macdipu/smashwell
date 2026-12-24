@@ -15,10 +15,11 @@ Patterns (each has its own look, and the seed varies it):
     3 mosaic   uneven Voronoi cells
     4 slabs    long cracks running side by side, with cross cracks
 
-Gap panes
-    `pane_settings(style, gap=True)` gives a pane with one round opening. Everything here
-    then works as for a flat pane. The opening is always in the same place, on the +x side, and
-    the game turns the whole pane about the shaft's axis to put it elsewhere.
+Panes with an opening
+    `pane_settings(style, "gap")` and `pane_settings(style, "rotating")` give a pane with one round
+    opening. Everything here then works as for a flat pane. The opening is always in the same
+    place, on the +x side, and the game turns the whole pane to put it elsewhere: a gap pane about
+    the shaft's axis, and a rotating pane about its own middle, which lies inside its opening.
     Shards must be convex, and the edge of a round hole is hollow. So in the shard data the
     opening is a polygon, with a crack at each of its corners, and each pattern has its own. The
     models have the true circle instead, `round_opening`, the same one in the whole pane and all
@@ -28,8 +29,12 @@ Gap panes
 Coordinates in this module (Blender)
     Metres. The pane is centred on the origin and lies flat in the X-Y plane, with Z up.
     Outlines run counter-clockwise seen from above (+Z, the side the player falls from).
-    Mesh Z runs from -thickness/2 to +thickness/2. Shard mesh points are relative to the shard's
-    own centre, so place the object at (centre x, centre y, 0) and it spins about its centre.
+    The bevel starts at Z = 0 in every pane, and the flat top is as high as the bevel. The shader
+    needs that: it finds the bright and dark lines of an edge by the height of its corners. Flat
+    glass has a bevel of half its thickness, so its mesh runs from -thickness/2 to +thickness/2.
+    Thick glass runs from -0.12 to 0.03 m.
+    Shard mesh points are relative to the shard's own centre, so place the object at
+    (centre x, centre y, 0) and it spins about its centre.
     The pane edge in the shard data is a regular polygon with RIM_SIDES corners on the pane
     radius. The models have a rounder one, `round_rim`, with ROUND_STEPS sides for each of those.
     The whole pane and all four patterns share it, so swapping one for the other does not move
@@ -94,10 +99,12 @@ CENTRE_SLACK_M = 2e-5  # A centre may differ from the exact area centre by its r
 NEAR = 1e-4           # Points this close to a line count as on it. Must exceed the rounding.
 MERGE_M = 1e-3        # A rim corner this close to a crack is left out. It moves the rim 0.1 mm.
 
-# The opening of a gap pane, as shares of the pane's radius: gapSize, and the distance of gapX and
-# gapZ from the middle. See docs/levels.md. It ends 0.75 m from the axis, so the camera's circle
-# of 0.6 m is all glass, and leaves 0.45 m of glass at the rim.
-GAP_SIZE, GAP_DISTANCE = 0.3, 0.55
+# The openings, as shares of the pane's radius: how far the middle is from the pane's own, and the
+# size. They are `gapPane` and `rotatingPane` in assets/config/balance.json.
+# That of a gap pane ends 0.75 m from the axis, so the camera's circle of 0.6 m is all glass, and
+# leaves 0.45 m of glass at the rim. That of a rotating pane swings over the axis.
+OPENINGS = {"gap": (0.55, 0.3), "rotating": (0.15, 0.3)}
+GLASS = {"thick": "thick", "frosted": "frosted"}  # Keys of style.json's glass. Others: "glass".
 OPENING_SIDES = 40     # Of the models. As round as the rim: 0.4 pixels off at 10 m.
 OPENING_SLACK_M = 0.04  # Between the opening in the shard data and the round one.
 MAX_GAP_PANE_TRIANGLES = 420  # The opening's edge adds 200 to a flat pane.
@@ -111,15 +118,18 @@ class ShardError(Exception):
     """The settings cannot be used, or no acceptable layout was found."""
 
 
-def pane_settings(style, glass="glass", gap=False):
-    """Sizes of a round pane. `glass` is a key of style.json's glass: glass, thick or frosted.
-
-    gap=True gives it the opening of a gap pane.
-    """
-    thickness = style["glass"][glass]["thicknessM"]
+def pane_settings(style, pane_type="flat"):
+    """Sizes of a round pane of this type: flat, gap, rotating, thick or frosted."""
+    thickness = style["glass"][GLASS.get(pane_type, "glass")]["thicknessM"]
     radius = float(style["sharedSizes"]["shaftRadiusM"]["value"])
     return Pane(radius, thickness, min(style["choices"]["bevelWidthM"], thickness / 2),
-                Opening(radius * GAP_DISTANCE, radius * GAP_SIZE) if gap else None)
+                Opening(*(radius * share for share in OPENINGS[pane_type]))
+                if pane_type in OPENINGS else None)
+
+
+def heights(pane):
+    """(bottom, foot of the bevel, top) of the glass in the models. See the module notes."""
+    return pane.bevel - pane.thickness, 0.0, pane.bevel
 
 
 def _check_pane(pane):
@@ -163,6 +173,11 @@ def is_convex(outline):
     turns = [_side(outline[i - 2], outline[i - 1], outline[i]) for i in range(corners)]
     inside = all(_side(a, b, p) > -NEAR for a, b in _edges(outline) for p in outline)
     return corners >= 3 and min(turns) > 0 and inside
+
+
+def _opens_the_middle(pane):
+    """Whether the pane's own middle is inside its opening, as in a rotating pane."""
+    return pane.opening is not None and pane.opening.distance < pane.opening.radius
 
 
 def rim_outline(pane, sides=RIM_SIDES):
@@ -565,17 +580,24 @@ def _gap_mosaic(rng, pane, rim):
     return [piece for piece in pieces if piece]
 
 
-def _gap_slabs(rng, pane, rim):
-    """Long cracks side by side, on both sides of the opening, with cross cracks."""
-    lean = rng.choice((-1, 1)) * rng.uniform(0.12, 0.3)
+def _slab_cutter(pane, lean):
+    """A function that cuts slabs leaning this much from the y axis, beside an opening."""
     along = math.pi / 2 + lean
-    shift = pane.opening.distance / pane.radius * math.cos(lean)  # Of the opening, across.
 
     def cut(piece, place, across, angle):
         """Cuts through a point given along and across the slabs. Angle 0 runs along them."""
         x, y = _polar(pane, across, lean), _polar(pane, place, along)
         start = x[0] + y[0], x[1] + y[1]
         return _split(piece, start, _ahead(start, along + angle))
+    return cut
+
+
+def _gap_slabs(rng, pane, rim):
+    """Long cracks side by side, on both sides of the opening, with cross cracks."""
+    lean = rng.choice((-1, 1)) * rng.uniform(0.12, 0.3)
+    along = math.pi / 2 + lean
+    shift = pane.opening.distance / pane.radius * math.cos(lean)  # Of the opening, across.
+    cut = _slab_cutter(pane, lean)
 
     def wobble(size):
         return rng.uniform(-size, size)
@@ -608,6 +630,105 @@ def _gap_slabs(rng, pane, rim):
 _GAP_MAKERS = {1: _gap_web, 2: _gap_burst, 3: _gap_mosaic, 4: _gap_slabs}
 
 
+# And once more for an opening that holds the pane's own middle, so nothing can meet there.
+
+def _ring_burst(rng, pane, rim):
+    """Five long daggers from the opening, pointing outwards, between shorter wedges."""
+    middle = pane.opening.distance, 0.0
+    corners = _opening_corners(rng, pane, 10, rng.uniform(0, math.tau))
+    angles = []
+    for a, b in list(_edges(corners))[::2]:
+        out = math.atan2(a[1] + b[1], a[0] + b[0] - 2 * middle[0]) + rng.uniform(-0.12, 0.12)
+        # The dagger's point is on the rim, where this direction from the opening meets it.
+        reach = pane.radius * (math.sqrt(1 - (middle[0] / pane.radius * math.sin(out)) ** 2)
+                               - middle[0] / pane.radius * math.cos(out))
+        tip = middle[0] + reach * math.cos(out), reach * math.sin(out)
+        half = pane.radius * rng.uniform(0.03, 0.05)
+        for corner, side in ((a, -half), (b, half)):
+            angles.append(math.atan2(tip[1] + side * math.cos(out) - corner[1],
+                                     tip[0] - side * math.sin(out) - corner[0]))
+    pieces = []
+    for i, piece in enumerate(_sectors(rim, corners, angles)):
+        if i % 2 == 0:
+            pieces.append(piece)
+            continue
+        a, b = corners[i], corners[(i + 1) % len(corners)]
+        ends = []
+        for corner, way in ((b, angles[(i + 1) % len(corners)]), (a, angles[i])):
+            step = pane.radius * rng.uniform(0.10, 0.28)
+            ends.append((corner[0] + step * math.cos(way), corner[1] + step * math.sin(way)))
+        far, near = _split(piece, *ends)
+        start = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        half = math.atan2(start[1], start[0] - middle[0]) + rng.uniform(-0.12, 0.12)
+        pieces += [near, *_split(far, start, _ahead(start, half))]
+    return pieces
+
+
+def _ring_mosaic(rng, pane, rim):
+    """Uneven Voronoi cells. Those around the opening have weights, which keep its sides at the
+    same distance although the cells are not."""
+    middle, radius = pane.opening
+    count = 9
+    side = radius * 2 / (1 + 1 / math.cos(math.pi / count))  # See _opening_corners.
+    usual = 0.38 * pane.radius
+    turn = rng.uniform(0, math.tau)
+    points = [((middle, 0.0), 2 * usual * side - usual ** 2)]  # Each with its weight.
+    for i in range(count):
+        angle = turn + math.tau * (i + rng.uniform(-0.06, 0.06)) / count
+        reach = pane.radius * rng.uniform(0.35, 0.42)
+        points.append(((middle + reach * math.cos(angle), reach * math.sin(angle)),
+                       reach ** 2 + points[0][1] - 2 * reach * side))
+    for _ in range(400):
+        point = _polar(pane, 0.95 * rng.random() ** 0.5, rng.uniform(0, math.tau))
+        if (len(points) < 23 and math.dist(point, (middle, 0.0)) > 0.72 * pane.radius
+                and all(math.dist(point, p) > 0.36 * pane.radius for p, _ in points)):
+            points.append((point, 0.0))
+    pieces = []
+    for p, weight in points[1:]:
+        piece = rim
+        for q, other in points:
+            if q is not p and piece:
+                gap = math.dist(p, q)
+                share = (1 + (weight - other) / gap ** 2) / 2
+                at = p[0] + (q[0] - p[0]) * share, p[1] + (q[1] - p[1]) * share
+                piece, _ = _split(piece, at, (at[0] + p[1] - q[1], at[1] + q[0] - p[0]))
+        pieces.append(piece)
+    return [piece for piece in pieces if piece]
+
+
+def _ring_slabs(rng, pane, rim):
+    """Long cracks side by side, past the opening on both sides, with cross cracks."""
+    lean = rng.choice((-1, 1)) * rng.uniform(0.12, 0.3)
+    along = math.pi / 2 + lean
+    shift = pane.opening.distance / pane.radius * math.cos(lean)  # Of the opening, across.
+    cut = _slab_cutter(pane, lean)
+
+    def wobble(size):
+        return rng.uniform(-size, size)
+
+    left, rest = cut(rim, 0, shift - 0.42 + wobble(0.02), wobble(0.05))
+    band, right = cut(rest, 0, shift + 0.43 + wobble(0.02), wobble(0.05))
+    corners = _opening_corners(rng, pane, 10, along + math.pi / 10, 0.03)
+    # As in _gap_slabs. The cracks at the two sides cross to the long ones beside the opening.
+    ways = (0, 0, math.pi / 2, math.pi, math.pi, math.pi, math.pi, -math.pi / 2, 0, 0)
+    pieces = _sectors(band, corners, [along + way for way in ways])
+    # Each row: the slab's far edge, its middle, and where cross cracks cut it.
+    rows = ((left, -0.60, -0.43, (-0.38, 0.30)), (None, None, -0.77, (-0.05,)),
+            (right, None, 0.76, (0.08,)))
+    for piece, edge, middle, crossings in rows:
+        slab = left if piece is None else piece
+        if edge is not None:
+            left, slab = cut(slab, 0, edge + wobble(0.02), wobble(0.06))
+        for place in crossings:
+            piece, slab = cut(slab, place + wobble(0.05), middle, math.pi / 2 + wobble(0.35))
+            pieces.append(piece)
+        pieces.append(slab)
+    return pieces
+
+
+_RING_MAKERS = {1: _gap_web, 2: _ring_burst, 3: _ring_mosaic, 4: _ring_slabs}
+
+
 # --- Cutting and checking --------------------------------------------------
 
 def make_shards(outlines, pane):
@@ -627,7 +748,8 @@ def cut_pane(pane, seed, pattern):
     _check_pane(pane)
     rng = random.Random(seed)
     rim = rim_outline(pane)
-    makers = _GAP_MAKERS if pane.opening else _MAKERS
+    makers = (_RING_MAKERS if _opens_the_middle(pane) else _GAP_MAKERS if pane.opening
+              else _MAKERS)
     found = []
     for _ in range(MAX_TRIES):
         outlines = makers[pattern](rng, pane, rim)
@@ -663,7 +785,16 @@ def _untidy(shards, pane):
         return [*found, str(error)]
     if abs(gap) > NEAR:
         found.append("two cracks meet so close to the rim that the rounder one leaves a gap")
+    if not pane.opening and _drops_rim_corner(shards, pane):
+        # check.py wants every corner of a full disc. The approved gap pattern 4 has such a crack.
+        found.append("a crack ends so close to a corner of the rounder rim that it is left out")
     return found
+
+
+def _drops_rim_corner(shards, pane):
+    """Whether `rounded` leaves out a corner of the rim, because a crack ends beside it."""
+    corners = {p for s in shards for chain in rounded(s.outline, pane) for p in chain}
+    return any(min(math.dist(p, q) for q in corners) > NEAR for p in round_rim(pane))
 
 
 def rim_gap(shards, pane):
@@ -675,13 +806,17 @@ def rim_gap(shards, pane):
 def size_growth(shards, pane):
     """Mean area of shards centred in the outer half of the radius, over that of the rest.
 
-    Those between an opening and the rim do not count: only a narrow strip of glass is there.
+    Those between the opening of a gap pane and the rim do not count: only a narrow strip of glass
+    is there. If the middle is inside the opening, "outer" is nearer to the rim than to the opening.
     """
     groups = [], []
     for s in shards:
-        if pane.opening and s.centre[0] > pane.opening.distance:
-            continue
-        groups[math.hypot(*s.centre) > pane.radius / 2].append(area(s.outline))
+        out = math.hypot(*s.centre)
+        if _opens_the_middle(pane):
+            hole = math.dist(s.centre, (pane.opening.distance, 0.0)) - pane.opening.radius
+            groups[hole > pane.radius - out].append(area(s.outline))
+        elif not pane.opening or s.centre[0] <= pane.opening.distance:
+            groups[out > pane.radius / 2].append(area(s.outline))
     inner, outer = (sum(g) / len(g) if g else 0.0 for g in groups)
     return outer / inner if inner else 0.0
 
@@ -896,13 +1031,13 @@ def prism(outline, thickness, bevel, chains=None, inset=_inset):
 
     outline is the bottom face. chains, like those of `rounded`, are the points of each of its
     edges at the foot of the bevel. Without them the edges stay straight. A hollow outline needs
-    inset=_inset_hollow.
+    inset=_inset_hollow. The bevel starts at height 0.
     """
     chains = chains or list(_edges(outline))
-    corners, top_z = len(outline), thickness / 2
+    corners = len(outline)
     ring = [p for chain in chains for p in chain[:-1]]
-    above, faces = _bevelled_top(ring, top_z, bevel, corners, inset)
-    vertices = [(x, y, -top_z) for x, y in outline] + above
+    above, faces = _bevelled_top(ring, bevel, bevel, corners, inset)
+    vertices = [(x, y, bevel - thickness) for x, y in outline] + above
     faces.append(tuple(reversed(range(corners))))
     start = 0
     for low, chain in enumerate(chains):
@@ -976,7 +1111,8 @@ def whole_pane(pane):
     so that is here too.
     """
     _check_pane(pane)
-    rim, top_z = round_rim(pane), pane.thickness / 2
+    rim = round_rim(pane)
+    low_z, _, top_z = heights(pane)
     if not pane.opening:
         return _bevelled_top(rim, top_z, pane.bevel, 0)
     hole = round_opening(pane)[::-1]  # Clockwise, with the glass on its left.
@@ -984,7 +1120,7 @@ def whole_pane(pane):
     first = len(vertices)
     more, bevels = _bevelled_top(hole, top_z, pane.bevel, first, _inset_hollow)
     count, low = len(hole), first + len(more)
-    vertices += more + [(x, y, -top_z) for x, y in hole]
+    vertices += more + [(x, y, low_z) for x, y in hole]
     tops = _ring_faces(vertices, faces[0], bevels[0][::-1], pane.opening.distance)
     sides = [(low + i, low + (i + 1) % count, first + (i + 1) % count, first + i)
              for i in range(count)]
@@ -994,12 +1130,13 @@ def whole_pane(pane):
 def whole_pane_shell(pane):
     """(vertices, faces) of the side and bottom that `whole_pane` leaves out."""
     rim = round_rim(pane)
-    count, foot = len(rim), pane.thickness / 2 - pane.bevel
-    vertices = [(x, y, z) for z in (-pane.thickness / 2, foot) for x, y in rim]
+    count = len(rim)
+    low_z, foot, _ = heights(pane)
+    vertices = [(x, y, z) for z in (low_z, foot) for x, y in rim]
     faces = [tuple(reversed(range(count)))]
     faces += [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)]
     if pane.opening:
-        hole = [(x, y, -pane.thickness / 2) for x, y in round_opening(pane)]
+        hole = [(x, y, low_z) for x, y in round_opening(pane)]
         inner = range(len(vertices), len(vertices) + len(hole))
         vertices += hole
         faces[:1] = [f[::-1] for f in

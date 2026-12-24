@@ -9,8 +9,9 @@ python.exe can check them too. Sounds need Blender itself, because its `aud` dec
 
 To add an asset, add its name to RULES with a list of checks. A check takes an Asset and
 returns a list of problems, empty if there are none. Functions such as triangles(320) make
-a check. Broken panes share BROKEN_PANE, which also checks the shard file next to the model.
-Gap panes have rules of their own, because glass beside an opening is hollow.
+a check. pane_rules() gives those of a pane type. Broken panes are also compared with the shard
+file next to the model. Panes with an opening (gap and rotating) have rules of their own, because
+glass beside it is hollow.
 
 Sounds work the same way, with a Sound instead of an Asset. Every one gets the checks in SOUND,
 which measure the decoded file. Music has its rules in lib/music.py. No check can say whether a
@@ -465,19 +466,28 @@ def round_ball(asset):
     return [f"not a sphere: {off} points are off the surface"] if off else []
 
 
-def pane_size(style):
-    pane = shards.pane_settings(style)
-    return [2 * pane.radius, pane.thickness, 2 * pane.radius]
+def pane_size(pane_type):
+    def size(style):
+        pane = shards.pane_settings(style, pane_type)
+        return [2 * pane.radius, pane.thickness, 2 * pane.radius]
+    return size
+
+
+def pane_type_of(asset):
+    """Such as "thick", for glass_thick_whole and glass_thick_break_01."""
+    return asset.name.split("_")[1]
 
 
 def pane_of(asset):
-    return shards.pane_settings(asset.style, gap=asset.name.startswith("glass_gap_"))
+    return shards.pane_settings(asset.style, pane_type_of(asset))
 
 
-def whole_pane_size(style):
+def whole_pane_size(pane_type):
     """A whole pane has only its bevel and flat top. Nobody sees the rest."""
-    pane = shards.pane_settings(style)
-    return [2 * pane.radius, pane.bevel, 2 * pane.radius]
+    def size(style):
+        pane = shards.pane_settings(style, pane_type)
+        return [2 * pane.radius, pane.bevel, 2 * pane.radius]
+    return size
 
 
 def corners_at(part, find):
@@ -523,7 +533,7 @@ def outline_difference(found, wanted):
 
 def pane_outline(asset):
     """A whole pane has exactly the edge that shards.py gives the broken ones."""
-    pane = shards.pane_settings(asset.style)
+    pane = pane_of(asset)
     problems = []
     for part in asset.model.parts:
         rim = shards.round_rim(pane)
@@ -923,11 +933,14 @@ def pane_shell(asset):
 
 
 def on_its_middle(asset):
-    """A whole pane's origin is halfway through the glass. pane_outline() sees a sideways shift."""
-    pane = shards.pane_settings(asset.style)
+    """The bevel of a whole pane starts at height 0. pane_outline() sees a sideways shift.
+
+    The shader finds the lines of an edge by that height. Flat glass is then halfway through.
+    """
+    pane = pane_of(asset)
     problems = []
     for part in asset.model.parts:
-        off = max(p[1] for p in part.points) - pane.thickness / 2
+        off = max(p[1] for p in part.points) - shards.heights(pane)[2]
         if abs(off) > OUTLINE_TOLERANCE_M:
             problems.append(f"{part.name}: top is {off:.4f} m from its place above the origin")
     return problems
@@ -987,7 +1000,7 @@ def bevel_on_top(asset):
     bottom has the outline of the shard file, and the edge under the bevel is rounder.
     A whole pane has no bottom face: its lowest points are the edge under the bevel.
     """
-    pane = shards.pane_settings(asset.style)
+    pane = pane_of(asset)
     want = pane.bevel
     whole = asset.name.endswith("_whole")
     problems = []
@@ -1040,7 +1053,7 @@ def glass_volume(asset):
 
     A whole pane is measured with the side and bottom that its file leaves out.
     """
-    pane = shards.pane_settings(asset.style)
+    pane = pane_of(asset)
     whole = asset.name.endswith("_whole")
     problems = []
     for part in asset.model.parts:
@@ -1058,7 +1071,9 @@ def glass_volume(asset):
 
 
 def centred_in_outline(asset):
-    """Each shard's origin is the area centre of its bottom face, halfway through the glass.
+    """Each shard's origin is the area centre of its bottom face, where the bevel starts.
+
+    That is halfway through flat glass. In thick glass it is nearer to the top: see on_its_middle().
 
     The bottom face has the outline of the shard file, without the bulge of the rounder rim.
 
@@ -1066,7 +1081,7 @@ def centred_in_outline(asset):
     `centred` does not fit. The game needs the origin and the shard file's centre to agree,
     and this is held ten times closer.
     """
-    pane = shards.pane_settings(asset.style)
+    bottom, _, top = shards.heights(pane_of(asset))
     problems = []
     for part in asset.model.parts:
         x, y = shards.centroid(hull(corners_at(part, min)))
@@ -1074,9 +1089,9 @@ def centred_in_outline(asset):
         if off > OUTLINE_TOLERANCE_M:
             problems.append(f"{part.name}: origin is {off:.4f} m from the middle of its outline")
         low, high = min(p[1] for p in part.points), max(p[1] for p in part.points)
-        if max(abs(low + pane.thickness / 2), abs(high - pane.thickness / 2)) > OUTLINE_TOLERANCE_M:
+        if max(abs(low - bottom), abs(high - top)) > OUTLINE_TOLERANCE_M:
             problems.append(f"{part.name}: glass runs from {low:.4f} to {high:.4f} m, expected "
-                            f"{pane.thickness / 2:.4f} m each way from its origin")
+                            f"{bottom:.4f} to {top:.4f} m from its origin")
     return problems
 
 
@@ -1093,7 +1108,7 @@ def shard_fill(asset):
     """
     pieces = [shards.Shard(i, None, footprint(part), None, None)
               for i, part in enumerate(asset.model.parts)]
-    pane = shards.pane_settings(asset.style)
+    pane = pane_of(asset)
     share = shards.fill(pieces, pane)
     if share < shards.MIN_FILL:
         return [f"shard objects fill {share:.1%} of the pane, needs {shards.MIN_FILL:.0%}"]
@@ -1157,8 +1172,7 @@ def level_rings(asset, part):
     other height is a problem. Returns (rings by name, problems).
     """
     pane = pane_of(asset)
-    heights = {"top": pane.thickness / 2, "foot": pane.thickness / 2 - pane.bevel,
-               "bottom": -pane.thickness / 2}
+    heights = dict(zip(("bottom", "foot", "top"), shards.heights(pane)))
 
     def level(point):
         return next((name for name, height in heights.items()
@@ -1234,7 +1248,7 @@ def ring_difference(found, wanted):
 
 
 def gap_outline(asset):
-    """A whole gap pane has the round rim and the round opening, and only the opening has a side."""
+    """A whole pane has the round rim and the round opening, and only the opening has a side."""
     pane = pane_of(asset)
     rim, hole = shards.round_rim(pane), shards.round_opening(pane)[::-1]
     problems = []
@@ -1245,12 +1259,13 @@ def gap_outline(asset):
             if (len(found) != len(wanted) or any(
                     len(a) != len(b) or outline_difference(a, b) > OUTLINE_TOLERANCE_M
                     for a, b in zip(found, wanted))):
-                problems.append(f"{part.name}: the {name} outline is not that of a gap pane")
+                problems.append(f"{part.name}: the {name} outline is not that of "
+                                f"a {pane_type_of(asset)} pane")
     return problems
 
 
 def beside_opening(outline, rim, pane):
-    """The part of a gap pane inside a shard's cracks, for a rim that is round or straight.
+    """The part of a pane with an opening inside a shard's cracks, for a rim that is round or straight.
 
     The cracks cut the rim to a convex shape that reaches a little into the opening. Then the
     opening is taken out of it. shards.rounded() gets there in another way, by moving corners.
@@ -1297,7 +1312,7 @@ def beside_opening(outline, rim, pane):
 
 
 def gap_fill(asset):
-    """The shards in the model cover as much as the whole gap pane, whatever the file says."""
+    """The shards in the model cover as much as the whole pane, whatever the file says."""
     pane = pane_of(asset)
     glass = shards.area(shards.round_rim(pane)) - shards.area(shards.round_opening(pane))
     found = sum(shards.area(ring) for part in asset.model.parts
@@ -1539,19 +1554,40 @@ MENU_RULES = {1: [tune(-0.5, 0.5), shorter_than(0.15)], 2: [tune(-12, -2), short
 
 COMMON = [solid, moved(), centred, one_material, style_material]
 
-WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), solid_from_above, moved(),
-              on_its_middle, one_material, style_material, flat_normals, box(whole_pane_size),
-              pane_outline, bevel_on_top, glass_volume]
-BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
-               moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
-               box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
+def whole_pane_rules(pane_type):
+    return [one_object, triangles(shards.MAX_PANE_TRIANGLES), solid_from_above, moved(),
+            on_its_middle, one_material, style_material, flat_normals,
+            box(whole_pane_size(pane_type)), pane_outline, bevel_on_top, glass_volume]
 
-WHOLE_GAP_PANE = [one_object, triangles(shards.MAX_GAP_PANE_TRIANGLES), solid_from_above, moved(),
-                  one_material, style_material, flat_normals, box(pane_size), gap_outline,
-                  hollow_bevel]
-BROKEN_GAP_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
-                   moved(allowed=True), one_material, style_material, flat_normals,
-                   box(pane_size), hollow_bevel, gap_fill, shard_file, gap_match]
+
+def broken_pane_rules(pane_type):
+    return [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
+            moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
+            box(pane_size(pane_type)), bevel_on_top, glass_volume, shard_fill, shard_file,
+            shards_match]
+
+
+def whole_open_pane_rules(pane_type):
+    """For a pane with an opening."""
+    return [one_object, triangles(shards.MAX_GAP_PANE_TRIANGLES), solid_from_above, moved(),
+            one_material, style_material, flat_normals, box(pane_size(pane_type)), gap_outline,
+            hollow_bevel]
+
+
+def broken_open_pane_rules(pane_type):
+    return [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
+            moved(allowed=True), one_material, style_material, flat_normals,
+            box(pane_size(pane_type)), hollow_bevel, gap_fill, shard_file, gap_match]
+
+
+def pane_rules(pane_type):
+    """The rules for the whole pane of a type and for each of its patterns."""
+    whole, broken = ((whole_open_pane_rules, broken_open_pane_rules)
+                     if pane_type in shards.OPENINGS else (whole_pane_rules, broken_pane_rules))
+    patterns = broken(pane_type)
+    return {f"glass_{pane_type}_whole": whole(pane_type),
+            **{f"glass_{pane_type}_break_{pattern:02d}": patterns for pattern in shards.PATTERNS}}
+
 
 WALL = [allow("COLOR_0"), one_object, triangles(2800), solid_inside, moved(),
         centred_on_shaft, one_material, style_material, wall_size, outside_shaft, rim_near_wall,
@@ -1580,10 +1616,8 @@ RULES = {
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
-    "glass_flat_whole": WHOLE_PANE,
-    **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
-    "glass_gap_whole": WHOLE_GAP_PANE,
-    **{f"glass_gap_break_{pattern:02d}": BROKEN_GAP_PANE for pattern in shards.PATTERNS},
+    **{name: rules for pane_type in ("flat", "gap", "rotating", "thick", "frosted")
+       for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
     **{f"gem_{kind}_break": piece_rules(kind) for kind in asset_config.GEMS},
     "item_feather_01": [one_object, triangles(319), *COMMON, radius(gem_radius),
