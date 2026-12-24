@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:smashwell_core/src/balance/balance.dart';
 import 'package:smashwell_core/src/json/json_fields.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
@@ -110,7 +112,7 @@ sealed class SegmentItem {
 }
 
 /// Something in the way of the camera. The types with more to them have their
-/// own classes: [GapPaneItem] and [DoorItem].
+/// own classes: [GapPaneItem], [DoorItem] and [RodsItem].
 class ObstacleItem extends SegmentItem {
   const ObstacleItem({required this.type, required super.y});
 
@@ -127,7 +129,8 @@ class GapPaneItem extends ObstacleItem {
     required this.gapSize,
   });
 
-  /// The middle of the opening.
+  /// The middle of the opening. For a rotating pane, that is where it is at the
+  /// start of each turn, as far from the axis as it gets.
   final double gapX;
   final double gapZ;
 
@@ -149,6 +152,16 @@ class DoorItem extends ObstacleItem {
   /// Metres from the top of the segment, like [y], and above the door.
   final double buttonY;
   final double buttonZ;
+}
+
+/// Rods that hang around the shaft.
+class RodsItem extends ObstacleItem {
+  const RodsItem({required super.y, required this.turn})
+    : super(type: ObstacleType.rods);
+
+  /// The direction of the first rod in radians, from +x towards +z, though the
+  /// file gives degrees.
+  final double turn;
 }
 
 class GemItem extends SegmentItem {
@@ -247,21 +260,41 @@ SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
       );
     case ObstacleType.rotatingPane:
       final (x, z) = _place(item, 'gapX', 'gapZ', physics);
+      if (!balance.isRotatingPlace(x, z)) {
+        item.fail(
+          'gapX',
+          'with gapZ must be ${2 * balance.rotatingDistance} from the axis, in '
+              'any direction',
+        );
+      }
+      final size = item.number('gapSize', above: 0, below: 1);
+      if (size != balance.rotatingSize) {
+        item.fail('gapSize', 'must be ${balance.rotatingSize}, not $size');
+      }
       return GapPaneItem(
         type: ObstacleType.rotatingPane,
         y: y,
         gapX: x,
         gapZ: z,
-        gapSize: item.number('gapSize', above: 0, below: 1),
+        gapSize: size,
       );
     case ObstacleType.door:
-      final (x, z) = _place(item, 'buttonX', 'buttonZ', physics);
+      final (x, z) = _place(
+        item,
+        'buttonX',
+        'buttonZ',
+        physics,
+        size: balance.buttonRadius,
+      );
       return DoorItem(
         y: y,
         buttonX: x,
         buttonY: item.number('buttonY', above: 0, below: y),
         buttonZ: z,
       );
+    case ObstacleType.rods:
+      final degrees = item.number('turn', below: 360);
+      return RodsItem(y: y, turn: degrees * math.pi / 180);
     default:
       return ObstacleItem(type: type as ObstacleType, y: y);
   }

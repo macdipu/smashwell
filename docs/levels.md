@@ -61,15 +61,17 @@ Worlds 13 to 18 have 2 types and worlds 19 to 24 have 3. Two worlds in a row sha
 | --- | --- | --- | --- |
 | `flatPane` | 1 | Covers the whole shaft | Break the centre |
 | `gapPane` | 2 | Opening off centre | Break the part in the camera's path |
-| `rotatingPane` | 3 | Gap pane turning once every 4 beats | Break it, or fall through when the gap lines up |
+| `rotatingPane` | 3 | Pane with an opening, turning once every 4 beats | Break it, or fall through when the gap lines up |
 | `door` | 4 | Solid metal, opened by a glass button above it | Hit the button at least 1 s before arrival |
 | `thickPane` | 5 | First hit cracks, second breaks | Hit it twice |
-| `rods` | 6 | Swing when hit and can still block | Break or knock aside |
+| `rods` | 6 | Swing aside when hit, then back, and can block again | Knock aside in the last 2 s, or hit twice to break |
 | `frostedPane` | 7 | Hides the next obstacle, at least 1.5 s further down | Break it early |
 | `irisPane` | 8 | Open 2 beats, closed 2 beats | Fall through while open, or break it |
 | `windZone` | 10 | Pushes balls sideways, dust shows direction | Aim against the wind |
 | `linkedPanes` | 11 | 2 to 4 panes joined by a glowing line | Break one, all shatter |
 | `heartPane` | 12 | Four layers, once only, at the end of room 6 | Hit it four times |
+
+The rules of rotating panes, doors and rods, with their sizes and times, are in `docs/gameplay.md`, "Things that move".
 
 ## Ball budget per normal room
 
@@ -129,6 +131,7 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 - R1: clear glass hides nothing. A door hides everything below it until 1 s before arrival, and a frosted pane until arrival. Only what is at the next depth with an obstacle after a frosted pane is excepted, and only if it is at least 1.5 s further down. Obstacles at one depth do not hide each other, and their order in the file does not matter.
 - R3: counts only in the first room of the world that introduces the obstacle, or that has it in its featured mix. Nothing at all, also no other obstacle or power-up, is within 1 s of its first one.
 - R4: spacers do not count, so the same segment before and after one breaks the rule.
+- R1 takes a door as open from the last moment for its button on. Its halves then still slide apart, so for a player who hits that late, the camera's whole way at the next obstacle comes into view up to about 0.3 s later than the rule says.
 - R6: a button counts as visible while it is on the narrowest screen (21:9, with `x` across its width and `z` along its height) and a hit can still open the door in time. The throw must also land in time, within the life of a ball.
 - R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
 
@@ -183,11 +186,14 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
 | `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft. The simulation has only `feather` so far |
 | `gapPane` | `gapX`, `gapZ`: the middle of the opening, 0.55 from the axis (within 0.01) in any direction. `gapSize`: its radius, always 0.3. Both are shares of the shaft radius |
-| `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1. Open: see `docs/decisions.md` |
-| `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
+| `rotatingPane` | `gapX`, `gapZ`: the middle of the opening at the start of each turn, 0.3 from the axis (within 0.01) in any direction. `gapSize`: its radius, always 0.3. Both are shares of the shaft radius |
+| `door` | `buttonX`, `buttonY`, `buttonZ`: the middle of the button. `buttonY` is from the top of the segment, and less than `y`. The whole button, 0.6 m in radius, must be inside the shaft |
+| `rods` | `turn`: the direction of the first rod in degrees, from 0 to below 360, from +x towards +z. The other two follow at 120 and 240 degrees more, so 0 and 120 look the same |
 | Other obstacles | None yet. The task that builds one adds what it needs |
 
 `y` is above 0 and below the segment's depth. Ids are unique. `minWorld` is not before the first world of any obstacle in the segment.
+
+When a rotating pane lines up depends on when the camera gets there. A room lasts 30 s, which is 12 whole turns, so without Feather each room starts with a new turn. The opening is over the axis 1.25 s after that and then every 2.5 s: at depth d of a room with speed v, if d / v is 1.25, 3.75, 6.25 and so on.
 
 Files in `assets/levels/safe/` are not segments. See "Safe rooms".
 

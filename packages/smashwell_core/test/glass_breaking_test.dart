@@ -246,7 +246,7 @@ void main() {
     test('takes as many hits as the balance says', () {
       final rules = balanceWith(
         top: {
-          'paneHits': {'thick': 3, 'heart': 4},
+          'paneHits': {'thick': 3, 'rods': 2, 'heart': 4},
         },
         physics: {'ballGravity': 0},
       );
@@ -575,7 +575,7 @@ void main() {
     });
 
     test('glass made for another shaft is refused', () {
-      final wide = balanceWith(physics: {'shaftRadius': 3.5});
+      final wide = balanceWith(physics: {'shaftRadius': 3.1});
       expect(() => wellOf([cross()], [], rules: wide), throwsArgumentError);
     });
   });

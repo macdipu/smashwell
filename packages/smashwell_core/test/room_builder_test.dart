@@ -895,6 +895,43 @@ void main() {
       expect((pane.gapX, pane.gapZ), (0.99, -1.32));
     });
 
+    test('rotating panes, doors and rods keep their places', () {
+      final plan = LevelRoom(
+        world: 6,
+        purpose: RoomPurpose.practise,
+        speed: 7,
+        segments: [
+          const Segment.spacer(20),
+          const Segment(
+            id: 'a',
+            depth: 16,
+            minWorld: 6,
+            weight: 1,
+            maxPerRoom: 1,
+            items: [
+              RodsItem(y: 15, turn: 1.25),
+              DoorItem(y: 12, buttonX: 0.5, buttonY: 3, buttonZ: -1.5),
+              GapPaneItem(
+                type: ObstacleType.rotatingPane,
+                y: 1,
+                gapX: 0.54,
+                gapZ: -0.72,
+                gapSize: 0.3,
+              ),
+            ],
+          ),
+        ],
+      ).toPlan()..check();
+      final pane = plan.panes.single;
+      expect(pane.type, PaneType.rotating);
+      expect((pane.gapX, pane.depth, pane.gapZ), (0.54, 21, -0.72));
+      final door = plan.doors.single;
+      expect(door.depth, 32);
+      expect((door.buttonX, door.buttonDepth, door.buttonZ), (0.5, 23, -1.5));
+      final rods = plan.rods.single;
+      expect((rods.depth, rods.turn), (35, 1.25));
+    });
+
     test('anything else is refused by its type and place', () {
       for (final type in ObstacleType.values) {
         final room = LevelRoom(
@@ -910,17 +947,24 @@ void main() {
               weight: 1,
               maxPerRoom: 1,
               items: [
-                if (type == ObstacleType.gapPane ||
-                    type == ObstacleType.rotatingPane)
-                  GapPaneItem(
+                switch (type) {
+                  ObstacleType.gapPane ||
+                  ObstacleType.rotatingPane => GapPaneItem(
                     type: type,
                     y: 5,
                     gapX: 1.65,
                     gapZ: 0,
                     gapSize: 0.3,
-                  )
-                else
-                  ObstacleItem(type: type, y: 5),
+                  ),
+                  ObstacleType.door => const DoorItem(
+                    y: 5,
+                    buttonX: 0,
+                    buttonY: 1,
+                    buttonZ: 0,
+                  ),
+                  ObstacleType.rods => const RodsItem(y: 5, turn: 0),
+                  _ => ObstacleItem(type: type, y: 5),
+                },
               ],
             ),
           ],
@@ -929,6 +973,9 @@ void main() {
           ObstacleType.flatPane,
           ObstacleType.thickPane,
           ObstacleType.gapPane,
+          ObstacleType.rotatingPane,
+          ObstacleType.door,
+          ObstacleType.rods,
         }.contains(type)) {
           room.toPlan();
           continue;

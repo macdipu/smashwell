@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:smashwell_core/src/balance/balance.dart';
 import 'package:smashwell_core/src/random/seeded_random.dart';
 import 'package:smashwell_core/src/sim/aim.dart';
+import 'package:smashwell_core/src/sim/convex_outline.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
 import 'package:smashwell_core/src/sim/game_event.dart';
 import 'package:smashwell_core/src/sim/game_sim.dart';
@@ -104,6 +105,33 @@ class WellGameSim implements GameSim {
   /// Panes, gems and power-ups never share an ID.
   int _nextThingId = 1;
 
+  /// Steps in which a rotating pane turns once, and in which knocked rods swing
+  /// there and back. They need not be whole numbers.
+  late final double _turnSteps =
+      _balance.beatSeconds(_balance.rotatingTurnBeats) * stepsPerSecond;
+  late final double _swingSteps =
+      _balance.beatSeconds(_balance.rodSwingBeats) * stepsPerSecond;
+  late final double _mostSwing = _balance.rodSwingDegrees * math.pi / 180;
+
+  /// Steps until a door is wide enough open for the camera.
+  late final int _openSteps = stepsIn(_balance.levels.doorOpenSeconds);
+
+  /// The half of a door towards +x, seen from the middle of its straight edge.
+  /// A half only moves outwards, so inside the shaft it is all there is on its
+  /// side, and its round edge can never be met.
+  late final ConvexOutline _doorHalf = ConvexOutline([
+    (0, -2 * _physics.shaftRadius),
+    (2 * _physics.shaftRadius, -2 * _physics.shaftRadius),
+    (2 * _physics.shaftRadius, 2 * _physics.shaftRadius),
+    (0, 2 * _physics.shaftRadius),
+  ]);
+
+  /// Which half the last [_timeToDoor] found: 1 towards +x, -1 towards -x.
+  double _doorSide = 1;
+
+  /// Which rod the last [_timeToRods] found.
+  int _rodFound = -1;
+
   /// The shard found by the last [_timeToPane], or -1 for a pane that fills the
   /// shaft.
   int _shardFound = -1;
@@ -144,6 +172,7 @@ class WellGameSim implements GameSim {
         ..add(WorldEntered(world: _state.world))
         ..add(RoomEntered(world: _state.world, room: _state.room));
     }
+    _moveParts();
     _updatePowerUp();
     _fallenSteps += _fallShare;
     if (_fallenSteps >= _room.steps) {
@@ -175,6 +204,8 @@ class WellGameSim implements GameSim {
     _throwBalls();
     _passGems();
     _passPanes();
+    _passDoors();
+    _passRods();
     _endIfOver();
     if (_events.isEmpty) return const [];
     final happened = List<GameEvent>.unmodifiable(_events);
@@ -204,6 +235,52 @@ class WellGameSim implements GameSim {
         }
       }
     }
+  }
+
+  /// Moves panes, doors and rods on to this step. Balls then meet them where
+  /// they are, as if they stood still for the step.
+  void _moveParts() {
+    final panes = _state.livePanes;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (pane.type != PaneType.rotating) continue;
+      if (pane.isWhole) {
+        _turnPane(pane, change: 2 * math.pi / _turnSteps);
+      } else {
+        // It stopped when it broke, so a way that is clear stays clear.
+        pane.previousAngle = pane.angle;
+      }
+    }
+    final doors = _state.liveDoors;
+    for (var i = 0; i < doors.length; i++) {
+      final door = doors[i]..previousSlide = doors[i].slide;
+      if (door.openedStep < 0) continue;
+      final steps = _state.step - door.openedStep;
+      door.slide = math.min(
+        _physics.shaftRadius,
+        _physics.cameraRadius * steps / _openSteps,
+      );
+    }
+    final allRods = _state.liveRods;
+    for (var i = 0; i < allRods.length; i++) {
+      final rods = allRods[i];
+      if (rods.knockedStep < 0 || rods.isBroken) {
+        rods.previousSwing = rods.swing;
+        continue;
+      }
+      final done = (_state.step - rods.knockedStep) / _swingSteps;
+      rods.swingTo(done < 1 ? _mostSwing * math.sin(math.pi * done) : 0);
+      if (done >= 1) rods.knockedStep = -1;
+    }
+  }
+
+  /// Turns a rotating pane to where it is in this step. All of them turn
+  /// together, from the start of the run.
+  void _turnPane(MutablePane pane, {required double change}) {
+    final turns = _state.step / _turnSteps;
+    final angle =
+        _angleOf(pane.x, pane.z) + (turns - turns.floor()) * 2 * math.pi;
+    pane.turnTo(angle < 2 * math.pi ? angle : angle - 2 * math.pi, change);
   }
 
   /// Counts down the active power-up, and starts the held one if asked to. That
@@ -304,13 +381,43 @@ class WellGameSim implements GameSim {
         ),
       );
     }
+    // Last, so that they change no ID in a room without them.
+    final doors = room.doors.toList()
+      ..sort((a, b) => a.depth.compareTo(b.depth));
+    for (final door in doors) {
+      _state.liveDoors.add(
+        MutableDoor(
+          id: _nextThingId++,
+          depth: _addedDepth + door.depth,
+          buttonX: door.buttonX,
+          buttonDepth: _addedDepth + door.buttonDepth,
+          buttonZ: door.buttonZ,
+        ),
+      );
+    }
+    final allRods = room.rods.toList()
+      ..sort((a, b) => a.depth.compareTo(b.depth));
+    for (final rods in allRods) {
+      _state.liveRods.add(
+        MutableRods(
+          id: _nextThingId++,
+          depth: _addedDepth + rods.depth,
+          turn: rods.turn,
+          hitsLeft: _balance.rodHits,
+          hinge: _physics.shaftRadius,
+          length: _balance.rodLength,
+          count: _balance.rodCount,
+        ),
+      );
+    }
     _roomsAhead.add(room);
     _addedDepth += room.depth;
   }
 
   /// Refuses a room of an unknown world, with glass that has no shard file,
   /// with an opening that its glass does not have, with a power-up that has no
-  /// rules yet, or with a gem or power-up that is not wholly inside the shaft.
+  /// rules yet, or with a gem, power-up or button that is not wholly inside the
+  /// shaft.
   void _checkFits(RoomPlan room, int index) {
     if (room.world > _balance.worldCount) {
       throw ArgumentError(
@@ -333,6 +440,25 @@ class WellGameSim implements GameSim {
           '${_balance.gapDistance * _physics.shaftRadius} m from the axis',
         );
       }
+    }
+    for (final (i, pane) in room.panes.indexed) {
+      if (pane.type == PaneType.rotating &&
+          !_balance.isRotatingPlace(pane.gapX, pane.gapZ)) {
+        throw ArgumentError(
+          'room $index, pane $i: the opening starts at x ${pane.gapX} and z '
+          '${pane.gapZ}, but it must be '
+          '${2 * _balance.rotatingDistance * _physics.shaftRadius} m from the '
+          'axis',
+        );
+      }
+    }
+    for (final (i, door) in room.doors.indexed) {
+      _checkInside(
+        'room $index, button of door $i',
+        door.buttonX,
+        door.buttonZ,
+        _balance.buttonRadius,
+      );
     }
     for (final (i, gem) in room.gems.indexed) {
       _checkInside('room $index, gem $i', gem.x, gem.z, _physics.gemRadius);
@@ -357,33 +483,40 @@ class WellGameSim implements GameSim {
     }
   }
 
-  /// Gives a pane its pattern and turn. A gap pane does not use its second
-  /// random number, but takes it, so that the panes after it stay the same.
+  /// Gives a pane its pattern and turn. A gap or rotating pane does not use its
+  /// second random number, but takes it, so that the panes after it stay the
+  /// same.
   void _addPane(PanePlacement pane, SeededRandom random) {
     final choices = _glass[pane.type]!;
     // Not nextInt, which can use more than one number.
     final layout = choices[(random.nextDouble() * choices.length).floor()];
     final turn = random.nextDouble() * 2 * math.pi;
-    _state.livePanes.add(
-      MutablePane(
-        id: _nextThingId++,
-        type: pane.type,
-        depth: _addedDepth + pane.depth,
-        pattern: layout.pattern,
-        angle: pane.type == PaneType.gap ? _gapAngle(pane) : turn,
-        hitsLeft: switch (pane.type) {
-          PaneType.flat || PaneType.gap => 1,
-          PaneType.thick => _balance.thickPaneHits,
-        },
-        glass: layout,
-      ),
+    final isRotating = pane.type == PaneType.rotating;
+    final added = MutablePane(
+      id: _nextThingId++,
+      type: pane.type,
+      // Halfway from the axis to where the opening is at the start of a turn.
+      // It is as far from here to the opening, so half a turn brings that to
+      // the axis.
+      x: isRotating ? pane.gapX / 2 : 0,
+      depth: _addedDepth + pane.depth,
+      z: isRotating ? pane.gapZ / 2 : 0,
+      pattern: layout.pattern,
+      angle: pane.type == PaneType.gap ? _angleOf(pane.gapX, pane.gapZ) : turn,
+      hitsLeft: switch (pane.type) {
+        PaneType.flat || PaneType.gap || PaneType.rotating => 1,
+        PaneType.thick => _balance.thickPaneHits,
+      },
+      glass: layout,
     );
+    if (isRotating) _turnPane(added, change: 0);
+    _state.livePanes.add(added);
   }
 
-  /// The turn that brings the opening from +x to its place, from 0 to a full
-  /// turn like that of other panes.
-  static double _gapAngle(PanePlacement pane) {
-    final angle = math.atan2(pane.gapZ, pane.gapX);
+  /// The direction of ([x], [z]) from the axis, from 0 to a full turn like the
+  /// turn of a pane. It brings an opening from +x to there.
+  static double _angleOf(double x, double z) {
+    final angle = math.atan2(z, x);
     return angle < 0 ? angle + 2 * math.pi : angle;
   }
 
@@ -407,6 +540,18 @@ class WellGameSim implements GameSim {
         powerUps.removeAt(i);
       }
     }
+    final doors = _state.liveDoors;
+    while (doors.isNotEmpty && doors.first.depth <= _state.cameraDepth) {
+      doors.removeAt(0);
+    }
+    for (var i = 0; i < doors.length; i++) {
+      final door = doors[i];
+      if (door.buttonDepth <= _state.cameraDepth) door.isButtonPassed = true;
+    }
+    final rods = _state.liveRods;
+    while (rods.isNotEmpty && rods.first.depth <= _state.cameraDepth) {
+      rods.removeAt(0);
+    }
   }
 
   /// Handles gems that the camera has reached. They were not hit in time.
@@ -429,12 +574,8 @@ class WellGameSim implements GameSim {
       final pane = panes[i];
       if (pane.depth > _state.cameraDepth) return;
       if (!pane.blocks(0, 0, _physics.cameraRadius)) continue;
-      final counts = _state.step >= _graceEnd;
-      if (counts) {
-        _graceEnd = _state.step + stepsIn(_balance.crashGraceSeconds);
-        final lost = math.min(_state.ballCount, _balance.crashCost);
-        _state.ballCount -= lost;
-        if (lost > 0) _lastLoss = RunEndReason.crash;
+      final lost = _payForCrash();
+      if (lost != null) {
         _events.add(
           Crashed(
             paneId: pane.id,
@@ -445,8 +586,94 @@ class WellGameSim implements GameSim {
         );
       }
       final shards = pane.glass!.remaining(pane.released);
-      _release(pane, shards, BreakCause.crash, 0, 0);
-      if (counts) _setStreak(0);
+      // On the axis. Without a rotating pane, that is the middle.
+      final isCentred = pane.type != PaneType.rotating;
+      _release(
+        pane,
+        shards,
+        BreakCause.crash,
+        isCentred ? 0 : pane.glassX(0, 0),
+        isCentred ? 0 : pane.glassZ(0, 0),
+      );
+      if (lost != null) _setStreak(0);
+    }
+  }
+
+  /// Takes the balls of a crash and returns how many, or null if it does not
+  /// count, because it comes just after another.
+  int? _payForCrash() {
+    if (_state.step < _graceEnd) return null;
+    _graceEnd = _state.step + stepsIn(_balance.crashGraceSeconds);
+    final lost = math.min(_state.ballCount, _balance.crashCost);
+    _state.ballCount -= lost;
+    if (lost > 0) _lastLoss = RunEndReason.crash;
+    return lost;
+  }
+
+  /// Handles doors that the camera has reached. It bursts through one that is
+  /// not open wide enough, so the fall always goes on.
+  void _passDoors() {
+    final doors = _state.liveDoors;
+    for (var i = 0; i < doors.length; i++) {
+      final door = doors[i];
+      if (door.depth > _state.cameraDepth) return;
+      final openedStep = door.openedStep;
+      if (openedStep >= 0 && _state.step - openedStep >= _openSteps) continue;
+      final lost = _payForCrash();
+      if (lost != null) {
+        _events.add(
+          Crashed.door(
+            paneId: door.id,
+            ballsLost: lost,
+            ballsLeft: _state.ballCount,
+          ),
+        );
+      }
+      door
+        ..openedStep = _state.step
+        ..slide = _physics.shaftRadius;
+      _events.add(
+        PaneBroken.door(
+          paneId: door.id,
+          cause: BreakCause.crash,
+          x: 0,
+          depth: door.depth,
+          z: 0,
+        ),
+      );
+      if (lost != null) _setStreak(0);
+    }
+  }
+
+  /// Handles rods that the camera has reached. Those in its way break.
+  void _passRods() {
+    final allRods = _state.liveRods;
+    final reach = _physics.cameraRadius + _balance.rodRadius + _rounding;
+    for (var i = 0; i < allRods.length; i++) {
+      final rods = allRods[i];
+      if (rods.depth > _state.cameraDepth) return;
+      if (rods.isBroken || rods.fromAxis > reach) continue;
+      final lost = _payForCrash();
+      if (lost != null) {
+        _events.add(
+          Crashed.rods(
+            paneId: rods.id,
+            ballsLost: lost,
+            ballsLeft: _state.ballCount,
+          ),
+        );
+      }
+      rods.hitsLeft = 0;
+      _events.add(
+        PaneBroken.rods(
+          paneId: rods.id,
+          cause: BreakCause.crash,
+          x: 0,
+          depth: rods.depth,
+          z: 0,
+        ),
+      );
+      if (lost != null) _setStreak(0);
     }
   }
 
@@ -572,6 +799,11 @@ class WellGameSim implements GameSim {
     var hitShard = -1;
     MutableGem? hitGem;
     MutablePowerUp? hitPowerUp;
+    MutableDoor? hitButton;
+    MutableDoor? hitDoor;
+    var hitSide = 1.0;
+    MutableRods? hitRods;
+    var hitRod = -1;
     final panes = _state.livePanes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
@@ -618,6 +850,41 @@ class WellGameSim implements GameSim {
         hitPowerUp = item;
       }
     }
+    final doors = _state.liveDoors;
+    for (var i = 0; i < doors.length; i++) {
+      final door = doors[i];
+      if (door.isButtonBroken || door.isButtonPassed) continue;
+      final time = timeToSphere(
+        dx: ball.x - door.buttonX,
+        dDepth: ball.depth - door.buttonDepth,
+        dz: ball.z - door.buttonZ,
+        vx: ball.velocityX,
+        vDepth: ball.velocityDepth,
+        vz: ball.velocityZ,
+        reach: _balance.buttonRadius + radius,
+      );
+      if (time < first) {
+        first = time;
+        hitButton = door;
+      }
+    }
+    for (var i = 0; i < doors.length; i++) {
+      final time = _timeToDoor(ball, doors[i], seconds);
+      if (time < first) {
+        first = time;
+        hitDoor = doors[i];
+        hitSide = _doorSide;
+      }
+    }
+    final allRods = _state.liveRods;
+    for (var i = 0; i < allRods.length; i++) {
+      final time = _timeToRods(ball, allRods[i], seconds);
+      if (time < first) {
+        first = time;
+        hitRods = allRods[i];
+        hitRod = _rodFound;
+      }
+    }
     final isHit = first <= seconds;
     final used = isHit ? first : seconds;
     ball
@@ -626,9 +893,15 @@ class WellGameSim implements GameSim {
       ..z += ball.velocityZ * used;
     _keepInShaft(ball);
     if (!isHit) return seconds;
-    // Panes are tested first, then gems, then power-ups. So the last kind that
-    // was found is the nearest.
-    if (hitPowerUp != null) {
+    // Panes are tested first, then gems, power-ups, buttons, doors and rods. So
+    // the last kind that was found is the nearest.
+    if (hitRods != null) {
+      _hitRods(ball, hitRods, hitRod);
+    } else if (hitDoor != null) {
+      _hitDoor(ball, hitDoor, hitSide);
+    } else if (hitButton != null) {
+      _hitButton(ball, hitButton);
+    } else if (hitPowerUp != null) {
       _hitPowerUp(ball, hitPowerUp);
     } else if (hitGem != null) {
       _hitGem(ball, hitGem);
@@ -647,9 +920,12 @@ class WellGameSim implements GameSim {
     final half = glass.thickness / 2;
     final reach = half + _physics.ballRadius;
     _shardFound = -1;
-    if (pane.isWhole && pane.type != PaneType.gap) {
-      // It fills the shaft, so only its faces can be met. A gap pane does not:
-      // its opening is where no shard is, so it is tested shard by shard.
+    if (pane.isWhole &&
+        pane.type != PaneType.gap &&
+        pane.type != PaneType.rotating) {
+      // It fills the shaft, so only its faces can be met. A gap or rotating
+      // pane does not: its opening is where no shard is, so it is tested shard
+      // by shard.
       return timeToFaces(
         depth: ball.depth,
         speed: ball.velocityDepth,
@@ -664,8 +940,8 @@ class WellGameSim implements GameSim {
     }
     final x = pane.glassX(ball.x, ball.z);
     final z = pane.glassZ(ball.x, ball.z);
-    final vx = pane.glassX(ball.velocityX, ball.velocityZ);
-    final vz = pane.glassZ(ball.velocityX, ball.velocityZ);
+    final vx = pane.alongX(ball.velocityX, ball.velocityZ);
+    final vz = pane.alongZ(ball.velocityX, ball.velocityZ);
     var first = noContact;
     for (var id = 0; id < glass.count; id++) {
       if (pane.isReleased(id)) continue;
@@ -684,6 +960,75 @@ class WellGameSim implements GameSim {
       if (time < first) {
         first = time;
         _shardFound = id;
+      }
+    }
+    return first;
+  }
+
+  /// Time until a ball meets a door. Contacts after [seconds] may be left out.
+  double _timeToDoor(MutableBall ball, MutableDoor door, double seconds) {
+    final half = _balance.doorThickness / 2;
+    final reach = half + _physics.ballRadius;
+    final depth = ball.depth - door.depth;
+    final end = depth + ball.velocityDepth * seconds;
+    if (door.slide >= _physics.shaftRadius ||
+        math.min(depth, end) > reach ||
+        math.max(depth, end) < -reach) {
+      return noContact;
+    }
+    final right = _timeToHalf(ball, door, 1, seconds);
+    final left = _timeToHalf(ball, door, -1, seconds);
+    _doorSide = right <= left ? 1 : -1;
+    return math.min(right, left);
+  }
+
+  double _timeToHalf(
+    MutableBall ball,
+    MutableDoor door,
+    double side,
+    double seconds,
+  ) => timeToShard(
+    outline: _doorHalf,
+    x: side * ball.x - door.slide,
+    depth: ball.depth - door.depth,
+    z: ball.z,
+    vx: side * ball.velocityX,
+    vDepth: ball.velocityDepth,
+    vz: ball.velocityZ,
+    halfThickness: _balance.doorThickness / 2,
+    reach: _physics.ballRadius,
+    seconds: seconds,
+  );
+
+  /// Time until a ball meets a rod. Contacts after [seconds] may be left out.
+  double _timeToRods(MutableBall ball, MutableRods rods, double seconds) {
+    _rodFound = -1;
+    if (rods.isBroken) return noContact;
+    final reach = _balance.rodRadius + _physics.ballRadius;
+    final depth = ball.depth - rods.depth;
+    final end = depth + ball.velocityDepth * seconds;
+    if (math.min(depth, end) > reach || math.max(depth, end) < -reach) {
+      return noContact;
+    }
+    var first = noContact;
+    for (var i = 0; i < rods.count; i++) {
+      final time = timeToRod(
+        ax: rods.hingeX(i),
+        az: rods.hingeZ(i),
+        bx: rods.endX(i),
+        bz: rods.endZ(i),
+        x: ball.x,
+        depth: depth,
+        z: ball.z,
+        vx: ball.velocityX,
+        vDepth: ball.velocityDepth,
+        vz: ball.velocityZ,
+        reach: reach,
+        seconds: seconds,
+      );
+      if (time < first) {
+        first = time;
+        _rodFound = i;
       }
     }
     return first;
@@ -809,6 +1154,76 @@ class WellGameSim implements GameSim {
     _slowAfterBreak(ball);
   }
 
+  /// Breaks the glass button of a door, which begins to open. The ball flies
+  /// on, as through a pane.
+  void _hitButton(MutableBall ball, MutableDoor door) {
+    door
+      ..isButtonBroken = true
+      ..openedStep = _state.step;
+    _events.add(
+      PaneBroken.door(
+        paneId: door.id,
+        cause: BreakCause.ball,
+        x: door.buttonX,
+        depth: door.buttonDepth,
+        z: door.buttonZ,
+      ),
+    );
+    _slowAfterBreak(ball);
+  }
+
+  /// Throws a ball back from the half of a door that is on this [side].
+  /// Nothing else happens, as at the wall.
+  void _hitDoor(MutableBall ball, MutableDoor door, double side) {
+    final half = _balance.doorThickness / 2;
+    final beside = math.min(0, side * ball.x - door.slide).toDouble();
+    final depth = ball.depth - door.depth;
+    _bounceFrom(ball, side * beside, depth - depth.clamp(-half, half), 0);
+  }
+
+  /// Knocks rods aside, or breaks them with the last hit. The ball bounces off
+  /// what holds and flies on through what breaks, as with thick glass.
+  void _hitRods(MutableBall ball, MutableRods rods, int rod) {
+    rods.hitsLeft--;
+    final x = rods.nearestX(rod, ball.x, ball.z);
+    final z = rods.nearestZ(rod, ball.x, ball.z);
+    if (rods.isBroken) {
+      _events.add(
+        PaneBroken.rods(
+          paneId: rods.id,
+          cause: BreakCause.ball,
+          x: x,
+          depth: rods.depth,
+          z: z,
+        ),
+      );
+      _slowAfterBreak(ball);
+      return;
+    }
+    // Rods that are on their way go on as they were.
+    if (rods.knockedStep < 0) rods.knockedStep = _state.step;
+    _events.add(
+      PaneCracked.rods(
+        paneId: rods.id,
+        hitsLeft: rods.hitsLeft,
+        x: x,
+        depth: rods.depth,
+        z: z,
+      ),
+    );
+    _bounceFrom(ball, ball.x - x, ball.depth - rods.depth, ball.z - z);
+  }
+
+  /// Bounces a ball off something whose nearest point is this far from its
+  /// middle. A ball with its middle inside goes back the way it came.
+  void _bounceFrom(MutableBall ball, double dx, double dDepth, double dz) {
+    if (dx * dx + dDepth * dDepth + dz * dz > 0) {
+      _bounce(ball, dx, dDepth, dz);
+    } else {
+      _bounce(ball, 0, -ball.velocityDepth.sign, 0);
+    }
+  }
+
   void _slowAfterBreak(MutableBall ball) {
     final kept = _physics.ballSpeedKept;
     ball
@@ -837,7 +1252,7 @@ class WellGameSim implements GameSim {
 const _maxContacts = 8;
 
 /// Metres. A gem that exactly touches the wall is inside, however its place was
-/// rounded.
+/// rounded, and rods that exactly touch the camera are in its way.
 const _rounding = 1e-9;
 
 /// The look of the glass in room n uses stream 2^31 + n. This keeps it apart
