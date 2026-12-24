@@ -68,7 +68,8 @@ def cap(rng, wide, gills, rays=False, high=0.5, spots=0, fine=1, below=False, wa
         ring = 0 if i == 0 else 1 + (i % 2)
         far = (0.05, 0.36, 0.68)[ring] + (rng.uniform(-0.04, 0.05) if i else 0)
         size = wide * (rng.uniform(0.085, 0.14) if i else 0.17)
-        spot(k, wide, high, far, i * 2.4 + rng.uniform(-0.2, 0.2) + phase, size,
+        spot(k, wide, high, [(0.30, 0.93), (0.58, 0.72), (0.80, 0.42), (0.985, 0.03)], far,
+             i * 2.4 + rng.uniform(-0.2, 0.2) + phase, size,
              8 if fine == 1 else 16, PALE)
     for i in range(5):
         angle = TURN * i / 5 + phase
@@ -77,10 +78,13 @@ def cap(rng, wide, gills, rays=False, high=0.5, spots=0, fine=1, below=False, wa
     return k
 
 
-def spot(k, wide, high, far, angle, size, sides, slot):
-    """A flat patch on a dome, a little above it."""
-    slope = math.atan(1.3 * high * far)
-    up = high * (1 - 0.78 * far ** 2.2) * wide + 0.035 * wide
+def spot(k, wide, high, dome, far, angle, size, sides, slot):
+    """A flat patch on a dome, a little above it. dome: its (distance out, height) points."""
+    dome = [(0.0, 1.0), *dome]
+    n = next(n for n in range(1, len(dome)) if far <= dome[n][0])
+    (r0, z0), (r1, z1) = dome[n - 1], dome[n]
+    slope = math.atan(high * (z0 - z1) / (r1 - r0))
+    up = (high * mix(z0, z1, (far - r0) / (r1 - r0)) + 0.028) * wide
     middle = Vector((wide * far * math.cos(angle), wide * far * math.sin(angle), up))
     patch = Shape(k.random)
     patch.face(patch.ring((0, 0, 0), lambda a: size * (1 + 0.1 * math.sin(2 * a + 9 * far)), sides,
@@ -105,7 +109,8 @@ def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False):
     for i in range(spots):
         far = 0.08 if i == 0 else 0.45 + 0.24 * (i % 2)
         size = min(0.145, wide * (0.16 if i == 0 else rng.uniform(0.10, 0.14)))
-        spot(k, wide, high, far, phase + i * 2.4, size, (5 if i % 2 else 6) if fine == 1 else 14, GLOW)
+        spot(k, wide, high, [(0.52, 0.84), (0.87, 0.38), (1.0, -0.06)], far, phase + i * 2.4, size,
+             (5 if i % 2 else 6) if fine == 1 else 14, GLOW)
     k.lamp((0, 0, -0.35 * wide), 0.9, 0.9 * wide)
     k.lamp((0, 0, 1.3 * high * wide), 0.16, 1.1 * wide)
     return k
@@ -210,7 +215,7 @@ def spiral(k, matrix, wide, turns, thick, steps, slot=PLANT, stalk=(), teeth=Tru
     return path
 
 
-def moss(rng, wide, high, sides, slot=PLANT, foot=-0.05, lit=0.0):
+def moss(rng, wide, high, sides, slot=PLANT, foot=-0.05, lit=0.0, fine=1):
     """A cushion of moss with an uneven edge."""
     k = Shape(rng)
     phase = [rng.uniform(0, TURN) for _ in range(3)]
@@ -219,6 +224,14 @@ def moss(rng, wide, high, sides, slot=PLANT, foot=-0.05, lit=0.0):
         return lambda a: wide * share * (1 + 0.13 * math.sin(2 * a + phase[0])
                                          + 0.09 * math.sin(3 * a + phase[1])
                                          + 0.05 * math.sin(5 * a + phase[2]))
+    if fine > 1:
+        rings = [k.ring((0, 0, mix(foot, high, math.sin(a) ** 0.9)), edge(math.cos(a) ** 0.8), sides,
+                        mix(0.35, 1, math.sin(a)), lit)
+                 for a in [math.pi / 2 * n / 7 for n in range(7)]]
+        for a, b in zip(rings, rings[1:]):
+            k.band(b, a, slot)
+        k.fan((0, 0, high), rings[-1], slot, lit=lit)
+        return k
     upper = k.ring((0, 0, high * 0.74), edge(0.6), sides, lit=lit)
     lower = k.ring((0, 0, foot), edge(1), sides, 0.55, turn=0)
     k.fan((0.1 * wide * math.cos(phase[0]), 0.1 * wide * math.sin(phase[0]), high), upper, slot,
@@ -241,8 +254,9 @@ def mushroom(rng, wide, sides, bend, foot, spots=5, high=0.55, rows=1, thick=0.1
 
 # --- Landmarks -------------------------------------------------------------------------------
 
-def giant_mushroom(rng, fine=1, below=False):
-    """A stem that goes on through the valley. Three great caps grow from it on side stems."""
+def giant_mushroom(rng, fine=1, below=False, crown=False):
+    """A stem that goes on through the valley. Three great caps grow from it on side stems.
+    crown: for Home, where it stands alone and the largest cap ends the stem."""
     k = Shape(rng)
     sides, rows = 10 * fine, 13 * fine
 
@@ -250,6 +264,8 @@ def giant_mushroom(rng, fine=1, below=False):
         swing = math.sin(math.pi * z / SECTION_M) ** 2
         return Vector((0.55 * swing * math.sin(TURN * z / SECTION_M + 0.6),
                        0.7 * swing * math.cos(TURN * z / SECTION_M), z))
+
+    heights = [SECTION_M * n / rows for n in range(rows + 1)]
 
     def ribs(row, angle):
         calm = math.sin(math.pi * row / rows) ** 0.5 if 0 < row < rows else 0
@@ -259,10 +275,11 @@ def giant_mushroom(rng, fine=1, below=False):
         calm = min(1, 5 * math.sin(math.pi * z / SECTION_M))
         wave = [max(0, math.cos(angle * n + turns * TURN * z / SECTION_M + at)) ** 3
                 for n, turns, at in ((1, -2, 0.5), (1, 3, 2.6))]
-        return 0.16 + 0.5 * calm * max(wave)
-    heights = [SECTION_M * n / rows for n in range(rows + 1)]
+        return 0.16 + (0.22 if crown else 0.5) * calm * max(wave)
     radii = [0.86 + 0.13 * math.sin(math.pi * z / SECTION_M) ** 2 * math.sin(5 * z / SECTION_M * TURN)
              for z in heights]
+    if crown:
+        radii = [mix(1.15, 0.52, min(1, z / 18) ** 0.7) for z in heights]
     line = [middle(z) for z in heights]
     rings = k.tube(line, radii, sides, PALE, cap=False, wave=ribs, up=(1, 0, 0))
     for ring, z in zip(rings, heights):
@@ -282,7 +299,7 @@ def giant_mushroom(rng, fine=1, below=False):
         start = middle(foot)
         line = curve([start, start + Vector(bend), Vector(top)], 3 * fine)
         count = len(line)
-        k.tube(line, [thick * mix(1.35, 0.8, (n / (count - 1)) ** 0.6) for n in range(count)],
+        k.tube(line, [thick * mix(1.7, 0.8, (n / (count - 1)) ** 0.6) for n in range(count)],
                7 * fine, PALE, cap=False)
         k.add(cap(rng, wide, gills * fine if fine == 1 else gills + 12, fine=fine, below=below,
                   **looks), leaning(Vector(top), lean, towards))
@@ -291,10 +308,20 @@ def giant_mushroom(rng, fine=1, below=False):
         at, along = line[-2 * fine], (line[-1] - line[-2 * fine]).normalized()
         frame = place(at + along * 0.2 * thick, along)
         upper = k.ring((0, 0, 0), thick * 0.95, 8 * fine, matrix=frame, lit=0.4)
-        lower = k.ring((0, 0, -0.35 * wide * 0.4), thick * 1.1 + 0.13 * wide, 8 * fine, matrix=frame,
+        lower = k.ring((0, 0, -0.18 * wide), thick * 1.05 + 0.09 * wide, 8 * fine, matrix=frame,
                        lit=0.3)
         k.band(upper, lower, PALE)
 
+    if crown:
+        # Cut the stem off below the cap.
+        end = Vector(middle(18.0))
+        gone = {i for i, p in enumerate(k.points) if p.z > 18.9}
+        k.faces = [f for f in k.faces if not gone & set(f[0])]
+        k.fixed = {}
+        k.add(cap(rng, 4.0, 40, rays=True, high=0.42, fine=fine, below=below), leaning(end, 5, 2.4))
+        grow(6.5, (0.1, 1.5, 1.6), (0.3, 3.4, 12.4), 2.3, 14, 9, 1.4, 0.36, spots=9, high=0.55)
+        grow(3.9, (0.0, -1.4, 1.5), (-0.2, -2.9, 9.0), 1.7, 10, 10, -1.7, 0.28, spots=7, high=0.6)
+        return k.finish(reach=2.6, strength=1.25, floor=0.06)
     grow(10.5, (0.9, -1.5, 2.6), (0.6, -3.3, 18.6), 3.3, 20, 9, -1.3, 0.50, rays=True, high=0.42)
     grow(5.0, (0.7, 1.4, 1.6), (1.7, 3.3, 11.6), 2.5, 14, 12, 1.1, 0.40, spots=8, high=0.55)
     grow(1.8, (0.2, -1.2, 1.0), (-1.0, -2.7, 6.0), 1.75, 10, 14, -2.0, 0.30, spots=6, high=0.6)
@@ -379,7 +406,8 @@ def fallen_trunk(rng, fine=1):
                 spot, out, _ = on_top(s + rng.uniform(-0.012, 0.012),
                                       j / 2 * width * rng.uniform(0.85, 1.15))
                 edge = abs(j) == 2 or i in (0, length)
-                row.append(k.point(spot + out * (-0.06 if edge else 0.24), 0.7 if edge else 1.0))
+                row.append(k.point(spot + out * (-0.06 if edge else 0.26), 0.8 if edge else 1.0,
+                                   0.05 if edge else 0.2 * rng.random()))
             grid.append(row)
         for a, b in zip(grid, grid[1:]):
             k.band(b, a, PLANT, closed=False)
@@ -403,7 +431,7 @@ def fallen_trunk(rng, fine=1):
         k.smooth()
         k.tube(curve([spot - out * 0.3, spot + out * long * 0.5 + way * 0.3,
                       spot + out * long + way * 1.2], 2), [0.34, 0.28, 0.24, 0.2, 0.13], 4, PALE)
-    return k.finish(reach=1.8, strength=1.2, floor=0.08)
+    return k.finish(reach=1.6, strength=0.95, floor=0.15)
 
 
 def shelf(k, spot, out, wide, teeth=6, tilt=0.12):
@@ -538,11 +566,13 @@ def bent_vine(rng, fine=1):
 
 def small_mushrooms(rng, fine=1):
     k = Shape(rng)
-    k.add(moss(rng, 1.5, 0.45, 9))
+    k.add(moss(rng, 1.5, 0.45, 9 * fine, fine=fine))
     for x, y, wide, tall, gills, lean, towards, spots in (
             (-0.15, 0.15, 1.05, 2.3, 12, 8, 2.2, 6), (0.95, -0.55, 0.72, 1.45, 10, 14, -0.5, 5),
             (-0.95, -0.75, 0.55, 1.0, 8, 16, -2.4, 3)):
-        k.add(mushroom(rng, wide, gills, (-0.06, 0.1, -tall * 0.5), (0.1, -0.05, -tall), spots=spots),
+        k.add(mushroom(rng, wide, gills * fine, (-0.06, 0.1, -tall * 0.5), (0.1, -0.05, -tall),
+                       spots=spots, rows=3 * fine - 2, fine=fine, below=fine > 1,
+                       stem_sides=4 if fine == 1 else 16),
               leaning((x, y, tall + 0.2), lean, towards))
     return k.finish(reach=1.0, floor=0.1)
 
@@ -731,7 +761,86 @@ def ground(rng, fine=1):
     return k.finish(reach=22, strength=0.9, step=0.6, floor=0.25)
 
 
+# --- Picture of Home -------------------------------------------------------------------------
+
+def home(job):
+    """The giant mushroom at night, seen across the stream. Dark above, for the name, and below,
+    for the buttons."""
+    from home import HomeView
+
+    rng = job.random
+    view = HomeView(job, camera=(0, -30, 12.0), look_at=(0, 0, 12.6), fov=46,
+                    sky=[(-30, "#02191B"), (-10, "#062E33"), (-1, "#105855"), (5, "#0E4E50"),
+                         (12, "#06282F"), (20, "#03161C")], fog=(24.0, 60.0))
+    quarter = Matrix.Rotation(math.radians(-90), 4, "Z")
+    view.put(giant_mushroom(rng, 3, True, True), quarter)
+
+    # The valley floor: moss on both sides of the stream, which winds away behind the stem.
+    def stream(y):
+        return -4.6 + 6.5 * math.sin((y + 6) / 17) * min(1, (y + 40) / 60) + 0.03 * y
+
+    k = Shape(rng)
+    banks = ([], [], [])
+    for n in range(180):
+        y = -24 + 1.4 * n
+        wide = 1.9 + 0.5 * math.sin(n * 0.4) + 0.02 * max(0, y)
+        for bank, aside in zip(banks, (wide, 0.3 * math.sin(n * 0.7), -wide)):
+            far = min(1, max(0, (y - 4) / 30))
+            bank.append(k.point((stream(y) + aside, y, 0.3), 0.15 + 0.7 * far,
+                                far * (0.75 if abs(aside) < 1 else 0.25)))
+    k.band(banks[1], banks[0], PALE, closed=False)
+    k.band(banks[2], banks[1], PALE, closed=False)
+    for n in range(330):
+        y = -21 + 215 * (n / 330) ** 1.6 + rng.uniform(-1.5, 1.5)
+        side = 1 if n % 2 else -1
+        wide = rng.uniform(1.3, 3.0) * (1 + max(0, y) / 60)
+        x = stream(y) + side * (2.0 + 0.02 * max(0, y) + wide * 0.85
+                                + rng.random() ** 1.4 * (10 + 0.6 * max(0, y + 20)))
+        k.add(moss(rng, wide, wide * rng.uniform(0.4, 0.75), 26, foot=-0.8,
+                   lit=0.03 + 0.10 * min(1, max(0, y) / 40), fine=2), Matrix.Translation((x, y, 0)))
+    for x, y, wide in ((0.2, -1.4, 2.0), (-1.7, 0.2, 1.5), (1.9, 0.1, 1.7), (0.4, 1.6, 2.2)):
+        k.add(moss(rng, wide, wide * 0.75, 30, foot=-0.8, lit=0.05, fine=2),
+              Matrix.Translation((x, y, 0)))
+    view.put(k.finish(reach=2.2, strength=1.0, floor=0.1))
+
+    # Others of its kind, further and further into the mist.
+    for x, y, z, size, turn, second in (
+            (-10.5, 17, -3, 0.85, 0.6, False), (11.0, 24, -4.5, 0.95, 2.4, True),
+            (-17, 44, -5, 1.15, 1.2, False), (6.5, 58, -9, 1.05, 4.0, False),
+            (23, 66, -7, 1.35, 0.2, False), (-31, 88, -8, 1.6, 3.0, True),
+            (-9, 112, -10, 1.7, 2.2, False), (34, 120, -9, 1.9, 5.0, False)):
+        view.put(giant_mushroom(rng, 2, True, True), Matrix.Translation((x, y, z))
+                 @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Scale(size, 4), second)
+        view.halo((x, y, z + 16.5 * size), 7.0 * size, second, 0.2)
+    fern = fern_crown(rng)
+    for x, y, z, turn, size in ((-9.0, 5, -4.6, 2.0, 0.66), (8.6, 8, -5.4, 0.7, 0.8),
+                                (5.2, -9, -7.7, 1.4, 0.6)):
+        view.put(fern, Matrix.Translation((x, y, z)) @ Matrix.Rotation(turn, 4, "Z")
+                 @ Matrix.Scale(size, 4))
+    # Small ones at the water, at the sides.
+    for x, y, z, size, turn in ((3.9, 2, 0.9, 1.0, 0.4), (-6.9, 5, 0.9, 1.1, 2.2),
+                                (-3.9, -13, 0.4, 0.6, 1.0)):
+        view.put(small_mushrooms(rng, 3), Matrix.Translation((x, y, z))
+                 @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Scale(size, 4))
+        view.halo((x, y + 1, z + 1.6 * size), 2.6 * size, strength=0.16)
+
+    for n in range(70):  # Faint stars.
+        x, z = rng.uniform(-62, 62), rng.uniform(70, 175)
+        view.star((x, 260, z), rng.uniform(0.12, 0.3))
+    view.halo((0, 0.5, 16.4), 6.6, strength=0.34)
+    view.halo((3.5, 1.2, 11.4), 4.4, strength=0.26)
+    view.halo((-2.9, 1.0, 8.2), 3.6, strength=0.26)
+    for n in range(52):
+        y = rng.uniform(-12, 40)
+        x, z = rng.uniform(-0.17, 0.17) * (y + 30), rng.uniform(4.5, 12 + 0.12 * (y + 12))
+        size = rng.uniform(0.03, 0.07)
+        if view.height_of((x, y, z)) < 0.66:  # None behind the buttons.
+            view.spark((x, y, z), size, second=n % 4 != 0, strength=0.42)
+    view.save()
+
+
 GROUND = ground
+HOME = home
 LANDMARKS = [giant_mushroom, fallen_trunk, fern_crown]
 FRAME = bent_vine
 PROPS = [small_mushrooms, curled_fern, moss_stone, seed_pod]
