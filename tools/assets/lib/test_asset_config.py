@@ -34,7 +34,7 @@ class RealFiles(unittest.TestCase):
     def test_load(self):
         _, manifest = config.load()
         config.require_blender(manifest)
-        self.assertEqual(len(manifest["assets"]), 310)
+        self.assertEqual(len(manifest["assets"]), 378)
 
     def test_worlds_match_doc(self):
         doc = {key: [name, main, dark, accent, shape, props.split(", "), mood]
@@ -232,19 +232,37 @@ class BrokenCopies(unittest.TestCase):
         first = MANIFEST["assets"][0]
         self.asset("name", first["name"], "name: duplicate of assets[0]")
         self.asset("seed", first["seed"], "seed: duplicate of assets[0]")
-        self.asset("args", first["args"], "script and args: duplicate of assets[0]")
+        wall = copy.deepcopy(MANIFEST)
+        wall["assets"][5].update(script=first["script"], args=["--world", "w01"])
+        wall["assets"][6].update(script=first["script"], args=["--world", "w01"])
+        self.fails("script and args: duplicate of assets[5]", manifest=wall)
         self.asset("name", "w25_wall_01", "name: unknown world key 'w25'")
         self.asset("args", ["--world", "w00"], "args: unknown world key 'w00'")
-        self.asset("args", ["--world", "w02", "--variant", "9"], "args: --variant must be '2'")
-        self.asset("args", ["--world", "w05", "--variant", "2", "x"], "args: --world must be 'w02'")
-        self.asset("args", ["--world", "w02", "--variant"], "args: --variant must be '2'")
+        self.asset("args", ["--world", "w01", "--variant", "9"], "args: --variant must be '2'")
+        self.asset("args", ["--world", "w05", "--variant", "2", "x"], "args: --world must be 'w01'")
+        self.asset("args", ["--world", "w01", "--variant"], "args: --variant must be '2'")
         self.asset("seed", None, "seed: missing")
         self.asset("status", "done", "status: 'done'")
         self.asset("outputs", ["x.glb"], "outputs: expected")
         self.asset("script", "wall.py", "script: 'wall.py'")
 
+    def test_kit_entries(self):
+        index = next(i for i, a in enumerate(MANIFEST["assets"]) if a["name"] == "w02_mark_03")
+        for field, value in (("script", "make_wall.py"),
+                             ("args", ["--world", "w02", "--part", "mark", "--number", "4"]),
+                             ("args", ["--world", "w02", "--part", "thing", "--number", "9"])):
+            data = copy.deepcopy(MANIFEST)
+            data["assets"][index][field] = value
+            self.fails("a part of a kit is made by make_kit.py", manifest=data)
+
+    def test_kit_colours(self):
+        self.style("openWorlds.kitColours.pale", [0.46], "kitColours.pale: must be light and")
+        self.style("openWorlds.kitColours.water", None, "kitColours.water: missing")
+        self.style("openWorlds.kitColours.main", [0.95, 0.02], "openWorlds.worlds.w")
+
     def test_wrong_counts(self):
-        for name in ("w07_wall_03", "w24_prop_02", "music_w13", "ui_pause_01", "sfx_break_04"):
+        for name in ("w01_wall_03", "w01_prop_02", "w07_ground_01", "w24_thing_02",
+                     "w02_mark_03", "w05_home_01", "music_w13", "ui_pause_01", "sfx_break_04"):
             data = copy.deepcopy(MANIFEST)
             data["assets"] = [a for a in data["assets"] if a["name"] != name]
             self.fails("manifest.json: assets: expected", manifest=data)

@@ -137,7 +137,9 @@ def first_hits(points, towards, count=56, only=None):
     x = np.cross((0, 0, 1), eye)
     x /= np.linalg.norm(x)
     y = np.cross(eye, x)
-    flat, depth = np.stack([points @ x, points @ y], -1), points @ eye
+    # Not @: on a Mac numpy then warns of errors that did not happen.
+    flat = np.stack([(points * x).sum(-1), (points * y).sum(-1)], -1)
+    depth = (points * eye).sum(-1)
     low, high = flat.min((0, 1)), flat.max((0, 1))
     # The odd shares keep rays off the edges of regular shapes.
     grid = np.stack(np.meshgrid(*(low[k] + (high[k] - low[k])
@@ -212,7 +214,7 @@ def no_backs(asset):
         far = math.tan(math.radians(VIEW_DEGREES - 2)) if turn else 0
         eye = np.array((far * math.cos(turn * math.pi / 3 + 0.2), 1,
                         far * math.sin(turn * math.pi / 3 + 0.2)))
-        front = np.tile(s.faces @ eye > 0, len(points) // len(s.points))
+        front = np.tile((s.faces * eye).sum(-1) > 0, len(points) // len(s.points))
         (rows, up), (_, up_front) = first_hits(points, eye), first_hits(points, eye, only=front)
         counted = (rows >= 0) & ((up <= SECTION_M) | (not on))
         seen += int(counted.sum())

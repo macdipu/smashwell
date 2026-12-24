@@ -28,7 +28,7 @@ Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart.
 
 Each broken pane has a JSON file listing every shard's ID, centre, outline, neighbours and whether it touches the rim. The game rules use it.
 
-`manifest.json` still has the planned walls and props of worlds 2 to 24. They are not made any more. The task that writes the first script for an open kit replaces those entries, with the rules in `asset_config.py` and `check.py`.
+`manifest.json` has every part of every kit. World 1 also keeps its old walls and props, because the game still draws them.
 
 ## Kit of an open world
 
@@ -52,6 +52,36 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
 - **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
 - **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
+
+### Files and axes
+
+- **Origin and axes:** GLB has y up, metres. Blender's y is GLB's -z. A landmark or prop has its origin at its foot, the ground and the frame at the axis of the shaft. For a frame y = 0 is the pane, so it needs no offset.
+- **Landmarks:** local +x points away from the shaft. The origin stands at least 7.4 m from the axis, so that nothing comes nearer than 3.3 m. `MARK_FROM_M` in `asset_config.py` holds the number.
+- **Landmarks that go on** are listed in `GOES_ON` of the world's module. Stack them 24 m apart, straight, with the same turn.
+- **Props:** any turn. The origin stands at least 3.3 m plus the prop's reach from the axis.
+- **Hangers** of a frame may rise beside the pane, further out than 3.505 m.
+- **Slots:** 0 is the main colour, 1/3 plants, 2/3 pale things (in a ground: water), 1 glows. `kit_colours` in `looks.py` gives the three own colours from the five colours of any world, so one model works in every world and in endless ones.
+- **Received light** mixes the own colour towards the large form of the light, at most 0.8. Large glowing areas are made this way. Glowing faces have the small form.
+- **Halos:** `HALOS` in the module lists places and radii for each piece, in Blender's axes.
+
+### Adding a world
+
+Each world is one file, so several can be made at the same time.
+
+1. Write `tools/assets/lib/kits/w07.py`, with `w02.py` as the example. It needs `GROUND`, `LANDMARKS`, `FRAME`, `PROPS`, `HOME`, `GOES_ON` and `HALOS`. A builder takes a random generator and gives `Shape.finish()`; `HOME` takes the job and uses `lib/home.py`. The order follows `style.json`.
+2. The manifest already has its entries and seeds. Colours need no work.
+3. Build, check and look. `--sheet` draws each piece alone, `--second` in the second light, `--no-play` without gems and panes:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_kit.py -- --world w02 --all --out build/assets
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/check.py -- w02_ground_01 w02_mark_01 w02_frame_01 w02_thing_01 w02_home_01
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_kit.py -- --world w02 --dir build/assets --out build/previews
+```
+
+`preview_kit.py` shows a kit as the game will at three depths, with fog, light, limits for halos, gems, panes and ball. No shader of the game draws a kit yet, so it copies the prototype's formula. Change both together. The rules are in `lib/kit_rules.py` and hold for every world. Run `test_check_kit.py` after changing them.
 
 ## Old walls and props, world 1 only
 
@@ -173,7 +203,8 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 
 | Check | Limit |
 | --- | --- |
-| Open kit | The limits in "Kit of an open world". No rules in `check.py` yet: they come with the first script |
+| Open kit | The limits in "Kit of an open world". Also: no face that is never seen, no view of the back of a face, glowing faces with a dark one near, no closed glowing ring of 1 to 3 m, both ends of a landmark that goes on alike |
+| Picture of Home | Size, 300 KB, light behind name and buttons on squares of 12 pixels, brightest things not at the sides |
 | Old wall section | 2,800 triangles, with no outside or flat ends |
 | Old prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
@@ -211,7 +242,7 @@ A broken pane has 620 to 928 triangles instead of 214. It counts in full while a
 
 **Power-up models must stay under 320 triangles.** With that the total is at most 50,372, which leaves room for 13 broken flat panes.
 
-**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. Thick panes and music are estimates too.
+**Size of all assets.** Only the kit of w02 is made. The size of the kits is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. Thick panes and music are estimates too.
 
 | Part | Files | MB |
 | --- | --- | --- |
