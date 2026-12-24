@@ -98,9 +98,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
   - Result: 24 pooled glints for 1 more draw call. Glass is now drawn on its near side only, so an amber gem behind three panes in w01 has 2.4 times the contrast, and the scripted run needs at most 45 draw calls instead of 71. A pane keeps an OKLab contrast of at least 0.084 up to 30 m in all 12 worlds, w07 being the weakest. Reviewed. Not run on a phone.
-- [~] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
+- [x] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
   - Accept: the 4 walls, 3 props and 1 texture of w01 are approved by `asset-checker` or replaced by a listed fallback. Moved here from T024a by the owner.
-- [ ] **T019b Draw the world 1 set** · renderer · needs T018c, T019a · architecture, style
+  - Result: all 8 assets approved by `asset-checker`, the 4 walls at the second try. Walls have 1,144 to 1,426 triangles and props 540 to 684, and all rebuild byte for byte. The game does not use the texture. Not yet drawn in the game.
+- [~] **T019b Draw the world 1 set** · renderer · needs T018c, T019a · architecture, style
   - Accept: the room shows the w01 walls and props instead of the stand-ins, stays inside the limits in `docs/architecture.md`, and glass and gems stand out at least as well as before, shown in pictures.
 - [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018, T019 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.

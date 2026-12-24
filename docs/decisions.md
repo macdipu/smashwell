@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Wall relief only goes outwards from the shaft radius. At every height at least 50% of the rim of a pane has the wall within 0.15 m, at most 20% is over 0.2 m away, and a deep place is at most 1.65 m wide | Balls bounce off a plain cylinder, and a pane can be at any height |
+| 2026-12-24 | Wall section n is turned by n x 60 degrees plus any multiple of 120 | Sections join in any order, and the vertical joints do not line up down the well |
+| 2026-12-24 | Each wall has a JSON file with the places for props | The renderer needs the niches, and they come from the same seed |
+| 2026-12-24 | Props have the colour and finish of the wall, not the accent, and stand only in niches behind the shaft radius | The accent of w01 is close to the amber gem, and a prop must not look like something to hit |
+| 2026-12-24 | The normals of a wall block come from one smooth rule, and `check.py` refuses normals that lean together on a block | Normals chosen corner by corner showed dents and streaks that are not in the shape |
+| 2026-12-24 | The texture of w01 is made and approved, but the game does not load it | It is hardly visible at game distance and costs a texture read on most of the screen |
 | 2026-12-24 | The walls, props and texture of world 1 are made before gate 2 (T019). Worlds 2 to 12 still wait | Owner's choice. The plain stand-in walls are the weakest part of the look, and the testers will see them |
 | 2026-12-24 | One shader draws every surface, and `SceneLook.finish` picks matte, wall, glass, metal or gem | The choice is the same for a whole draw call, so there are no extra draw calls, passes or textures |
 | 2026-12-24 | Walls darken from the camera on. Fog for glass, gems and balls still runs from 34 to 64 m, and gems take the square of it | The well looks deep, the clear 30 m of rule R1 stay, and gems can be seen from further away |
