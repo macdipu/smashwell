@@ -8,8 +8,8 @@ This is the art director's file. Every asset script reads its colours and shapes
 - One main colour, one dark colour and one accent per world.
 - Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
 - Walls are darker and duller than glass and gems.
-- Fog matches the dark colour and starts beyond 30 m for glass, gems and balls. Walls turn towards the dark colour from the camera on, so that things stand out in front of them.
-- Light falls softly around a wall. Even the side away from the light has shape, and no wall is as bright as its main colour.
+- Fog has the dark colour at 40% of its brightness, so the middle of the well is the darkest place. It starts beyond 30 m for glass, gems and balls. Walls turn towards it from the camera on, so that things stand out in front of them.
+- Light falls softly around a wall, from the main colour in the light to the dark colour in the shade. Even the side away from the light has shape. Edges that face the light and the camera shine in white mixed with the accent. Joints and niches show the shadow baked into the model.
 
 ## Quality bar
 
@@ -64,11 +64,13 @@ Endless rooms reuse a random world's look.
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
 
+The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle of the well, so that panes behind each other do not turn it milky. Near the wall it stays as strong as before.
+
 Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the well.
 
-Where glass breaks, up to 24 thin sparks (#FFF0C8, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
+Where glass breaks, up to 24 thin sparks (white in the middle, #FFF0C8 towards the tips, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
 
-Gems glow softly from the middle, and fog hides them later than other things. The ball mirrors the main colour of its world. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
+Gems glow softly from a small place inside, each facet has its own brightness, and a facet flashes when it mirrors one of three lamps around the well. Fog hides them later than other things. The ball mirrors the main colour of its world. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is jade in w02 and w04, star in w11 and amber in w12. The loader recalculates this list and fails if `style.json` differs.
 
 ## App icon
 

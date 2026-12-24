@@ -81,11 +81,12 @@ void main() {
       expect(wall[1] / wall[0], closeTo(main.g / main.r, 0.04));
       expect(wall[2] / wall[0], closeTo(main.b / main.r, 0.04));
 
-      // Glass edges are white, and there are a lot of them.
+      // Glass edges are almost white, and there are a lot of them. Few pixels
+      // are inside a line completely.
       var white = 0;
       for (var y = 0; y < _height; y++) {
         for (var x = 0; x < _width; x++) {
-          if (at(x, y).reduce(math.min) > 235) white++;
+          if (at(x, y).reduce(math.min) > 215) white++;
         }
       }
       expect(white, greaterThan(300));
@@ -105,7 +106,8 @@ void main() {
       final withPane = await draw(8.1);
       _hide(byDepth.first);
       final without = await draw(8.1);
-      expect(_different(withPane, without), greaterThan(300));
+      // Smooth edges change fewer pixels this much than jagged ones.
+      expect(_different(withPane, without), greaterThan(200));
     });
   }
 }

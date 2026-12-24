@@ -18,8 +18,9 @@ class Shaft {
   static const sectionMetres = 6.0;
 
   /// How many sections are drawn, counted from the one the camera is in. They
-  /// reach the end of the fog.
-  static const sections = 12;
+  /// reach at least 54 m down, where a wall shows under 3% of its own colour.
+  /// The rest of the way to the end of the fog looks the same without them.
+  static const sections = 10;
 
   /// Props stand in this many of them, so for at least 30 m. A niche further
   /// down is seen at too flat an angle to look into it.

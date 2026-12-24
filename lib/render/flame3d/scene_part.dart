@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Color;
 
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
@@ -11,6 +12,7 @@ class ModelShape {
     required this.name,
     required this.surface,
     required this.restTransform,
+    this.shades,
   }) : center = surface.aabb.center {
     radius = _measureRadius();
   }
@@ -50,6 +52,14 @@ class ModelShape {
   final Surface surface;
   final Matrix4 restTransform;
   final Vector3 center;
+
+  /// The baked shadow at each vertex of [surface], from 0 in the shade to 1 in
+  /// the open. Null if the file has none, which counts as open.
+  final List<double>? shades;
+
+  /// How a vertex holds a shade. Its opacity must stay 1.
+  static Color shadeAsColor(double shade) =>
+      Color.from(alpha: 1, red: shade, green: 1, blue: 1);
 
   /// Reach from [center] in the scene, with the file's own scale applied.
   late final double radius;

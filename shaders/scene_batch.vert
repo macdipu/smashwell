@@ -9,8 +9,7 @@
 
 out vec3 fragPosition;
 out vec3 fragNormal;
-out float fragFade;
-out float fragEdge;
+out vec4 fragDetail;
 
 uniform BatchInfo {
   mat4 view_projection;
@@ -24,6 +23,5 @@ void main() {
   gl_Position = batch.view_projection * position;
   fragPosition = position.xyz;
   fragNormal = mat3(batch.models[part]) * vertexNormal;
-  fragFade = batch.fades[part].x * usedVertexAlpha();
-  fragEdge = glassEdge();
+  fragDetail = surfaceDetail(batch.fades[part].x);
 }

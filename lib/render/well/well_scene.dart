@@ -216,7 +216,7 @@ class WellScene {
     final look = WorldLook.of(world: state.world, room: state.room);
     if (!identical(look, _look)) {
       _look = look;
-      _renderer.setFog(color: look.dark, start: fogStart, end: fogEnd);
+      _renderer.setFog(color: look.fog, start: fogStart, end: fogEnd);
     }
     _shaft.draw(camera, look.wall);
   }

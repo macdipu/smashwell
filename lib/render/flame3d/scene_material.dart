@@ -47,7 +47,8 @@ class SceneMaterial extends Material {
   /// Direction towards the light, then fog end.
   final Vector4 light = Vector4.zero();
 
-  /// The colour that metal mirrors, or the heart of a gem and its size.
+  /// The shade of a wall, the colour that metal mirrors, or the heart of a gem
+  /// and its size.
   final Vector4 detail = Vector4.zero();
 
   @override

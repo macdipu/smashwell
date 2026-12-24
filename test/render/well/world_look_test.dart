@@ -26,7 +26,20 @@ void main() {
       final wanted = entry('worlds', key);
       final look = WorldLook.of(world: world, room: 1);
       expect(look.wall.color, _color(wanted, 'main'), reason: key);
-      expect(look.dark, _color(wanted, 'dark'), reason: key);
+      final dark = _color(wanted, 'dark');
+      expect(look.wall.shadeColor, dark, reason: key);
+      final brightness = (style['fog'] as _Json)['brightness'] as num;
+      expect(WorldLook.fogBrightness, brightness);
+      expect(look.fog.r, closeTo(dark.r * brightness, 1e-3), reason: key);
+      expect(look.fog.g, closeTo(dark.g * brightness, 1e-3), reason: key);
+      expect(look.fog.b, closeTo(dark.b * brightness, 1e-3), reason: key);
+      // White light with the accent in it.
+      final accent = _color(wanted, 'accent');
+      expect(
+        look.wall.edgeColor.b,
+        closeTo(0.15 + 0.85 * accent.b, 1e-3),
+        reason: key,
+      );
       expect(look.ball.color, ItemLooks.ball.color);
       expect(look.ball.finish, SceneFinish.metal);
       expect(look.ball.mirrorColor, look.wall.color, reason: key);

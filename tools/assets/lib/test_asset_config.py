@@ -67,6 +67,7 @@ class RealFiles(unittest.TestCase):
         look = [l[2:] for l in section("Look").splitlines() if l.startswith("- ")]
         self.assertEqual(look, STYLE["look"]["rules"])
         self.assertIn(f"starts beyond {STYLE['fog']['startBeyondM']} m", section("Look"))
+        self.assertIn(f"at {STYLE['fog']['brightness']:.0%} of its brightness", section("Look"))
         self.assertIn(STYLE["look"]["endlessWorlds"], section("Worlds"))
         self.assertEqual(section("App icon").strip(), STYLE["appIcon"]["description"])
         self.assertEqual(section("Not allowed").strip(), STYLE["notAllowed"])
@@ -117,6 +118,7 @@ class BrokenCopies(unittest.TestCase):
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
         self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
         self.style("fog.startBeyondM", True, "style.json: fog.startBeyondM")
+        self.style("fog.brightness", 1.5, "style.json: fog.brightness")
 
     def test_stale_rim_list(self):
         self.style("worlds.w02.gemsNeedingRim", [], "style.json: worlds.w02.gemsNeedingRim")

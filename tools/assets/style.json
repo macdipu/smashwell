@@ -6,12 +6,12 @@
       "One main colour, one dark colour and one accent per world.",
       "Glass is pale and see-through with bright edges. It must be the clearest thing on screen.",
       "Walls are darker and duller than glass and gems.",
-      "Fog matches the dark colour and starts beyond 30 m for glass, gems and balls. Walls turn towards the dark colour from the camera on, so that things stand out in front of them.",
-      "Light falls softly around a wall. Even the side away from the light has shape, and no wall is as bright as its main colour."
+      "Fog has the dark colour at 40% of its brightness, so the middle of the well is the darkest place. It starts beyond 30 m for glass, gems and balls. Walls turn towards it from the camera on, so that things stand out in front of them.",
+      "Light falls softly around a wall, from the main colour in the light to the dark colour in the shade. Even the side away from the light has shape. Edges that face the light and the camera shine in white mixed with the accent. Joints and niches show the shadow baked into the model."
     ],
     "endlessWorlds": "Endless rooms reuse a random world's look."
   },
-  "fog": { "colourFrom": "dark", "startBeyondM": 30 },
+  "fog": { "colourFrom": "dark", "brightness": 0.4, "startBeyondM": 30 },
   "worlds": {
     "w01": { "main": "#A9D3EE", "dark": "#35566E", "accent": "#FFD9A0", "wallShape": "Smooth rounded blocks", "props": ["Small clouds", "rings", "pebbles"], "mood": "Calm morning", "gemsNeedingRim": [] },
     "w02": { "main": "#7FB069", "dark": "#23402B", "accent": "#F2E8B6", "wallShape": "Uneven stone blocks", "props": ["Leaves", "vines", "mushrooms"], "mood": "Quiet garden", "gemsNeedingRim": ["jade"] },

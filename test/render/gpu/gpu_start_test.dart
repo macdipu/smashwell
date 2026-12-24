@@ -8,6 +8,7 @@ import 'package:flame_3d/graphics.dart' show GpuBackend;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/flame3d/smooth_backend.dart';
 
 import 'harness.dart';
 
@@ -38,13 +39,18 @@ void main() {
       // Two views at once, after the failure.
       final renderers = [Flame3dSceneRenderer(), Flame3dSceneRenderer()];
       final starting = [for (final r in renderers) r.initialize()];
-      final backend = GpuBackend.instance;
+      final loading = GpuBackend.instance;
       await Future.wait(starting);
+      // One backend was loaded, and it is wrapped once.
+      final backend = GpuBackend.instance;
+      expect(
+        backend,
+        isA<SmoothBackend>().having((b) => b.loaded, 'loaded', same(loading)),
+      );
       expect(
         backend.loadShaderLibrary('assets/shaders/scene.shaderbundle'),
         isNotNull,
       );
-      expect(GpuBackend.instance, same(backend));
       await Flame3dSceneRenderer().initialize();
       expect(GpuBackend.instance, same(backend));
     },

@@ -17,11 +17,20 @@ float usedVertexAlpha() {
     2.0 + abs(vertexTexCoord.x) + vertexJoints.x + vertexWeights.x);
 }
 
-// 1 on the bevels and sides of glass, 0 on its flat top and bottom. This uses
-// the normal from the model file, so a shard keeps its edges while it tumbles.
-// Panes lie flat in their files, with y up.
-float glassEdge() {
-  return abs(vertexNormal.y) < 0.99 ? 1.0 : 0.0;
+// What the file of a model says about a vertex, after the fade in x:
+//
+// y: 1 on the bevels and sides of glass, 0 on its flat top and bottom. This
+//    uses the normal from the model file, so a shard keeps its edges while it
+//    tumbles. Panes lie flat in their files, with y up.
+// z: where on such an edge, from 0 at its outer side to 1 at the flat glass.
+//    The bevel and the side of a pane are both 0.025 m high and meet at y 0.
+// w: the baked shadow, from 0 in the shade to 1 in the open.
+vec4 surfaceDetail(float fade) {
+  return vec4(
+    fade * usedVertexAlpha(),
+    abs(vertexNormal.y) < 0.99 ? 1.0 : 0.0,
+    min(abs(vertexPosition.y) / 0.025, 1.0),
+    vertexColor.r);
 }
 
 #endif
