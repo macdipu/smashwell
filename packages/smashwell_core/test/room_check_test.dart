@@ -293,6 +293,66 @@ void main() {
     });
   });
 
+  group('what reaches further down:', () {
+    const r1 = FairnessRule.r1;
+    const r2 = FairnessRule.r2;
+    const r3 = FairnessRule.r3;
+    WindZoneItem wind(double from, double to) =>
+        WindZoneItem(y: from, height: to - from, turn: 0);
+    LinkedPanesItem linked(double from, double to) =>
+        LinkedPanesItem(y: from, count: 3, gap: (to - from) / 2);
+
+    test('R3: a first wind zone or linked group is alone from 1 s before its '
+        'top to 1 s after its bottom', () {
+      for (final (world, make) in [(10, wind), (11, linked)]) {
+        LevelRoom meet(double seconds) => timed(
+          (v) => [make(10 * v, 11.5 * v), gem(seconds * v)],
+          world: world,
+          purpose: RoomPurpose.meet,
+        );
+        for (final seconds in [9.0, 12.5]) {
+          passes(r3, meet(seconds));
+        }
+        for (final seconds in [9.1, 10.5, 11.6, 12.4]) {
+          fails(r3, meet(seconds));
+        }
+      }
+    });
+
+    test('R3: another first obstacle is not within 1 s of its bottom', () {
+      LevelRoom meet(double seconds) => timed(
+        (v) => [wind(8 * v, 9.5 * v), pane(seconds * v, ObstacleType.gapPane)],
+        world: 19,
+        purpose: RoomPurpose.meet,
+      );
+      passes(r3, meet(10.5));
+      fails(r3, meet(10.4));
+    });
+
+    test('R1 and R2 count from the top', () {
+      passes(r2, timed((v) => [wind(3 * v, 5 * v)], world: 10));
+      fails(r2, timed((v) => [wind(2.9 * v, 5 * v)], world: 10));
+      // Clear glass and wind hide nothing.
+      passes(
+        r1,
+        timed(
+          (v) => [wind(5 * v, 6 * v), linked(6 * v, 7 * v), pane(7.1 * v)],
+          world: 12,
+        ),
+      );
+      LevelRoom behind(double seconds) => timed(
+        (v) => [
+          pane(10 * v, ObstacleType.frostedPane),
+          linked((10 + seconds) * v, (11 + seconds) * v),
+        ],
+        world: 12,
+      );
+      // It is one obstacle, so all of it may be hidden.
+      passes(r1, behind(1.5));
+      fails(r1, behind(1.4));
+    });
+  });
+
   group('R4: no segment twice in a row', () {
     const r4 = FairnessRule.r4;
     Segment segment(String id) => Segment(
@@ -415,6 +475,40 @@ void main() {
       fails(r6, below(solid, 1.4));
       passes(r6, below(frosted, 2.5));
       fails(r6, below(frosted, 2.4));
+    });
+
+    test('counts how far the wind pushes the throw', () {
+      LevelRoom windy(double speed, {double x = 0.9}) => timed(
+        (v) => [
+          WindZoneItem(y: 4 * v, height: 6 * v, turn: 1),
+          door(10.7 * v, button: 10 * v, x: x),
+        ],
+        world: 0,
+        purpose: null,
+        speed: speed,
+      );
+      // At every speed that has wind.
+      for (var world = 10; world <= balance.worldCount; world++) {
+        passes(r6, windy(balance.worldSpeed(world)));
+      }
+      passes(r6, windy(balance.endlessMaxSpeed));
+      // No throw gets through a storm in time.
+      final json = balanceJson()..['windZone'] = {'push': 300};
+      fails(r6, windy(12), Balance.fromJson(json));
+      // The same storm below the button changes nothing.
+      passes(
+        r6,
+        timed(
+          (v) => [
+            door(10.7 * v, button: 10 * v, x: 0.9),
+            WindZoneItem(y: 10 * v, height: v, turn: 1),
+          ],
+          world: 0,
+          purpose: null,
+          speed: 12,
+        ),
+        Balance.fromJson(json),
+      );
     });
 
     test('fails when a hit in the last second is all that is left', () {
@@ -564,6 +658,16 @@ void main() {
           for (var i = 0; i < 5; i++) pane(60.0 + i, ObstacleType.windZone),
         ]),
       );
+      // A linked group counts as one, however many panes it has.
+      LevelRoom linkedFor(int panes) => filled(
+        panes: panes,
+        thick: 7,
+        amber: 19,
+        world: 12,
+        extra: const [LinkedPanesItem(y: 60, count: 4, gap: 2)],
+      );
+      passes(r7, linkedFor(20));
+      fails(r7, linkedFor(21));
       final heart = pane(70, ObstacleType.heartPane);
       passes(r7, room([heart, gem(69, GemKind.star)]));
       fails(r7, room([heart]));

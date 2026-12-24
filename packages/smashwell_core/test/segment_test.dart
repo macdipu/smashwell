@@ -97,6 +97,18 @@ void main() {
           'gapSize': 0.3,
         },
         ObstacleType.rods => {'type': name, 'y': 6, 'turn': 90},
+        ObstacleType.windZone => {
+          'type': name,
+          'y': 6,
+          'height': 4,
+          'turn': 90,
+        },
+        ObstacleType.linkedPanes => {
+          'type': name,
+          'y': 6,
+          'count': 3,
+          'gap': 2,
+        },
         _ => {'type': name, 'y': 6},
       };
       final loaded = withItem(item).items.single as ObstacleItem;
@@ -382,6 +394,179 @@ void main() {
       () => withItem({'type': 'rods', 'y': 3}),
       _refuses('items[0].turn', 'missing'),
     );
+  });
+
+  group('a wind zone', () {
+    Map<String, Object> wind(Object height, [Object turn = 90]) => {
+      'type': 'windZone',
+      'y': 3,
+      'height': height,
+      'turn': turn,
+    };
+
+    test('has a height in metres and a direction in degrees', () {
+      final item = withItem(wind(9)).items.single as WindZoneItem;
+      expect((item.y, item.height, item.endY), (3, 9, 12));
+      expect(item.turn, closeTo(math.pi / 2, 1e-12));
+    });
+
+    test('must have a height and end inside the segment', () {
+      for (final height in [0, 9.1]) {
+        expect(() => withItem(wind(height)), _refuses('items[0].height'));
+      }
+      for (final turn in [-1, 360]) {
+        expect(() => withItem(wind(2, turn)), _refuses('items[0].turn'));
+      }
+      for (final field in ['height', 'turn']) {
+        expect(
+          () => withItem(wind(2)..remove(field)),
+          _refuses('items[0].$field', 'missing'),
+        );
+      }
+    });
+
+    test('may touch another, but not overlap it', () {
+      Segment two(double y) => parseJson(
+        json()..addAll({
+          'minWorld': 12,
+          'items': [
+            wind(4),
+            {...wind(2), 'y': y},
+          ],
+        }),
+      );
+      two(7);
+      two(1);
+      for (final y in [6.9, 4.0, 3.0, 1.1]) {
+        expect(() => two(y), _refuses('items[1].y', 'wind zone'));
+      }
+    });
+  });
+
+  group('linked panes', () {
+    Map<String, Object> linked(Object count, Object gap) => {
+      'type': 'linkedPanes',
+      'y': 3,
+      'count': count,
+      'gap': gap,
+    };
+    Segment withLinked(Map<String, Object> other) => parseJson(
+      json()..addAll({
+        'minWorld': 12,
+        'items': [other, linked(3, 2)],
+      }),
+    );
+
+    test('are 2 to 4, with the same gap between them', () {
+      final item = withItem(linked(4, 2.5)).items.single as LinkedPanesItem;
+      expect((item.y, item.count, item.gap, item.endY), (3, 4, 2.5, 10.5));
+      withItem(linked(2, 0.91));
+      for (final count in [0, 1, 5, 2.5]) {
+        expect(() => withItem(linked(count, 1)), _refuses('items[0].count'));
+      }
+    });
+
+    test('have space for a gem between them, and end inside the segment', () {
+      for (final gap in [0, 0.9, 3.0]) {
+        expect(() => withItem(linked(4, gap)), _refuses('items[0].gap'));
+      }
+    });
+
+    test('have no other obstacle between them, but gems and wind may be', () {
+      for (final y in [2.9, 7.1]) {
+        withLinked({'type': 'flatPane', 'y': y});
+      }
+      for (final y in [3, 4, 5, 6.5, 7]) {
+        for (final type in ['flatPane', 'frostedPane']) {
+          expect(
+            () => withLinked({'type': type, 'y': y}),
+            _refuses('items[0].y', type),
+          );
+        }
+      }
+      expect(
+        () => withLinked({...door, 'y': 5, 'buttonY': 1}),
+        _refuses('items[0].y', 'door'),
+      );
+      withLinked({'type': 'gem', 'kind': 'star', 'x': 0, 'y': 4, 'z': 0});
+      withLinked({'type': 'windZone', 'y': 1, 'height': 9, 'turn': 0});
+    });
+  });
+
+  group('a circling gem', () {
+    Map<String, Object> circling(double y, [double x = 0.5]) => {
+      'type': 'circlingGem',
+      'kind': 'jade',
+      'x': x,
+      'y': y,
+      'z': 0,
+    };
+    Segment beside(Map<String, Object> other, {double y = 6}) => parseJson(
+      json()..addAll({
+        'minWorld': 12,
+        'items': [other, circling(y)],
+      }),
+    );
+
+    test('has the fields of a gem, and its whole way is in the shaft', () {
+      final item = withItem(circling(6, 0.85)).items.single as GemItem;
+      expect(item.isCircling, isTrue);
+      expect((item.kind, item.y, item.z), (GemKind.jade, 6, 0));
+      expect(item.x, closeTo(2.55, 1e-9));
+      expect(() => withItem(circling(6, 0.86)), _refuses('items[0].x'));
+      expect((parse(example).items[1] as GemItem).isCircling, isFalse);
+    });
+
+    test('is refused before world 9', () {
+      Segment from(int world) => parseJson(
+        json()..addAll({
+          'minWorld': world,
+          'items': [circling(6)],
+        }),
+      );
+      from(9);
+      expect(() => from(8), _refuses('minWorld', 'circlingGem'));
+    });
+
+    test('is 1.05 m or more in depth from the ends of its segment', () {
+      withItem(circling(1.05));
+      withItem(circling(10.95));
+      for (final y in [1.04, 10.96]) {
+        expect(() => withItem(circling(y)), _refuses('items[0].y', '1.05'));
+      }
+    });
+
+    test('is 1.05 m or more in depth from all that it could meet', () {
+      const gem = {'type': 'gem', 'kind': 'amber', 'x': 0, 'z': 0};
+      const linked = {'type': 'linkedPanes', 'count': 2, 'gap': 3};
+      for (final (other, y) in <(Map<String, Object>, double)>[
+        ({'type': 'flatPane', 'y': 6}, 6),
+        ({'type': 'rods', 'y': 6, 'turn': 0}, 6),
+        ({...gem, 'y': 6}, 6),
+        ({'type': 'powerUp', 'kind': 'rain', 'x': 0, 'y': 6, 'z': 0}, 6),
+        ({...linked, 'y': 3}, 6),
+        ({...linked, 'y': 6}, 6),
+        // Both the door and its button.
+        ({...door, 'y': 10, 'buttonY': 6}, 6),
+        ({...door, 'y': 6, 'buttonY': 2}, 6),
+      ]) {
+        for (final away in [-1.05, 1.05]) {
+          beside(other, y: y + away);
+        }
+        for (final away in [-1.04, 0.0, 1.04]) {
+          expect(
+            () => beside(other, y: y + away),
+            _refuses('items[1].y', '1.05'),
+            reason: '$other $away',
+          );
+        }
+      }
+    });
+
+    test('may be in the wind, and at the same depth as another', () {
+      beside({'type': 'windZone', 'y': 2, 'height': 8, 'turn': 0});
+      beside({...circling(6), 'x': -0.5});
+    });
   });
 
   test('a segment is refused in worlds before its obstacles', () {

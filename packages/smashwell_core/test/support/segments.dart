@@ -53,7 +53,7 @@ Map<String, String> segmentFiles(Balance balance) {
     add('${name}_2', 14, [_obstacle(name, 3), _gem('amber', 12.5)]);
     add('${name}_3', 16, [_gem('amber', 2), _obstacle(name, 13)]);
     // The whole group must fit.
-    final up = type == ObstacleType.linkedPanes ? 0.95 : 0;
+    final up = type == ObstacleType.linkedPanes ? 0.45 : 0;
     add('${name}_4', 12, [_gem('jade', 2), _obstacle(name, 11.5 - up)]);
     add('${name}_5', 9.3, [_obstacle(name, 8.7 - up)]);
     add('${name}_6', 16, [_obstacle(name, 0.5)]);
@@ -108,7 +108,7 @@ Map<String, Object> _obstacle(String type, double y) => {
   if (type == 'rods') 'turn': 30,
   // Small, so that they fit wherever the others do.
   if (type == 'windZone') ...{'height': 0.3, 'turn': 200},
-  if (type == 'linkedPanes') ...{'count': 2, 'gap': 0.95},
+  if (type == 'linkedPanes') ...{'count': 2, 'gap': 0.92},
 };
 
 Map<String, Object> _door(double y, double button) => {

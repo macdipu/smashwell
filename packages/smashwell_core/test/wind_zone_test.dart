@@ -111,8 +111,8 @@ void main() {
       balance,
       winds: const [WindPlacement(depth: 60, height: 50, turn: 0.5)],
     );
-    final ball = ballAt(sim, 2, 60, 1, down: 10);
-    ball.lastStep = sim.state.step + 180;
+    final ball = ballAt(sim, 2, 60, 1, down: 10)
+      ..lastStep = sim.state.step + 180;
     for (var i = 0; i < 180; i++) {
       expect(ball.active, isTrue);
       expect(run(sim, 1), isEmpty);

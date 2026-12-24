@@ -42,8 +42,9 @@ class Segment {
   /// no file access.
   ///
   /// Refuses a field that is missing, unknown, repeated, of the wrong type or
-  /// out of range, a place outside the segment or the shaft, and an obstacle
-  /// that the segment's first world does not know yet.
+  /// out of range, a place outside the segment or the shaft, things that would
+  /// be in each other's way, and an obstacle or circling gem that the segment's
+  /// first world does not know yet.
   factory Segment.parse(
     String text, {
     required String file,
@@ -73,6 +74,14 @@ class Segment {
           'must be $first or more with a ${item.type.name}, not $minWorld',
         );
       }
+    }
+    _checkTogether(fields, items, depth, balance);
+    final firstCircling = levels.circlingGemWorld;
+    if (minWorld < firstCircling && items.any(_isCircling)) {
+      fields.fail(
+        'minWorld',
+        'must be $firstCircling or more with a $_circlingGem, not $minWorld',
+      );
     }
     return Segment(
       id: fields.text('id'),
@@ -256,12 +265,14 @@ List<Segment> loadSegments(Map<String, String> files, Balance balance) {
 }
 
 const _gem = 'gem';
+const _circlingGem = 'circlingGem';
 const _powerUp = 'powerUp';
 
 /// Every `type` that an item can have, by its name in the file.
 final Map<String, Object> _itemTypes = {
   ...ObstacleType.values.asNameMap(),
   _gem: _gem,
+  _circlingGem: _circlingGem,
   _powerUp: _powerUp,
 };
 
@@ -270,10 +281,17 @@ SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
   final y = item.number('y', above: 0, below: depth);
   final physics = balance.physics;
   switch (type) {
-    case _gem:
+    case _gem || _circlingGem:
       final kind = item.choice('kind', GemKind.values.asNameMap());
+      // A circling gem stays as far from the axis as it starts.
       final (x, z) = _place(item, 'x', 'z', physics, size: physics.gemRadius);
-      return GemItem(kind: kind, x: x, y: y, z: z);
+      return GemItem(
+        kind: kind,
+        x: x,
+        y: y,
+        z: z,
+        isCircling: type == _circlingGem,
+      );
     case _powerUp:
       final kind = item.choice('kind', PowerUpKind.values.asNameMap());
       final (x, z) = _place(
@@ -339,12 +357,97 @@ SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
         buttonZ: z,
       );
     case ObstacleType.rods:
-      final degrees = item.number('turn', below: 360);
-      return RodsItem(y: y, turn: degrees * math.pi / 180);
+      return RodsItem(y: y, turn: _turn(item));
+    case ObstacleType.windZone:
+      final height = item.number('height', above: 0);
+      if (y + height > depth + _rounding) {
+        item.fail(
+          'height',
+          'must end inside the segment, not at ${y + height}',
+        );
+      }
+      return WindZoneItem(y: y, height: height, turn: _turn(item));
+    case ObstacleType.linkedPanes:
+      final linked = LinkedPanesItem(
+        y: y,
+        count: item.count(
+          'count',
+          least: balance.leastLinkedPanes,
+          most: balance.mostLinkedPanes,
+        ),
+        // So that a gem fits between two.
+        gap: item.number('gap', above: 2 * physics.gemRadius),
+      );
+      if (linked.endY >= depth) {
+        item.fail(
+          'gap',
+          'puts the last pane at ${linked.endY}, not inside the segment',
+        );
+      }
+      return linked;
     default:
       return ObstacleItem(type: type as ObstacleType, y: y);
   }
 }
+
+/// A direction in radians, given in degrees.
+double _turn(JsonFields item) =>
+    item.number('turn', below: 360) * math.pi / 180;
+
+bool _isCircling(SegmentItem item) => item is GemItem && item.isCircling;
+
+/// Refuses items of one segment that would be in each other's way.
+void _checkTogether(
+  JsonFields fields,
+  List<SegmentItem> items,
+  double depth,
+  Balance balance,
+) {
+  // Far enough that a circling gem touches nothing, not even a button, and
+  // also nothing in the segments above and below.
+  final away = balance.physics.gemRadius + balance.buttonRadius;
+  final awayText = away.toStringAsFixed(2);
+  for (final (i, item) in items.indexed) {
+    Never refuse(int index, String problem) =>
+        fields.fail('items[$index].y', problem);
+    if (_isCircling(item) &&
+        (item.y < away - _rounding || depth - item.y < away - _rounding)) {
+      refuse(i, 'must be $awayText or more from the ends of the segment');
+    }
+    for (final (j, other) in items.indexed) {
+      if (i == j) continue;
+      if (_isCircling(item) &&
+          _depthsOf(other).any((y) => (y - item.y).abs() < away - _rounding)) {
+        refuse(i, 'must be $awayText or more in depth from items[$j]');
+      }
+      if (item is LinkedPanesItem &&
+          other is ObstacleItem &&
+          other is! WindZoneItem &&
+          other.y <= item.endY + _rounding &&
+          other.endY >= item.y - _rounding) {
+        refuse(j, 'a ${other.type.name} cannot be between linked panes');
+      }
+      if (j > i &&
+          item is WindZoneItem &&
+          other is WindZoneItem &&
+          other.y < item.endY - _rounding &&
+          item.y < other.endY - _rounding) {
+        refuse(j, 'overlaps another wind zone');
+      }
+    }
+  }
+}
+
+/// Where an item has something that a circling gem could meet. Two circling
+/// gems keep their distance, because all go round together.
+List<double> _depthsOf(SegmentItem item) => switch (item) {
+  WindZoneItem() || GemItem(isCircling: true) => const [],
+  LinkedPanesItem(:final y, :final count, :final gap) => [
+    for (var i = 0; i < count; i++) y + i * gap,
+  ],
+  DoorItem(:final y, :final buttonY) => [y, buttonY],
+  _ => [item.y],
+};
 
 /// A place across the shaft in metres. A thing with a [size] must be wholly
 /// inside.
