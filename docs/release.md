@@ -20,16 +20,23 @@ No service is chosen yet. Build an `AnalyticsSink` interface with a version that
 | --- | --- |
 | `run_start` | Start world, run number |
 | `room_end` | World, room, balls at start and end |
-| `crash` | World, room, obstacle type |
-| `run_end` | Depth, duration, cause |
+| `crash` | World, room, obstacle type, named as in the level files |
+| `run_end` | World, room, depth, duration, cause |
 | `powerup_used` | Type, world |
 | `continue_offer` | Shown, accepted, completed |
 | `perf_sample` | Average and lowest fps, phone model |
 
 - `room_end` is sent only for a room that was passed. A run that ends, is left or fails sends none for its last room.
-- So a run ends in the room after its last `room_end`, or in its first room without one. Its depth says the same.
+- `run_end` names the room in which the run ended.
+- Each run has one `run_start` and at most one `run_end`. Without a `run_end`, the app was closed or killed during the run. Leaving the app and coming back sends nothing.
+- The run number counts every run on this phone, whoever plays and however it ends. It is in the save as `runs`.
+- The world and room of an event come from the order of the events, not from the state after the step.
+- The duration is game time from the steps, without pauses.
+- `perf_sample` comes once for each run, just before its `run_end`. Pauses do not count, and lowest is the fewest frames in any second. Flutter reports frames up to a second late, so the last ones are missing, and a run with less than a second of them sends none. The phone model is Android's `Build.MODEL`, the same for every phone of that kind.
 - The cause of `run_end` is `crash`, `outOfBalls`, `left` or `failed`. `docs/gameplay.md` says which of the first two it is, and to which room a crash belongs.
 - World 0 is Endless. In a build that repeats one room, each repeat has the next room number.
+
+Until a service is chosen, the events are lines in `analytics.jsonl` in the app's private folder, and nothing is sent. The Privacy page in the app says what is kept, so change it with this table. There is no switch for analytics.
 
 Keep events on the device when offline and send them later, at most 1,000 stored. If more than 40% of runs end in one room, rebalance it.
 

@@ -78,7 +78,9 @@ final class CrashEvent extends AnalyticsEvent {
 
   final int world;
   final int room;
-  final PaneType obstacle;
+
+  /// Its name in the level files, so later types need no change here.
+  final ObstacleType obstacle;
 
   @override
   String get name => 'crash';
@@ -107,10 +109,16 @@ enum RunEndCause {
 
 final class RunEndEvent extends AnalyticsEvent {
   const RunEndEvent({
+    required this.world,
+    required this.room,
     required this.depth,
     required this.duration,
     required this.cause,
   });
+
+  /// Where it ended.
+  final int world;
+  final int room;
 
   /// In metres.
   final double depth;
@@ -122,6 +130,8 @@ final class RunEndEvent extends AnalyticsEvent {
 
   @override
   Map<String, Object> get data => {
+    'world': world,
+    'room': room,
     'depth': depth,
     'seconds': duration.inMilliseconds / Duration.millisecondsPerSecond,
     'cause': cause.name,

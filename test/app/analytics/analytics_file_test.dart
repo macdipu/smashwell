@@ -9,7 +9,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 RunStartEvent start(int run) => RunStartEvent(world: 1, run: run);
 
 String startLine(int run) =>
-    '{"v":1,"event":"run_start","world":1,"run":$run}\n';
+    '{"v":2,"event":"run_start","world":1,"run":$run}\n';
 
 String startLines(int from, int to) =>
     [for (var run = from; run <= to; run++) startLine(run)].join();
@@ -44,13 +44,17 @@ void main() {
       ..add(
         const RoomEndEvent(world: 1, room: 2, ballsAtStart: 25, ballsAtEnd: 18),
       )
-      ..add(const CrashEvent(world: 2, room: 3, obstacle: PaneType.thick))
+      ..add(
+        const CrashEvent(world: 2, room: 3, obstacle: ObstacleType.thickPane),
+      )
       ..add(const PowerUpUsedEvent(kind: PowerUpKind.feather, world: 3))
       ..add(
         const ContinueOfferEvent(shown: true, accepted: true, completed: false),
       )
       ..add(
         const RunEndEvent(
+          world: 2,
+          room: 4,
           depth: 120.5,
           duration: Duration(milliseconds: 71500),
           cause: RunEndCause.outOfBalls,
@@ -65,13 +69,13 @@ void main() {
       );
     await sink.settled;
     expect(file.readAsStringSync(), r'''
-{"v":1,"event":"run_start","world":1,"run":7}
-{"v":1,"event":"room_end","world":1,"room":2,"ballsAtStart":25,"ballsAtEnd":18}
-{"v":1,"event":"crash","world":2,"room":3,"obstacle":"thick"}
-{"v":1,"event":"powerup_used","type":"feather","world":3}
-{"v":1,"event":"continue_offer","shown":true,"accepted":true,"completed":false}
-{"v":1,"event":"run_end","depth":120.5,"seconds":71.5,"cause":"outOfBalls"}
-{"v":1,"event":"perf_sample","averageFps":59.1,"lowestFps":53,"phoneModel":"Test \"A\"\n1"}
+{"v":2,"event":"run_start","world":1,"run":7}
+{"v":2,"event":"room_end","world":1,"room":2,"ballsAtStart":25,"ballsAtEnd":18}
+{"v":2,"event":"crash","world":2,"room":3,"obstacle":"thickPane"}
+{"v":2,"event":"powerup_used","type":"feather","world":3}
+{"v":2,"event":"continue_offer","shown":true,"accepted":true,"completed":false}
+{"v":2,"event":"run_end","world":2,"room":4,"depth":120.5,"seconds":71.5,"cause":"outOfBalls"}
+{"v":2,"event":"perf_sample","averageFps":59.1,"lowestFps":53,"phoneModel":"Test \"A\"\n1"}
 ''');
   });
 
@@ -121,12 +125,12 @@ void main() {
       0, 255, 10, //
       ...utf8.encode('\n[1]\n{"run":9}\n{"v":1,"event":\n'),
       ...utf8.encode('{"v":1,"event":"x'), 255, ...utf8.encode('"}\n'),
-      ...utf8.encode('{"v":2,"event":"new_kind","run":2}\n'),
+      ...utf8.encode('{"v":1,"event":"new_kind","run":2}\n'),
     ]);
     await addAll(AnalyticsFile(folder), [3]);
     expect(
       file.readAsStringSync(),
-      '${startLine(1)}{"v":2,"event":"new_kind","run":2}\n${startLine(3)}',
+      '${startLine(1)}{"v":1,"event":"new_kind","run":2}\n${startLine(3)}',
     );
     expect(folder.listSync(), hasLength(1));
   });
@@ -227,8 +231,8 @@ void main() {
       );
     await sink.settled;
     expect(file.readAsStringSync(), '''
-{"v":1,"event":"continue_offer","shown":true,"accepted":false,"completed":false}
-{"v":1,"event":"continue_offer","shown":true,"accepted":true,"completed":true}
+{"v":2,"event":"continue_offer","shown":true,"accepted":false,"completed":false}
+{"v":2,"event":"continue_offer","shown":true,"accepted":true,"completed":true}
 ''');
   });
 

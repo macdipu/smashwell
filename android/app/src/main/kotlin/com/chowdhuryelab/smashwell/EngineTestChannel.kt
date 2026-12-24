@@ -19,11 +19,15 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import kotlin.concurrent.thread
 
-/** Phone facts and sharing for the engine test. The Dart side is test_device.dart. */
+/**
+ * Phone facts and sharing for the engine test. The Dart side is test_device.dart, and
+ * phone_model.dart for the model, which the game asks for too.
+ */
 class EngineTestChannel(private val activity: Activity) {
     fun attach(messenger: BinaryMessenger) {
         MethodChannel(messenger, "smashwell/engine_test").setMethodCallHandler { call, result ->
             when (call.method) {
+                "model" -> result.success(Build.MODEL)
                 "describe" -> inBackground(result) { describe() }
                 "status" -> inBackground(result) { status() }
                 "memory" -> inBackground(result) { memory() }

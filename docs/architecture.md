@@ -30,6 +30,8 @@ abstract interface class GameSim {
 
 Events: `BallThrown`, `BallExploded`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state. A door and rods have no events of their own: they come as `PaneCracked`, `PaneBroken` and `Crashed` with `type` null and `obstacle` set. The state lists them in `doors` and `rods`, beside `panes`. A ball that explodes during Burst sends one `BallExploded` with the point, then a `PaneBroken` for each thing it cleared, and has left the state by then. The `x` and `z` of these are those of the explosion, also for a pane that has no glass there, but for a button its own middle.
 
+`RunAnalytics` in `lib/app/analytics/` turns these events into those of `docs/release.md` and gives them to an `AnalyticsSink`. `PlayingView` tells it when a run starts, is drawn, fails or is left. An error in it is only logged, and the file is written in the background.
+
 ## Game loop
 
 - Add frame time to an accumulator and run as many fixed steps as fit, at most 5 per frame.

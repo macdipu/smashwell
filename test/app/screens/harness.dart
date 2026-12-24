@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/analytics/analytics_sink.dart';
+import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/music_service.dart';
@@ -115,6 +117,10 @@ class TestApp {
   /// What the running app has, from the last start.
   late FeedbackService feedback;
   late MusicService music;
+  late RunAnalytics analytics;
+
+  /// Takes the events of [launchGame].
+  AnalyticsSink sink = const AnalyticsOff();
 
   File get saveFile => File('${folder.path}/save.json');
 
@@ -157,9 +163,12 @@ class TestApp {
     music = MusicService(player: musicPlayer);
     addTearDown(music.dispose);
     final balance = loadBalance();
+    final save = SaveStore.open(folder);
+    analytics = RunAnalytics(sink: sink, countRun: save.addRun)
+      ..phoneModel = 'Test 1';
     await tester.pumpWidget(
       App(
-        save: SaveStore.open(folder),
+        save: save,
         feedback: feedback,
         music: music,
         newSim: () {
@@ -195,6 +204,7 @@ class TestApp {
         streakLevels: loadBalance().streakLevels,
         feedback: feedback,
         music: music,
+        analytics: analytics,
         renderer: renderer,
         writeLog: logLines.add,
         onEvents: (events) {
