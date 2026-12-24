@@ -29,10 +29,14 @@ Future<List<ModelShape>> _load(String name) async {
   return (model as LoadedModel).shapes;
 }
 
-Future<ByteData> _fromAbove(List<DrawUnit> units, {double height = _distance}) {
+Future<ByteData> _fromAbove(
+  List<DrawUnit> units, {
+  double height = _distance,
+  int size = _size,
+}) {
   final batch = SceneBatch();
   units.forEach(batch.addUnit);
-  return render(batch, size: _size, height: height, fieldOfView: _fieldOfView);
+  return render(batch, size: size, height: height, fieldOfView: _fieldOfView);
 }
 
 /// The pixel that shows a point at height [y], for a camera at [height].
@@ -41,14 +45,15 @@ Future<ByteData> _fromAbove(List<DrawUnit> units, {double height = _distance}) {
   double z, {
   double y = 0,
   double height = _distance,
+  int size = _size,
 }) {
   final scale =
-      _size / 2 / math.tan(_fieldOfView * math.pi / 360) / (height - y);
-  return ((_size / 2 + x * scale).floor(), (_size / 2 + z * scale).floor());
+      size / 2 / math.tan(_fieldOfView * math.pi / 360) / (height - y);
+  return ((size / 2 + x * scale).floor(), (size / 2 + z * scale).floor());
 }
 
-List<int> _at(ByteData image, (int, int) place) =>
-    pixel(image, place.$1, place.$2, _size);
+List<int> _at(ByteData image, (int, int) place, {int size = _size}) =>
+    pixel(image, place.$1, place.$2, size);
 
 bool _isWhite(List<int> p) => p[0] > 250 && p[1] > 250 && p[2] > 250;
 
@@ -57,9 +62,10 @@ bool _isBackground(List<int> p) => p[0] < 3 && p[1] < 3 && p[2] > 252;
 /// Whether a white line is at this place or up to two pixels beside it. It is
 /// thin, so its pixels are mixed with the glass beside it, which has red under
 /// 90.
-bool _whiteNear(ByteData image, (int, int) place) => [
+bool _whiteNear(ByteData image, (int, int) place, {int size = _size}) => [
   for (var dx = -2; dx <= 2; dx++)
-    for (var dy = -2; dy <= 2; dy++) _at(image, (place.$1 + dx, place.$2 + dy)),
+    for (var dy = -2; dy <= 2; dy++)
+      _at(image, (place.$1 + dx, place.$2 + dy), size: size),
 ].any((p) => p[0] > 200);
 
 typedef _Shard = ({Vector2 centre, List<Vector2> outline});
@@ -113,16 +119,21 @@ void main() {
     'seams and rim are white from above, and flat glass is not',
     () async {
       final shapes = await _load('glass_flat_break_01');
-      // So near that the 0.025 m bevel is 5 pixels wide.
+      // So near and so large that the 0.025 m bevel is 10 pixels wide in the
+      // middle and 4 at the rim, where the camera sees it at a flat angle.
       const height = 5.0;
-      (int, int) at(Vector2 p) => _project(p.x, p.y, y: 0.02, height: height);
-      final image = await _fromAbove([
-        for (final shape in shapes) SingleUnit(place(shape), glass),
-      ], height: height);
+      const size = 2 * _size;
+      (int, int) at(Vector2 p) =>
+          _project(p.x, p.y, y: 0.02, height: height, size: size);
+      final image = await _fromAbove(
+        [for (final shape in shapes) SingleUnit(place(shape), glass)],
+        height: height,
+        size: size,
+      );
       var checked = 0;
       for (final (i, shard) in shards.indexed) {
         expect(
-          _isWhite(_at(image, at(shard.centre))),
+          _isWhite(_at(image, at(shard.centre), size: size)),
           isFalse,
           reason: 'flat part of shard $i',
         );
@@ -134,9 +145,14 @@ void main() {
             // The bright line on the inner side of the bevel.
             final inward = Vector2(from.y - to.y, to.x - from.x)..normalize();
             if (inward.dot(shard.centre - edge) < 0) inward.negate();
-            final p = edge + inward * 0.02;
+            // The rim is rounder than the outline: it has 72 sides, not 24.
+            final onRim =
+                ((from + to) / 2).length > 3 * math.cos(math.pi / 24) - 1e-4;
+            final p = onRim
+                ? edge.normalized() * (3 * math.cos(math.pi / 72) - 0.02)
+                : edge + inward * 0.02;
             expect(
-              _whiteNear(image, at(p)),
+              _whiteNear(image, at(p), size: size),
               isTrue,
               reason: 'shard $i edge $a at $t',
             );
@@ -154,10 +170,10 @@ void main() {
     final image = await _fromAbove([
       SingleUnit(place(shape), glass),
     ], height: height);
-    for (var i = 0; i < 24; i++) {
-      // The bright line in the middle of each of the 24 sides, 0.02 m in.
-      final angle = (i + 0.5) * math.pi / 12;
-      final across = 3 * math.cos(math.pi / 24) - 0.02;
+    for (var i = 0; i < 72; i++) {
+      // The bright line in the middle of each of the 72 sides, 0.02 m in.
+      final angle = (i + 0.5) * math.pi / 36;
+      final across = 3 * math.cos(math.pi / 72) - 0.02;
       final p = _project(
         across * math.cos(angle),
         across * math.sin(angle),

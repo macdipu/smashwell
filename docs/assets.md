@@ -114,14 +114,22 @@ For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of 
 
 A broken pane passes only if its GLB and JSON agree: the same shards, centres and outlines, with z = -Blender y. Each shard's origin is the area centre of its outline, halfway through the glass.
 
+## Rim of a pane
+
+- **Two rims:** the rim has 24 sides in the JSON and 72 in the models. The rules use the JSON, so it must not change with the look. Every corner of the 24 is also one of the 72.
+- **Why 72:** at 10 m on a 1080 x 2340 screen, the middle of a side is 3.9 pixels inside the true circle with 24 sides, 1.0 with 48 and 0.4 with 72. At 5 m it is 7.8, 2.0 and 0.9. Under half a pixel cannot be seen.
+- **Same rim, whole or broken:** both have the 72 sides, so the edge does not move at a hit.
+- **What may differ from the JSON:** a shard's bottom face has exactly the outline in the JSON. From the foot of the bevel up, its rim edges bulge out by at most 0.026 m, never past the circle. A crack runs on in its own direction to the rounder rim, so neighbours still meet. `check.py` refuses a bulge anywhere else, and any gap.
+- **Whole panes are open below:** the file has only the bevel and the flat top, because the game always sees a whole pane from above. The preview from below is therefore empty. `check.py` adds the side and bottom to look for holes. Shards tumble, so they are closed.
+
 ## Automatic checks
 
 | Check | Limit |
 | --- | --- |
 | Wall section | 2,800 triangles, with no outside or flat ends |
 | Prop | 768 triangles |
-| Whole pane | 200 triangles |
-| Broken pane | 12 to 24 shards, 40 triangles each |
+| Whole pane | 220 triangles, with no side or bottom |
+| Broken pane | 12 to 24 shards, 76 triangles each, at most 7 corners in the JSON |
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
 | Ball | 432 triangles |
 | Baked shadow | On every wall and prop. On a prop it changes by at most 0.3 inside a triangle. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
@@ -142,12 +150,16 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | 6 props of 768 | 4,608 |
 | 4 power-ups of 768, the stand-in ring | 3,072 |
 | 20 gems of 62, each with a copy for its rim | 2,480 |
-| 60 flying shards of at most 40 | 2,400 |
-| 16 whole panes of 140 | 2,240 |
+| 60 flying shards, the largest of 3 panes of pattern 3 | 2,628 |
+| 16 whole panes of 214 | 3,424 |
 | 24 glints of 8 | 192 |
-| Together | 57,964 |
+| Together | 59,376 |
 
-A broken pane in view has 432 to 740 triangles instead of 140. So 3 of the largest still fit, with 59,764, and 4 do not, with 60,364. If all 16 panes were broken it would be 67,564. Every pool full at once is unlikely, but power-up models should stay under 320 triangles, which leaves room for 3 more broken panes.
+The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5 s, and 60 come from at least 3 panes. If all 60 were of the largest kind, it would be 61,188.
+
+A broken pane has 620 to 928 triangles instead of 214. After a hit in the middle, 270 to 684 of them stay in place. So one such pane still fits, with at most 59,846, and two of the largest do not, with 60,316. Every pool full at once is unlikely: the scripted run reaches 34,632.
+
+**Power-up models must stay under 320 triangles.** With that the total is 57,584, which leaves room for 5 panes broken in the middle, or 3 with every shard in place.
 
 ## Rules
 

@@ -28,14 +28,20 @@ double _across(Vector3 p) => math.sqrt(p.x * p.x + p.z * p.z);
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('the whole pane is one flat part, 3 m in radius', () async {
+  test('the whole pane is one flat part, 3 m in radius and round', () async {
     final shape = (await _load('glass_flat_whole')).single;
     final points = _points(shape);
     expect(shape.name, 'glass_flat_whole');
-    expect(shape.triangleCount, 140);
+    expect(shape.triangleCount, 214);
     expect(points.map(_across).reduce(math.max), closeTo(3, 1e-4));
     expect(points.map((p) => p.y).reduce(math.max), closeTo(0.025, 1e-5));
-    expect(points.map((p) => p.y).reduce(math.min), closeTo(-0.025, 1e-5));
+    // The side and bottom below the bevel are left out: nobody sees them.
+    expect(points.map((p) => p.y).reduce(math.min), closeTo(0, 1e-5));
+    final rim = points.where((p) => p.y < 0.01);
+    expect(rim.map(_across), everyElement(closeTo(3, 1e-4)));
+    expect({
+      for (final p in rim) (math.atan2(p.z, p.x) * 36 / math.pi).round() % 72,
+    }, hasLength(72));
   });
 
   test('every shard sits where its JSON says, z included', () async {
@@ -59,23 +65,31 @@ void main() {
       expect(origin.y, 0, reason: name);
       expect(origin.z, closeTo(centre[1], 1e-4), reason: name);
 
-      // Each JSON corner is a corner of the model, and no point is outside.
+      // Each JSON corner is a corner of the model. No point is outside, except
+      // that the glass above the bottom bulges out to the round rim.
       final outline = [
         for (final corner in (shard['outline'] as List).cast<List<dynamic>>())
           Vector2((corner[0] as num).toDouble(), (corner[1] as num).toDouble()),
       ];
-      final points = [for (final p in _points(shape)) Vector2(p.x, p.z)];
+      final solid = _points(shape);
+      final points = [for (final p in solid) Vector2(p.x, p.z)];
       for (final corner in outline) {
         final gap = points.map(corner.distanceTo).reduce(math.min);
         expect(gap, lessThan(1e-4), reason: '$name corner $corner');
       }
-      for (final p in points) {
+      // How far the middle of one of the 24 sides in the JSON is from the rim.
+      final apothem = 3 * math.cos(math.pi / 24);
+      for (final (n, p) in points.indexed) {
+        expect(p.length, lessThan(3 + 1e-4), reason: '$name point $p');
         for (var a = 0; a < outline.length; a++) {
           final from = outline[a];
-          final along = outline[(a + 1) % outline.length] - from;
+          final to = outline[(a + 1) % outline.length];
+          final along = to - from;
+          final onRim = ((from + to) / 2).length > apothem - 1e-4;
+          final bulge = onRim && solid[n].y > -0.024 ? 3 - apothem : 0;
           expect(
             along.cross(p - from) / along.length,
-            greaterThan(-1e-4),
+            greaterThan(-bulge - 1e-4),
             reason: '$name point $p',
           );
         }

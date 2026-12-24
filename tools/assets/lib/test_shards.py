@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import asset_config  # noqa: E402
+import geometry  # noqa: E402
 import shards  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
@@ -239,6 +240,12 @@ class RealPatterns(unittest.TestCase):
                 self.assertGreater(look_distance(FILES[a], FILES[b]), CLEARLY_DIFFERENT,
                                    f"{shards.PATTERNS[a]} and {shards.PATTERNS[b]}")
 
+    def test_the_game_has_the_same_data(self):
+        """The rules and their stored runs use these files, so a new look must not change them."""
+        for pattern, data in FILES.items():
+            path = asset_config.REPO / "assets" / "models" / f"glass_flat_break_{pattern:02d}.json"
+            self.assertEqual(path.read_bytes(), shards.to_json_text(data).encode())
+
     def test_same_seed_same_text(self):
         for pattern, seed in SEEDS.items():
             random.seed(pattern)  # The global generator must not matter.
@@ -295,7 +302,7 @@ class Json(unittest.TestCase):
 
 class Meshes(unittest.TestCase):
     def check_solid(self, vertices, faces, limit):
-        """Closed, facing outwards, and within the triangle limit."""
+        """Closed, convex, facing outwards, and within the triangle limit."""
         self.assertLessEqual(sum(len(f) - 2 for f in faces), limit)
         self.assertEqual({i for f in faces for i in f}, set(range(len(vertices))))
         used = Counter(edge for f in faces for edge in edges(f))
@@ -314,40 +321,123 @@ class Meshes(unittest.TestCase):
             self.assertLess(min(heights), -1e-3)
 
     def test_shards(self):
+        """The bottom has the corners of the data, and the edge under the bevel starts at 0."""
         for pieces in CUT.values():
             for s in pieces:
                 vertices, faces = shards.shard_prism(s, PANE)
-                self.check_solid(vertices, faces, 40)
+                self.check_solid(vertices, faces, shards.MAX_SHARD_TRIANGLES)
                 self.assertTrue(shards.has_bevel(s, PANE))
                 base = vertices[:len(s.outline)]
                 for (x, y, z), corner in zip(base, s.outline):
                     self.assertAlmostEqual(x + s.centre[0], corner[0])
                     self.assertAlmostEqual(y + s.centre[1], corner[1])
                     self.assertAlmostEqual(z, -PANE.thickness / 2)
+                self.assertEqual({round(v[2], 9) for v in vertices}, {-0.025, 0.0, 0.025})
+
+    def foot(self, s):
+        """The outline of a shard's model under the bevel, where it is widest."""
+        return [(x + s.centre[0], y + s.centre[1])
+                for x, y, z in shards.shard_prism(s, PANE)[0] if abs(z) < 1e-9]
+
+    def test_only_rim_edges_bulge(self):
+        """Never over another edge of the data, and never beyond the true circle."""
+        most = PANE.radius * (1 - math.cos(math.pi / 24))
+        for pieces in CUT.values():
+            for s in pieces:
+                foot = self.foot(s)
+                self.assertTrue(shards.is_convex(foot))
+                for a, b in edges(s.outline):
+                    length = math.dist(a, b)
+                    out = max(-turn(a, b, p) / length for p in foot)
+                    middle = math.hypot(a[0] + b[0], a[1] + b[1]) / 2
+                    on_rim = middle > PANE.radius - most - 1e-4
+                    self.assertLess(out, most + 1e-4 if on_rim else 2e-5, s.id)
+                self.assertLess(max(math.hypot(*p) for p in foot), PANE.radius + 1e-5)
+                for corner in s.outline:
+                    if math.hypot(*corner) < PANE.radius - most - 1e-4:
+                        self.assertIn(True, [math.dist(corner, p) < 1e-6 for p in foot], s.id)
+                if not s.touches_rim:
+                    self.assertEqual(len(foot), len(s.outline))
+
+    def test_whole_and_broken_share_the_rim(self):
+        """All shards together have the edge of the whole pane, and no gap at the end of a crack."""
+        whole = [(x, y) for x, y, z in shards.whole_pane(PANE)[0] if abs(z) < 1e-9]
+        self.assertEqual(len(whole), 72)
+        for pieces in CUT.values():
+            feet = [self.foot(s) for s in pieces]
+            corners = [p for foot in feet for p in foot]
+            for p in whole:
+                self.assertLess(min(math.dist(p, q) for q in corners), 1.1e-3)
+            for a, b in edges(whole):
+                for i in range(200):  # Just inside the edge, every 1.3 mm.
+                    t = (i + 0.5) / 200
+                    p = ((a[0] + (b[0] - a[0]) * t) * 0.9999, (a[1] + (b[1] - a[1]) * t) * 0.9999)
+                    beside = min(max(-turn(c, d, p) / math.dist(c, d) for c, d in edges(foot))
+                                 for foot in feet if math.dist(foot[0], p) < 4)
+                    self.assertLess(beside, 2e-5)
+            total = sum(turn((0, 0), a, b) / 2 for foot in feet for a, b in edges(foot))
+            self.assertAlmostEqual(total, sum(turn((0, 0), a, b) / 2 for a, b in edges(whole)), 4)
+            self.assertLess(abs(shards.rim_gap(pieces, PANE)), shards.NEAR)
+
+    def test_the_rim_looks_round(self):
+        """The middle of a side is less than half a pixel from the circle at 10 m."""
+        pixels = 2340 / 2 / math.tan(math.radians(75 / 2)) * PANE.radius / 10
+        rim = shards.round_rim(PANE)
+        off = max(1 - math.hypot(a[0] + b[0], a[1] + b[1]) / 2 / PANE.radius for a, b in edges(rim))
+        self.assertLess(off * pixels, 0.5)
+        self.assertGreater((1 - math.cos(math.pi / 48)) * pixels, 0.5)
+        self.assertEqual(rim[::shards.ROUND_STEPS], shards.rim_outline(PANE))
+
+    def test_cracks_that_meet_at_the_rim(self):
+        """They run on past each other, so this layout must be refused."""
+        rim = shards.rim_outline(PANE)
+        ends = [(-1.0, 0.0), (1.0, 0.0)]
+        middle = tuple(sum(v) / 2 for v in zip(rim[5], rim[6]))
+        rest, right = shards._split(rim, ends[1], middle)
+        left, between = shards._split(rest, middle, ends[0])
+        fan = shards.make_shards([left, between, right], PANE)
+        self.assertGreater(abs(shards.rim_gap(fan, PANE)), shards.NEAR)
 
     def test_whole_pane(self):
+        """Only its bevel and top. With the side and bottom that nobody sees it is closed."""
         for glass in STYLE["glass"]:
             pane = shards.pane_settings(STYLE, glass)
-            vertices, faces = shards.whole_pane_prism(pane)
-            self.check_solid(vertices, faces, 200)
+            vertices, faces = shards.whole_pane(pane)
+            self.assertEqual(shards.triangle_count(faces), 214)
+            for face in faces:
+                a, b, c = (vertices[i] for i in face[:3])
+                self.assertGreater(turn(a, b, c), 0, "a face that cannot be seen from above")
+            below, others = shards.whole_pane_shell(pane)
+            points, triangles = geometry.weld(
+                vertices + below, [tuple(i + len(vertices) * (part is others) for i in f)
+                                   for part in (faces, others) for f in part])
+            self.check_solid(points, triangles, math.inf)
             self.assertAlmostEqual(max(v[2] for v in vertices), pane.thickness / 2)
 
-    def test_no_bevel_when_it_does_not_fit(self):
-        for corners, bevelled, triangles in ((7, True, 38), (8, False, 28), (11, False, 40)):
+    def test_too_many_corners(self):
+        for corners, good in ((7, True), (8, False)):
             ring = [(math.cos(math.tau * i / corners), math.sin(math.tau * i / corners))
                     for i in range(corners)]
-            s = shards.Shard(0, (0.0, 0.0), ring, [], True)
-            vertices, faces = shards.shard_prism(s, PANE)
-            self.assertEqual(shards.has_bevel(s, PANE), bevelled)
-            self.assertEqual(shards.triangle_count(faces), triangles)
-            self.check_solid(vertices, faces, 40)
+            s = shards.Shard(0, (0.0, 0.0), ring, [], False)
+            self.assertEqual(shards.has_bevel(s, PANE), good)
+            self.check_solid(*shards.shard_prism(s, PANE), 6 * corners - 4)
+
+    def test_a_short_edge_loses_its_bevel(self):
+        """Its neighbours' bevels meet first, and the solid stays closed."""
+        cut = [(0.0, 0.0), (1.0, 0.0), (1.0, 0.99), (0.99, 1.0), (0.0, 1.0)]
+        vertices, faces = shards.prism(cut, 0.05, 0.025)
+        self.check_solid(vertices, faces, 25)
+        self.assertEqual(sum(v[2] == 0.025 for v in vertices), 4)
+        self.assertFalse(shards.has_bevel(shards.Shard(0, (0.5, 0.5), cut, [], False), PANE))
+        with self.assertRaisesRegex(shards.ShardError, "does not fit"):
+            shards.prism([(0.0, 0.0), (1.0, 0.0), (1.0, 0.04), (0.0, 0.04)], 0.05, 0.025)
 
     def test_broken_solids_are_caught(self):
         vertices, faces = shards.shard_prism(CUT[1][0], PANE)
         for bad in (faces[1:], [tuple(reversed(f)) for f in faces],
                     [tuple(reversed(faces[0])), *faces[1:]]):
             with self.assertRaises(AssertionError):
-                self.check_solid(vertices, bad, 40)
+                self.check_solid(vertices, bad, 76)
         with self.assertRaises(AssertionError):
             self.check_solid(vertices, faces, shards.triangle_count(faces) - 1)
 
@@ -393,8 +483,8 @@ class Broken(unittest.TestCase):
         self.expect(self.change(-1, outline=far), "outside the pane")
 
     def test_too_many_triangles(self):
-        ring = [(math.cos(math.tau * i / 12), math.sin(math.tau * i / 12)) for i in range(12)]
-        self.expect(self.change(0, outline=ring), "44 triangles")
+        ring = [(math.cos(math.tau * i / 14), math.sin(math.tau * i / 14)) for i in range(14)]
+        self.expect(self.change(0, outline=ring), "80 triangles, limit 76")
 
     def test_neighbours_and_rim(self):
         self.expect(self.change(0, neighbours=CUT[1][0].neighbours[1:]), "shard 0: neighbours")
@@ -506,13 +596,13 @@ class Broken(unittest.TestCase):
         for field in PANE._fields:
             for bad in (math.nan, math.inf, -math.inf, 0.0, -0.01):
                 pane = PANE._replace(**{field: bad})
-                for use in (lambda: shards.whole_pane_prism(pane),
+                for use in (lambda: shards.whole_pane(pane),
                             lambda: shards.shard_prism(CUT[1][0], pane),
                             lambda: shards.cut_pane(pane, 1, 1)):
                     with self.assertRaisesRegex(shards.ShardError, f"pane {field}"):
                         use()
         with self.assertRaisesRegex(shards.ShardError, "bevel must be smaller"):
-            shards.whole_pane_prism(PANE._replace(bevel=PANE.thickness))
+            shards.whole_pane(PANE._replace(bevel=PANE.thickness))
 
 
 if __name__ == "__main__":

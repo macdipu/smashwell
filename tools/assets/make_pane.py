@@ -22,8 +22,11 @@ READY = ("flat",)
 
 
 def whole(job, pane):
-    obj = tools.mesh_object(job.name, *shards.whole_pane_prism(pane))
-    tools.finish(obj, centre=(0, 0, 0))
+    """Only its top and bevel, which is all that the game ever sees of it."""
+    obj = tools.mesh_object(job.name, *shards.whole_pane(pane))
+    points, faces = shards.whole_pane_shell(pane)
+    tools.finish(obj, centre=(0, 0, 0),
+                 shell=(points, [(f[0], *f[i:i + 2]) for f in faces for i in range(1, len(f) - 1)]))
     return [obj]
 
 

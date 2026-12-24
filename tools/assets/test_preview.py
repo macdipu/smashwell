@@ -78,7 +78,7 @@ class Pixels(unittest.TestCase):
         preview.set_up_render(8, True)
         preview.set_up_light(0, (0, 0, -1))
         square = [(-HALF_M, -HALF_M), (HALF_M, -HALF_M), (HALF_M, HALF_M), (-HALF_M, HALF_M)]
-        obj = tools.mesh_object("glass", *shards.prism(square, 0.05, 0.025, 40))
+        obj = tools.mesh_object("glass", *shards.prism(square, 0.05, 0.025))
         obj.rotation_euler = [math.radians(v) for v in turn]
         tools.set_material(obj, preview.game_glass("glass", GLASS["colour"], GLASS["opacity"],
                                                    GLASS["edgeColour"]))

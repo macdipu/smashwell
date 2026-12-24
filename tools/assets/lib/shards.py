@@ -20,8 +20,10 @@ Coordinates in this module (Blender)
     Outlines run counter-clockwise seen from above (+Z, the side the player falls from).
     Mesh Z runs from -thickness/2 to +thickness/2. Shard mesh points are relative to the shard's
     own centre, so place the object at (centre x, centre y, 0) and it spins about its centre.
-    The pane edge is a regular polygon with RIM_SIDES corners on the pane radius. The whole
-    pane and all four patterns share it, so swapping one for the other does not move the edge.
+    The pane edge in the shard data is a regular polygon with RIM_SIDES corners on the pane
+    radius. The models have a rounder one, `round_rim`, with ROUND_STEPS sides for each of those.
+    The whole pane and all four patterns share it, so swapping one for the other does not move
+    the edge. Only rim edges differ from the data: see `rounded`.
 
 Coordinates in the JSON (game)
     Points are [x, z] in metres on the pane's plane, measured from the pane's centre, before the
@@ -63,22 +65,24 @@ PATTERNS = {1: "web", 2: "burst", 3: "mosaic", 4: "slabs"}
 
 # Limits from docs/assets.md and .claude/agents/glass-maker.md.
 MIN_SHARDS, MAX_SHARDS = 12, 24
-MAX_SHARD_TRIANGLES = 40
-MAX_PANE_TRIANGLES = 200
+MAX_SHARD_TRIANGLES = 76
+MAX_PANE_TRIANGLES = 220
 MIN_FILL = 0.98
 MIN_WIDTH_M = 0.08
 
 # Shape choices, not limits.
-RIM_SIDES = 24         # Fills 98.9% of the true circle. More sides leave rim shards no bevel.
+RIM_SIDES = 24         # In the shard data, so changing it changes the rules. Fills 98.9%.
+ROUND_STEPS = 3       # Model sides for each of those. 72 sides stay within half a pixel at 10 m.
+MAX_CORNERS = 7       # In the shard data. More make a shard with too many triangles.
 MIN_EDGE_M = 0.06     # Shorter edges look like chips and make thin triangles.
 MIN_CONTACT_M = 0.06  # Shorter shared edges would make "neighbour" hard to see or test.
-MAX_PLAIN_SHARDS = 0   # Shards with 8 or more corners cannot afford a bevel.
 MIN_GROWTH = 1.4      # How much bigger outer shards are than inner ones, on average.
 MAX_TRIES = 20000
 
 DIGITS = 5            # Points are rounded to 0.01 mm, so the mesh and JSON hold equal numbers.
 CENTRE_SLACK_M = 2e-5  # A centre may differ from the exact area centre by its rounding only.
 NEAR = 1e-4           # Points this close to a line count as on it. Must exceed the rounding.
+MERGE_M = 1e-3        # A rim corner this close to a crack is left out. It moves the rim 0.1 mm.
 
 Pane = namedtuple("Pane", "radius thickness bevel")
 Shard = namedtuple("Shard", "id centre outline neighbours touches_rim")
@@ -132,9 +136,54 @@ def is_convex(outline):
     return corners >= 3 and min(turns) > 0 and inside
 
 
-def rim_outline(pane):
+def rim_outline(pane, sides=RIM_SIDES):
     return [_round((pane.radius * math.cos(a), pane.radius * math.sin(a)))
-            for a in (math.tau * i / RIM_SIDES for i in range(RIM_SIDES))]
+            for a in (math.tau * i / sides for i in range(sides))]
+
+
+def round_rim(pane):
+    """The edge of the models. It has every corner of `rim_outline`, and more between them."""
+    return rim_outline(pane, RIM_SIDES * ROUND_STEPS)
+
+
+def rounded(outline, pane):
+    """The outline with its rim edges bulging out to `round_rim`. Returns one chain of points for
+    each edge, from its start to its end, so an inner edge gives two points.
+
+    A crack that ends on the rim runs on in its own direction until it meets the rounder rim. Its
+    two shards lie on the same line, so they still meet there without a gap.
+    """
+    rim, finer = rim_outline(pane), round_rim(pane)
+    edges = list(_edges(outline))
+    side = [next((n for n, (a, b) in enumerate(_edges(rim))
+                  if abs(_side(a, b, p)) <= NEAR and abs(_side(a, b, q)) <= NEAR), None)
+            for p, q in edges]
+
+    def run_on(start, end):
+        """Where the line from start through end leaves the rounder rim."""
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        reach = []
+        for a, b in _edges(finer):
+            here, there = _side(a, b, start), _side(a, b, end)
+            if there < here:
+                reach.append(here / (here - there))
+        return _round((start[0] + dx * min(reach), start[1] + dy * min(reach)))
+
+    corners = []  # The new place of each edge's start.
+    for i, (p, q) in enumerate(edges):
+        before, here = side[i - 1] is not None, side[i] is not None
+        corners.append(p if before == here else run_on(edges[i - 1][0], p) if here
+                       else run_on(q, p))
+    chains = []
+    for i, n in enumerate(side):
+        start, end = corners[i], corners[(i + 1) % len(corners)]
+        between = [] if n is None else finer[n * ROUND_STEPS + 1:(n + 1) * ROUND_STEPS]
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        chains.append([start, *(p for p in between
+                                if (p[0] - start[0]) * dx + (p[1] - start[1]) * dy > 0
+                                and (p[0] - end[0]) * dx + (p[1] - end[1]) * dy < 0
+                                and min(math.dist(p, start), math.dist(p, end)) > MERGE_M), end])
+    return chains
 
 
 def overlap_area(a, b):
@@ -369,11 +418,19 @@ def _untidy(shards, pane):
         if any(_contact(s.outline, shards[n].outline) < MIN_CONTACT_M for n in s.neighbours):
             found.append(f"shard {s.id}: shares under {MIN_CONTACT_M} m with a neighbour")
     plain = [s.id for s in shards if not has_bevel(s, pane)]
-    if len(plain) > MAX_PLAIN_SHARDS:
-        found.append(f"no room for a bevel on {plain}")
+    if plain:
+        found.append(f"no room for a full bevel on {plain}")
     if size_growth(shards, pane) < MIN_GROWTH:
         found.append("shards near the middle are not clearly smaller")
+    if abs(rim_gap(shards, pane)) > NEAR:
+        found.append("two cracks meet so close to the rim that the rounder one leaves a gap")
     return found
+
+
+def rim_gap(shards, pane):
+    """Area of the models' pane that no shard covers. Below 0 if they overlap."""
+    return area(round_rim(pane)) - sum(
+        area([p for chain in rounded(s.outline, pane) for p in chain[:-1]]) for s in shards)
 
 
 def size_growth(shards, pane):
@@ -491,48 +548,120 @@ def gap_radius(shards, released):
 # --- Meshes ----------------------------------------------------------------
 
 def _inset(outline, amount):
-    """Moves every edge inwards. Returns None if an edge would vanish."""
-    moved = []
-    for i, p in enumerate(outline):
-        a, b = outline[i - 1], outline[(i + 1) % len(outline)]
-        ax, ay = (p[0] - a[0]) / math.dist(a, p), (p[1] - a[1]) / math.dist(a, p)
-        bx, by = (b[0] - p[0]) / math.dist(p, b), (b[1] - p[1]) / math.dist(p, b)
-        reach = amount / (1 + ax * bx + ay * by)
-        moved.append((p[0] - (ay + by) * reach, p[1] + (ax + bx) * reach))
-    for (a, b), (c, d) in zip(_edges(outline), _edges(moved)):
-        if (b[0] - a[0]) * (d[0] - c[0]) + (b[1] - a[1]) * (d[1] - c[1]) <= NEAR:
-            return None
-    return moved
+    """Moves every edge inwards. Returns (corners, starts): each edge's first corner in `corners`.
+
+    A short edge can vanish. It then starts where the next one does.
+    """
+    lines = []
+    for a, b in _edges(outline):
+        dx, dy = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
+        lines.append(((a[0] - dy * amount, a[1] + dx * amount), (dx, dy)))
+    kept = []
+    for i, ((x, y), (dx, dy)) in enumerate(lines):
+        low, high = -math.inf, math.inf
+        for j, ((u, v), (ex, ey)) in enumerate(lines):
+            if i == j:
+                continue
+            slope = ex * dy - ey * dx  # How fast this line moves into the other's inner side.
+            inside = ex * (y - v) - ey * (x - u)
+            if abs(slope) < 1e-9:
+                if inside < 0:
+                    high = -math.inf
+            elif slope > 0:
+                low = max(low, -inside / slope)
+            else:
+                high = min(high, -inside / slope)
+        if high - low > NEAR:
+            kept.append(i)
+    if len(kept) < 3:
+        raise ShardError(f"a bevel of {amount} m does not fit the outline")
+
+    corners = []
+    for i, j in zip(kept[-1:] + kept[:-1], kept):  # Where each kept line meets the one before.
+        ((x, y), (dx, dy)), ((u, v), (ex, ey)) = lines[i], lines[j]
+        t = (ex * (v - y) - ey * (u - x)) / (ex * dy - ey * dx)
+        corners.append((x + dx * t, y + dy * t))
+    return corners, [next((n for n, k in enumerate(kept) if k >= i), 0)
+                     for i in range(len(outline))]
 
 
-def prism(outline, thickness, bevel, max_triangles):
-    """Closed solid, bevelled along its top edge if that fits. Faces point outwards."""
+def _bevelled_top(ring, top_z, bevel, first):
+    """(vertices, faces) of a bevel and the flat top inside it. `first` is the index of ring[0]."""
+    corners, starts = _inset(ring, bevel)
+    count = len(ring)
+    inner = first + count
+    vertices = [(x, y, top_z - bevel) for x, y in ring] + [(x, y, top_z) for x, y in corners]
+    faces = [tuple(range(inner, inner + len(corners)))]
+    for i in range(count):
+        j = (i + 1) % count
+        face = (first + i, first + j, inner + starts[j], inner + starts[i])
+        faces.append(face if starts[i] != starts[j] else face[:3])
+    return vertices, faces
+
+
+def prism(outline, thickness, bevel, chains=None):
+    """Closed solid, bevelled along its top edge. Faces are flat polygons that point outwards.
+
+    outline is the bottom face. chains, like those of `rounded`, are the points of each of its
+    edges at the foot of the bevel. Without them the edges stay straight.
+    """
+    chains = chains or list(_edges(outline))
     corners, top_z = len(outline), thickness / 2
-    top = _inset(outline, bevel) if 6 * corners - 4 <= max_triangles else None
-    levels = [(outline, -top_z), (outline, top_z)]
-    if top:
-        levels = [(outline, -top_z), (outline, top_z - bevel), (top, top_z)]
-    vertices = [(x, y, z) for points, z in levels for x, y in points]
-    last = (len(levels) - 1) * corners
-    faces = [tuple(reversed(range(corners))), tuple(range(last, last + corners))]
-    for low in range(0, last, corners):
-        for i in range(corners):
-            j = (i + 1) % corners
-            faces.append((low + i, low + j, low + corners + j, low + corners + i))
+    ring = [p for chain in chains for p in chain[:-1]]
+    above, faces = _bevelled_top(ring, top_z, bevel, corners)
+    vertices = [(x, y, -top_z) for x, y in outline] + above
+    faces.append(tuple(reversed(range(corners))))
+    start = 0
+    for low, chain in enumerate(chains):
+        a, b = low, (low + 1) % corners
+        points = [corners + (start + i) % len(ring) for i in range(len(chain))]
+        start += len(chain) - 1
+        way = [outline[b][axis] - outline[a][axis] for axis in (0, 1)]
+        turns = [way[0] * (q[1] - p[1]) - way[1] * (q[0] - p[0]) for p, q in zip(chain, chain[1:])]
+        if len(chain) == 2 and abs(turns[0]) <= NEAR * math.hypot(*way):  # The two are parallel.
+            faces.append((a, b, points[1], points[0]))
+            continue
+        # The sides that lean towards a meet at a, and the others at b, so the shape is convex.
+        turns = [turn < 0 for turn in turns]
+        middle = turns.index(False) if False in turns else len(turns)
+        for i in range(len(chain) - 1):
+            faces.append((a if i < middle else b, points[i + 1], points[i]))
+        faces.append((a, b, points[middle]))
     return vertices, faces
 
 
 def shard_prism(shard, pane):
-    """(vertices, faces) for one shard, relative to its centre. Faces are flat polygons."""
+    """(vertices, faces) for one shard, relative to its centre. Faces are flat polygons.
+
+    The bottom face is the outline in the shard data. From the foot of the bevel up, the rim is
+    round, so the shard leans out there by up to 0.026 m.
+    """
     _check_pane(pane)
-    local = [(x - shard.centre[0], y - shard.centre[1]) for x, y in shard.outline]
-    return prism(local, pane.thickness, pane.bevel, MAX_SHARD_TRIANGLES)
+
+    def local(points):
+        return [(x - shard.centre[0], y - shard.centre[1]) for x, y in points]
+    return prism(local(shard.outline), pane.thickness, pane.bevel,
+                 [local(chain) for chain in rounded(shard.outline, pane)])
 
 
-def whole_pane_prism(pane):
-    """(vertices, faces) for the unbroken pane, centred on the origin."""
+def whole_pane(pane):
+    """(vertices, faces) of the unbroken pane, centred on the origin: its bevel and flat top.
+
+    The game always sees a whole pane from above, so its side and bottom would never show.
+    `whole_pane_shell` has them, to look for holes.
+    """
     _check_pane(pane)
-    return prism(rim_outline(pane), pane.thickness, pane.bevel, MAX_PANE_TRIANGLES)
+    return _bevelled_top(round_rim(pane), pane.thickness / 2, pane.bevel, 0)
+
+
+def whole_pane_shell(pane):
+    """(vertices, faces) of the side and bottom that `whole_pane` leaves out."""
+    rim = round_rim(pane)
+    count, foot = len(rim), pane.thickness / 2 - pane.bevel
+    vertices = [(x, y, z) for z in (-pane.thickness / 2, foot) for x, y in rim]
+    faces = [tuple(reversed(range(count)))]
+    faces += [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)]
+    return vertices, faces
 
 
 def triangle_count(faces):
@@ -540,7 +669,9 @@ def triangle_count(faces):
 
 
 def has_bevel(shard, pane):
-    return len(shard_prism(shard, pane)[0]) == 3 * len(shard.outline)
+    """Whether the outline in the shard data has few enough corners, and room to keep them all."""
+    return (len(shard.outline) <= MAX_CORNERS
+            and len(_inset(shard.outline, pane.bevel)[0]) == len(shard.outline))
 
 
 # --- JSON ------------------------------------------------------------------

@@ -61,6 +61,8 @@ BRIGHT_STEP = 0.35  # OKLab lightness, between the light and dark parts of the i
 ICON_BYTES = 1_000_000  # The store takes up to 1 MB.
 OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded differently.
 BEVEL_TOLERANCE_M = 0.0002
+GAP_TOLERANCE_M2 = 0.001  # Between the shards of a pane. A gap of 0.5 mm along one long crack is more.
+HAIR_M = 0.00005  # Corners are rounded to 0.01 mm, so one on a straight edge can stick out a bit.
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
 
@@ -372,23 +374,43 @@ def pane_size(style):
     return [2 * pane.radius, pane.thickness, 2 * pane.radius]
 
 
-def footprint(part):
-    """The outline of an object seen from above, in Blender's x and y like shards.py.
+def whole_pane_size(style):
+    """A whole pane has only its bevel and flat top. Nobody sees the rest."""
+    pane = shards.pane_settings(style)
+    return [2 * pane.radius, pane.bevel, 2 * pane.radius]
 
-    It is the smallest convex outline around every point, read from the model alone.
-    """
-    points = sorted({(p[0] + part.position[0], -(p[2] + part.position[2])) for p in part.points})
+
+def corners_at(part, find):
+    """The corners at the lowest or highest height of an object, seen from above."""
+    height = find(p[1] for p in part.points)
+    return [seen_from_above(part, p) for p in part.points
+            if abs(p[1] - height) <= BEVEL_TOLERANCE_M]
+
+
+def seen_from_above(part, point):
+    """A point of the model in Blender's x and y, like shards.py."""
+    return point[0] + part.position[0], -(point[2] + part.position[2])
+
+
+def hull(points):
+    """The smallest convex outline around points. It skips corners that stick out by a hair."""
+    points = sorted(set(points))
 
     def half(points):
         chain = []
         for p in points:
             while len(chain) > 1 and ((chain[-1][0] - chain[-2][0]) * (p[1] - chain[-2][1])
                                       - (chain[-1][1] - chain[-2][1]) * (p[0] - chain[-2][0])
-                                      <= 1e-9):
+                                      <= HAIR_M * math.dist(p, chain[-2])):
                 chain.pop()
             chain.append(p)
         return chain[:-1]
     return half(points) + half(points[::-1])
+
+
+def footprint(part):
+    """The outline of an object seen from above, read from the model alone."""
+    return hull([seen_from_above(part, p) for p in part.points])
 
 
 def outline_difference(found, wanted):
@@ -404,9 +426,10 @@ def pane_outline(asset):
     pane = shards.pane_settings(asset.style)
     problems = []
     for part in asset.model.parts:
-        off = outline_difference(footprint(part), shards.rim_outline(pane))
+        rim = shards.round_rim(pane)
+        off = outline_difference(footprint(part), rim)
         if off is None or off > OUTLINE_TOLERANCE_M:
-            problems.append(f"{part.name}: edge is not the {shards.RIM_SIDES}-sided pane outline")
+            problems.append(f"{part.name}: edge is not the {len(rim)}-sided pane outline")
     return problems
 
 
@@ -785,27 +808,71 @@ def soft(texture):
             else [f"has a hard edge: a step of {inside}, the limit is {TEXTURE_STEP}"])
 
 
-def triangle_limit(outline):
-    return (shards.MAX_PANE_TRIANGLES if len(outline) == shards.RIM_SIDES
-            else shards.MAX_SHARD_TRIANGLES)
+def solid_from_above(asset):
+    """A whole pane has no holes once the side and bottom that nobody sees are added.
+
+    If the file had them, edges would belong to more than two faces here.
+    """
+    return solid(asset, pane_shell(asset))
+
+
+def pane_shell(asset):
+    points, faces = shards.whole_pane_shell(shards.pane_settings(asset.style))
+    return ([(x, z, -y) for x, y, z in points],
+            [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+
+
+def on_its_middle(asset):
+    """A whole pane's origin is halfway through the glass. pane_outline() sees a sideways shift."""
+    pane = shards.pane_settings(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        off = max(p[1] for p in part.points) - pane.thickness / 2
+        if abs(off) > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: top is {off:.4f} m from its place above the origin")
+    return problems
 
 
 def inset_corners(outline, amount):
-    """Where the corners go when every side of an anticlockwise outline moves in by `amount`."""
-    corners = []
-    for before, here, after in zip(outline[-1:] + outline[:-1], outline, outline[1:] + outline[:1]):
-        (ax, ay), (bx, by) = (((other[0] - here[0]) / math.dist(here, other),
-                               (other[1] - here[1]) / math.dist(here, other))
-                              for other in (before, after))
-        step = amount / abs(ax * by - ay * bx)
-        corners.append((here[0] + step * (ax + bx), here[1] + step * (ay + by)))
-    return corners
+    """The corners left when every side of an anticlockwise outline moves in by `amount`."""
+    left = outline
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        dx, dy = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
+        start = a[0] - dy * amount, a[1] + dx * amount
+        left = shards._split(left, start, (start[0] + dx, start[1] + dy))[0]
+    return left
+
+
+def bulged(outline, pane):
+    """A shard's outline with the rounder rim: the part of the whole pane inside its cracks.
+
+    shards.rounded() gets there in another way, by moving the corners.
+    """
+    rim = shards.rim_outline(pane)
+    left = shards.round_rim(pane)
+    for a, b in zip(outline, outline[1:] + outline[:1]):
+        if not any(max(abs(shards._side(p, q, a)), abs(shards._side(p, q, b)))
+                   <= OUTLINE_TOLERANCE_M for p, q in zip(rim, rim[1:] + rim[:1])):
+            left = shards._split(left, a, b)[0]
+    return left
+
+
+def on_round_rim(a, b, pane):
+    """Whether the edge a-b is part of the pane's outer edge."""
+    sides = shards.RIM_SIDES * shards.ROUND_STEPS
+    middle = math.hypot(a[0] + b[0], a[1] + b[1]) / 2
+    return middle >= pane.radius * math.cos(math.pi / sides) - OUTLINE_TOLERANCE_M
 
 
 def out_of_place(found, wanted):
     """How many corners have no partner, looking from the model and from the wanted shape."""
     def alone(some, others):
-        return sum(all(math.dist(a, b) > BEVEL_TOLERANCE_M for b in others) for a in some)
+        places = []  # Two corners in the same place count once.
+        for a in some:
+            if (all(math.dist(a, b) > BEVEL_TOLERANCE_M for b in others)
+                    and all(math.dist(a, b) > HAIR_M for b in places)):
+                places.append(a)
+        return len(places)
     return max(alone(set(found), wanted), alone(wanted, found))
 
 
@@ -815,38 +882,49 @@ def bevel_on_top(asset):
     Every point must be a corner of the bottom face, of the edge under the bevel, or of the
     top face, and none may be missing. That is exact, because the bevel is too small a share
     of the glass for glass_volume to notice. The sizes are measured too, to explain a mistake.
-    A shard with too many corners to afford a bevel must have none.
+
+    A shard is as wide at the bottom as under the bevel, except at the pane's rim. There the
+    bottom has the outline of the shard file, and the edge under the bevel is rounder.
+    A whole pane has no bottom face: its lowest points are the edge under the bevel.
     """
     pane = shards.pane_settings(asset.style)
+    want = pane.bevel
+    whole = asset.name.endswith("_whole")
     problems = []
     for part in asset.model.parts:
         outline = footprint(part)
-        want = pane.bevel if 6 * len(outline) - 4 <= triangle_limit(outline) else 0.0
-        points = [((p[0] + part.position[0], -(p[2] + part.position[2])), p[1])
-                  for p in part.points]
+        points = [(seen_from_above(part, p), p[1]) for p in part.points]
         low, high = min(y for _, y in points), max(y for _, y in points)
-        bottom, top = ([place for place, y in points if abs(y - level) <= BEVEL_TOLERANCE_M]
-                       for level in (low, high))
+        bottom, top = corners_at(part, min), corners_at(part, max)
         middle = [place for place, y in points
                   if min(y - low, high - y) > BEVEL_TOLERANCE_M]
-        for label, found, wanted in (("bottom", bottom, outline),
-                                     ("middle", middle, outline if want else []),
-                                     ("top", top, inset_corners(outline, want))):
+        rings = [("top", top, inset_corners(outline, want))]
+        if whole:
+            rings += [("bottom", bottom, outline), ("middle", middle, [])]
+        else:
+            rings += [("bottom", bottom, hull(bottom)),
+                      ("middle", middle, bulged(hull(bottom), pane))]
+        for label, found, wanted in rings:
             count = out_of_place(found, wanted)
             if count:
                 problems.append(f"{part.name}: {count} {label} corners are out of place")
 
-        def cut_back(face):
+        edges = list(zip(outline, outline[1:] + outline[:1]))
+
+        def cut_back(face, edges=edges):
             """For each side of the outline, how far inside it the nearest point of a face is."""
             return [min(((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]))
                         / math.dist(a, b) for p in face)
-                    for a, b in zip(outline, outline[1:] + outline[:1])]
+                    for a, b in edges]
 
-        if max(cut_back(bottom)) > BEVEL_TOLERANCE_M:
-            problems.append(f"{part.name}: bottom edge is cut back by "
-                            f"{max(cut_back(bottom)):.4f} m, but only the top edge may have "
-                            "a bevel")
-        widths = cut_back(top)
+        cracks = [edge for edge in edges if whole or not on_round_rim(*edge, pane)]
+        most = max(cut_back(bottom, cracks), default=0.0)
+        if most > BEVEL_TOLERANCE_M:
+            problems.append(f"{part.name}: bottom edge is cut back by {most:.4f} m, "
+                            "but only the top edge may have a bevel")
+        # Beside a short side the neighbours' bevels meet first, so its own is wider there.
+        extra = [max(0.0, width - want) for width in cut_back(inset_corners(outline, want))]
+        widths = [width - more for width, more in zip(cut_back(top), extra)]
         heights = [high - max(y for place, y in points
                               if math.dist(place, corner) <= OUTLINE_TOLERANCE_M)
                    for corner in outline]
@@ -858,22 +936,31 @@ def bevel_on_top(asset):
 
 
 def glass_volume(asset):
-    """Each object fills its own outline to the full thickness, less the bevel."""
+    """Each object fills its own outline to the full thickness, less the bevel.
+
+    A whole pane is measured with the side and bottom that its file leaves out.
+    """
     pane = shards.pane_settings(asset.style)
+    whole = asset.name.endswith("_whole")
     problems = []
     for part in asset.model.parts:
         outline = footprint(part)
-        points, faces = shards.prism(outline, pane.thickness, pane.bevel, triangle_limit(outline))
-        want, _ = geometry.volume_and_centre(
-            points, [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
-        found, _ = geometry.volume_and_centre(part.points, part.triangles)
+        bottom, foot, half, top = (abs(shards.area(o)) for o in (
+            outline if whole else hull(corners_at(part, min)), outline,
+            inset_corners(outline, pane.bevel / 2), inset_corners(outline, pane.bevel)))
+        want = ((bottom + foot) / 2 * (pane.thickness - pane.bevel)
+                + (foot + 4 * half + top) / 6 * pane.bevel)
+        found, _ = geometry.volume_and_centre(*geometry.joined(
+            (part.points, part.triangles), pane_shell(asset) if whole else None))
         if abs(found - want) > want * VOLUME_TOLERANCE:
             problems.append(f"{part.name}: glass volume is {found:.5f} m3, expected {want:.5f} m3")
     return problems
 
 
 def centred_in_outline(asset):
-    """Each shard's origin is the area centre of its outline, halfway through the glass.
+    """Each shard's origin is the area centre of its bottom face, halfway through the glass.
+
+    The bottom face has the outline of the shard file, without the bulge of the rounder rim.
 
     The bevel moves the centre of the volume up to 7 mm from there on long, sharp shards, so
     `centred` does not fit. The game needs the origin and the shard file's centre to agree,
@@ -882,7 +969,7 @@ def centred_in_outline(asset):
     pane = shards.pane_settings(asset.style)
     problems = []
     for part in asset.model.parts:
-        x, y = shards.centroid(footprint(part))
+        x, y = shards.centroid(hull(corners_at(part, min)))
         off = math.dist((x, -y), (part.position[0], part.position[2]))
         if off > OUTLINE_TOLERANCE_M:
             problems.append(f"{part.name}: origin is {off:.4f} m from the middle of its outline")
@@ -900,12 +987,19 @@ def shard_count(asset):
 
 
 def shard_fill(asset):
-    """The shards in the model cover the pane, whatever the shard file says."""
+    """The shards in the model cover the pane, whatever the shard file says.
+
+    Together they are as large as the whole pane, so its edge does not move when it breaks.
+    """
     pieces = [shards.Shard(i, None, footprint(part), None, None)
               for i, part in enumerate(asset.model.parts)]
-    share = shards.fill(pieces, shards.pane_settings(asset.style))
-    return ([] if share >= shards.MIN_FILL
-            else [f"shard objects fill {share:.1%} of the pane, needs {shards.MIN_FILL:.0%}"])
+    pane = shards.pane_settings(asset.style)
+    share = shards.fill(pieces, pane)
+    if share < shards.MIN_FILL:
+        return [f"shard objects fill {share:.1%} of the pane, needs {shards.MIN_FILL:.0%}"]
+    gap = shards.area(shards.round_rim(pane)) - sum(shards.area(s.outline) for s in pieces)
+    return ([] if abs(gap) <= GAP_TOLERANCE_M2
+            else [f"shard objects cover {-gap:+.4f} m2 compared with the whole pane"])
 
 
 def shard_file(asset):
@@ -928,6 +1022,9 @@ def shard_file(asset):
 def shards_match(asset):
     """Every shard in the file is an object in the model, with the same place and outline.
 
+    The bottom face has exactly the outline in the file. bevel_on_top() allows the glass above it
+    to stand out at the pane's rim only, as far as the rounder rim.
+
     The file's z is minus Blender's y, which is also the model's z. A file with z the wrong
     way round is a valid pattern by itself, and only this check sees it.
     """
@@ -942,7 +1039,7 @@ def shards_match(asset):
         off = math.dist((x, y, -z), (wanted[name].centre[0], 0, wanted[name].centre[1]))
         if off > OUTLINE_TOLERANCE_M:
             problems.append(f"{name}: origin is {off:.4f} m from its centre in the shard file")
-        off = outline_difference(footprint(found[name]), wanted[name].outline)
+        off = outline_difference(hull(corners_at(found[name], min)), wanted[name].outline)
         if off is None:
             problems.append(f"{name}: outline has a different number of corners in the shard file")
         elif off > OUTLINE_TOLERANCE_M:
@@ -1093,8 +1190,9 @@ SOUND_RULES = {
 
 COMMON = [solid, moved(), centred, one_material, style_material]
 
-WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), *COMMON, flat_normals,
-              box(pane_size), pane_outline, bevel_on_top, glass_volume]
+WHOLE_PANE = [one_object, triangles(shards.MAX_PANE_TRIANGLES), solid_from_above, moved(),
+              on_its_middle, one_material, style_material, flat_normals, box(whole_pane_size),
+              pane_outline, bevel_on_top, glass_volume]
 BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), solid,
                moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
                box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
