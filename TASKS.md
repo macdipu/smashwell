@@ -130,7 +130,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: a bad file fails with its name and field, and R1 to R7 each have a passing and a failing test.
   - Result: segment files load with exact errors for the file and field, and `checkRoom` applies R1 to R7. The fairness numbers and ball budgets are in `balance.json`. The gate 2 room passes all seven. Reviewed. There are no segment files yet, so only made-up rooms were checked.
   - `assets/levels/w01_room.json` is the gate 2 room, not a segment file. See `docs/levels.md`.
-- [ ] **T021 Room builder** · game-core · needs T020 · levels
+- [~] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact.
   - `checkRoom` judges one room. The builder must also keep doors 4 s apart across two rooms, put the new obstacle of a world in its room 1, and respect `minWorld`. `RoomPlan` and `PaneType` know only flat and thick panes so far, and the format of safe rooms is open.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021 · levels

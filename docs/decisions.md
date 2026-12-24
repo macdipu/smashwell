@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | T021 starts before gate 2, after the owner said to move on. Gate 2 is not passed, and the other stage 3 tasks still wait | Rooms have to be built whatever the test says about difficulty |
 | 2026-12-24 | Pane models have a rim of 72 sides, and the shard JSON keeps 24. This replaces "Pane edges have 24 sides". A whole pane may have 220 triangles and a shard 76 | Corners showed at 10 m with 24 and 48 sides. The rules and their stored runs do not change |
 | 2026-12-24 | Whole flat panes have no side and no bottom. Panes with an opening (gap, iris) need the inner sides | The camera never sees them on a flat pane, but it does see into an opening |
 | 2026-12-24 | Power-up models stay under 320 triangles | It leaves room for 10 broken panes in the fullest frame |
