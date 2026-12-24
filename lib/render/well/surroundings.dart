@@ -23,7 +23,6 @@ class Surroundings {
     required this._kits,
     required this._worldsRepeat,
   }) : _shaft = Shaft(_renderer, models, ItemLooks.ball),
-       _halos = HaloPool(_renderer, models.ball),
        _slope = math.tan(_balance.physics.verticalFovDegrees * math.pi / 360);
 
   /// Rule R1 needs a clear view of 30 m, so fog starts after that.
@@ -69,13 +68,13 @@ class Surroundings {
   final KitLibrary _kits;
   final bool _worldsRepeat;
   final Shaft _shaft;
-  final HaloPool _halos;
   final double _slope;
 
   _Stretch? _here;
   _Stretch? _after;
 
-  /// Made with the first open world, because the old well has none.
+  // Made with the first open world, because the old well has none.
+  HaloPool? _halos;
   SceneModel? _band;
   final List<ScenePart> _openings = [];
 
@@ -87,7 +86,7 @@ class Surroundings {
     _here?.open?.remove();
     _after?.open?.remove();
     _here = _after = null;
-    _halos.clear();
+    _halos?.clear();
   }
 
   /// Places everything for a camera at depth [camera]. Returns the look of ball
@@ -99,10 +98,8 @@ class Surroundings {
     _loadKits(state, span, after?.span.world);
     _drawShaft(state, camera, here, after);
     if (here.open == null && after?.open == null) {
-      if (_band != null) {
-        _halos.clear();
-        _hideFrom(_openings, 0);
-      }
+      _halos?.clear();
+      _hideFrom(_openings, 0);
       final look = _wellLook(span.world, state.room);
       _renderer
         ..setFog(color: look.fog, start: fogStart, end: fogEnd)
@@ -269,7 +266,9 @@ class Surroundings {
     _Stretch? after,
   ) {
     final open = here.open ?? after!.open!;
-    _halos.begin(
+    final band = _band ??= _makePaneLights();
+    final halos = _halos ??= HaloPool(_renderer, band);
+    halos.begin(
       camera: camera,
       // The narrowest screen in use, 9 to 21.
       slopeX: _slope * 9 / 21,
@@ -290,12 +289,12 @@ class Surroundings {
           clear: (border / crossing).clamp(0.0, 1.0),
           seconds: state.step / stepsPerSecond,
         )
-        ..offerHalos(_halos, _strengths);
+        ..offerHalos(halos, _strengths);
     }
-    _drawPanes(state, camera, here, after);
+    _drawPanes(state, camera, here, after, halos, band);
     here.open?.endFrames();
     after?.open?.endFrames();
-    _halos.end();
+    halos.end();
   }
 
   /// The frames, the light around them, and the rings of the openings.
@@ -304,8 +303,9 @@ class Surroundings {
     double camera,
     _Stretch here,
     _Stretch? after,
+    HaloPool halos,
+    SceneModel band,
   ) {
-    final band = _band ??= _makePaneLights();
     var openings = 0;
     final panes = state.panes;
     // They are in the state from top to bottom.
@@ -316,7 +316,7 @@ class Surroundings {
       final world = pane.depth < here.span.end ? here.open : after?.open;
       if (world == null) continue;
       world.drawFrame(pane, camera, fogEnd);
-      _halos.offer(
+      halos.offer(
         key: _paneKeys + pane.id,
         model: band,
         light: SceneLight.first,

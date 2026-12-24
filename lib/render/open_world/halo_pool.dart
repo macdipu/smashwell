@@ -102,7 +102,7 @@ class HaloPool {
     final share = math.pi * (radius * radius - hole * hole) / (4 * wide * high);
     final limit = hole > 0 ? shareOfFrame : shareEach;
     // Gone when it reaches its share.
-    var own = strength * ((limit - share) / (0.3 * limit)).clamp(0.0, 1.0);
+    var own = strength * ((limit - share) / (0.5 * limit)).clamp(0.0, 1.0);
     // Only far panes have light around them, because it would hide gems.
     if (hole > 0) own *= ((away - 12) / 4).clamp(0.0, 1.0);
     if (own <= 0) return;
@@ -166,7 +166,11 @@ class HaloPool {
 
     var sum = 0.0;
     for (var i = 0; i < most; i++) {
-      if (_shown[i] >= 0) sum += _gates[i] * _find(_shown[i])!.share;
+      if (_shown[i] < 0) continue;
+      final halo = _find(_shown[i])!;
+      // A light that is nearly dark counts less and less, or all others would
+      // jump when it is gone.
+      sum += halo.share * math.min(1, 4 * _gates[i] * halo.strength);
     }
     // Only while one goes and another comes.
     final dim = sum > shareTogether ? shareTogether / sum : 1.0;

@@ -52,7 +52,7 @@ class SceneMesh {
   late final double low;
   late final double high;
 
-  /// How far it reaches towards -x, the side that a landmark turns to the shaft.
+  /// How far it reaches towards -x, the side of a landmark at the shaft.
   late final double inwards;
 
   /// How far it reaches sideways in any direction.

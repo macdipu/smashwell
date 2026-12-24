@@ -9,8 +9,8 @@ import 'package:smashwell/render/scene_mesh.dart';
 ///
 /// flame_3d 0.3.2 makes one object for every corner, which takes a phone too
 /// long in the middle of a run. This writes the same bytes itself, and only
-/// when the surface is first drawn. After an upgrade, compare it with [Vertex] and
-/// [Surface.createResource]. A test does that for the order of the numbers.
+/// when the surface is first drawn. After an upgrade, compare it with [Vertex]
+/// and [Surface.createResource]. A test does that for the order of the numbers.
 class MeshSurface extends Surface {
   MeshSurface(SceneMesh mesh) : this._([mesh]);
 

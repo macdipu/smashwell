@@ -226,8 +226,8 @@ void main() {
     ];
     // Every finish as a solid, and see-through from both sides, but glass,
     // metal, sparks and halos only from the near one. Land is never
-    // see-through, so it is a solid twice, and once more in a batch.
-    var draws = SceneFinish.values.length * 3 - 4;
+    // see-through, but is drawn once in a batch.
+    var draws = SceneFinish.values.length * 3 - 5;
     for (final model in models) {
       model.warm = false;
       // Each shape with its rim, and all together as glass.

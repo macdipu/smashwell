@@ -110,10 +110,22 @@ class OpenColors {
 
   // `openWorlds.kitColours` in style.json.
   static const mainTurn = 40.0;
-  static const ({double light, double strength}) mainOwn = (light: 0.37, strength: 0.08);
-  static const ({double light, double strength}) plantOwn = (light: 0.34, strength: 0.06);
-  static const ({double light, double strength}) paleOwn = (light: 0.46, strength: 0.06);
-  static const ({double light, double strength}) waterOwn = (light: 0.42, strength: 0.07);
+  static const ({double light, double strength}) mainOwn = (
+    light: 0.37,
+    strength: 0.08,
+  );
+  static const ({double light, double strength}) plantOwn = (
+    light: 0.34,
+    strength: 0.06,
+  );
+  static const ({double light, double strength}) paleOwn = (
+    light: 0.46,
+    strength: 0.06,
+  );
+  static const ({double light, double strength}) waterOwn = (
+    light: 0.42,
+    strength: 0.07,
+  );
 
   static double _hueGap(double a, double b) =>
       ((a - b + 180) % 360 - 180).abs();

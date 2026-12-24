@@ -1,6 +1,6 @@
 // Measures the real scene of the open worlds: how well things stand out,
-// whether pieces pop into view, and what a frame costs. A kit that is not in the
-// repository yet is measured with --dart-define=KIT=<its folder>.
+// whether pieces pop into view, and what a frame costs. A kit that is not in
+// the repository yet is measured with --dart-define=KIT=<its folder>.
 import 'dart:io';
 import 'dart:math' as math;
 

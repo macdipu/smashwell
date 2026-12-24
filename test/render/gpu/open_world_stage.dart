@@ -22,7 +22,7 @@ const double worldMetres = roomMetres * WorldSpans.roomsInWorld;
 const _kitFolder = String.fromEnvironment('KIT');
 
 /// The worlds that can be drawn open.
-const Set<int> openWorlds = _kitFolder == '' ? KitLibrary.made : const {2};
+const Set<int> openWorlds = _kitFolder == '' ? KitLibrary.made : {2};
 
 /// Reads kits from [_kitFolder], if it is given.
 class _KitBundle extends CachingAssetBundle {

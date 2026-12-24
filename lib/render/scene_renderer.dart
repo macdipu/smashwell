@@ -162,8 +162,8 @@ enum SceneFinish {
   halo,
 }
 
-/// The lights of an open world. Their colours are set for the whole picture, see
-/// [SceneRenderer.setLight].
+/// The lights of an open world. Their colours are set for the whole picture,
+/// see [SceneRenderer.setLight].
 enum SceneLight {
   first,
   second,
