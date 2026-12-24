@@ -6,7 +6,7 @@ Agents make every asset by writing and running Blender Python scripts. No person
 
 | Asset | Count | Name | Output |
 | --- | --- | --- | --- |
-| Shaft wall sections | 48 (4 per world) | `w07_wall_03.glb` | GLB |
+| Shaft wall sections | 48 (4 per world) | `w07_wall_03.glb` + `.json` | GLB, JSON |
 | Background props | 36 (3 per world) | `w07_prop_02.glb` | GLB |
 | Wall textures | 12 (1 per world) | `w07_tex_01.png` | PNG, 512 px |
 | Whole panes | 8 types | `glass_gap_whole.glb` | GLB |
@@ -22,6 +22,21 @@ Agents make every asset by writing and running Blender Python scripts. No person
 Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart.
 
 Each broken pane has a JSON file listing every shard's ID, centre, outline, neighbours and whether it touches the rim. The game rules use it.
+
+Each wall section has a JSON file with the places where props can stand.
+
+## Walls and props
+
+`tools/assets/lib/walls.py` holds the shape, and `check.py` measures these rules on the finished file.
+
+- **Outside the shaft:** no part of a wall is nearer to the middle than the shaft radius, because balls bounce off a plain cylinder there. Blocks and niches only go outwards.
+- **Behind a pane's rim:** a pane can be at any height. At every height at least 50% of the rim has the wall within 0.15 m, at most 20% is over 0.2 m away, and one deep place is at most 1.65 m wide.
+- **Joining:** sections go in any order, but not the same one twice in a row. Section n from the top is turned by `n x 60 + k x 120` degrees around +y, for any whole k. Any other turn leaves gaps. Never turn one upside down.
+- **Light:** blocks look rounded because `make_wall.py` sets their normals. Along every triangle edge of a block the normals must open outwards, or the light shows a dent.
+- **Texture:** it repeats 6 times around and 2 times up a section, so it needs a repeating sampler. Multiply the wall's light by it, not the finished colour, or the far end no longer fades to the dark colour.
+- **Props** stand only at the `propSpots` of a wall's JSON, behind the shaft radius. They have the wall's colour and finish, so that they never look like something to hit.
+
+A place has `x`, `y` and `z` in metres from the centre of its section, where the middle of the prop's base goes, and `turn`, the prop's turn around +y in radians. If a section is turned by `t`, turn the place by `t` around +y and add `t` to `turn`. `width` and `height` are the size of the niche.
 
 ## Folders
 
@@ -72,6 +87,13 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/check.py -- gem_amber_whole item_ball_01
 blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview.py -- gem_amber_whole item_ball_01 --world w01
+```
+
+The shaft view of `preview.py` hides a wall behind its own plain tube. Judge walls and props with `preview_well.py`, which stacks 12 mixed sections and copies the game's wall formula, so change it with the shader:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_well.py -- --world w01 --mix 2 --panes 10 20 30
 ```
 
 For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together.
