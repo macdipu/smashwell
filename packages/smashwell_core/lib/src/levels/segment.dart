@@ -1,0 +1,263 @@
+import 'package:smashwell_core/src/balance/balance.dart';
+import 'package:smashwell_core/src/json/json_fields.dart';
+import 'package:smashwell_core/src/sim/kinds.dart';
+
+/// A level [file] has a bad [field].
+class LevelException implements Exception {
+  const LevelException(this.file, this.field, this.problem);
+
+  final String file;
+
+  /// The full path, such as `items[1].kind`. Empty for the whole file.
+  final String field;
+  final String problem;
+
+  @override
+  String toString() => '$file: ${field.isEmpty ? '' : '$field: '}$problem';
+}
+
+/// A piece of a room, from its file in `assets/levels/`, or an empty spacer.
+class Segment {
+  const Segment({
+    required this.id,
+    required this.depth,
+    required this.minWorld,
+    required this.weight,
+    required this.maxPerRoom,
+    required this.items,
+  }) : isSpacer = false;
+
+  /// Nothing for [depth] metres. A room builder makes these, not a file.
+  const Segment.spacer(this.depth)
+    : id = '',
+      minWorld = 1,
+      weight = 0,
+      maxPerRoom = 0,
+      items = const [],
+      isSpacer = true;
+
+  /// Reads the text of a [file]. The caller loads it, because this package has
+  /// no file access.
+  ///
+  /// Refuses a field that is missing, unknown, repeated, of the wrong type or
+  /// out of range, a place outside the segment or the shaft, and an obstacle
+  /// that the segment's first world does not know yet.
+  factory Segment.parse(
+    String text, {
+    required String file,
+    required Balance balance,
+  }) => JsonFields.parse(
+    text,
+    (field, problem) => LevelException(file, field, problem),
+  ).readAll((fields) => Segment._read(fields, balance));
+
+  factory Segment._read(JsonFields fields, Balance balance) {
+    final levels = balance.levels;
+    final depth = fields.number(
+      'depth',
+      least: levels.leastSegmentDepth,
+      most: levels.mostSegmentDepth,
+    );
+    final minWorld = fields.count('minWorld', most: worldCount);
+    final items = fields.groups(
+      'items',
+      (item) => _readItem(item, depth, balance),
+    );
+    for (final item in items.whereType<ObstacleItem>()) {
+      final first = levels.firstWorld(item.type);
+      if (minWorld < first) {
+        fields.fail(
+          'minWorld',
+          'must be $first or more with a ${item.type.name}, not $minWorld',
+        );
+      }
+    }
+    return Segment(
+      id: fields.text('id'),
+      depth: depth,
+      minWorld: minWorld,
+      weight: fields.count('weight'),
+      maxPerRoom: fields.count('maxPerRoom'),
+      items: items,
+    );
+  }
+
+  /// Unique among the files. Empty for a spacer.
+  final String id;
+
+  /// Metres.
+  final double depth;
+
+  /// The first world that may use it.
+  final int minWorld;
+
+  /// How often it is picked, compared to others.
+  final int weight;
+  final int maxPerRoom;
+
+  /// In the order of the file.
+  final List<SegmentItem> items;
+  final bool isSpacer;
+}
+
+/// Something in a segment. Places across the shaft are metres from its middle,
+/// though the file gives them as shares of its radius.
+sealed class SegmentItem {
+  const SegmentItem({required this.y});
+
+  /// Metres from the top of the segment, above 0 and below its depth.
+  final double y;
+}
+
+/// Something in the way of the camera. The types with more to them have their
+/// own classes: [GapPaneItem] and [DoorItem].
+class ObstacleItem extends SegmentItem {
+  const ObstacleItem({required this.type, required super.y});
+
+  final ObstacleType type;
+}
+
+/// A gap pane or a rotating pane.
+class GapPaneItem extends ObstacleItem {
+  const GapPaneItem({
+    required super.type,
+    required super.y,
+    required this.gapX,
+    required this.gapZ,
+    required this.gapSize,
+  });
+
+  /// The middle of the opening.
+  final double gapX;
+  final double gapZ;
+
+  /// As in the file, above 0 and below 1.
+  final double gapSize;
+}
+
+/// A door and the button that opens it.
+class DoorItem extends ObstacleItem {
+  const DoorItem({
+    required super.y,
+    required this.buttonX,
+    required this.buttonY,
+    required this.buttonZ,
+  }) : super(type: ObstacleType.door);
+
+  final double buttonX;
+
+  /// Metres from the top of the segment, like [y], and above the door.
+  final double buttonY;
+  final double buttonZ;
+}
+
+class GemItem extends SegmentItem {
+  const GemItem({
+    required this.kind,
+    required this.x,
+    required super.y,
+    required this.z,
+  });
+
+  final GemKind kind;
+  final double x;
+  final double z;
+}
+
+class PowerUpItem extends SegmentItem {
+  const PowerUpItem({
+    required this.kind,
+    required this.x,
+    required super.y,
+    required this.z,
+  });
+
+  final PowerUpKind kind;
+  final double x;
+  final double z;
+}
+
+/// Reads all segment files, given as text by file name. Leave out files that
+/// are not segments, such as `w01_room.json`.
+///
+/// The result is in the order of the ids, so that the order of the files cannot
+/// change which rooms a seed builds.
+List<Segment> loadSegments(Map<String, String> files, Balance balance) {
+  final segments = <Segment>[];
+  final fileOf = <String, String>{};
+  for (final file in files.keys.toList()..sort()) {
+    final segment = Segment.parse(files[file]!, file: file, balance: balance);
+    if (fileOf[segment.id] case final other?) {
+      throw LevelException(file, 'id', '${segment.id} is already in $other');
+    }
+    fileOf[segment.id] = file;
+    segments.add(segment);
+  }
+  return List.unmodifiable(segments..sort((a, b) => a.id.compareTo(b.id)));
+}
+
+const _gem = 'gem';
+const _powerUp = 'powerUp';
+
+/// Every `type` that an item can have, by its name in the file.
+final Map<String, Object> _itemTypes = {
+  ...ObstacleType.values.asNameMap(),
+  _gem: _gem,
+  _powerUp: _powerUp,
+};
+
+SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
+  final type = item.choice('type', _itemTypes);
+  final y = item.number('y', above: 0, below: depth);
+  final physics = balance.physics;
+  switch (type) {
+    case _gem:
+      final kind = item.choice('kind', GemKind.values.asNameMap());
+      final (x, z) = _place(item, 'x', 'z', physics, size: physics.gemRadius);
+      return GemItem(kind: kind, x: x, y: y, z: z);
+    case _powerUp:
+      final kind = item.choice('kind', PowerUpKind.values.asNameMap());
+      final (x, z) = _place(item, 'x', 'z', physics);
+      return PowerUpItem(kind: kind, x: x, y: y, z: z);
+    case ObstacleType.gapPane || ObstacleType.rotatingPane:
+      final (x, z) = _place(item, 'gapX', 'gapZ', physics);
+      return GapPaneItem(
+        type: type as ObstacleType,
+        y: y,
+        gapX: x,
+        gapZ: z,
+        gapSize: item.number('gapSize', above: 0, below: 1),
+      );
+    case ObstacleType.door:
+      final (x, z) = _place(item, 'buttonX', 'buttonZ', physics);
+      return DoorItem(
+        y: y,
+        buttonX: x,
+        buttonY: item.number('buttonY', above: 0, below: y),
+        buttonZ: z,
+      );
+    default:
+      return ObstacleItem(type: type as ObstacleType, y: y);
+  }
+}
+
+/// A place across the shaft in metres. A thing with a [size] must be wholly
+/// inside.
+(double, double) _place(
+  JsonFields item,
+  String xField,
+  String zField,
+  PhysicsBalance physics, {
+  double size = 0,
+}) {
+  final x = item.number(xField, least: -1, most: 1) * physics.shaftRadius;
+  final z = item.number(zField, least: -1, most: 1) * physics.shaftRadius;
+  final reach = physics.shaftRadius - size + _rounding;
+  if (x * x + z * z > reach * reach) {
+    item.fail(xField, 'with $zField is partly or wholly outside the shaft');
+  }
+  return (x, z);
+}
+
+/// Metres. Something that exactly touches the wall is inside, as in the run.
+const _rounding = 1e-9;

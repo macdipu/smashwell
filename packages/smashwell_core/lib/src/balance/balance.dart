@@ -1,6 +1,5 @@
-import 'dart:convert';
-
-import 'package:smashwell_core/src/json/repeated_field.dart';
+import 'package:smashwell_core/src/balance/level_balance.dart';
+import 'package:smashwell_core/src/json/json_fields.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 
@@ -24,28 +23,15 @@ class BalanceException implements Exception {
 class Balance {
   /// Reads the text of the file. The caller loads it, because this package has
   /// no file access.
-  factory Balance.parse(String text) {
-    final Object? json;
-    try {
-      json = jsonDecode(text);
-    } on FormatException catch (error) {
-      throw BalanceException('', 'is not valid JSON: ${error.message}');
-    }
-    if (json is! Map<String, dynamic>) {
-      throw const BalanceException('', 'must be an object');
-    }
-    if (repeatedField(text) case final field?) {
-      throw BalanceException(field, 'repeated field');
-    }
-    return Balance.fromJson(json);
-  }
+  factory Balance.parse(String text) =>
+      JsonFields.parse(text, BalanceException.new).readAll(Balance._);
 
   /// Reads a decoded file. Repeated fields are already lost by then, so only
   /// [Balance.parse] can refuse them.
   factory Balance.fromJson(Map<String, Object?> json) =>
-      _Fields(json).readAll(Balance._);
+      JsonFields(json, BalanceException.new).readAll(Balance._);
 
-  Balance._(_Fields root)
+  Balance._(JsonFields root)
     : startBalls = root.count('startBalls'),
       lowBalls = root.count('lowBalls'),
       throwCost = root.count('throwCost'),
@@ -94,6 +80,7 @@ class Balance {
           (burst) => burst.number('radius', above: 0),
         ),
       ),
+      levels = root.group('levels', LevelBalance.read),
       physics = root.group('physics', PhysicsBalance._);
 
   final int startBalls;
@@ -123,6 +110,7 @@ class Balance {
   final List<double> _powerUpSeconds;
   final double featherSpeedFactor;
   final double burstRadius;
+  final LevelBalance levels;
   final PhysicsBalance physics;
 
   /// Balls won with a gem.
@@ -155,9 +143,9 @@ class Balance {
 
 /// Sizes in metres and speeds in metres per second.
 class PhysicsBalance {
-  PhysicsBalance._(_Fields physics)
+  PhysicsBalance._(JsonFields physics)
     : shaftRadius = physics.number('shaftRadius', above: 0),
-      ballRadius = physics.insideShaft('ballRadius'),
+      ballRadius = _insideShaft(physics, 'ballRadius'),
       ballSpeedRelativeToCamera = physics.number(
         'ballSpeedRelativeToCamera',
         above: 0,
@@ -166,14 +154,14 @@ class PhysicsBalance {
       ballBounce = physics.number('ballBounce', most: 1),
       ballSpeedKept = physics.number('ballSpeedKept', above: 0, most: 1),
       ballLifeSeconds = physics.seconds('ballLifeSeconds'),
-      extraBallSpread = physics.insideShaft('extraBallSpread'),
-      cameraRadius = physics.insideShaft('cameraRadius'),
+      extraBallSpread = _insideShaft(physics, 'extraBallSpread'),
+      cameraRadius = _insideShaft(physics, 'cameraRadius'),
       breakRadius = physics.number(
         'breakRadius',
         above: 0,
         most: physics.number('shaftRadius', above: 0),
       ),
-      gemRadius = physics.insideShaft('gemRadius'),
+      gemRadius = _insideShaft(physics, 'gemRadius'),
       verticalFovDegrees = physics.number(
         'verticalFovDegrees',
         above: 0,
@@ -202,143 +190,9 @@ class PhysicsBalance {
   final double verticalFovDegrees;
 }
 
-/// Reads the fields of one JSON object and remembers which were asked for.
-class _Fields {
-  _Fields(this._json, [this._path = '']);
-
-  final Map<String, Object?> _json;
-  final String _path;
-  final Set<String> _read = {};
-  final Map<String, _Fields> _groups = {};
-
-  T readAll<T>(T Function(_Fields fields) read) {
-    final result = read(this);
-    _refuseUnknown();
-    return result;
-  }
-
-  void _refuseUnknown() {
-    for (final key in _json.keys) {
-      if (!_read.contains(key)) _fail(key, 'unknown field');
-    }
-    for (final group in _groups.values) {
-      group._refuseUnknown();
-    }
-  }
-
-  Never _fail(String key, String problem) =>
-      throw BalanceException('$_path$key', problem);
-
-  Object? _value(String key) {
-    _read.add(key);
-    if (!_json.containsKey(key)) _fail(key, 'missing');
-    return _json[key];
-  }
-
-  T group<T>(String key, T Function(_Fields fields) read) {
-    final value = _value(key);
-    if (value is! Map<String, Object?>) _fail(key, 'must be an object');
-    return read(_groups[key] ??= _Fields(value, '$_path$key.'));
-  }
-
-  /// A whole number of at least 1.
-  int count(String key, {int? most}) =>
-      _checkCount(key, _value(key), most: most);
-
-  int _checkCount(String key, Object? value, {int? most}) {
-    if (value is! int) _fail(key, 'must be a whole number, not $value');
-    if (value < 1) _fail(key, 'must be 1 or more, not $value');
-    if (most != null && value > most) {
-      _fail(key, 'must be $most or less, not $value');
-    }
-    return value;
-  }
-
-  /// A finite number, of at least 0 unless another limit is given.
-  double number(
-    String key, {
-    double least = 0,
-    double? above,
-    double? most,
-    double? below,
-  }) => _checkNumber(
-    key,
-    _value(key),
-    least: least,
-    above: above,
-    most: most,
-    below: below,
-  );
-
-  double _checkNumber(
-    String key,
-    Object? value, {
-    double least = 0,
-    double? above,
-    double? most,
-    double? below,
-  }) {
-    if (value is! num || !value.isFinite) {
-      _fail(key, 'must be a number, not $value');
-    }
-    if (above != null && value <= above) {
-      _fail(key, 'must be above $above, not $value');
-    }
-    if (value < least) _fail(key, 'must be $least or more, not $value');
-    if (most != null && value > most) {
-      _fail(key, 'must be $most or less, not $value');
-    }
-    if (below != null && value >= below) {
-      _fail(key, 'must be below $below, not $value');
-    }
-    return value.toDouble();
-  }
-
-  /// A duration of at least one step, because a shorter one could round to
-  /// nothing. With [orNone] it may also be 0.
-  double seconds(String key, {bool orNone = false}) {
-    final value = number(key);
-    if (value * stepsPerSecond < 1 && !(orNone && value == 0)) {
-      _fail(
-        key,
-        'must last one step (1/$stepsPerSecond s) or more, not $value',
-      );
-    }
-    return value;
-  }
-
-  /// A size that must be smaller than the shaft.
-  double insideShaft(String key) =>
-      number(key, above: 0, below: number('shaftRadius', above: 0));
-
-  List<Object?> _list(String key) {
-    final value = _value(key);
-    if (value is! List<Object?>) _fail(key, 'must be a list');
-    return value;
-  }
-
-  List<int> risingCounts(String key) {
-    final values = _list(key);
-    if (values.isEmpty) _fail(key, 'must not be empty');
-    final counts = <int>[];
-    for (final (i, value) in values.indexed) {
-      final count = _checkCount('$key[$i]', value);
-      if (i > 0 && count <= counts.last) {
-        _fail('$key[$i]', 'must be above ${counts.last}, not $count');
-      }
-      counts.add(count);
-    }
-    return List.unmodifiable(counts);
-  }
-
-  List<double> positives(String key, int length) {
-    final values = _list(key);
-    if (values.length != length) {
-      _fail(key, 'must have $length entries, not ${values.length}');
-    }
-    return List.unmodifiable([
-      for (final (i, value) in values.indexed)
-        _checkNumber('$key[$i]', value, above: 0),
-    ]);
-  }
-}
+/// A size that must be smaller than the shaft.
+double _insideShaft(JsonFields physics, String key) => physics.number(
+  key,
+  above: 0,
+  below: physics.number('shaftRadius', above: 0),
+);
