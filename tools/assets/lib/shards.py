@@ -125,7 +125,11 @@ def pane_settings(style, glass="glass", gap=False):
 def _check_pane(pane):
     sizes = pane._asdict()
     opening = sizes.pop("opening")
-    for field, value in {**sizes, **(opening._asdict() if opening else {})}.items():
+    if opening is not None:
+        if not isinstance(opening, Opening):
+            raise ShardError(f"pane opening: {opening!r} is not an Opening")
+        sizes.update(opening=opening.radius, distance=opening.distance)
+    for field, value in sizes.items():
         if not (math.isfinite(value) and value > 0):
             raise ShardError(f"pane {field}: {value!r} is not a finite number above 0")
     if pane.bevel >= pane.thickness:

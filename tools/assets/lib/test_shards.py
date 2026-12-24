@@ -114,10 +114,10 @@ def camera_blockers(pieces, released):
 
 # --- How different two patterns look ---------------------------------------
 
-def look(data):
+def look(data, hub=(0.0, 0.0)):
     """Shares of crack length: running outwards, running around, and in one shared direction.
 
-    None of them changes when the game rotates the pattern.
+    None of them changes when the game rotates the pattern. Outwards and around are seen from hub.
     """
     cracks = []
     for s in data["shards"]:
@@ -125,7 +125,7 @@ def look(data):
             if min(math.hypot(*a), math.hypot(*b)) < 0.98 * PANE.radius:  # Not the pane's edge.
                 middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                 way = math.atan2(b[1] - a[1], b[0] - a[0])
-                off = abs((way - math.atan2(middle[1], middle[0]) + math.pi / 2) % math.pi
+                off = abs((way - math.atan2(middle[1] - hub[1], middle[0] - hub[0]) + math.pi / 2) % math.pi
                           - math.pi / 2)
                 cracks.append((math.dist(a, b), way, math.degrees(off)))
     total = sum(c[0] for c in cracks)
@@ -138,8 +138,8 @@ def look(data):
             max(together(math.radians(d)) for d in range(180)) / total)
 
 
-def look_distance(a, b):
-    return max(abs(x - y) for x, y in zip(look(a), look(b)))
+def look_distance(a, b, hubs=((0.0, 0.0),)):
+    return max(abs(x - y) for hub in hubs for x, y in zip(look(a, hub), look(b, hub)))
 
 
 CLEARLY_DIFFERENT = 0.15
@@ -513,9 +513,12 @@ class GapPanes(unittest.TestCase):
             self.assertLess(len(released), len(pieces), "some glass should stay on the rim")
 
     def test_patterns_look_different(self):
+        """The web's spokes and rings go around the opening, and the daggers around the axis."""
+        hubs = (0.0, 0.0), (1.65, 0.0)
         for a in GAP_FILES:
             for b in range(1, a):
-                self.assertGreater(look_distance(GAP_FILES[a], GAP_FILES[b]), CLEARLY_DIFFERENT,
+                self.assertGreater(look_distance(GAP_FILES[a], GAP_FILES[b], hubs),
+                                   CLEARLY_DIFFERENT,
                                    f"{shards.PATTERNS[a]} and {shards.PATTERNS[b]}")
 
     def test_same_seed_same_text(self):
