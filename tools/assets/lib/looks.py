@@ -179,31 +179,45 @@ def endless_world(style, seed, number):
 OPEN_SCREEN = ("fill", "line", "quietLine", "secondLine", "text", "number")
 
 
-def glow_seen(style, colour):
-    """A light as things that glow show it in play: never lighter than the rule allows, so that
-    gems, balls and glass stay the brightest things. Yellow turns towards orange as it gets darker,
-    because dark yellow looks like dirty olive."""
-    most = style["openWorlds"]["glow"]
+def _light_at(style, colour, most):
+    """A light, no lighter than `most`. Yellow turns towards orange as it gets darker, because dark
+    yellow looks like dirty olive."""
+    glow = style["openWorlds"]["glow"]
     light, strength, hue = oklch(colour)
-    turn = most["yellowTurn"] * max(0, 1 - hue_gap(hue, 95) / 30)
-    return from_oklch(min(light, most["light"]), min(strength, most["strength"]), hue - turn)
+    darker = min(max(light - most, 0) / 0.3, 1)
+    turn = glow["yellowTurn"] * max(0, 1 - hue_gap(hue, 95) / 30) * darker
+    return from_oklch(min(light, most), min(strength, glow["strength"]), hue - turn)
 
 
-# Decided on 2026-12-24 after pictures from the engine (docs/decisions.md). Move these to `glow` in
-# style.json when that file has the new limits.
-LINE_LIGHT = 0.8
-NEAR_GEM = 0.1  # Our reading of "near": the light of w02 is 0.127 from jade and was approved.
+def near_gem(style, colour):
+    """The gem that this light would look like in its small and bright form, or None."""
+    glow = style["openWorlds"]["glow"]
+    shown = _light_at(style, colour, glow["smallLight"])
+    away, name = min((distance(shown, gem["colour"]), name) for name, gem in style["gems"].items())
+    return name if away < glow["nearGem"] else None
 
 
-def glow_bright(style, colour):
-    """A light as glowing spots, lines, rims and points show it in play. They may be lighter than
-    large areas, unless the light then looks like a gem."""
-    light, strength, hue = oklch(colour)
-    found = from_oklch(min(light, LINE_LIGHT), min(strength, style["openWorlds"]["glow"]["strength"]),
-                       hue)
-    if min(distance(found, gem["colour"]) for gem in style["gems"].values()) < NEAR_GEM:
-        return glow_seen(style, colour)
-    return found
+def is_small(style, part):
+    """Whether a glowing part counts as a spot, line, rim or point and may be brighter."""
+    return part["width"] <= style["openWorlds"]["glow"]["smallWidth"][part["on"]]
+
+
+def glow_seen(style, colour, small=False):
+    """A light as things that glow show it in play. Large areas are darker than gems, balls and
+    glass. Small ones are bright, unless their colour is near that of a gem."""
+    glow = style["openWorlds"]["glow"]
+    bright = small and not near_gem(style, colour)
+    return _light_at(style, colour, glow["smallLight" if bright else "largeLight"])
+
+
+def gap_ring(style, world):
+    """The colour of the ring at the opening of a gap pane: the first light of the world that is
+    not near a gem, or else the main light mixed with white."""
+    for name in ("light", "second"):
+        if not near_gem(style, world[name]):
+            return glow_seen(style, world[name], True)
+    return between(_light_at(style, world["light"], 0.8), "#FFFFFF",
+                   style["openWorlds"]["glow"]["gapRingWhite"])
 
 
 def kit_colours(style, world, part, second=False):
@@ -244,15 +258,17 @@ def _added(under, light, share):
 
 
 def behind(style, world, room=None):
-    """Every colour that can be behind a gem, a ball or glass in play."""
+    """Every colour of a larger area that can be behind a gem, a ball or glass in play. A room
+    dims large areas and halos, not small things."""
     glow = style["openWorlds"]["glow"]
-    grounds = [world["groundColour"], world["groundColour2"]]
-    lights = [glow_seen(style, world[name]) for name in ("light", "second")]
-    if room:
-        lights = [between(world["haze"], light, room[share])
-                  for light, share in zip(lights, ("glow", "second"))]
-    halos = [_added(ground, light, glow["haloPeak"] * count) for ground in grounds
-             for light in lights for count in range(1, glow["haloOverlap"] + 1)]
+    grounds, lights, halos = [world["groundColour"], world["groundColour2"]], [], []
+    # The thing that glows hides the bright middle of its halo.
+    shows = glow["haloPeak"][1] * (1 - glow["haloCovered"]) ** 2
+    for name, share in (("light", "glow"), ("second", "second")):
+        dimmed = room[share] if room else 1
+        lights.append(between(world["haze"], glow_seen(style, world[name]), dimmed))
+        halos += [_added(ground, glow_seen(style, world[name], True), shows * dimmed)
+                  for ground in grounds]
     return [*grounds, world["haze"], *lights, *halos]
 
 
@@ -264,18 +280,23 @@ def _things(style):
                for name, item in style["items"].items()}}
 
 
-def open_stand_out(style, world, room=None):
-    """The smallest distance of glass, each gem, each power-up and the ball from all of that."""
-    seen = behind(style, world, room)
+def open_stand_out(style, world, room=None, small=False):
+    """The smallest distance of glass, each gem, each power-up and the ball from all of that, or
+    from the small bright things."""
+    seen = ([glow_seen(style, world[name], True) for name in ("light", "second")] if small
+            else behind(style, world, room))
     return {name: (group, min(distance(colour, other) for other in seen))
             for name, (group, colour) in _things(style).items()}
 
 
 def open_too_faint(style, world, room=None):
-    limits = style["openWorlds"]["standOut"]
-    return [(name, value, limits[group])
-            for name, (group, value) in open_stand_out(style, world, room).items()
-            if value < limits[group]]
+    faint = []
+    for small, limits in ((False, "standOut"), (True, "standOutSmall")):
+        limits = style["openWorlds"][limits]
+        faint += [(name, value, limits[group])
+                  for name, (group, value) in open_stand_out(style, world, room, small).items()
+                  if group in limits and value < limits[group]]
+    return faint
 
 
 def open_rim(style, world):

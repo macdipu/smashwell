@@ -21,7 +21,7 @@ class WellModels {
     required this.props,
     required this.ball,
     required this.glints,
-    required this._pane,
+    required this._panes,
     required this._brokenPanes,
     required this._gem,
     required this._ring,
@@ -30,10 +30,15 @@ class WellModels {
   static Future<WellModels> load(SceneRenderer renderer) async {
     Future<SceneModel> model(String name) =>
         renderer.loadModel('assets/models/$name.glb');
-    final flat = {
-      for (final pattern in flatPatterns)
-        pattern: await model(_brokenName(pattern)),
+    Future<Map<int, SceneModel>> broken(
+      PaneType type,
+      List<int> patterns,
+    ) async => {
+      for (final pattern in patterns)
+        pattern: await model(_brokenName(type, pattern)),
     };
+    final flat = await broken(PaneType.flat, flatPatterns);
+    final wholeFlat = await model('glass_flat_whole');
     final walls = <WallModel>[
       for (final name in _numbered('w01_wall', wallCount))
         (
@@ -58,11 +63,17 @@ class WellModels {
       ],
       ball: await model('item_ball_01'),
       glints: renderer.sparks(Glints.lengths),
-      pane: await model('glass_flat_whole'),
+      panes: {
+        PaneType.flat: wholeFlat,
+        // Thick glass uses the flat pane until it has its own.
+        PaneType.thick: wholeFlat,
+        PaneType.gap: await model('glass_gap_whole'),
+      },
       brokenPanes: {
         PaneType.flat: flat,
         // Thick glass uses the first flat pattern until it has its own.
         PaneType.thick: {1: flat[1]!},
+        PaneType.gap: await broken(PaneType.gap, gapPatterns),
       },
       gem: await model('gem_amber_whole'),
       ring: await model('test_ring'),
@@ -72,6 +83,9 @@ class WellModels {
   /// The break patterns of flat glass that have a model. To add one, export its
   /// `glass_flat_break_<number>` files and add the number here.
   static const flatPatterns = [1, 2, 3, 4];
+
+  /// The same for gap panes, with their `glass_gap_break_<number>` files.
+  static const gapPatterns = [1, 2, 3, 4];
 
   /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
   static const wallCount = 4;
@@ -94,17 +108,21 @@ class WellModels {
       ),
   ];
 
-  /// How each of [flatPatterns] breaks, for the rules.
-  static Future<List<ShardLayout>> loadFlatShards(AssetBundle bundle) =>
+  /// How each of [flatPatterns] and [gapPatterns] breaks, for the rules.
+  static Future<List<ShardLayout>> loadShards(AssetBundle bundle) =>
       Future.wait([
-        for (final pattern in flatPatterns)
-          bundle
-              .loadString('assets/models/${_brokenName(pattern)}.json')
-              .then(ShardLayout.parse),
+        for (final (type, patterns) in const [
+          (PaneType.flat, flatPatterns),
+          (PaneType.gap, gapPatterns),
+        ])
+          for (final pattern in patterns)
+            bundle
+                .loadString('assets/models/${_brokenName(type, pattern)}.json')
+                .then(ShardLayout.parse),
       ]);
 
-  static String _brokenName(int pattern) =>
-      'glass_flat_break_${'$pattern'.padLeft(2, '0')}';
+  static String _brokenName(PaneType type, int pattern) =>
+      'glass_${type.name}_break_${'$pattern'.padLeft(2, '0')}';
 
   /// Every world uses the shapes of world 1, in its own colours, until it has
   /// its own.
@@ -114,13 +132,13 @@ class WellModels {
 
   /// One part for each place in the pool of [Glints].
   final SceneModel glints;
-  final SceneModel _pane;
+  final Map<PaneType, SceneModel> _panes;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
   final SceneModel _gem;
   final SceneModel _ring;
 
-  /// Thick glass uses the flat pane until it has its own.
-  SceneModel pane(PaneType type) => _pane;
+  /// The whole pane.
+  SceneModel pane(PaneType type) => _panes[type]!;
 
   /// The patterns that [brokenPane] has for this type.
   Iterable<int> patterns(PaneType type) => _brokenPanes[type]!.keys;

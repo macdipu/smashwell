@@ -56,6 +56,17 @@ class RealFiles(unittest.TestCase):
         self.assertEqual(rows("Light of each world", "###"),
                          ours("glows", "light", "secondGlows", "second", "groundColour",
                               "groundColour2", "haze"))
+        self.assertEqual(rows("What glows, and how large", "###"), [
+            [key, *("; ".join(f"{p['part']} ({p['on']}, {p['width']} m, "
+                              f"{'small' if looks.is_small(STYLE, p) else 'large'})"
+                              for p in w["glowParts"] if p["light"] == light)
+                    for light in ("light", "second"))] for key, w in worlds.items()])
+        near = {key: [n for n in ("light", "second") if looks.near_gem(STYLE, w[n])]
+                for key, w in worlds.items()}
+        only = [", ".join(key for key in near if near[key] == names)
+                for names in (["light"], ["second"], ["light", "second"])]
+        self.assertIn("The main light is near in {}, the second light in {}, and both in {}."
+                      .format(*only), STYLE_DOC)
         self.assertEqual(rows("Frames and props", "###"), ours("frame", "hangs", "props"))
         self.assertEqual(rows("Buttons and letters", "###"),
                          [[key, w["letters"], w["button"]["shape"]] for key, w in worlds.items()])
@@ -190,7 +201,11 @@ class BrokenCopies(unittest.TestCase):
                    f"{worlds}.w04.letters: the same as in w03")
         self.style(f"{worlds}.w07.props", ["a"], f"{worlds}.w07.props: needs 3 to 5")
         self.style(f"{worlds}.w07.button.outline", [[-1, 1], [0, -1], [1, 1]], "text box sticks")
-        self.style("openWorlds.glow.light", 0.75, "is only")
+        self.style("openWorlds.glow.largeLight", 0.75, "is only")
+        self.style("openWorlds.glow.nearGem", 0.02, "is only")
+        self.style("openWorlds.glow.haloPeak", [0.8, 0.5], "haloPeak: must be two rising")
+        self.style("openWorlds.glow.smallWidth.near", 0.1, "needs a small part in the main light")
+        self.style(f"{worlds}.w02.glowParts", [], "needs a part for each")
         self.style("openWorlds.screens.playOpacity", 0.6, "contrast of")
         self.style("openWorlds.rooms", [], "openWorlds.rooms: expected 6")
 

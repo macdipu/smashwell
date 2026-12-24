@@ -76,6 +76,12 @@ void main() {
       contains('pulses at 5 or fewer'),
     );
     expect(balance.lowBalls, 5);
+    expect(
+      File('../../docs/levels.md').readAsStringSync(),
+      allOf(contains('0.55 from the axis'), contains('its radius, always 0.3')),
+    );
+    expect(balance.gapDistance, 0.55);
+    expect(balance.gapSize, 0.3);
   });
 
   test('room depth and speed match the world table', () {
@@ -267,6 +273,9 @@ void main() {
       'roomSeconds': [0],
       'endlessMaxSpeed': [9.5],
       'powerUps.feather.speedFactor': [0, 1.1],
+      'gapPane.distance': [0, 1],
+      // An opening of 0.45 would touch the wall.
+      'gapPane.size': [0, 0.45],
       'physics.ballBounce': [1.1],
       'physics.ballSpeedKept': [0, 1.1],
       'physics.ballRadius': [0, 3.0],

@@ -19,6 +19,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 import geometry
+import kit_rules
 import shadow
 
 MAIN, PLANT, PALE, GLOW = 0, 1, 2, 3  # Slots. In a ground, PALE is the water.
@@ -218,10 +219,26 @@ class Shape:
         for n, slot in enumerate(slots):
             if slot == GLOW:
                 opened[3 * n:3 * n + 3], light[3 * n:3 * n + 3] = [1.0] * 3, [0.0] * 3
+        if repeat:
+            self._match_ends(plain, corners, normals, repeat, opened, light)
         used = sorted(set(corners))
         index = {old: new for new, old in enumerate(used)}
         return Model([plain[i] for i in used], [tuple(index[i] for i in t) for t in triangles],
                      slots, normals, [round(v, 2) for v in opened], [round(v, 2) for v in light])
+
+    @staticmethod
+    def _match_ends(points, corners, normals, repeat, *shares):
+        """Gives both ends of a piece that joins itself the same shadow and light."""
+        ends = {}
+        for corner, i in enumerate(corners):
+            x, y, z = points[i]
+            if z in (0, repeat):
+                ends.setdefault((x, y, normals[corner]), []).append(corner)
+        for same in ends.values():
+            for share in shares:
+                mean = sum(share[c] for c in same) / len(same)
+                for c in same:
+                    share[c] = mean
 
     def _received(self, points, triangles, normals, around, corners, repeat, soft):
         all_points, all_triangles = list(points), list(triangles)
@@ -285,6 +302,25 @@ def leaning(position, degrees, direction=0.0, turn=0.0, size=1.0):
     tilt = math.radians(degrees)
     return place(position, (math.sin(tilt) * math.cos(direction),
                             math.sin(tilt) * math.sin(direction), math.cos(tilt)), turn, size)
+
+
+def seen_from_above(model):
+    """The model without the faces that look so far down that the camera in the well never sees
+    them. The picture of Home needs them, so take them away last."""
+    keep = []
+    for n, (a, b, c) in enumerate(model.triangles):
+        a, b, c = (Vector(model.points[i]) for i in (a, b, c))
+        if (b - a).cross(c - a).normalized().z >= kit_rules.UNSEEN_UP + 0.005:
+            keep.append(n)
+
+    def corners(values):
+        return [values[3 * n + k] for n in keep for k in range(3)]
+    used = sorted({i for n in keep for i in model.triangles[n]})
+    index = {old: new for new, old in enumerate(used)}
+    return Model([model.points[i] for i in used],
+                 [tuple(index[i] for i in model.triangles[n]) for n in keep],
+                 [model.slots[n] for n in keep], corners(model.normals), corners(model.open),
+                 corners(model.light))
 
 
 def problems(model):

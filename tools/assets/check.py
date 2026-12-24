@@ -10,6 +10,7 @@ python.exe can check them too. Sounds need Blender itself, because its `aud` dec
 To add an asset, add its name to RULES with a list of checks. A check takes an Asset and
 returns a list of problems, empty if there are none. Functions such as triangles(320) make
 a check. Broken panes share BROKEN_PANE, which also checks the shard file next to the model.
+Open kits have the rules in lib/kit_rules.py, in every world, by the pattern of their names.
 Gap panes have rules of their own, because glass beside an opening is hollow.
 
 Sounds work the same way, with a Sound instead of an Asset. Every one gets the checks in SOUND,
@@ -34,6 +35,7 @@ import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
+import kit_rules  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
@@ -1402,6 +1404,15 @@ PROP = [allow("COLOR_0"), one_object, triangles(768), solid, moved(), one_materi
 ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
+KIT = [allow("COLOR_0"), one_object, kit_rules.triangles, moved(), one_material, style_material,
+       kit_rules.open_surface, kit_rules.nothing_unseen, kit_rules.no_backs, kit_rules.layout,
+       kit_rules.glowing, kit_rules.no_false_opening, kit_rules.size]
+KIT_RULES = {"ground": [*KIT, kit_rules.ground_whole],
+             "mark": [*KIT, kit_rules.free_middle, kit_rules.joins_itself],
+             "frame": [*KIT, kit_rules.frame_place],
+             "thing": KIT,
+             "home": [kit_rules.home_problems]}
+
 RULES = {
     **{f"w01_wall_{variant:02d}": WALL for variant in walls.RECIPES},
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
@@ -1421,6 +1432,12 @@ RULES = {
     **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()
        for number in range(1, asset_config.SOUNDS[event] + 1)},
 }
+
+
+def rules_for(name):
+    """The rules of an asset, or None. Open kits have the same ones in every world."""
+    kit = asset_config.KIT_NAME.fullmatch(name)
+    return KIT_RULES[kit[2]] if kit else RULES.get(name)
 
 
 # --- Running -------------------------------------------------------------------
@@ -1469,6 +1486,21 @@ def check_icon(name, folder, style, entry):
     return run([icon_sizes], icon) or run(RULES[name], icon), icon
 
 
+@dataclass
+class HomePicture:
+    light: object  # OKLCH light of every pixel.
+    size: int
+
+
+def check_home(path):
+    try:
+        import pictures  # Needs Blender, which can read WebP.
+        picture = HomePicture(pictures.lightness(path), path.stat().st_size)
+    except (ImportError, ValueError, RuntimeError) as error:
+        return [f"cannot be read as a picture: {error}"], None
+    return run(KIT_RULES["home"], picture), picture
+
+
 def check_asset(name, folder, style, manifest):
     """Returns (list of problems, model or sound clip or None)."""
     entry = next((a for a in manifest["assets"] if a["name"] == name), None)
@@ -1478,7 +1510,8 @@ def check_asset(name, folder, style, manifest):
                if not (folder / file).is_file()]
     if missing:
         return missing, None
-    if name not in RULES:
+    rules = rules_for(name)
+    if rules is None:
         return ["check.py has no rules for this asset yet"], None
     if name.startswith("sfx_"):
         return check_sound(name, folder, entry)
@@ -1486,6 +1519,8 @@ def check_asset(name, folder, style, manifest):
         return check_texture(name, folder, style)
     if name == "store_icon":
         return check_icon(name, folder, style, entry)
+    if "_home_" in name:
+        return check_home(folder / f"{name}.webp")
     try:
         model = glb.read(folder / f"{name}.glb")
     except glb.GlbError as error:
@@ -1493,14 +1528,14 @@ def check_asset(name, folder, style, manifest):
     if not model.parts:
         return ["has no meshes"], model
     asset = Asset(name, folder, style, model, entry)
-    allowed = {item for rule in RULES[name] if isinstance(rule, allow) for item in rule.names}
+    allowed = {item for rule in rules if isinstance(rule, allow) for item in rule.names}
 
     def only_allowed(asset):
         return [f"{item} is not allowed" for item in sorted(extra_features(asset.model.data))
                 if item not in allowed]
 
     problems = run([has_material, different_names, only_allowed,
-                    *(rule for rule in RULES[name] if not isinstance(rule, allow))], asset)
+                    *(rule for rule in rules if not isinstance(rule, allow))], asset)
     return problems, model
 
 
@@ -1508,6 +1543,8 @@ def describe(model):
     if isinstance(model, sounds.Clip):
         return (f"{model.seconds:.2f} s, {sounds.loudness(model.samples):.1f} LUFS, "
                 f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")
+    if isinstance(model, HomePicture):
+        return f"{model.light.shape[1]} x {model.light.shape[0]}, {model.size} bytes"
     if isinstance(model, Icon):
         return f"3 pictures, {' + '.join(map(str, model.sizes))} bytes"
     if isinstance(model, Texture):

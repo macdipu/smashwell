@@ -32,24 +32,25 @@ Each broken pane has a JSON file listing every shard's ID, centre, outline, neig
 
 ## Kit of an open world
 
-What each world has is in `docs/style.md`. The renderer shows a kit in layers, from far to near. The limits, 30,000 triangles and 55 draw calls for the surroundings, come from the prototype of T026c. It keeps to them without halos. With halos and points it needs batches to do so.
+What each world has is in `docs/style.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
 
 | Part | Triangles at most | In view | Size and place |
 | --- | --- | --- | --- |
 | Far ground | 1,900 | 1 | A disc 660 m wide, finer in the middle, 330 to 150 m below the camera |
 | Landmark | 1,500 | 10 | 12 to 24 m high. If it goes on through the world, such as a stem, it is a piece of exactly 24 m that joins itself |
-| Prop | 280 | 30 | 1 to 6 m wide |
+| Prop | 280 | 26 | 1 to 6 m wide |
 | Frame | 300 | 10 | From 3.005 m outwards, at most 0.5 m wide, 0.12 m below the pane |
-| Halos and points | 352 | 8 and 64 | Made by the renderer, no file |
-| Together | 28,652 | 54 draw calls | Under 30,000 and 55 |
+| Halos | 20 | 8 | Made by the renderer, no file |
+| Points | 10 | 64, in at most 14 pieces | Made by the renderer, no file |
+| Together | 27,980 | 69 draw calls | Under 30,000 and 70 |
 
 - **Free middle:** only frames may be nearer to the middle than 3.3 m, and never nearer than 3.005 m. A frame never covers the bright edge of its pane.
-- **One frame for every pane.** The opening of a gap pane has a radius of 0.3 and its middle 0.55 from the axis, as shares of the shaft radius. That leaves 0.45 m of glass to the rim, so no frame reaches into it. Nothing glowing may stand where it would mark an opening: only the edge of the glass shows it.
+- **One frame for every pane.** The opening of a gap pane has a radius of 0.3 and its middle 0.55 from the axis, as shares of the shaft radius. That leaves 0.45 m of glass to the rim, so no frame reaches into it. The renderer adds a thin glowing ring at the opening. Nothing else in a kit may look like it: no closed thin glowing ring between 1 and 3 m wide. Rims of that size have gaps.
 - **What holds a frame** may reach further out than the frame. It covers at most two thirds of the way around, so that rims behind each other do not become a tube.
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
-- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. A glowing face has a dark one beside it.
+- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
 - **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
 
 ## Old walls and props, world 1 only

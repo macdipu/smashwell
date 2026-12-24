@@ -13,8 +13,8 @@ typedef _Shard = ({
 final String _folder =
     Platform.environment['GLASS_FOLDER'] ?? '../../assets/models';
 
-String _path(int pattern) =>
-    '$_folder/glass_flat_break_${'$pattern'.padLeft(2, '0')}.json';
+String _path(int pattern, [String type = 'flat']) =>
+    '$_folder/glass_${type}_break_${'$pattern'.padLeft(2, '0')}.json';
 
 /// The flat break patterns made so far.
 final List<int> flatPatterns = [
@@ -24,17 +24,25 @@ final List<int> flatPatterns = [
 
 String flatShardText(int pattern) => File(_path(pattern)).readAsStringSync();
 
+/// The break patterns of gap panes.
+const gapPatterns = [1, 2, 3, 4];
+
+String gapShardText(int pattern) =>
+    File(_path(pattern, 'gap')).readAsStringSync();
+
 /// The shard file of a broken pane, with just enough geometry to judge a run.
 /// Written apart from the rules' own version, so that each can check the other.
 class ShardGeometry {
-  ShardGeometry.load(int pattern) : _shards = _read(pattern);
+  ShardGeometry.load(int pattern) : _shards = _read(flatShardText(pattern));
+
+  ShardGeometry.loadGap(int pattern) : _shards = _read(gapShardText(pattern));
 
   final List<_Shard> _shards;
 
   int get count => _shards.length;
 
-  static List<_Shard> _read(int pattern) {
-    final json = jsonDecode(flatShardText(pattern)) as Map<String, dynamic>;
+  static List<_Shard> _read(String text) {
+    final json = jsonDecode(text) as Map<String, dynamic>;
     return [
       for (final shard in (json['shards'] as List).cast<Map<String, dynamic>>())
         (
@@ -78,6 +86,11 @@ class ShardGeometry {
     }
     return inside ? 0 : nearest;
   }
+
+  /// Distance from a point in the shaft to the nearest glass of a whole pane.
+  double toGlass(double x, double z, double angle) =>
+      [for (var id = 0; id < count; id++) distance(id, x, z, angle)]
+          .reduce(math.min);
 
   /// The shards a hit releases: those within [radius], then those left with no
   /// path to the rim. Those in [already] fell before and are not listed.

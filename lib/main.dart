@@ -51,7 +51,7 @@ Future<void> main() async {
   final runs = await RoomRuns.load(
     rootBundle,
     balance,
-    await WellModels.loadFlatShards(rootBundle),
+    await WellModels.loadShards(rootBundle),
   );
   final folder = await PathProviderAndroid().getApplicationSupportPath();
   await sounds;

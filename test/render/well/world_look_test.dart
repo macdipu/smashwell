@@ -60,6 +60,7 @@ void main() {
     for (final (type, name) in [
       (PaneType.flat, 'glass'),
       (PaneType.thick, 'thick'),
+      (PaneType.gap, 'glass'),
     ]) {
       final wanted = entry('glass', name);
       final opacity = (wanted['opacity'] as num).toDouble();

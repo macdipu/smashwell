@@ -232,7 +232,7 @@ class WellScene {
       _models.brokenPane(pane.type, pane.pattern);
       if (!_inView(pane.depth, camera)) continue;
       final hits = switch (pane.type) {
-        PaneType.flat => 1,
+        PaneType.flat || PaneType.gap => 1,
         PaneType.thick => _balance.thickPaneHits,
       };
       if (!pane.isWhole || pane.hitsLeft < hits) {

@@ -92,7 +92,7 @@ def spot(k, wide, high, dome, far, angle, size, sides, slot):
     k.add(patch, leaning(middle, math.degrees(slope), angle))
 
 
-def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False):
+def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False, largest=0.145):
     """A cap up to about 1.2 m wide each way. Only its spots glow. A glowing rim would look like
     the ring in the opening of a gap pane."""
     k = Shape(rng)
@@ -108,7 +108,7 @@ def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False):
         k.band(rings[-1], k.ring((0, 0, 0.05 * wide), 0.15 * wide, sides, lit=0.7), PALE)
     for i in range(spots):
         far = 0.08 if i == 0 else 0.45 + 0.24 * (i % 2)
-        size = min(0.145, wide * (0.16 if i == 0 else rng.uniform(0.10, 0.14)))
+        size = min(largest, wide * (0.16 if i == 0 else rng.uniform(0.10, 0.14)))
         spot(k, wide, high, [(0.52, 0.84), (0.87, 0.38), (1.0, -0.06)], far, phase + i * 2.4, size,
              (5 if i % 2 else 6) if fine == 1 else 14, GLOW)
     k.lamp((0, 0, -0.35 * wide), 0.9, 0.9 * wide)
@@ -324,7 +324,7 @@ def giant_mushroom(rng, fine=1, below=False, crown=False):
         return k.finish(reach=2.6, strength=1.25, floor=0.06)
     grow(10.5, (0.9, -1.5, 2.6), (0.6, -3.3, 18.6), 3.3, 20, 9, -1.3, 0.50, rays=True, high=0.42)
     grow(5.0, (0.7, 1.4, 1.6), (1.7, 3.3, 11.6), 2.5, 14, 12, 1.1, 0.40, spots=8, high=0.55)
-    grow(1.8, (0.2, -1.2, 1.0), (-1.0, -2.7, 6.0), 1.75, 10, 14, -2.0, 0.30, spots=6, high=0.6)
+    grow(1.8, (0.2, -1.2, 1.0), (-1.0, -2.7, 6.0), 1.75, 12, 14, -2.0, 0.30, spots=6, high=0.6)
 
     # Small caps that sit on the great stem like steps.
     for z, angle, wide in ((14.6, 2.1, 0.95), (8.2, -2.4, 0.8)):
@@ -337,7 +337,7 @@ def fallen_trunk(rng, fine=1):
     """A hollow trunk that hangs aslant, with its roots below. It holds light in its open end."""
     k = Shape(rng)
     sides = 14
-    low, high = Vector((0.4, -5.2, 1.6)), Vector((0.2, 5.6, 14.2))
+    low, high = Vector((0.4, -5.2, 2.4)), Vector((0.2, 5.6, 15.0))
     line = curve([low, low.lerp(high, 0.35) + Vector((0.5, 0, 0.5)),
                   low.lerp(high, 0.7) + Vector((0.1, 0, 0.35)), high], 3)
     along = (line[-1] - line[-2]).normalized()
@@ -372,7 +372,8 @@ def fallen_trunk(rng, fine=1):
     k.smooth()
     down = (line[0] - line[1]).normalized()
     plate = place(line[0] + down * 0.25, down)
-    knot = k.ring((0, 0, 0), 1.95, sides, 0.6, matrix=plate)
+    knot = [k.point(line[0] + down * 0.25 + (k.points[i] - line[0]) * 1.26, 0.6)
+            for i in rings[0]]
     k.band(rings[0], knot, PALE)
     for n in range(7):
         angle = TURN * n / 7 + rng.uniform(-0.2, 0.2)
@@ -507,7 +508,7 @@ def bent_vine(rng, fine=1):
     k = Shape(rng)
     first, last, steps = math.radians(66), math.radians(294), 21
 
-    def along(share, wobble, far=3.17, deep=-0.27, phase=0.0):
+    def along(share, wobble, far=3.17, deep=-0.28, phase=0.0):
         angle = mix(first, last, share)
         return Vector(((far + wobble * math.sin(9 * angle + phase)) * math.cos(angle),
                        (far + wobble * math.sin(9 * angle + phase)) * math.sin(angle),
@@ -531,7 +532,7 @@ def bent_vine(rng, fine=1):
     left, right = [], []
     turns = 18
     for n in range(turns + 1):
-        here = along(mix(0.04, 0.96, n / turns), 0.09, 3.21, -0.17, 1.3)
+        here = along(mix(0.04, 0.96, n / turns), 0.09, 3.21, -0.175, 1.3)
         out = Vector((here.x, here.y, 0)).normalized() * 0.035
         left.append(k.point(here - out, 0.9))
         right.append(k.point(here + out, 0.9))
@@ -549,7 +550,7 @@ def bent_vine(rng, fine=1):
     for angle, far, up, wide in ((math.radians(118), 5.0, 0.9, 0.85), (math.radians(238), 4.8, 0.5, 0.75)):
         out = Vector((math.cos(angle), math.sin(angle), 0))
         head = out * far + Vector((0, 0, up))
-        k.add(small_cap(rng, wide, 8, 3), leaning(head, 12, angle))
+        k.add(small_cap(rng, wide, 8, 3, largest=0.074), leaning(head, 12, angle))
         k.smooth()
         k.tube(curve([head - out * 0.3 - Vector((0, 0, 4.2)), head + out * 0.25 - Vector((0, 0, 2)),
                       head + Vector((0, 0, 0.1))], 1), [0.03, 0.13, 0.11], 4, PALE,
@@ -600,7 +601,7 @@ def moss_stone(rng, fine=1):
 
     def stone(x, y, wide, high, sides):
         lumps = [rng.uniform(0.86, 1.12) for _ in range(sides)]
-        rows = [(0.0, 0.80, 0.4), (0.42, 1.0, 0.8), (0.80, 0.80, 1.0)]
+        rows = [(0.0, 0.80, 0.4), (0.42, 1.0, 0.8), (0.70, 0.76, 1.0)]
         rings = []
         for up, far, tone in rows:
             rings.append([k.point((x + wide * far * lumps[n] * math.cos(TURN * n / sides),
@@ -822,14 +823,14 @@ def home(job):
                                 (-3.9, -13, 0.4, 0.6, 1.0)):
         view.put(small_mushrooms(rng, 3), Matrix.Translation((x, y, z))
                  @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Scale(size, 4))
-        view.halo((x, y + 1, z + 1.6 * size), 2.6 * size, strength=0.16)
+        view.halo((x, y + 1, z + 1.6 * size), 2.6 * size, strength=0.08)
 
     for n in range(70):  # Faint stars.
         x, z = rng.uniform(-62, 62), rng.uniform(70, 175)
         view.star((x, 260, z), rng.uniform(0.12, 0.3))
     view.halo((0, 0.5, 16.4), 6.6, strength=0.34)
     view.halo((3.5, 1.2, 11.4), 4.4, strength=0.26)
-    view.halo((-2.9, 1.0, 8.2), 3.6, strength=0.26)
+    view.halo((-2.9, 1.0, 8.6), 2.9, strength=0.16)
     for n in range(52):
         y = rng.uniform(-12, 40)
         x, z = rng.uniform(-0.17, 0.17) * (y + 30), rng.uniform(4.5, 12 + 0.12 * (y + 12))

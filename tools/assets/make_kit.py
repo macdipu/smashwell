@@ -28,6 +28,7 @@ def builder(world, part, number):
 
 
 def export(job, model):
+    model = kit.seen_from_above(model)
     faults = kit.problems(model)
     if faults:
         sys.exit(f"ERROR: {job.name}: {'; '.join(faults)}")

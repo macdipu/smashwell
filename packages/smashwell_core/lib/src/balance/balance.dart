@@ -46,6 +46,18 @@ class Balance {
       streakLevels = root.risingCounts('streakLevels'),
       thickPaneHits = root.group('paneHits', (hits) => hits.count('thick')),
       heartPaneHits = root.group('paneHits', (hits) => hits.count('heart')),
+      gapDistance = root.group(
+        'gapPane',
+        (gap) => gap.number('distance', above: 0, below: 1),
+      ),
+      gapSize = root.group(
+        'gapPane',
+        (gap) => gap.number(
+          'size',
+          above: 0,
+          below: 1 - gap.number('distance', above: 0, below: 1),
+        ),
+      ),
       maxThrowsPerSecond = root.count(
         'maxThrowsPerSecond',
         most: stepsPerSecond,
@@ -104,6 +116,13 @@ class Balance {
   final List<int> streakLevels;
   final int thickPaneHits;
   final int heartPaneHits;
+
+  /// How far the middle of a gap pane's opening is from the axis, as a share of
+  /// the shaft radius.
+  final double gapDistance;
+
+  /// The radius of that opening, as a share of the shaft radius.
+  final double gapSize;
   final int maxThrowsPerSecond;
   final int continueBalls;
   final double continueWaitSeconds;
@@ -123,6 +142,13 @@ class Balance {
   int gemBalls(GemKind kind) => _gemBalls[kind.index];
 
   double powerUpSeconds(PowerUpKind kind) => _powerUpSeconds[kind.index];
+
+  /// Whether the opening of a gap pane may have its middle at ([x], [z]), in
+  /// metres from the axis. Any direction will do.
+  bool isGapPlace(double x, double z) {
+    final share = math.sqrt(x * x + z * z) / physics.shaftRadius;
+    return (share - gapDistance).abs() <= _gapRounding;
+  }
 
   /// The level for a streak, from 0. A throw has one ball more than this.
   int streakLevel(int streak) {
@@ -159,6 +185,10 @@ class Balance {
     );
   }
 }
+
+/// The share of the shaft radius by which a level file may round the distance
+/// of an opening. The extra bit is for rounding in the sums.
+const double _gapRounding = 0.01 + 1e-9;
 
 /// Sizes in metres and speeds in metres per second.
 class PhysicsBalance {

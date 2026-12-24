@@ -98,7 +98,8 @@ class WellGameSim implements GameSim {
   /// Panes, gems and power-ups never share an ID.
   int _nextThingId = 1;
 
-  /// The shard found by the last [_timeToPane], or -1 for a whole pane.
+  /// The shard found by the last [_timeToPane], or -1 for a pane that fills the
+  /// shaft.
   int _shardFound = -1;
 
   PhysicsBalance get _physics => _balance.physics;
@@ -293,8 +294,8 @@ class WellGameSim implements GameSim {
   }
 
   /// Refuses a room of an unknown world, with glass that has no shard file,
-  /// with a power-up that has no rules yet, or with a gem or power-up that is
-  /// not wholly inside the shaft.
+  /// with an opening that its glass does not have, with a power-up that has no
+  /// rules yet, or with a gem or power-up that is not wholly inside the shaft.
   void _checkFits(RoomPlan room, int index) {
     if (room.world > _balance.worldCount) {
       throw ArgumentError(
@@ -307,6 +308,14 @@ class WellGameSim implements GameSim {
         throw ArgumentError(
           'room $index, pane $i: type is ${pane.type.name}, but this run was '
           'given no shard file for ${pane.type.name} glass',
+        );
+      }
+      if (pane.type == PaneType.gap &&
+          !_balance.isGapPlace(pane.gapX, pane.gapZ)) {
+        throw ArgumentError(
+          'room $index, pane $i: the opening is at x ${pane.gapX} and z '
+          '${pane.gapZ}, but it must be '
+          '${_balance.gapDistance * _physics.shaftRadius} m from the axis',
         );
       }
     }
@@ -333,25 +342,34 @@ class WellGameSim implements GameSim {
     }
   }
 
-  /// Gives a pane its pattern and turn.
+  /// Gives a pane its pattern and turn. A gap pane does not use its second
+  /// random number, but takes it, so that the panes after it stay the same.
   void _addPane(PanePlacement pane, SeededRandom random) {
     final choices = _glass[pane.type]!;
     // Not nextInt, which can use more than one number.
     final layout = choices[(random.nextDouble() * choices.length).floor()];
+    final turn = random.nextDouble() * 2 * math.pi;
     _state.livePanes.add(
       MutablePane(
         id: _nextThingId++,
         type: pane.type,
         depth: _addedDepth + pane.depth,
         pattern: layout.pattern,
-        angle: random.nextDouble() * 2 * math.pi,
+        angle: pane.type == PaneType.gap ? _gapAngle(pane) : turn,
         hitsLeft: switch (pane.type) {
-          PaneType.flat => 1,
+          PaneType.flat || PaneType.gap => 1,
           PaneType.thick => _balance.thickPaneHits,
         },
         glass: layout,
       ),
     );
+  }
+
+  /// The turn that brings the opening from +x to its place, from 0 to a full
+  /// turn like that of other panes.
+  static double _gapAngle(PanePlacement pane) {
+    final angle = math.atan2(pane.gapZ, pane.gapX);
+    return angle < 0 ? angle + 2 * math.pi : angle;
   }
 
   /// Drops what broke or what the camera reached in an earlier step. It had to
@@ -610,8 +628,9 @@ class WellGameSim implements GameSim {
     final half = glass.thickness / 2;
     final reach = half + _physics.ballRadius;
     _shardFound = -1;
-    if (pane.isWhole) {
-      // It fills the shaft, so only its faces can be met.
+    if (pane.isWhole && pane.type != PaneType.gap) {
+      // It fills the shaft, so only its faces can be met. A gap pane does not:
+      // its opening is where no shard is, so it is tested shard by shard.
       return timeToFaces(
         depth: ball.depth,
         speed: ball.velocityDepth,
@@ -665,7 +684,7 @@ class WellGameSim implements GameSim {
   void _hitWall(MutableBall ball) => _bounce(ball, -ball.x, 0, -ball.z);
 
   /// Cracks or breaks a pane. [shard] is the one that was met, or -1 if the
-  /// pane was whole.
+  /// pane filled the shaft.
   void _hitPane(MutableBall ball, MutablePane pane, int shard) {
     if (pane.hitsLeft > 0) pane.hitsLeft--;
     if (pane.hitsLeft > 0) {

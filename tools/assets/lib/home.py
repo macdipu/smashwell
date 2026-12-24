@@ -14,7 +14,6 @@ import math
 import sys
 
 import bpy
-import numpy as np
 from mathutils import Matrix, Vector
 
 import blender_tools as tools
@@ -30,11 +29,11 @@ FAR_M = 900.0
 
 class HomeView:
     def __init__(self, job, camera, look_at, fov, sky, fog=(18.0, 70.0), samples=64,
-                 floor_light=0.45):
+                 most=0.21):
         """sky: (degrees above the horizon, colour), from low to high. fog: where it starts, and
-        after how many more metres 63% of a thing is hidden. floor_light: how much of the light
-        is left behind the buttons."""
-        self.job, self.sky, self.fog, self.floor_light = job, sky, fog, floor_light
+        after how many more metres 63% of a thing is hidden. most: the brightest green, in
+        sRGB, that is left behind the buttons."""
+        self.job, self.sky, self.fog, self.most = job, sky, fog, most
         self.world = job.style["openWorlds"]["worlds"][job.args.world]
         preview.set_up_render(samples, see_through=True)
         self.camera = preview.add_camera()
@@ -93,10 +92,12 @@ class HomeView:
         past = number("MAXIMUM", number("SUBTRACT", m.distance(), self.fog[0]), 0.0)
         hidden = number("SUBTRACT", 1.0, number("EXPONENT", number("DIVIDE", past, -self.fog[1])))
         rgb = m.mix(rgb, self._sky(m), hidden)
-        # Dark where the buttons are, whatever stands there.
+        # Behind the buttons nothing is brighter than `most`, whatever stands there.
         low = m.split(m.nodes.new("ShaderNodeTexCoord").outputs["Window"])[1]
+        green = number("DIVIDE", m.split(rgb)[1], self.most)
+        less = number("POWER", number("MULTIPLY_ADD", number("POWER", green, 3.0), 1.0, 1.0), -1 / 3)
         return m.show(m.vector("SCALE", rgb, scale=number(
-            "MULTIPLY_ADD", m.smoothstep(low, 0.26, 0.40), 1 - self.floor_light, self.floor_light)))
+            "MULTIPLY_ADD", number("SUBTRACT", 1.0, less), m.smoothstep(low, 0.31, 0.44), less)))
 
     def put(self, model, matrix=None, second=False):
         """model: what Shape.finish() gives."""
@@ -182,25 +183,3 @@ class HomeView:
                 print(f"Wrote {path}: quality {quality}, {size} bytes")
                 return
         sys.exit(f"ERROR: {self.job.name}: {size} bytes, at most {MOST_BYTES}")
-
-
-def lightness(path):
-    """OKLCH light of every pixel of a picture, as rows from the top down."""
-    image = bpy.data.images.load(str(path), check_existing=False)
-    try:
-        width, height = image.size
-        if not width or not height:
-            raise ValueError("cannot be read as a picture")
-        image.colorspace_settings.name = "Non-Color"
-        values = np.empty(width * height * 4, dtype=np.float32)
-        image.pixels.foreach_get(values)
-    finally:
-        bpy.data.images.remove(image)
-    rgb = values.reshape(height, width, 4)[::-1, :, :3].astype(np.float64)
-    linear = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    # einsum: the matrix product of numpy on a Mac warns of errors that did not happen.
-    cones = np.einsum("yxc,ck->yxk", linear, np.array([[0.4122214708, 0.2119034982, 0.0883024619],
-                               [0.5363325363, 0.6806995451, 0.2817188376],
-                               [0.0514459929, 0.1073969566, 0.6299787005]]))
-    return np.einsum("yxk,k->yx", np.cbrt(cones),
-                     np.array([0.2104542553, 0.7936177850, -0.0040720468]))

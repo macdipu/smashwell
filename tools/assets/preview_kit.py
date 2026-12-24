@@ -223,7 +223,7 @@ class Kit:
         for second in (False, True):
             share = room["second" if second else "glow"]
             own, light = looks.kit_colours(style, self.own, "mark", second)
-            bright = looks.glow_bright(style, self.own["second" if second else "light"])
+            bright = looks.glow_seen(style, self.own["second" if second else "light"], True)
             light, bright = (looks.between(haze, colour, share) for colour in (light, bright))
             self.looks[second] = land(own, bright, light, haze)
             self.halos[second] = halo_material(bright)
@@ -243,7 +243,7 @@ class Layout:
     SECTION = 24.0
     ROWS = ((math.radians(112), 7.4, 0.0), (math.radians(-68), 7.9, 12.0))
     LONE = 7.4  # Metres to a landmark that does not go on.
-    PROP_EVERY = REACH_M / 30
+    PROP_EVERY = REACH_M / 26
     WARM = 0.7  # Landmarks and props have the second light only in rooms where it is this strong.
 
     def __init__(self, kit, room, seed=5):
@@ -286,7 +286,7 @@ class Layout:
                 self._glow(f"mark_{mark:02d}", matrix, warm)
         things = sorted(n for n in self.kit.models if n.startswith("thing"))
         first = math.ceil(camera / self.PROP_EVERY)
-        for number in range(first, first + 30):
+        for number in range(first, first + 26):
             luck = random.Random(self.seed * 1000 + number)
             if luck.random() > self.room["props"] or not things:
                 continue
@@ -314,7 +314,7 @@ class Layout:
         across, together = half * SIZE[0] / SIZE[1], 0.0
         for spot, wide, warm in sorted(self.glows, key=lambda g: -g[0].z):
             away = -spot.z - camera
-            if not 6 < away < preview_well.FOG_END_M or self.used["halos"] >= self.room["halos"]:
+            if not 4 < away < preview_well.FOG_END_M or self.used["halos"] >= self.room["halos"]:
                 continue
             if abs(spot.x) > across * away + wide or abs(spot.y) > half * away + wide:
                 continue
