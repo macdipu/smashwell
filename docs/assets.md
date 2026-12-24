@@ -158,7 +158,7 @@ For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of 
 
 `check.py` fails an asset it has no rules for, so add its rules with its script. It also refuses textures, vertex colours and material extensions unless the rules name them. Run `tools/assets/test_check.py` after changing `check.py`, and `tools/assets/lib/test_blender_tools.py` after changing the shared Blender steps. `preview.py` shows the asset 10 m below the camera; change this with `--distance`. It draws see-through assets with the game's formula from `shaders/smashwell/`: bevels and sides as bands of thick glass, and pale flat faces. Change both together. `tools/assets/test_preview.py` checks that they match, so run it after changing either.
 
-A broken pane passes only if its GLB and JSON agree: the same shards, centres and outlines, with z = -Blender y. Each shard's origin is the area centre of its outline, halfway through the glass.
+A broken pane passes only if its GLB and JSON agree: the same shards, centres and outlines, with z = -Blender y. Each shard's origin is the area centre of its outline, at the height where the bevel starts.
 
 ## Rim of a pane
 
@@ -176,6 +176,30 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 - **Its side is drawn:** the camera sees it, so a whole gap pane has it, straight down from the bevel. At the opening the bottom of a shard is round too.
 - **`touchesRim`** means the outer rim only. The opening holds nothing.
 
+## Rotating, thick and frosted panes
+
+**Rotating**
+
+- **Like a gap pane** in everything but the place of its opening: radius 0.9 m, middle 0.45 m from the middle of the pane, at +x in the files. The pane's own middle is the origin of the file and lies inside the opening. The game turns the pane around it.
+- **Four patterns of its own:** the web is made like that of a gap pane. The burst has five daggers that point outwards from the opening, because nothing can meet in the middle. The mosaic and the slabs go around the opening.
+
+**Thick**
+
+- **Bevel at height 0:** in every pane file the bevel starts at height 0, because the shader finds the lines of an edge by the height of its corners. Flat glass is then halfway around 0. Thick glass runs from -0.12 to +0.03 m, so its origin is 0.045 m above its middle. Shards spin around that point, which is not seen.
+- **Bevel of 0.03 m,** 5 mm more than on flat glass.
+- **Cracked:** there is no model for it. The renderer shows all shards of the pattern in place, so the cracks are the white edges between them.
+
+**Frosted**
+
+- **The same shape as a flat pane.** Its look comes from the colour and opacity in `style.json`. Its four patterns have seeds of their own, so it does not break like flat glass.
+
+`packages/smashwell_core/test/rotating_files_test.dart` plays the rules with the shard files of rotating panes. Until they are in `assets/`, it is skipped without `GLASS_FOLDER`:
+
+```bash
+cd packages/smashwell_core
+GLASS_FOLDER=../../build/assets bash ../../tools/dart.sh test test/rotating_files_test.dart
+```
+
 ## Gems and the Feather
 
 - **Outline first:** 30 m away only the outline tells gems apart. Amber is a square, jade a pointed diamond of 0.9 x 0.59 m and star has five arms.
@@ -191,7 +215,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Old wall section | 2,800 triangles, with no outside or flat ends |
 | Old prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
-| Whole gap pane | 420 triangles, with the side of its opening |
+| Whole gap or rotating pane | 420 triangles, with the side of its opening |
 | Broken pane | 12 to 24 shards, 76 triangles each, at most 7 corners in the JSON |
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
 | Broken gem | 8 pieces of 6% to 22% of the gem, 32 triangles each. Together they are the whole gem, with no gap |
@@ -225,21 +249,23 @@ A broken pane has 620 to 928 triangles instead of 214. It counts in full while a
 
 **Gap panes.** A whole one has 416 triangles, 202 more than a flat one, and a broken one 956 to 1,130. If all 16 panes are gap panes the total is 56,002, counting 3,234 for 60 flying shards of pattern 3. With power-ups under 320 triangles it is 54,210, and 8 broken ones fit, each adding up to 714.
 
+**Rotating, thick and frosted panes** cost no more than gap and flat ones. A whole rotating pane has 416 triangles and a broken one 898 to 1,112. Whole thick and frosted ones have 214, and broken ones 618 to 900.
+
 **Power-up models must stay under 320 triangles.** With that the total is at most 50,372, which leaves room for 13 broken flat panes.
 
-**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. Thick panes and music are estimates too.
+**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. The iris, linked and heart panes and the music are estimates too.
 
 | Part | Files | MB |
 | --- | --- | --- |
 | Open kits, about 330 KB each | 24 | 8.0 |
 | Pictures of Home, at most 300 KB each | 24 | 7.2 |
-| Broken panes, 61 KB each with JSON | 32 | 2.0 |
+| Broken panes, 65 KB each with JSON | 32 | 2.1 |
 | Whole panes, gems, ball, power-ups, mechanical | 21 | 0.4 |
 | Music, 60 s at 96 kbit/s | 25 | 18.0 |
 | Sound effects | 30 | 0.3 |
 | Menu icons, about 8 KB each | 20 | 0.2 |
 | Shaders and settings | | 0.2 |
-| Together | | 36.3 |
+| Together | | 36.4 |
 
 The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 42 MB. The 12 wall textures would add 0.2 MB.
 

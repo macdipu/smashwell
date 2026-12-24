@@ -30,12 +30,25 @@ const gapPatterns = [1, 2, 3, 4];
 String gapShardText(int pattern) =>
     File(_path(pattern, 'gap')).readAsStringSync();
 
+/// The break patterns of rotating panes. None before their files are approved,
+/// unless GLASS_FOLDER has them.
+final List<int> rotatingPatterns = [
+  for (var pattern = 1; pattern <= 4; pattern++)
+    if (File(_path(pattern, 'rotating')).existsSync()) pattern,
+];
+
+String rotatingShardText(int pattern) =>
+    File(_path(pattern, 'rotating')).readAsStringSync();
+
 /// The shard file of a broken pane, with just enough geometry to judge a run.
 /// Written apart from the rules' own version, so that each can check the other.
 class ShardGeometry {
   ShardGeometry.load(int pattern) : _shards = _read(flatShardText(pattern));
 
   ShardGeometry.loadGap(int pattern) : _shards = _read(gapShardText(pattern));
+
+  ShardGeometry.loadRotating(int pattern)
+    : _shards = _read(rotatingShardText(pattern));
 
   final List<_Shard> _shards;
 

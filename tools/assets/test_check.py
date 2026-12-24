@@ -173,6 +173,7 @@ def to_model(points, faces):
 
 
 PANE = shards.pane_settings(STYLE)
+THICK = shards.pane_settings(STYLE, "thick")
 GOOD_SHAPES = {"gem_amber_whole": crystal(), "item_ball_01": ball(),
                "gem_jade_whole": to_model(*gems.cut(STYLE, "jade")),
                "gem_star_whole": to_model(*gems.cut(STYLE, "star")),
@@ -1137,7 +1138,7 @@ class BrokenPanes(CheckTest):
 
     def test_every_pattern_has_the_same_rules(self):
         for name in BROKEN_NAMES:
-            self.assertIs(check.RULES[name], check.BROKEN_PANE)
+            self.assertIs(check.RULES[name], check.RULES[self.name])
 
     def test_only_the_match_sees_a_mirrored_file(self):
         """z the wrong way round is the axis mistake that would misplace every hit."""
@@ -1204,7 +1205,7 @@ class BrokenPanes(CheckTest):
         self.assertPaneProblem("shard objects fill 9", nodes=double)
 
 
-GAP = shards.pane_settings(STYLE, gap=True)
+GAP = shards.pane_settings(STYLE, "gap")
 GAP_NAMES = [f"glass_gap_break_{pattern:02d}" for pattern in shards.PATTERNS]
 GAP_CUTS = {name: shards.cut_pane(GAP, SEEDS[name], pattern)
             for pattern, name in zip(shards.PATTERNS, GAP_NAMES)}
@@ -1398,7 +1399,7 @@ class BrokenGapPanes(CheckTest):
     def test_good_patterns_pass(self):
         for name in GAP_NAMES:
             self.assertEqual(self.pane_problems(name), [], name)
-            self.assertIs(check.RULES[name], check.BROKEN_GAP_PANE)
+            self.assertIs(check.RULES[name], check.RULES[self.name])
 
     def test_each_rule_is_in_use(self):
         for text, case in self.cases():
@@ -1444,6 +1445,78 @@ class BrokenGapPanes(CheckTest):
                                nodes=lambda nodes: nodes[3].update(name="piece"))
         self.assertPaneProblem("shard file: type is 'flat'",
                                data=lambda data: data.update(type="flat"))
+
+
+class OtherPanes(CheckTest):
+    """Rotating, thick and frosted panes have the rules of gap and flat ones, for their own shape."""
+    TYPES = ("rotating", "thick", "frosted")
+    CUTS = {}
+
+    @classmethod
+    def setUpClass(cls):
+        for number, kind in enumerate(cls.TYPES, 1):  # A quick pattern each. Not 3, the mosaic.
+            pattern = (2, 4, 1)[number - 1]
+            name = f"glass_{kind}_break_{pattern:02d}"
+            cls.CUTS[kind] = name, shards.cut_pane(shards.pane_settings(STYLE, kind),
+                                                   SEEDS[name], pattern)
+
+    def broken(self, kind, shape_of=None, data=None):
+        """Problems of a broken pane, whose shapes may be made for the pane `shape_of`."""
+        name, pieces = self.CUTS[kind]
+        pane = shards.pane_settings(STYLE, kind)
+        ready = [split(*to_model(*ear_free(*shards.shard_prism(s, shape_of or pane))))
+                 for s in pieces]
+        write_glb(self.folder / f"{name}.glb", [(p, t, n, 0) for p, t, n in ready],
+                  [material(name)],
+                  [{"name": shards.object_name(s.id), "mesh": s.id,
+                    "translation": [s.centre[0], 0, -s.centre[1]]} for s in pieces])
+        file = shards.to_data(pieces, pane, name, kind, int(name[-2:]), SEEDS[name])
+        file.update(data or {})
+        (self.folder / f"{name}.json").write_text(json.dumps(file), encoding="utf-8")
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def test_good(self):
+        for kind in self.TYPES:
+            shape = to_model(*shards.whole_pane(shards.pane_settings(STYLE, kind)))
+            self.assertEqual(self.problems(f"glass_{kind}_whole", shape), [])
+            self.assertEqual(self.broken(kind), [])
+
+    def test_every_type_has_all_rules(self):
+        for kind, like in (("rotating", "gap"), ("thick", "flat"), ("frosted", "flat")):
+            for state in ("whole", *(f"break_{pattern:02d}" for pattern in shards.PATTERNS)):
+                mine, other = (check.RULES[f"glass_{k}_{state}"] for k in (kind, like))
+                self.assertEqual([rule.__qualname__ for rule in mine],
+                                 [rule.__qualname__ for rule in other])
+
+    def test_the_opening_of_the_other_type(self):
+        self.assertProblem("outline is not that of a rotating pane", name="glass_rotating_whole",
+                           shape=to_model(*shards.whole_pane(GAP)))
+        turning = shards.pane_settings(STYLE, "rotating")
+        self.assertProblem("outline is not that of a gap pane", name="glass_gap_whole",
+                           shape=to_model(*shards.whole_pane(turning)))
+        self.assertProblem("40 edges belong to only one face", name="glass_thick_whole",
+                           shape=to_model(*shards.whole_pane(turning)))
+
+    def test_the_bevel_of_thick_glass_starts_at_height_0(self):
+        """With the origin halfway through the glass, the shader would draw the edge all white."""
+        points, faces = shards.whole_pane(THICK)
+        halfway = [(x, y, z + THICK.thickness / 2 - THICK.bevel) for x, y, z in points]
+        self.assertProblem("top is 0.0450 m from its place", name="glass_thick_whole",
+                           shape=to_model(halfway, faces))
+        with mock.patch.object(shards, "shard_prism", side_effect=lambda s, pane, make=(
+                shards.shard_prism): (lambda v, f: ([(x, y, z + 0.045) for x, y, z in v], f))(
+                    *make(s, pane))):
+            self.assertIn("glass runs from -0.0750 to 0.0750 m, expected -0.1200 to 0.0300 m",
+                          " ".join(self.broken("thick")))
+
+    def test_the_wrong_thickness(self):
+        self.assertProblem("y size is", name="glass_thick_whole",
+                           shape=GOOD_SHAPES["glass_flat_whole"])
+        self.assertProblem("y size is", name="glass_frosted_whole",
+                           shape=to_model(*shards.whole_pane(THICK)))
+        self.assertIn("y size is", " ".join(self.broken("thick", PANE)))
+        self.assertIn("thickness is 0.05, expected 0.15",
+                      " ".join(self.broken("thick", data={"thickness": 0.05})))
 
 
 class ShardHelpers(CheckTest):

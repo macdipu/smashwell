@@ -21,7 +21,8 @@ import preview  # noqa: E402
 import preview_well  # noqa: E402
 import shards  # noqa: E402
 
-GLASS = asset_config.load()[0]["glass"]["glass"]
+STYLE = asset_config.load()[0]
+GLASS = STYLE["glass"]["glass"]
 PIXELS = 600
 VIEW_M = 1.2  # The picture shows this many metres, so the 25 mm bevel is 12 pixels wide.
 MAIN, DARK, ACCENT = "#A9D3EE", "#35566E", "#FFD9A0"  # World 1.
@@ -72,16 +73,15 @@ def edge_by_hand(normal, band):
 
 
 class Pixels(unittest.TestCase):
-    def look(self, turn=(0, 0, 0), below=False):
+    def look(self, turn=(0, 0, 0), below=False, thickness=0.05, bevel=0.025):
         """Draws a square of glass from straight above or below. Returns colour(x, y) in metres."""
         tools.clear_scene()
         preview.set_up_render(8, True)
         preview.set_up_light(0, (0, 0, -1))
         square = [(-HALF_M, -HALF_M), (HALF_M, -HALF_M), (HALF_M, HALF_M), (-HALF_M, HALF_M)]
-        obj = tools.mesh_object("glass", *shards.prism(square, 0.05, 0.025))
+        obj = tools.mesh_object("glass", *shards.prism(square, thickness, bevel))
         obj.rotation_euler = [math.radians(v) for v in turn]
-        tools.set_material(obj, preview.game_glass("glass", GLASS["colour"], GLASS["opacity"],
-                                                   GLASS["edgeColour"]))
+        preview.draw_as_game([obj], STYLE, GLASS)
         camera = preview.add_camera()
         camera.data.type, camera.data.ortho_scale = "ORTHO", VIEW_M
         camera.location = (0, 0, -5 if below else 5)
@@ -140,6 +140,15 @@ class Pixels(unittest.TestCase):
         self.assertLess(colour(0.4915, 0)[0], 130)
         self.assertColour(colour(0.46, 0), by_hand((0, 0, 1), 0.46))  # Just inside the bevel.
         self.assertColour(colour(0.55, 0), rgb(preview.BACKGROUND))
+
+    def test_bevel_of_thick_glass(self):
+        """The same lines on a wider bevel: the shader works them out at the corners only."""
+        colour, slope = self.look(thickness=0.15, bevel=0.03), math.sqrt(0.5)
+        for inward, slack in ((0.025, 2), (0.0102, 3)):
+            found = colour(HALF_M - inward, 0)
+            wanted = edge_by_hand((slope, 0, slope), inward / 0.03)
+            self.assertTrue(all(abs(a - b) <= slack for a, b in zip(found, wanted)),
+                            (inward, found, wanted))
 
     def test_tilted_shard(self):
         """The flat faces stay glass and the sides stay edges, whichever way it is turned."""
