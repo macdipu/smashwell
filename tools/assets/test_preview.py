@@ -1,5 +1,5 @@
-"""Tests for the glass in preview.py and the walls in preview_well.py: their pixels, and that
-they still match the game's shader.
+"""Tests for the glass in preview.py, and the walls and gems in preview_well.py: their pixels,
+and that they still match the game's shader.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/test_preview.py
@@ -202,8 +202,82 @@ class Walls(unittest.TestCase):
                     self.assertAlmostEqual(value, 0.4 * dark * (1 - near) + v * near, delta=1.5)
 
 
+class Gems(unittest.TestCase):
+    AMBER = "#FFB000"
+    HEART, RADIUS = Vector((0, 0, -0.03)), 0.45
+
+    def by_hand(self, normal, place, camera):
+        """The colour of a facet at `place`, worked out apart from preview_well.py."""
+        view = camera - place
+        distance = view.length
+        view.normalize()
+        facing = normal.dot(view)
+        bent = -0.6 * view + (0.6 * facing - math.sqrt(1 - 0.36 * (1 - facing ** 2))) * normal
+        self.assertAlmostEqual(bent.length, 1, places=5)
+        to_heart = self.HEART - place
+        beside = to_heart - bent * to_heart.dot(bent)
+        glow = max(1 - 9 * beside.length_squared / self.RADIUS ** 2, 0)
+        cut = (normal.y * beside.x - normal.x * beside.y) / (0.006 * distance)
+        tone = (0.16 + 0.55 * max(normal.dot(Vector((0.62, -0.62, 0.48))), 0)
+                + 0.4 * max(normal.dot(Vector((-0.75, -0.28, 0.6))), 0)
+                + 0.12 * min(max(cut, -1), 1) + 0.25 * glow + min(0.005 * distance, 0.2))
+        tone = min(max(tone, 0), 1)
+        mirrored = 2 * facing * normal - view
+        length = max(math.hypot(mirrored.x, mirrored.y), 0.4)
+        x, y = mirrored.x / length, mirrored.y / length
+        flash = min(max((x * (x * x - 3 * y * y) - 0.65) / 0.35, 0), 1)
+        flash *= flash * (3 - 2 * flash)
+        colour = []
+        for own in (v / 255 for v in rgb(self.AMBER)):
+            dark = 0.55 * own * own
+            colour.append(255 * min(dark + (own - dark) * tone + 0.25 * glow ** 3
+                                    + 0.55 * flash * (own + (1 - own) * 0.6), 1))
+        return colour, glow, flash
+
+    def test_pixels(self):
+        """Facets that lean to several sides, near and far, with the heart 0.3 m below them."""
+        glows, flashes = [], []
+        for lean, side, depth in ((0, 0, 5), (30, 0, 5), (30, 60, 5), (30, 180, 5), (12, 20, 5),
+                                  (50, 240, 5), (30, 0, 20), (12, 130, 20), (30, 60, 50)):
+            with self.subTest(lean=lean, side=side, depth=depth):
+                tools.clear_scene()
+                preview.set_up_render(8, True)
+                preview.set_up_light(0, (0, 0, -1))
+                turn = (Euler((0, 0, math.radians(side))).to_matrix()
+                        @ Euler((0, math.radians(lean), 0)).to_matrix())
+                middle = Vector((0.04, 0.03, 0.27))
+                corners = [middle + turn @ Vector((x, y, 0))
+                           for x, y in ((-0.2, -0.2), (0.2, -0.2), (0.2, 0.2), (-0.2, 0.2))]
+                obj = tools.mesh_object("facet", [tuple(v) for v in corners], [(0, 1, 2, 3)])
+                tools.set_material(obj, preview_well.game_gem(self.AMBER, self.HEART, self.RADIUS))
+                camera = preview.add_camera()
+                camera.data.angle = 2 * math.atan(0.05 / depth)
+                camera.location = (middle.x, middle.y, middle.z + depth)
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder).resolve() / "gem.png"
+                    preview.render(path, (65, 65))
+                    found = preview.pixel(path, 32, 32)
+                wanted, glow, flash = self.by_hand(turn @ Vector((0, 0, 1)), middle,
+                                                   camera.location.copy())
+                glows.append(glow)
+                flashes.append(flash)
+                for a, b in zip(found, wanted):
+                    self.assertAlmostEqual(a, b, delta=1.5, msg=(found, wanted))
+        # The places above show each part of the formula, and its absence.
+        for values in (glows, flashes):
+            self.assertEqual(min(values), 0)
+            self.assertGreater(max(values), 0.5)
+
+    def test_heart(self):
+        obj = tools.mesh_object("shape", [(0, 0, -1), (2, 0, 0), (0, 2, 0), (0, 0, 2)],
+                                [(0, 1, 2), (0, 1, 3), (1, 2, 3), (0, 2, 3)])
+        middle, radius = preview_well.heart_of(obj)
+        self.assertEqual(tuple(middle), (1, 1, 0.5))
+        self.assertAlmostEqual(radius, math.sqrt(1 + 1 + 1.5 ** 2), places=5)
+
+
 class SameAsTheGame(unittest.TestCase):
-    """If one of these fails, the shader has changed: change game_glass and this test too."""
+    """If one of these fails, the shader has changed: change the preview and this test too."""
 
     def shader(self, name):
         text = (asset_config.REPO / "shaders" / "smashwell" / name).read_text(encoding="utf-8")
@@ -270,6 +344,30 @@ class SameAsTheGame(unittest.TestCase):
         scene = asset_config.REPO / "lib" / "render" / "well" / "well_scene.dart"
         end = re.search(r"fogEnd = ([\d.]+);", scene.read_text(encoding="utf-8"))
         self.assertEqual(float(end[1]), preview_well.FOG_END_M)
+
+    def test_gems(self):
+        gem = self.shader("surface_color.glsl").split("isSurface(GEM)) {")[1].split("}")[0]
+        lamps = ["vec3({}, {}, {})".format(x, z, -y) for x, y, z in preview_well.GEM_LAMPS]
+        self.assertEqual(
+            " ".join(gem.split()),
+            "vec3 bent = refract(-view_dir, normal, 0.6); "
+            "vec3 to_heart = look.detail.xyz - position; "
+            "vec3 beside = to_heart - bent * dot(to_heart, bent); "
+            "float glow = max(1.0 - 9.0 * dot(beside, beside) * look.detail.w, 0.0); "
+            "float cut = dot(beside, vec3(-normal.z, 0.0, normal.x)) / (0.006 * distance_m); "
+            "cut = clamp(cut, -1.0, 1.0); "
+            f"float tone = 0.16 + 0.55 * max(dot(normal, {lamps[0]}), 0.0) "
+            f"+ 0.4 * max(dot(normal, {lamps[1]}), 0.0) "
+            "+ 0.12 * cut + 0.25 * glow + min(0.005 * distance_m, 0.2); "
+            "vec3 mirrored = 2.0 * facing * normal - view_dir; "
+            "vec2 aside = mirrored.xz / max(length(mirrored.xz), 0.4); "
+            "float flash = smoothstep(0.65, 1.0, "
+            "aside.x * (aside.x * aside.x - 3.0 * aside.y * aside.y)); "
+            "vec3 deep = look.color.rgb * look.color.rgb * 0.55; "
+            "rgb = mix(deep, look.color.rgb, clamp(tone, 0.0, 1.0)) "
+            "+ 0.25 * glow * glow * glow "
+            "+ mix(look.color.rgb, vec3(1.0), 0.6) * (0.55 * flash); "
+            "fog *= fog;")
 
     def test_near_side_only(self):
         batch = (asset_config.REPO / "lib" / "render" / "flame3d" / "scene_batch.dart")

@@ -1,9 +1,9 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -36,6 +36,18 @@ int _between(ByteData image) {
   return count;
 }
 
+/// Puts the switch and the hooks back after a test.
+void _restoreLater() {
+  final enabled = SmoothBackend.enabled;
+  final askSupport = SmoothBackend.askSupport;
+  final makeSamples = SmoothBackend.makeSamples;
+  addTearDown(() {
+    SmoothBackend.enabled = enabled;
+    SmoothBackend.askSupport = askSupport;
+    SmoothBackend.makeSamples = makeSamples;
+  });
+}
+
 void main() {
   if (!setUpGpuTests('smooth edges')) return;
 
@@ -48,7 +60,8 @@ void main() {
     );
 
   gpuTest('edges are smooth, and jagged with the switch off', () async {
-    addTearDown(() => SmoothBackend.enabled = true);
+    _restoreLater();
+    SmoothBackend.enabled = true;
     // This computer can do it. If not, the test would prove nothing.
     expect(SmoothBackend.supported, isTrue);
     final smooth = await render(turned());
@@ -66,5 +79,51 @@ void main() {
       }
     }
     expect(different, lessThanOrEqualTo(_between(smooth)));
+  });
+
+  gpuTest('a device that cannot do it draws jagged edges', () async {
+    _restoreLater();
+    SmoothBackend.enabled = false;
+    final jagged = await render(turned());
+    SmoothBackend.enabled = true;
+    SmoothBackend.askSupport = () => false;
+    SmoothBackend.makeSamples = (_) => fail('It must not even try.');
+    final image = await render(turned());
+    expect(image.buffer.asUint8List(), jagged.buffer.asUint8List());
+    // It is the device, not the switch.
+    expect(SmoothBackend.enabled, isTrue);
+  });
+
+  gpuTest('edges are jagged once a texture cannot be made', () async {
+    _restoreLater();
+    SmoothBackend.enabled = false;
+    final jagged = await render(turned());
+    SmoothBackend.enabled = true;
+    SmoothBackend.askSupport = () => true;
+    // The second one fails, when the first is there already.
+    final make = SmoothBackend.makeSamples;
+    var asked = 0;
+    SmoothBackend.makeSamples = (like) {
+      if (++asked == 2) throw StateError('no memory');
+      return make(like);
+    };
+    final reports = <FlutterErrorDetails>[];
+    final onError = FlutterError.onError;
+    FlutterError.onError = reports.add;
+    final ByteData first;
+    final ByteData second;
+    try {
+      first = await render(turned());
+      second = await render(turned());
+    } finally {
+      FlutterError.onError = onError;
+    }
+    // Both pictures are whole, the error is reported once, and it does not try
+    // again.
+    expect(first.buffer.asUint8List(), jagged.buffer.asUint8List());
+    expect(second.buffer.asUint8List(), jagged.buffer.asUint8List());
+    expect(reports.single.exception, isStateError);
+    expect(asked, 2);
+    expect(SmoothBackend.enabled, isFalse);
   });
 }

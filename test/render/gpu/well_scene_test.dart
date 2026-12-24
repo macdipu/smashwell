@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell/render/well/shaft.dart';
@@ -185,6 +186,74 @@ bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
   return (main: ofMain, dark: ofDark, miss: miss);
 }
 
+/// How much amber, jade and star gems must stand out in each world, from world
+/// 1 on, as distances in OKLab: 10 m away, 20 and 35 m away, and 20 m away
+/// behind three panes. In the open it is what the gems had before their facets
+/// were cut, so that the cut never makes them harder to see.
+const List<({List<double> near, List<double> far, List<double> behind})>
+_gemLimits = [
+  (
+    near: [0.357, 0.235, 0.283],
+    far: [0.39, 0.265, 0.311],
+    behind: [0.34, 0.25, 0.28],
+  ),
+  (
+    near: [0.412, 0.355, 0.37],
+    far: [0.448, 0.4, 0.397],
+    behind: [0.36, 0.32, 0.3],
+  ),
+  (
+    near: [0.543, 0.444, 0.448],
+    far: [0.574, 0.47, 0.477],
+    behind: [0.39, 0.31, 0.32],
+  ),
+  (
+    near: [0.443, 0.372, 0.372],
+    far: [0.473, 0.413, 0.396],
+    behind: [0.36, 0.33, 0.3],
+  ),
+  (
+    near: [0.558, 0.467, 0.466],
+    far: [0.597, 0.497, 0.506],
+    behind: [0.39, 0.32, 0.33],
+  ),
+  (
+    near: [0.571, 0.461, 0.456],
+    far: [0.602, 0.491, 0.492],
+    behind: [0.4, 0.32, 0.32],
+  ),
+  (
+    near: [0.295, 0.185, 0.243],
+    far: [0.325, 0.203, 0.263],
+    behind: [0.32, 0.23, 0.25],
+  ),
+  (
+    near: [0.462, 0.373, 0.389],
+    far: [0.504, 0.409, 0.426],
+    behind: [0.37, 0.29, 0.31],
+  ),
+  (
+    near: [0.429, 0.32, 0.344],
+    far: [0.479, 0.368, 0.391],
+    behind: [0.36, 0.28, 0.3],
+  ),
+  (
+    near: [0.551, 0.442, 0.464],
+    far: [0.582, 0.472, 0.494],
+    behind: [0.39, 0.31, 0.32],
+  ),
+  (
+    near: [0.513, 0.402, 0.457],
+    far: [0.555, 0.436, 0.512],
+    behind: [0.38, 0.3, 0.36],
+  ),
+  (
+    near: [0.337, 0.247, 0.263],
+    far: [0.388, 0.28, 0.294],
+    behind: [0.36, 0.26, 0.27],
+  ),
+];
+
 typedef _Corner = ({double x, double z});
 
 /// The outline of each shard in the file of a flat pattern.
@@ -299,6 +368,7 @@ void main() {
     stage.playTo(60);
     final image = await stage.draw('start');
     final look = WorldLook.of(world: 1, room: 1);
+    final brightness = <double>[];
     for (final (x, y) in [(180, 40), (180, 740), (8, 390), (351, 390)]) {
       final p = pixel(image, x, y, _width);
       // Light, baked shadow and fog only change how much of the two colours of
@@ -309,14 +379,16 @@ void main() {
       // The light on the edges takes from this share, as both are blue. The
       // colours of world 12 would need less than -1 of it.
       expect(fit.dark, inInclusiveRange(-0.25, 1.1), reason: '$p $fit');
-      // The wall shader leaves 0.2 of the light in full baked shadow.
-      expect(fit.main + fit.dark, inInclusiveRange(0.2, 1.15), reason: '$p');
+      // These places are not in deep shadow, where only 0.2 would be left.
+      expect(fit.main + fit.dark, inInclusiveRange(0.4, 1.15), reason: '$p');
+      brightness.add(fit.main + fit.dark);
 
       // The check can tell worlds apart: brown is not a mix of these blues.
       final brown = WorldLook.of(world: 3, room: 1).wall;
       final wrong = _mixOf(p, brown.color, brown.shadeColor);
       expect(wrong.miss, greaterThan(10), reason: '$p $wrong');
     }
+    expect(brightness.reduce(math.max), greaterThan(0.7));
   });
 
   // The background shows blue through any hole. The walls have none in them.
@@ -468,7 +540,13 @@ void main() {
         stage.sim.state.panes.firstWhere((p) => p.type == PaneType.thick);
 
     stage.playTo(655);
-    expect(white(await stage.draw('thick_whole'), thick(), all), lessThan(0.1));
+    // With jagged edges, a pixel in a few more places is bright by chance: 0.13
+    // of them, not under 0.1.
+    final smooth = SmoothBackend.enabled && SmoothBackend.supported;
+    expect(
+      white(await stage.draw('thick_whole'), thick(), all),
+      lessThan(smooth ? 0.1 : 0.15),
+    );
     stage.playTo(685);
     expect(thick().hitsLeft, 1);
     expect(
@@ -789,28 +867,85 @@ void main() {
     expect(gems[1], greaterThan(0.38));
     expect(gems[2], greaterThan(0.2));
     expect(gems[3], greaterThan(0.13));
+  });
 
-    // Every gem in every world, in the open and behind three panes.
-    for (var world = 1; world <= worldCount; world++) {
-      final open = <double>[];
-      final behind = <double>[];
-      for (final kind in GemKind.values) {
-        for (final (panes, found) in [
-          (const <double>[], open),
-          (const [8.0, 12.0, 16.0], behind),
-        ]) {
-          final without = await look(world, panes);
-          final at = stage.spot(0, depth, 1);
-          final gem = await look(world, panes, gem: depth, kind: kind);
-          found.add(_distance(mean(without, at: at), mean(gem, at: at)));
+  stageTest('every gem stands out in every world', (stage) async {
+    final sim = FakeSim();
+    const facetsTurn = [0, 20, 40, 60, 80, 100];
+
+    /// How far the pixels of a gem are from what is behind it, on average over
+    /// the whole gem and several turns of it.
+    Future<double> contrast(ByteData behind, double depth) async {
+      final at = stage.spot(0, depth, 1);
+      final reach = (0.5 * stage.scaleAt(depth)).ceil();
+      var sum = 0.0;
+      var count = 0;
+      for (final step in facetsTurn) {
+        sim.state.step = step;
+        final image = await stage.draw();
+        for (var y = at.y.round() - reach; y <= at.y.round() + reach; y++) {
+          for (var x = at.x.round() - reach; x <= at.x.round() + reach; x++) {
+            final p = pixel(behind, x, y, _width);
+            final q = pixel(image, x, y, _width);
+            final most = [for (var c = 0; c < 3; c++) (p[c] - q[c]).abs()]
+                .reduce(math.max);
+            if (most < 6) continue;
+            sum += _distance(
+              [for (var c = 0; c < 3; c++) p[c] / 255],
+              [for (var c = 0; c < 3; c++) q[c] / 255],
+            );
+            count++;
+          }
         }
       }
-      String text(List<double> values) =>
-          values.map((v) => v.toStringAsFixed(3)).join(' ');
-      debugPrint(
-        'amber, jade and star gem in world $world: in the open '
-        '${text(open)}, behind 3 panes ${text(behind)}',
-      );
+      expect(count, greaterThan(0));
+      return sum / count;
+    }
+
+    expect(_gemLimits, hasLength(worldCount));
+    for (final (i, limits) in _gemLimits.indexed) {
+      final world = i + 1;
+      for (final (depth, panes, least) in [
+        (10.0, const <double>[], limits.near),
+        (20.0, const <double>[], limits.far),
+        (35.0, const <double>[], limits.far),
+        (20.0, const [8.0, 12.0, 16.0], limits.behind),
+      ]) {
+        stage.scene.restart();
+        stage.sim = sim;
+        sim.state
+          ..world = world
+          ..step = 0;
+        sim.state.gems.clear();
+        sim.state.panes
+          ..clear()
+          ..addAll([
+            for (final (id, depth) in panes.indexed)
+              FakePane(id: id, depth: depth),
+          ]);
+        final behind = await stage.draw();
+        final found = <double>[];
+        for (final kind in GemKind.values) {
+          stage.scene.restart();
+          sim.state.gems
+            ..clear()
+            ..add(FakeGem(id: 9, depth: depth, z: 1, kind: kind));
+          found.add(await contrast(behind, depth));
+        }
+        final where =
+            'world $world, $depth m away behind ${panes.length} panes';
+        debugPrint(
+          'amber, jade and star gem in $where: '
+          '${found.map((v) => v.toStringAsFixed(3)).join(' ')}',
+        );
+        for (final kind in GemKind.values) {
+          expect(
+            found[kind.index],
+            greaterThanOrEqualTo(least[kind.index]),
+            reason: '${kind.name} in $where',
+          );
+        }
+      }
     }
   });
 

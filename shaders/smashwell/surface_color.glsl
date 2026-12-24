@@ -37,7 +37,7 @@ bool isSurface(float kind) {
 // Returns premultiplied colour, because flame_3d blends
 // `src * 1 + dst * (1 - src alpha)`. `detail` is surfaceDetail() from
 // vertex_inputs.glsl, with the fade in front. tools/assets/preview.py copies
-// the glass and preview_well.py the walls, so change them together.
+// the glass and preview_well.py the walls and gems, so change them together.
 vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
   float fade = detail.x;
   vec3 to_camera = look.camera.xyz - position;
@@ -142,10 +142,11 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     // The far side of the crystal, seen through this facet, is cut in two.
     float cut = dot(beside, vec3(-normal.z, 0.0, normal.x)) / (0.006 * distance_m);
     cut = clamp(cut, -1.0, 1.0);
-    // Two lamps from the side give each facet its own brightness.
+    // Two lamps from the side give each facet its own brightness. With depth
+    // every facet gets brighter by the same, so that a small gem stands out.
     float tone = 0.16 + 0.55 * max(dot(normal, vec3(0.62, 0.48, 0.62)), 0.0)
       + 0.4 * max(dot(normal, vec3(-0.75, 0.6, 0.28)), 0.0)
-      + 0.12 * cut + 0.25 * glow;
+      + 0.12 * cut + 0.25 * glow + min(0.005 * distance_m, 0.2);
     // Three more lamps around the shaft make leaning facets flash as the gem
     // turns. A facet that lies flat mirrors none of them.
     vec3 mirrored = 2.0 * facing * normal - view_dir;

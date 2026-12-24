@@ -31,7 +31,23 @@ base class SmoothBackend extends flame.GpuBackend {
 
   /// Whether this device can do it. Some phones with OpenGL ES cannot, and draw
   /// as before.
-  static bool get supported => gpu.gpuContext.doesSupportOffscreenMSAA;
+  static bool get supported => askSupport();
+
+  /// These two ask the GPU. Tests replace them, to be a device that cannot.
+  @visibleForTesting
+  static bool Function() askSupport = () =>
+      gpu.gpuContext.doesSupportOffscreenMSAA;
+
+  @visibleForTesting
+  static gpu.Texture Function(gpu.Texture like) makeSamples = (like) =>
+      gpu.gpuContext.createTexture(
+        gpu.StorageMode.deviceTransient,
+        like.width,
+        like.height,
+        format: like.format,
+        sampleCount: 4,
+        enableShaderReadUsage: false,
+      );
 
   /// The backend that has read the shaders.
   @visibleForTesting
@@ -83,16 +99,11 @@ base class SmoothBackend extends flame.GpuBackend {
     final raw = (target as dynamic).raw as gpu.RenderTarget;
     final color = raw.colorAttachments.single;
     final depth = raw.depthStencilAttachment!;
-    gpu.Texture samples(gpu.Texture like) => gpu.gpuContext.createTexture(
-      gpu.StorageMode.deviceTransient,
-      like.width,
-      like.height,
-      format: like.format,
-      sampleCount: 4,
-      enableShaderReadUsage: false,
-    );
     // Both are made before anything is changed.
-    final (colors, depths) = (samples(color.texture), samples(depth.texture));
+    final (colors, depths) = (
+      makeSamples(color.texture),
+      makeSamples(depth.texture),
+    );
     color
       ..resolveTexture = color.texture
       ..texture = colors
