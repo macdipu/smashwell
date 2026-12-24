@@ -177,6 +177,9 @@ class SceneBatch extends Object3D {
   ];
 
   final Vector4 fogColor = Vector4.zero();
+
+  /// Colour and strength of the dark line beside the edges of glass.
+  final Vector4 glassContour = Vector4.zero();
   double fogStart = double.maxFinite;
   double fogEnd = double.maxFinite;
   final Vector3 lightDirection = Vector3(0.3, 0.9, 0.3)..normalize();
@@ -244,7 +247,8 @@ class SceneBatch extends Object3D {
   static bool _nearSideOnly(SceneFinish finish) =>
       finish == SceneFinish.glass ||
       finish == SceneFinish.metal ||
-      finish == SceneFinish.spark;
+      finish == SceneFinish.spark ||
+      finish == SceneFinish.land;
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
     // Reading `resource` loads the shader, which must come before uniforms.
@@ -321,9 +325,11 @@ class SceneBatch extends Object3D {
           heart.z,
           1 / (unit.radius * unit.radius),
         );
-      case SceneFinish.wall:
+      case SceneFinish.wall || SceneFinish.land:
         material.detail.setColor(unit.look.shadeColor, 0);
-      case SceneFinish.matte || SceneFinish.glass || SceneFinish.spark:
+      case SceneFinish.glass:
+        material.detail.setFrom(glassContour);
+      case SceneFinish.matte || SceneFinish.spark:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

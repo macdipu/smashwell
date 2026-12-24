@@ -6,6 +6,7 @@ import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
 import 'package:smashwell/render/well/shaft.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -15,12 +16,21 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// What is in the state is drawn from the state alone. Events only start what
 /// the state does not hold: flying shards, glints and the shake of a crash.
 class WellScene {
-  WellScene(this._renderer, this._models, this._balance) {
+  ///
+  /// With [surroundings], they are drawn instead of the walls and their props.
+  WellScene(
+    this._renderer,
+    this._models,
+    this._balance, {
+    Surroundings Function()? surroundings,
+  }) {
     _renderer.clear();
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
         _renderer.addSlots(count, _models.ball, hidden);
-    _shaft = Shaft(_renderer, _models, hidden);
+    // Made here, because the renderer was just cleared.
+    _surroundings = surroundings?.call();
+    _shaft = _surroundings == null ? Shaft(_renderer, _models, hidden) : null;
     _panes = slots(16);
     _gems = slots(20);
     _powerUps = slots(4);
@@ -57,7 +67,8 @@ class WellScene {
   final WellModels _models;
   final Balance _balance;
 
-  late final Shaft _shaft;
+  late final Shaft? _shaft;
+  late final Surroundings? _surroundings;
   late final List<SceneSlot> _panes;
   late final List<SceneSlot> _gems;
   late final List<SceneSlot> _powerUps;
@@ -213,12 +224,17 @@ class WellScene {
   }
 
   void _drawWalls(GameState state, double camera) {
+    if (_surroundings case final surroundings?) {
+      _look = surroundings.look(state);
+      surroundings.draw(state, camera);
+      return;
+    }
     final look = WorldLook.of(world: state.world, room: state.room);
     if (!identical(look, _look)) {
       _look = look;
       _renderer.setFog(color: look.fog, start: fogStart, end: fogEnd);
     }
-    _shaft.draw(camera, look.wall);
+    _shaft!.draw(camera, look.wall);
   }
 
   void _drawPanes(GameState state, double camera) {

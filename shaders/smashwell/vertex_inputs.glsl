@@ -24,13 +24,14 @@ float usedVertexAlpha() {
 //    tumbles. Panes lie flat in their files, with y up.
 // z: where on such an edge, from 0 at its outer side to 1 at the flat glass.
 //    The bevel and the side of a pane are both 0.025 m high and meet at y 0.
-// w: the baked shadow, from 0 in the shade to 1 in the open.
+// w: the baked shadow, from 0 in the shade to 1 in the open. LAND adds 2 for
+//    its second colour and 4 for its third. Green is 1 in all other models.
 vec4 surfaceDetail(float fade) {
   return vec4(
     fade * usedVertexAlpha(),
     abs(vertexNormal.y) < 0.99 ? 1.0 : 0.0,
     min(abs(vertexPosition.y) / 0.025, 1.0),
-    vertexColor.r);
+    vertexColor.r + 4.0 * (1.0 - vertexColor.g));
 }
 
 #endif

@@ -131,6 +131,12 @@ enum SceneFinish {
   /// Glows in [SceneLook.edgeColor] and is white in the middle. Only for
   /// [SceneRenderer.sparks].
   spark,
+
+  /// Prototype: something in an open world, in up to three colours that its
+  /// model chooses. It turns into the haze with distance. With
+  /// [SceneLook.edgeStrength] over 0 it is the far ground instead: gone in the
+  /// haze in the middle of the view, and this clear at its edges.
+  land,
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because
@@ -156,11 +162,12 @@ class SceneLook {
   /// The walls around a metal thing. Only for [SceneFinish.metal].
   final Color mirrorColor;
 
-  /// Its colour where little light comes. Only for [SceneFinish.wall].
+  /// Its colour where little light comes, for [SceneFinish.wall], or the second
+  /// colour of [SceneFinish.land].
   final Color shadeColor;
 
   /// The edges of glass, the light on the edges of a wall, the glow of a spark
-  /// or the rim of a gem.
+  /// the rim of a gem, or the third colour of [SceneFinish.land].
   final Color edgeColor;
 
   /// How strongly bevels and sides take [edgeColor], from 0 to 1. Only for

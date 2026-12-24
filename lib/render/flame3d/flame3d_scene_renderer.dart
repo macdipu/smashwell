@@ -15,11 +15,12 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/shaded_model.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
+import 'package:smashwell/render/open_world/mesh_maker.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
 /// [SceneRenderer] on top of flame_3d 0.3.2.
-class Flame3dSceneRenderer implements SceneRenderer {
+class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
   Flame3dSceneRenderer({this.renderScale = 1});
 
   /// Under 1, the scene is drawn with fewer pixels and stretched.
@@ -128,6 +129,13 @@ class Flame3dSceneRenderer implements SceneRenderer {
   @override
   SceneModel sparks(List<double> lengths) => _models['sparks $lengths'] ??=
       LoadedModel([for (final length in lengths) ModelShape.spark(length)]);
+
+  @override
+  SceneModel mesh(MeshMaker shape) => LoadedModel([ModelShape.made(shape)]);
+
+  @override
+  void setGlassContour(Color color, double strength) =>
+      _batch.glassContour.setColor(color, strength);
 
   @override
   void abandonLoading() {

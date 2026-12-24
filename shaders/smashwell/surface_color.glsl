@@ -15,6 +15,9 @@ uniform SurfaceLook {
   vec4 light;       // xyz direction towards the light, fog end in metres
   // Walls: rgb in the shade. Metal: rgb of the walls it mirrors.
   // Gem: xyz of its heart, then 1 / radius squared.
+  // Glass: rgb of the dark line beside its edges, strength. Land: rgb of its
+  // second colour. The third is edge_color, whose strength is over 0 for the
+  // far ground: how clear it is at the edge of the view.
   vec4 detail;
 } look;
 
@@ -26,7 +29,8 @@ uniform SurfaceLook {
 #define METAL 3.0
 #define GEM 4.0
 #define SPARK 5.0
-#define RIM 6.0
+#define LAND 6.0
+#define RIM 7.0
 
 // Whether this draw is of one kind of surface. It is the same for every pixel
 // of a draw call, so a phone runs only the branch it needs.
@@ -67,6 +71,29 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     // Colours are richer close to the camera.
     rgb += (rgb - dot(rgb, vec3(0.333))) * (0.35 * near);
     return vec4(mix(look.fog_color.rgb, rgb, near) * fade, fade);
+  }
+
+  // An open world covers most of the screen too. Things lose their colour to
+  // the haze with distance, and are gone at 1.5 times the end of the fog.
+  if (isSurface(LAND)) {
+    float paint = floor(detail.w * 0.5 + 0.25);
+    float open = clamp(detail.w - 2.0 * paint, 0.0, 1.0);
+    vec3 own = paint < 0.5 ? look.color.rgb
+      : paint < 1.5 ? look.detail.rgb : look.edge_color.rgb;
+    float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
+    vec3 shade = own * mix(vec3(0.42), look.fog_color.rgb, 0.4);
+    vec3 rgb = mix(shade, own, wrap * wrap * open);
+    float haze;
+    if (look.edge_color.a > 0.0) {
+      // The middle of the view stays calm, and hides where things appear.
+      float aside = length(to_camera.xz) / max(to_camera.y, 0.001);
+      haze = 1.0 - look.edge_color.a
+        * (0.12 + 0.88 * smoothstep(0.08, 0.6, aside));
+    } else {
+      float away = min(distance_m / (1.5 * look.light.w), 1.0);
+      haze = away * (0.35 + 0.65 * away * (2.0 - away));
+    }
+    return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
   }
 
   float fog = clamp(
@@ -118,6 +145,11 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     vec3 inside = look.color.rgb * vec3(0.3, 0.62, 0.72) * light;
     rgb = mix(rgb, mix(inside, look.edge_color.rgb, line), edge);
     alpha = mix(alpha, 0.65 + 0.35 * line, edge);
+    // In front of something bright, a dark line on the outer half of the band
+    // shows where the white one is. Only the open worlds use it.
+    float dark = look.detail.a * edge * (1.0 - smoothstep(0.4, 0.55, band));
+    rgb = mix(rgb, look.detail.rgb, dark);
+    alpha = mix(alpha, 1.0, dark);
     gleam = 0.2 * stripe * (1.0 - edge) * (1.0 - fog);
   } else if (isSurface(METAL)) {
     // What a polished ball mirrors: a sky that is brightest at the horizon, a

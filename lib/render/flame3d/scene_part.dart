@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/open_world/mesh_maker.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -48,6 +49,33 @@ class ModelShape {
     );
   }
 
+  /// A shape made in code.
+  factory ModelShape.made(MeshMaker mesh) => ModelShape(
+    name: 'made',
+    surface: Surface(
+      vertices: [
+        for (var i = 0; i < mesh.opens.length; i++)
+          Vertex(
+            position: Vector3(
+              mesh.positions[3 * i],
+              mesh.positions[3 * i + 1],
+              mesh.positions[3 * i + 2],
+            ),
+            normal: Vector3(
+              mesh.normals[3 * i],
+              mesh.normals[3 * i + 1],
+              mesh.normals[3 * i + 2],
+            ),
+            texCoord: Vector2.zero(),
+            color: paintAsColor(mesh.opens[i], mesh.paints[i]),
+          ),
+      ],
+      indices: mesh.indices,
+    ),
+    restTransform: Matrix4.identity(),
+    shades: mesh.opens,
+  );
+
   final String name;
   final Surface surface;
   final Matrix4 restTransform;
@@ -60,6 +88,10 @@ class ModelShape {
   /// How a vertex holds a shade. Its opacity must stay 1.
   static Color shadeAsColor(double shade) =>
       Color.from(alpha: 1, red: shade, green: 1, blue: 1);
+
+  /// Green says which of three colours a vertex has: 1, 0.5 or 0.
+  static Color paintAsColor(double shade, int paint) =>
+      Color.from(alpha: 1, red: shade, green: 1 - paint / 2, blue: 1);
 
   /// Reach from [center] in the scene, with the file's own scale applied.
   late final double radius;

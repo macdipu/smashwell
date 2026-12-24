@@ -63,6 +63,14 @@ class WorldLook {
           ),
       ];
 
+  /// Prototype: for a place that is not in the list.
+  WorldLook.custom({
+    required int main,
+    required int dark,
+    required int accent,
+    GemKind? gemNeedingRim,
+  }) : this._(main, dark, accent, gemNeedingRim);
+
   /// How bright [fog] is, as a share of the dark colour.
   static const fogBrightness = 0.4;
 
