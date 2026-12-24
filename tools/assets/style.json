@@ -572,7 +572,7 @@
   },
   "items": {
     "ball": { "colour": "#D9DDE2", "material": "metal", "shape": "Sphere" },
-    "feather": { "colour": "#9AD8FF", "shape": "Leaf" },
+    "feather": { "colour": "#9AD8FF", "shape": "Feather" },
     "burst": { "colour": "#FF7043", "shape": "spiked ball" },
     "rain": { "colour": "#8C7BFF", "shape": "drop" }
   },

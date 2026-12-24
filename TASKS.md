@@ -148,8 +148,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kits of w02, then w01, in `docs/assets.md` (ground, landmarks, frame, props, picture of Home) are approved or replaced by a listed fallback, with their rules in `check.py`. The planned walls and props of w02 to w24 leave `manifest.json`.
   - w02 is built on the branch `t024a-open-kit-w02` and passes `check.py`, not reviewed. w01 is not started.
   - w02 comes first: it is the first complete world shown to the owner. The old stone kit on the branch `t024a-world2-kit` is not used.
-- [~] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
+- [x] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
+  - Result: all six passed `asset-checker` at the first try, with no fallback, and rebuild byte for byte. They are in `assets/models/`. The game does not draw them yet (T024d).
+- [ ] **T024d Draw all gems and the Feather** · renderer · needs T024b, T029c · architecture, style
+  - Accept: amber, jade, star and Feather are drawn with their own models, a broken gem flies apart in its 8 pieces, and the draw calls, triangles and flying shards stay inside the limits, shown in pictures and tests.
+  - Now every gem uses the amber model, a power-up is a ring, and a broken gem just disappears. The pieces keep the turn of the gem, and their origins differ in height too, which `originOf` leaves out. Waits for T029c, because it changes the same scene code.
 - [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
   - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: the gap pane, whole and with 4 breaks, passed `asset-checker` with no fallback. The flat panes are unchanged since T018. Not seen in the game yet (T021b).

@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The jade gem is a pointed diamond of 0.90 x 0.59 m with 8 sides, not a regular octagon | From above, amber's cropped square looks almost like an octagon, so 30 m away only colour would tell them apart |
+| 2026-12-24 | A broken gem has 8 pieces of at most 32 triangles, split along its facets, that together are exactly the whole gem. Objects are named like shards, each with its origin at its centre of volume. No JSON | Nothing jumps at the hit, a piece costs less than an average flying shard (44), and the rules break a gem as a whole |
+| 2026-12-24 | The shape of the Feather is a feather with a bent quill and splits. This replaces "Leaf" in the style | Early versions looked like a leaf, not a power-up |
+| 2026-12-24 | Open, judge in play: a ball can hit up to 0.18 m beside the visible jade, 0.24 m in a notch of the star and 0.39 m beside the narrow side of the Feather | The rules use a 0.45 m ball shape for all. It only helps the player |
+| 2026-12-24 | Open, settle with the next power-up model: nothing notices if the size of power-ups in the scripts and `physics.powerUpRadius` drift apart. Add it to `sharedSizes` in `style.json` | The Feather uses the radius of gems, which is the same today |
 | 2026-12-24 | The world reached is the world where the last finished run ended, even if an earlier run got deeper. It is saved as `worldReached`, 1 by default and 0 for Endless. A run that broke down does not change it. The counters follow the running world, and game over the world of its own run | Simple, and the save stays at version 3 |
 | 2026-12-24 | The screens of Endless have the look of world 24 until T029d | Endless looks do not exist yet |
 | 2026-12-24 | Pictures of Home are `assets/home/wNN_home_01.webp`, listed in `ScreenLook.worldsWithHomePicture`. Without one, the first landmark is drawn flat in code. For the first picture, also add `- assets/home/` to `pubspec.yaml` | No picture is approved yet, and a missing one must not break Home |

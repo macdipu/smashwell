@@ -320,7 +320,7 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | Jade gem | #00B37A | Eight-sided diamond |
 | Star gem | #FF5FA2 | Five-pointed 3D star |
 | Ball | #D9DDE2, metal | Sphere |
-| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
+| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Feather / spiked ball / drop |
 
 The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
 
