@@ -42,6 +42,7 @@ STATUSES = ["planned", "built", "rejected", "approved", "fallback"]
 UI_ICON_COUNT = 20
 FAMILIES = ["soft", "stone", "built", "sharp"]
 BANDS = ["light", "middle", "deep"]
+GLOW_PLACES = ["near", "frame", "ground", "points"]  # Where a glowing part of a world is.
 SLABS = ["panel", "quiet", "button"]  # Colours of screens with one entry each for top to bottom.
 TONES = ["light", "middle", "shade"]
 ORNAMENT_CORNERS = 130
@@ -438,13 +439,12 @@ def _check_ornaments(f):
 
 def _check_open_worlds(f):
     top = "openWorlds"
-    f.keys(top, ["about", "apart", "glow", "standOut", "rimBelow", "limits", "rooms", "screens",
+    f.keys(top, ["about", "apart", "glow", "standOut", "standOutSmall", "rimBelow", "limits", "rooms", "screens",
                  "endless", "worlds"])
     f.text(f"{top}.about")
     f.positive(f"{top}.rimBelow")
     for group, names in (("apart", ["any", "neighbours"]),
-                         ("glow", ["light", "strength", "yellowTurn", "haloPeak",
-                                   "haloOverlap"]),
+                         ("standOutSmall", ["glass", "gems", "ball"]),
                          ("standOut", ["glass", "gems", "powerUps", "ball"]),
                          ("limits", ["triangles", "drawCalls", "halos", "haloShare",
                                      "haloShareTogether", "points", "pointShareOfWidth"])):
@@ -452,6 +452,20 @@ def _check_open_worlds(f):
         f.text(f"{top}.{group}.about")
         for name in names:
             f.positive(f"{top}.{group}.{name}")
+
+    glow = f"{top}.glow"
+    numbers = ["largeLight", "smallLight", "strength", "nearGem", "yellowTurn", "haloCovered",
+               "frameHaloFrom", "gapRingWhite", "gapRingWidth"]
+    f.keys(glow, ["about", "smallWidth", "haloPeak", *numbers])
+    f.text(f"{glow}.about")
+    for name in numbers:
+        f.positive(f"{glow}.{name}")
+    f.keys(f"{glow}.smallWidth", GLOW_PLACES)
+    for name in GLOW_PLACES:
+        f.positive(f"{glow}.smallWidth.{name}")
+    peak = f.get(f"{glow}.haloPeak", list)
+    if len(peak) != 2 or not 0 < peak[0] <= peak[1] <= 1:
+        f.fail(f"{glow}.haloPeak", "must be two rising numbers up to 1")
 
     rules = f.get(f"{top}.screens", dict)
     f.keys(f"{top}.screens", ["about", "leastContrast", "fillOpacity", "playOpacity", "low",
@@ -495,6 +509,7 @@ def _check_open_worlds(f):
             f.texts(f"{path}.{key}")
             if not least <= len(own[key]) <= most:
                 f.fail(f"{path}.{key}", f"needs {least} to {most} entries")
+        _check_glow_parts(f, path, own)
         # Everything that a player tells a world by is there only once.
         for key in ("name", "endlessName", "hour", "ground", "silhouette", "glows", "frame"):
             text = f.text(f"{path}.{key}").lower()
@@ -535,6 +550,25 @@ def _check_open_worlds(f):
         if not f.get(f"{path}.{key}", list):
             f.fail(f"{path}.{key}", "must be a list of degrees")
     f.positive(f"{path}.groundStep")
+
+
+def _check_glow_parts(f, path, own):
+    """Each light has a part that glows, and something of the world is small enough to be bright."""
+    parts, sizes = f.get(f"{path}.glowParts", list), f.data["openWorlds"]["glow"]["smallWidth"]
+    for number, part in enumerate(parts):
+        one = _Fields(part, f"{f.file}: {path}.glowParts[{number}]")
+        one.text("part")
+        one.positive("width")
+        if one.text("light") not in ("light", "second"):
+            one.fail("light", "must be light or second")
+        if one.text("on") not in GLOW_PLACES:
+            one.fail("on", f"must be one of {GLOW_PLACES}")
+        if part["on"] == "points" and part["width"] > sizes["points"]:
+            one.fail("width", f"a point is at most {sizes['points']} m wide")
+    if {part["light"] for part in parts} != {"light", "second"}:
+        f.fail(f"{path}.glowParts", "needs a part for each of the two lights")
+    if not any(part["light"] == "light" and looks.is_small(f.data, part) for part in parts):
+        f.fail(f"{path}.glowParts", "needs a small part in the main light")
 
 
 def _inside(point, outline):
