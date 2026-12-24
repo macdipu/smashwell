@@ -184,6 +184,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: yes, without an extra render pass. Most triangles 27,357 of 30,000, draw calls 58 to 77 until rings and points are batched (target 55). Frame rate not measured, nothing ran on a phone. The code goes on in T029c.
 - [~] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
+  - On the branch `t029c-open-kits`: the real scene draws w02 from a draft kit. A border between worlds and the fullest room are not tested, and it is not reviewed.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
 - [ ] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay

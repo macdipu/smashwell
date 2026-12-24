@@ -15,22 +15,28 @@ The owner goes on with another machine. Delete this folder when the steps below 
 | --- | --- | --- |
 | `t022-segments` | T022, rooms for worlds 1 and 2 | Finished and tested, not reviewed. One part of the acceptance is not met, see below |
 | `t024a-open-kit-w02` | T024a, models of Moss Valley (w02) | 9 models and the Home picture built at `fc4dbc9`, all pass `check.py`. Not reviewed by `asset-checker`, not in the game |
-| `t029c-open-kits` | T029c, the game draws open worlds | Unfinished. The large change is at `cd19c71`, "(unfinished)". Later commits on the branch, if any, say more |
+| `t029c-open-kits` | T029c, the game draws open worlds | At `1c82e5b`. The real scene draws Moss Valley from a draft of the kit. Not switched on, not reviewed. The default game is unchanged |
 
 All other branches are merged or no longer used.
 
 ## Steps
 
 1. **T022.** Run `qa-reviewer` on `git diff main...t022-segments`, then merge. The simulated player ends each room with 8.9 (world 1) and 8.2 (world 2) balls more, where the budget says about 4. Cause: one throw often breaks several things, and the budget counts one throw for each. The level designer proposes to keep the numbers, correct the budget table in `docs/levels.md`, and decide after players have tried it. **The owner has to choose.** Until then T022 is not ticked, and 2 tests are skipped and marked NOT MET.
-2. **T024a.** The finished files are in `docs/handoff/kit02/`, so Blender is not needed to go on. The playing view (`pictures/moss_valley_play.jpg`) is duller than the light the owner liked (`pictures/engine_target_light.jpg`): halos are hardly seen and the amber mushrooms are muddy. It is a Blender preview, so judge again in the engine (step 3) before changing models. Other weak points: small caps look angular up close, and the vine's leaves are small. Then `asset-checker`, copy to `assets/`, set the statuses, merge. "Adding a world" in `docs/assets.md` on the branch explains the next kits, one module per world in `tools/assets/lib/kits/`.
-3. **T029c.** Read the last commits of the branch, run the analyzer and `test/render`, and go on with the 6 points: loading kits from GLB with the `COLOR_0` layout, one scene for both kinds of world, batches for rings and points with limits for halos, loading ahead, a dart-define to start in world 2, and no change to the simulation. The default game must look as before.
+2. **T024a.** The finished files are in `docs/handoff/kit02/`, so Blender is not needed to go on. In Blender's preview the playing view (`pictures/moss_valley_play.jpg`) looks dull, but the engine shows it bright and clear (`pictures/game_moss_valley_45.jpg`), so judge it in the engine only. Weak points: caps look angular up close, the vine's leaves are small, and the triangles are close to the limit. The kit script does not write `w02_kit.json` yet (format in `docs/architecture.md` on `t029c-open-kits`). The one here was written by hand from `HALOS` and `GOES_ON` in `w02.py`. Then `asset-checker`, copy to `assets/`, set the statuses, merge. "Adding a world" in `docs/assets.md` on the branch explains the next kits, one module per world in `tools/assets/lib/kits/`.
+3. **T029c.** Done: loading kits, one scene for both kinds of world, batches, halo limits, the ring at openings, unchanged rules. Left:
+   1. Measure with the final kit: `flutter test --no-pub --enable-impeller --enable-flutter-gpu --dart-define=GPU_TESTS=true --dart-define=KIT=<repo>/docs/handoff/kit02 --dart-define=PICTURES=<folder> test/render/gpu/open_world_test.dart`. The numbers so far are from a slightly older draft.
+   2. When `asset-checker` passes the kit, copy it to `assets/models/` and set `KitLibrary.made` to `{2}` in `lib/render/open_world/kit_library.dart`.
+   3. Start the real app with `--dart-define=WORLD=2`. This was never run.
+   4. Draw and test a border between two worlds, and a full Calm room with the most panes, gems, balls and shards. Never done.
+   5. The kit's models are not warmed up, so each uploads when first drawn. Measure or fix.
+   6. Repeat all GPU tests: 77 passed and 1 failed because of a wrong count in the test, which was corrected, and only that file was repeated. Then `tools/check.sh` and `qa-reviewer`.
 
-   Facts for this work:
-   - The view: landmarks have +x away from the shaft and stand at least 7.4 m from the axis, in two rows on opposite sides, one piece every 24 m. `mark_01` stacks every 24 m with the same turn. Props stand at least 3.3 m plus their reach from the axis, in 26 slots turned by the golden angle. Frames go at the pane's own height. `HALOS` in `lib/kits/w02.py` lists where halos go.
-   - flame_3d writes depth for see-through parts too, so halos cannot safely share a draw call.
-   - Flat glass must be about 65% clearer in the dark.
-   - All together must stay at 200 draw calls. The surroundings may take 70, but everything else took 145 in the worst frame, so measure the sum.
-4. Put Moss Valley into the real game, look at it at three depths next to `pictures/engine_target_light.jpg`, and send the owner pictures. The other 23 worlds wait for their yes.
+   Measured: at most 45 draw calls and 29,364 triangles for the surroundings (limits 70 and 30,000), 68 calls for everything in the scripted run. Whether 200 holds in the fullest room is open. If something must give way, cut props first. All gems, ball and glass are over their contrast limits, and the 28 pictures of the old well are byte-identical.
+
+   Record in `docs/decisions.md` when merging: the landmark that joins itself stands in every room. A kit is freed as soon as its world is behind the camera. Frames are up to 18 in 3 batches. Fireflies are split evenly between the two lights. A nearly dark halo counts less towards the 40%. `PlayingView` repeats its world until the room builder is used.
+
+   flame_3d 0.3.2: its loader took up to 57 ms for one kit file on a Mac, so kits are read in an isolate. See-through parts write depth, so halos cost one draw call each. A see-through look on `land` draws nothing.
+4. Send the owner pictures and, if they want it, a test build of Moss Valley in the real game. The first pictures from the real scene are `pictures/game_moss_valley_45.jpg` and `_380.jpg`. The other 23 worlds wait for their yes.
 5. Then: T029b (screens in the look of a world), T027b (counters, Feather button), the app plays the real rooms (T022 lists what it needs), w01's open kit, and a test build for the phone.
 
 Notes from T022 for later tasks:
