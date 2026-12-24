@@ -85,6 +85,7 @@ GROUPS = {
 KIT_PARTS = {"ground": ".glb", "mark": ".glb", "frame": ".glb", "thing": ".glb", "home": ".webp"}
 KIT_NAME = re.compile(r"(w\d\d)_(" + "|".join(KIT_PARTS) + r")_(\d\d)")
 KIT_SCRIPT = "make_kit.py"
+FREE_M = 3.3  # Nothing of the surroundings but frames is nearer to the middle.
 ICON_NAME = re.compile(r"ui_[a-z]+(_[a-z]+)*_01")
 
 

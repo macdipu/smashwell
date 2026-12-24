@@ -189,6 +189,23 @@ def glow_seen(style, colour):
     return from_oklch(min(light, most["light"]), min(strength, most["strength"]), hue - turn)
 
 
+# Decided on 2026-12-24 after pictures from the engine (docs/decisions.md). Move these to `glow` in
+# style.json when that file has the new limits.
+LINE_LIGHT = 0.8
+NEAR_GEM = 0.1  # Our reading of "near": the light of w02 is 0.127 from jade and was approved.
+
+
+def glow_bright(style, colour):
+    """A light as glowing spots, lines, rims and points show it in play. They may be lighter than
+    large areas, unless the light then looks like a gem."""
+    light, strength, hue = oklch(colour)
+    found = from_oklch(min(light, LINE_LIGHT), min(strength, style["openWorlds"]["glow"]["strength"]),
+                       hue)
+    if min(distance(found, gem["colour"]) for gem in style["gems"].values()) < NEAR_GEM:
+        return glow_seen(style, colour)
+    return found
+
+
 def kit_colours(style, world, part, second=False):
     """The three own colours of a model of a kit, and the light that its glowing faces show.
 
