@@ -850,5 +850,5 @@ PROPS = [small_mushrooms, curled_fern, moss_stone, seed_pod]
 GOES_ON = {1}  # Numbers of the landmarks that join themselves above and below.
 # Where a soft light lies under a glowing thing: x, y, z in Blender's axes, and its radius.
 HALOS = {"mark_01": [(0.6, -3.3, 18.2, 5.2), (1.7, 3.3, 11.2, 4.4), (-1.0, -2.7, 5.6, 3.6)],
-         "mark_02": [(0.2, 5.9, 14.0, 3.0)], "thing_01": [(0.1, -0.1, 1.2, 2.8)],
+         "mark_02": [(0.2, 5.9, 14.8, 3.0)], "thing_01": [(0.1, -0.1, 1.2, 2.8)],
          "thing_04": [(0, 0, -0.6, 2.4)]}
