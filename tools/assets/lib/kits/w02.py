@@ -19,11 +19,11 @@ def cap(rng, wide, gills, rays=False, high=0.5, spots=0, fine=1, below=False, wa
     phase, bend = rng.uniform(0, TURN), rng.uniform(0, TURN)
     sector = TURN / gills
 
-    def at(far, up, angle, lit=0.0):
+    def at(far, up, angle, lit=0.0, tone=1.0):
         wave = far ** 3 * wavy
         r = wide * far * (1 + 0.035 * wave * math.sin(2 * angle + phase))
         z = wide * (up + 0.045 * wave * math.sin(3 * angle + bend))
-        return k.point((r * math.cos(angle), r * math.sin(angle), z), 1.0, lit)
+        return k.point((r * math.cos(angle), r * math.sin(angle), z), tone, lit)
 
     def slits(far, up, share, lit):
         """Two points for each gill, to both sides of it."""
@@ -38,22 +38,24 @@ def cap(rng, wide, gills, rays=False, high=0.5, spots=0, fine=1, below=False, wa
 
     if rays:
         profile = [(0.17, 0.90), (0.42, 0.72)]
-        rows = [slits(0.60, 0.50 * high, 0.04, 0.2), slits(0.77, 0.27 * high, 0.09, 0.4),
-                slits(0.97, 0.01, 0.17, 0.65)]
+        rows = [slits(0.60, 0.50 * high, 0.04, 0.12), slits(0.77, 0.27 * high, 0.09, 0.22),
+                slits(0.97, 0.01, 0.17, 0.42)]
         kinds = [long_gill, gill]
     else:
-        profile = [(0.30, 0.93), (0.62, 0.68)]
-        rows = [slits(0.86, 0.33 * high, 0.08, 0.35), slits(0.985, 0.03, 0.17, 0.65)]
+        profile = [(0.30, 0.93), (0.58, 0.72)]
+        rows = [slits(0.80, 0.42 * high, 0.05, 0.2), slits(0.985, 0.03, 0.17, 0.42)]
         kinds = [gill]
-    inner = [[at(far, up * high, sector * (i + 0.5), 0.06 * n) for i in range(gills)]
+    # Dark in the middle, with soft folds that run out to the rim.
+    inner = [[at(far, up * high, sector * (i + 0.5), 0.05 * n + 0.10 * n * (i % 2),
+                 0.35 + 0.25 * n + 0.3 * (i % 2)) for i in range(gills)]
              for n, (far, up) in enumerate(profile)]
-    k.fan((0, 0, high * wide), inner[0], MAIN)
+    k.fan((0, 0, high * wide), inner[0], MAIN, 0.45, 0.1)
     for a, b in zip(inner, inner[1:]):
         k.stitch(a, b, MAIN)
     k.stitch(inner[-1], rows[0], MAIN)
     for a, b, kind in zip(rows, rows[1:], kinds):
         k.band(a, b, kind)
-    lip = slits(1.0, -0.075, 0.19, 0.7)
+    lip = slits(1.0, -0.075, 0.19, 0.5)
     k.band(rows[-1], lip, gill)
     if below:
         k.smooth()
@@ -71,7 +73,7 @@ def cap(rng, wide, gills, rays=False, high=0.5, spots=0, fine=1, below=False, wa
     for i in range(5):
         angle = TURN * i / 5 + phase
         k.lamp((0.62 * wide * math.cos(angle), 0.62 * wide * math.sin(angle), -0.28 * wide),
-               0.5, 0.75 * wide)
+               1.1, 0.8 * wide)
     return k
 
 
@@ -82,7 +84,7 @@ def spot(k, wide, high, far, angle, size, sides, slot):
     middle = Vector((wide * far * math.cos(angle), wide * far * math.sin(angle), up))
     patch = Shape(k.random)
     patch.face(patch.ring((0, 0, 0), lambda a: size * (1 + 0.1 * math.sin(2 * a + 9 * far)), sides,
-                          lit=0.55), slot)
+                          lit=0.8), slot)
     k.add(patch, leaning(middle, math.degrees(slope), angle))
 
 
@@ -91,9 +93,10 @@ def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False):
     the ring in the opening of a gap pane."""
     k = Shape(rng)
     phase = rng.uniform(0, TURN)
-    rings = [k.ring((0, 0, up * high * wide), far * wide, sides, lit=lit)
-             for far, up, lit in ((0.52, 0.84, 0.08), (0.87, 0.38, 0.22), (1.0, -0.06, 0.42))]
-    k.fan((0, 0, high * wide), rings[0], MAIN, lit=0.05)
+    rings = [k.ring((0, 0, up * high * wide), far * wide, sides, tone, lit)
+             for far, up, tone, lit in ((0.52, 0.84, 0.75, 0.06), (0.87, 0.38, 1, 0.26),
+                                        (1.0, -0.06, 1, 0.5))]
+    k.fan((0, 0, high * wide), rings[0], MAIN, 0.4)
     for a, b in zip(rings, rings[1:]):
         k.band(a, b, MAIN)
     if below:
@@ -103,7 +106,7 @@ def small_cap(rng, wide, sides, spots=5, high=0.55, fine=1, below=False):
         far = 0.08 if i == 0 else 0.45 + 0.24 * (i % 2)
         size = min(0.145, wide * (0.16 if i == 0 else rng.uniform(0.10, 0.14)))
         spot(k, wide, high, far, phase + i * 2.4, size, (5 if i % 2 else 6) if fine == 1 else 14, GLOW)
-    k.lamp((0, 0, -0.35 * wide), 0.45, 0.8 * wide)
+    k.lamp((0, 0, -0.35 * wide), 0.9, 0.9 * wide)
     k.lamp((0, 0, 1.3 * high * wide), 0.16, 1.1 * wide)
     return k
 
@@ -172,7 +175,7 @@ def frond(rng, long, pairs, rise=0.42, droop=0.8, wide=0.24, dots=True):
             k.face([k.point(middle + Vector(v) * half) for v in
                     ((1.5, 0, 0), (0, 1, 0), (-1.5, 0, 0), (0, -1, 0))], GLOW)
             if s in (0.62, 0.90):
-                k.lamp(middle + Vector((0, 0, 0.35)), 0.35, 0.8)
+                k.lamp(middle + Vector((0, 0, 0.35)), 0.55, 1.0)
     return k
 
 
@@ -219,7 +222,7 @@ def moss(rng, wide, high, sides, slot=PLANT, foot=-0.05, lit=0.0):
     upper = k.ring((0, 0, high * 0.74), edge(0.6), sides, lit=lit)
     lower = k.ring((0, 0, foot), edge(1), sides, 0.55, turn=0)
     k.fan((0.1 * wide * math.cos(phase[0]), 0.1 * wide * math.sin(phase[0]), high), upper, slot,
-          lit=lit)
+          lit=1.6 * lit)
     k.band(upper, lower, slot)
     return k
 
@@ -241,7 +244,7 @@ def mushroom(rng, wide, sides, bend, foot, spots=5, high=0.55, rows=1, thick=0.1
 def giant_mushroom(rng, fine=1, below=False):
     """A stem that goes on through the valley. Three great caps grow from it on side stems."""
     k = Shape(rng)
-    sides, rows = 10 * fine, 14 * fine
+    sides, rows = 10 * fine, 13 * fine
 
     def middle(z):
         swing = math.sin(math.pi * z / SECTION_M) ** 2
@@ -251,11 +254,20 @@ def giant_mushroom(rng, fine=1, below=False):
     def ribs(row, angle):
         calm = math.sin(math.pi * row / rows) ** 0.5 if 0 < row < rows else 0
         return 1 + 0.085 * calm * math.cos(5 * angle)
+    def veins(angle, z):
+        """Light that winds up the stem. It ends before the ends, which are the same all around."""
+        calm = min(1, 5 * math.sin(math.pi * z / SECTION_M))
+        wave = [max(0, math.cos(angle * n + turns * TURN * z / SECTION_M + at)) ** 3
+                for n, turns, at in ((1, -2, 0.5), (1, 3, 2.6))]
+        return 0.16 + 0.5 * calm * max(wave)
     heights = [SECTION_M * n / rows for n in range(rows + 1)]
     radii = [0.86 + 0.13 * math.sin(math.pi * z / SECTION_M) ** 2 * math.sin(5 * z / SECTION_M * TURN)
              for z in heights]
     line = [middle(z) for z in heights]
     rings = k.tube(line, radii, sides, PALE, cap=False, wave=ribs, up=(1, 0, 0))
+    for ring, z in zip(rings, heights):
+        for n, i in enumerate(ring):
+            k.lit[i] = veins(TURN * n / sides, z)
     for ring, z in ((rings[0], 0.0), (rings[-1], SECTION_M)):
         for n, i in enumerate(ring):
             # Exactly round and upright, so that the next section joins.
@@ -283,13 +295,13 @@ def giant_mushroom(rng, fine=1, below=False):
                        lit=0.3)
         k.band(upper, lower, PALE)
 
-    grow(10.5, (0.9, -1.5, 2.6), (0.6, -3.3, 18.6), 3.3, 15, 9, -1.3, 0.50, rays=True, high=0.42)
-    grow(5.0, (0.7, 1.4, 1.6), (1.7, 3.3, 11.6), 2.5, 12, 12, 1.1, 0.40, spots=8, high=0.55)
-    grow(1.8, (0.2, -1.2, 1.0), (-1.0, -2.7, 6.0), 1.75, 9, 14, -2.0, 0.30, spots=6, high=0.6)
+    grow(10.5, (0.9, -1.5, 2.6), (0.6, -3.3, 18.6), 3.3, 20, 9, -1.3, 0.50, rays=True, high=0.42)
+    grow(5.0, (0.7, 1.4, 1.6), (1.7, 3.3, 11.6), 2.5, 14, 12, 1.1, 0.40, spots=8, high=0.55)
+    grow(1.8, (0.2, -1.2, 1.0), (-1.0, -2.7, 6.0), 1.75, 10, 14, -2.0, 0.30, spots=6, high=0.6)
 
     # Small caps that sit on the great stem like steps.
-    for z, angle, wide in ((14.6, 2.1, 0.95), (15.7, 1.5, 0.7), (8.2, -2.4, 0.8)):
-        k.add(small_cap(rng, wide, 8 * fine, 4, 0.5, fine, below),
+    for z, angle, wide in ((14.6, 2.1, 0.95), (8.2, -2.4, 0.8)):
+        k.add(small_cap(rng, wide, 9 * fine, 4, 0.5, fine, below),
               leaning(middle(z) + Vector((math.cos(angle), math.sin(angle), 0)) * 1.25, 16, angle))
     return k.finish(reach=2.6, strength=1.25, repeat=SECTION_M, floor=0.06)
 
@@ -394,26 +406,32 @@ def fallen_trunk(rng, fine=1):
     return k.finish(reach=1.8, strength=1.2, floor=0.08)
 
 
-def shelf(k, spot, out, wide, sides=8, tilt=0.12):
+def shelf(k, spot, out, wide, teeth=6, tilt=0.12):
     """Half a cap that grows from a wall, with short lines of light at its rim."""
     side = Vector((-out.y, out.x, 0))
 
-    def arc(far, up, tone, lit):
+    def arc(far, up, tone, lit, share=None):
+        """Points around the rim: one between two teeth, or two for each tooth."""
+        turns = ([i / teeth for i in range(teeth + 1)] if share is None else
+                 [0, *((i + 0.5 + k * share) / teeth for i in range(teeth) for k in (-1, 1)), 1])
         return [k.point(spot + (out * math.cos(a) + side * math.sin(a)) * far * wide
                         * (1 + 0.05 * math.sin(3 * a + wide * 9))
                         + Vector((0, 0, (up - tilt * far * math.cos(a)) * wide)), tone, lit)
-                for a in [math.radians(mix(-105, 105, i / (sides - 1))) for i in range(sides)]]
+                for a in [math.radians(mix(-105, 105, turn)) for turn in turns]]
     k.smooth()
-    hub = k.point(spot + Vector((0, 0, 0.30 * wide)), 0.5)
-    inner, rim = arc(0.62, 0.24, 0.9, 0.1), arc(0.90, 0.13, 1.0, 0.4)
+    inner, rim = arc(0.55, 0.26, 0.85, 0.12), arc(0.80, 0.17, 1.0, 0.25, 0.10)
+    hub = k.point(spot + Vector((0, 0, 0.30 * wide)), 0.4)
     for a, b in zip(inner, inner[1:]):
         k.face((hub, a, b), MAIN)
-    k.band(inner, rim, MAIN, closed=False)
-    k.smooth()
-    k.band([k.point(k.points[i], 1, 0.4) for i in rim], arc(1.0, 0.02, 1, 0.6),
-           lambda side: MAIN if side % 2 else GLOW, closed=False)
-    k.lamp(spot + out * 0.7 * wide - Vector((0, 0, 0.35 * wide)), 0.4, 0.9 * wide)
-    k.lamp(spot + out * 1.25 * wide + Vector((0, 0, 0.25 * wide)), 0.25, 0.8 * wide)
+    for i in range(teeth):
+        a, b, c, d = inner[i], inner[i + 1], rim[2 * i], rim[2 * i + 1]
+        k.face((a, c, d), MAIN)
+        k.face((a, d, rim[2 * i + 2]), MAIN)
+        k.face((a, rim[2 * i + 2], b), MAIN)
+    k.face((inner[-1], rim[-2], rim[-1]), MAIN)
+    k.band(rim, arc(1.0, 0.02, 1, 0.5, 0.19), lambda n: GLOW if n % 2 else MAIN, closed=False)
+    k.lamp(spot + out * 0.7 * wide - Vector((0, 0, 0.35 * wide)), 0.8, 1.1 * wide)
+    k.lamp(spot + out * 1.25 * wide + Vector((0, 0, 0.3 * wide)), 0.4, 1.0 * wide)
 
 
 def fern_crown(rng, fine=1):
@@ -448,9 +466,9 @@ def fern_crown(rng, fine=1):
         out = Vector((math.cos(angle), math.sin(angle), 0))
         spot = top + out * 0.75 + Vector((0, 0, 1.55 + 0.25 * n))
         spiral(k, leaning(spot, 28, angle, turn=angle + 2.0), wide, 1.45, 0.17 * wide / 0.5, 12,
-               slot=PALE, stalk=[top + out * 0.15], teeth=False)
-        k.lamp(spot + Vector((0, 0, 0.5)), 0.3, 0.9)
-    k.lamp(top + Vector((0, 0, 1.0)), 0.5, 1.8)
+               slot=PLANT, stalk=[top + out * 0.15], teeth=False)
+        k.lamp(spot + Vector((0, 0, 0.6)), 0.7, 1.1)
+    k.lamp(top + Vector((0, 0, 1.6)), 0.9, 2.4)
     return k.finish(reach=2.2, strength=1.2, floor=0.1)
 
 
@@ -459,7 +477,7 @@ def fern_crown(rng, fine=1):
 def bent_vine(rng, fine=1):
     """A vine around two thirds of the pane, tied to two slender mushrooms. It opens to +x."""
     k = Shape(rng)
-    first, last, steps = math.radians(66), math.radians(294), 23
+    first, last, steps = math.radians(66), math.radians(294), 21
 
     def along(share, wobble, far=3.17, deep=-0.27, phase=0.0):
         angle = mix(first, last, share)
@@ -497,13 +515,13 @@ def bent_vine(rng, fine=1):
         long = rng.uniform(0.30, 0.36)
         # Along the vine, turned a little outwards, so that no leaf reaches the glass.
         way = angle + math.pi / 2 * (1 if n % 3 else -1) + (-1 if n % 3 else 1) * rng.uniform(0.35, 0.55)
-        leaf(k, spot, way, long + 0.05 * out, 0.2, up=-0.12, lit=0.05)
+        leaf(k, spot, way, long + 0.05 * out, 0.2, up=-0.12, lit=0.3 if n % 3 == 0 else 0.12)
 
     # What holds it: two bent stems with a small cap, and a vine to each.
     for angle, far, up, wide in ((math.radians(118), 5.0, 0.9, 0.85), (math.radians(238), 4.8, 0.5, 0.75)):
         out = Vector((math.cos(angle), math.sin(angle), 0))
         head = out * far + Vector((0, 0, up))
-        k.add(small_cap(rng, wide, 7, 3), leaning(head, 12, angle))
+        k.add(small_cap(rng, wide, 8, 3), leaning(head, 12, angle))
         k.smooth()
         k.tube(curve([head - out * 0.3 - Vector((0, 0, 4.2)), head + out * 0.25 - Vector((0, 0, 2)),
                       head + Vector((0, 0, 0.1))], 1), [0.03, 0.13, 0.11], 4, PALE,
@@ -520,12 +538,11 @@ def bent_vine(rng, fine=1):
 
 def small_mushrooms(rng, fine=1):
     k = Shape(rng)
-    k.add(moss(rng, 1.5, 0.45, 10))
+    k.add(moss(rng, 1.5, 0.45, 9))
     for x, y, wide, tall, gills, lean, towards, spots in (
-            (-0.15, 0.15, 1.05, 2.3, 12, 8, 2.2, 7), (0.95, -0.55, 0.72, 1.45, 10, 14, -0.5, 5),
+            (-0.15, 0.15, 1.05, 2.3, 12, 8, 2.2, 6), (0.95, -0.55, 0.72, 1.45, 10, 14, -0.5, 5),
             (-0.95, -0.75, 0.55, 1.0, 8, 16, -2.4, 3)):
-        k.add(mushroom(rng, wide, gills, (-0.06, 0.1, -tall * 0.5), (0.1, -0.05, -tall), spots=spots,
-                       stem_sides=5),
+        k.add(mushroom(rng, wide, gills, (-0.06, 0.1, -tall * 0.5), (0.1, -0.05, -tall), spots=spots),
               leaning((x, y, tall + 0.2), lean, towards))
     return k.finish(reach=1.0, floor=0.1)
 
@@ -658,25 +675,26 @@ def ground(rng, fine=1):
 
     # The water, brighter where it runs fast.
     k.smooth()
-    left, right = [], []
+    banks = ([], [], [])
     for n, here in enumerate(line):
+        if math.hypot(here.x, here.y) > 322:
+            continue
         ahead = line[min(n + 1, len(line) - 1)] - line[max(n - 1, 0)]
         side = Vector((-ahead.y, ahead.x, 0)).normalized() * width(n)
-        reach = math.hypot(here.x, here.y)
-        if reach > 322:
-            continue
-        glint = 0.2 + 0.25 * (n % 3 == 0) + rng.uniform(0, 0.15)
-        left.append(k.point(here + side * rng.uniform(0.85, 1.15) + Vector((0, 0, 3)), 1, glint))
-        right.append(k.point(here - side * rng.uniform(0.85, 1.15) + Vector((0, 0, 3)), 1,
-                             0.5 - glint * 0.6))
-    k.band(right, left, PALE, closed=False)
+        for bank, aside in zip(banks, (rng.uniform(0.85, 1.2), rng.uniform(-0.25, 0.25),
+                                       -rng.uniform(0.85, 1.2))):
+            deep = abs(aside) < 0.5
+            bank.append(k.point(here + side * aside + Vector((0, 0, 3 if deep else 2)), 1,
+                                0.8 - 0.25 * (n % 3 == 1) if deep else 0.12))
+    k.band(banks[0], banks[1], PALE, closed=False)
+    k.band(banks[1], banks[2], PALE, closed=False)
 
     def from_water(x, y):
         return min(math.hypot(x - p.x, y - p.y) - width(n) for n, p in enumerate(line))
 
     # Cushions, small in the middle and large outside, close but not on the water.
     cushions, tries = [], 0
-    while len(cushions) < 46 and tries < 6000:
+    while len(cushions) < 42 and tries < 6000:
         tries += 1
         far, angle = 285 * math.sqrt(rng.random()), rng.uniform(0, TURN)
         if rng.random() > 1.25 - far / 260:
@@ -691,7 +709,8 @@ def ground(rng, fine=1):
         cushions.append((x, y, wide))
     for n, (x, y, wide) in enumerate(cushions):
         k.add(moss(rng, wide, wide * rng.uniform(0.34, 0.5), 9 if wide < 20 else 10, foot=-2.5,
-                   slot=PLANT if n % 4 else MAIN), Matrix.Translation((x, y, 0)))
+                   slot=PLANT if n % 4 else MAIN,
+                   lit=max(0.04, 0.2 - 0.004 * from_water(x, y))), Matrix.Translation((x, y, 0)))
 
     # Tiny mushrooms in groups at the water. Each is a glowing dot, and lights the moss.
     k.smooth()
@@ -707,9 +726,9 @@ def ground(rng, fine=1):
             spot = middle + Vector((rng.uniform(-7, 7), rng.uniform(-7, 7), 9 + 2 * i))
             size = (1.0, 1.5, 2.1, 1.3)[i] * rng.uniform(0.85, 1.15)
             k.face(k.ring(spot, size, 6, turn=rng.random()), GLOW)
-        k.lamp(middle + Vector((0, 0, 14)), 0.55, 15)
+        k.lamp(middle + Vector((0, 0, 16)), 0.9, 24)
         groups += 1
-    return k.finish(reach=26, strength=1.1, step=0.6, floor=0.15)
+    return k.finish(reach=22, strength=0.9, step=0.6, floor=0.25)
 
 
 GROUND = ground
@@ -720,5 +739,6 @@ PROPS = [small_mushrooms, curled_fern, moss_stone, seed_pod]
 
 GOES_ON = {1}  # Numbers of the landmarks that join themselves above and below.
 # Where a soft light lies under a glowing thing: x, y, z in Blender's axes, and its radius.
-HALOS = {"mark_01": [(0.6, -3.3, 18.2, 5.2), (1.7, 3.3, 11.2, 4.0)],
-         "mark_02": [(0.2, 5.9, 14.0, 3.0)]}
+HALOS = {"mark_01": [(0.6, -3.3, 18.2, 5.2), (1.7, 3.3, 11.2, 4.4), (-1.0, -2.7, 5.6, 3.6)],
+         "mark_02": [(0.2, 5.9, 14.0, 3.0)], "thing_01": [(0.1, -0.1, 1.2, 2.8)],
+         "thing_04": [(0, 0, -0.6, 2.4)]}

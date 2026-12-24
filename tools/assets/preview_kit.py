@@ -244,6 +244,7 @@ class Layout:
     ROWS = ((math.radians(112), 7.4, 0.0), (math.radians(-68), 7.9, 12.0))
     LONE = 7.4  # Metres to a landmark that does not go on.
     PROP_EVERY = REACH_M / 30
+    WARM = 0.7  # Landmarks and props have the second light only in rooms where it is this strong.
 
     def __init__(self, kit, room, seed=5):
         self.kit, self.room, self.seed = kit, room, seed
@@ -257,6 +258,10 @@ class Layout:
             self.used["triangles"] += len(obj.data.polygons)
             self.used["draws"] += 1
 
+    def _glow(self, name, matrix, warm):
+        for *spot, wide in self.kit.module.HALOS.get(name, ()):
+            self.glows.append((matrix @ Vector(spot), wide, warm))
+
     def draw(self, camera, ground_m):
         """Puts everything in view of a camera at this depth into the scene, around z = -depth."""
         self._put("ground_01", Matrix.Translation((0, 0, -camera - ground_m)), self.kit.ground)
@@ -267,7 +272,8 @@ class Layout:
             first = math.floor((camera - shift) / self.SECTION)
             for number in range(first, first + 5):
                 if through and (row == 0 or not others):
-                    mark, at, warm = through[0], angle, row == 1
+                    mark, at = through[0], angle
+                    warm = row == 1 and self.room["second"] >= self.WARM
                 elif others:
                     mark, warm = others[number % len(others)], False
                     at, far = angle + (0.5 if number % 2 else -0.35), self.LONE
@@ -277,8 +283,7 @@ class Layout:
                                               -shift - (number + 1) * self.SECTION))
                           @ Matrix.Rotation(at, 4, "Z"))
                 self._put(f"mark_{mark:02d}", matrix, self.kit.looks[warm])
-                for *spot, wide in self.kit.module.HALOS.get(f"mark_{mark:02d}", ()):
-                    self.glows.append((matrix @ Vector(spot), wide, warm))
+                self._glow(f"mark_{mark:02d}", matrix, warm)
         things = sorted(n for n in self.kit.models if n.startswith("thing"))
         first = math.ceil(camera / self.PROP_EVERY)
         for number in range(first, first + 30):
@@ -290,9 +295,11 @@ class Layout:
             angle, far = number * 2.399963 + 0.6 * luck.random(), luck.uniform(5.2, 13)
             x, y = 0.62 * far * math.cos(angle), far * math.sin(angle)
             push = max(1, (asset_config.FREE_M + reach + 0.1) / math.hypot(x, y))
-            self._put(name, Matrix.Translation((x * push, y * push, -self.PROP_EVERY * (
-                number + 0.6 * luck.random()))) @ Matrix.Rotation(luck.uniform(0, 6.283), 4, "Z"),
-                      self.kit.looks[luck.random() < 0.25])
+            matrix = (Matrix.Translation((x * push, y * push, -self.PROP_EVERY * (
+                number + 0.6 * luck.random()))) @ Matrix.Rotation(luck.uniform(0, 6.283), 4, "Z"))
+            warm = luck.random() < 0.3 and self.room["second"] >= self.WARM
+            self._put(name, matrix, self.kit.looks[warm])
+            self._glow(name, matrix, warm)
         for number, pane in enumerate(PANES_M):
             self._put("frame_01", Matrix.Translation((0, 0, -camera - pane))
                       @ Matrix.Rotation(1.2 + number * 2.399963, 4, "Z"), self.kit.looks[False])
@@ -434,7 +441,7 @@ def main():
     parser.add_argument("--second", action="store_true", help="the sheet in the second light")
     parser.add_argument("--turn", type=float, default=-60, help="of the camera of the sheet")
     parser.add_argument("--no-play", action="store_true", help="without glass, gems and ball")
-    parser.add_argument("--depths", type=float, nargs="+", default=[6.0, 103.0, 197.0],
+    parser.add_argument("--depths", type=float, nargs="+", default=[6.0, 111.0, 208.0],
                         help="metres of the camera below the start")
     parser.add_argument("--width", type=int, default=SIZE[0])
     parser.add_argument("--name", default="kit")
