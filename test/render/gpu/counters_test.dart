@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -20,6 +21,68 @@ void main() {
   const contour = 6.0;
 
   for (final ratio in [2.0, 2.625, 3.0]) {
+    testWidgets('a prepared number is as sharp as a painted one at ratio '
+        '$ratio', (tester) async {
+      tester.view
+        ..devicePixelRatio = ratio
+        ..physicalSize = const Size(200, 100) * ratio;
+      addTearDown(tester.view.reset);
+
+      /// The sum of the squared differences between neighbours in a row, which
+      /// blur makes smaller.
+      Future<double> sharpness(double scale, {required bool prepared}) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(devicePixelRatio: ratio),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: ColoredBox(
+                color: const Color(0xFF7FA6C0),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Transform.translate(
+                    // Between the pixels, where blur is worst.
+                    offset:
+                        const Offset(20, 20) + const Offset(0.5, 0.5) / ratio,
+                    child: Transform.scale(
+                      scale: scale,
+                      child: CutText.number('28', size: 56, prepared: prepared),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final size = tester.view.physicalSize;
+        final data = (await tester.runAsync(() async {
+          final layer =
+              tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+          final image = await layer.toImage(Offset.zero & size);
+          final data = await image.toByteData();
+          image.dispose();
+          return data!;
+        }))!;
+        final width = size.width.toInt();
+        var sum = 0.0;
+        for (var y = 0; y < size.height.toInt(); y++) {
+          for (var x = 1; x < width; x++) {
+            final at = (y * width + x) * 4;
+            final step = data.getUint8(at) - data.getUint8(at - 4);
+            sum += step * step;
+          }
+        }
+        return sum;
+      }
+
+      // At rest, and at the most that the pulse makes it grow.
+      for (final scale in [1.0, 1.12]) {
+        final painted = await sharpness(scale, prepared: false);
+        final prepared = await sharpness(scale, prepared: true);
+        expect(prepared / painted, greaterThan(0.9), reason: 'x$scale');
+      }
+    });
+
     for (final behind in const [Color(0xFFFFFFFF), Color(0xFF7FA6C0)]) {
       for (final count in [28, 4]) {
         testWidgets('$count balls at ratio $ratio on $behind', (tester) async {

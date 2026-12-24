@@ -138,8 +138,7 @@ abstract final class _Lettering {
 
   static final double _width = _drawn.fold(
     0,
-    (width, letter) =>
-        width + letter.$1 + cutLetterWidth(cutLetters[letter.$2]!),
+    (width, letter) => width + letter.$1 + cutLetterWidth(letter.$2),
   );
 
   static final Size size = _margin.inflateSize(Size(_width, cutLetterHeight));
@@ -170,7 +169,7 @@ abstract final class _Lettering {
         if (isHit) [for (final corner in _hole) _place(corner, left)],
       ]);
       if (isHit) hit = _place(_hit, left);
-      left += cutLetterWidth(letter);
+      left += cutLetterWidth(name);
     }
     return (letters, hit);
   }();
@@ -178,7 +177,7 @@ abstract final class _Lettering {
   static Offset placeOf(int letter, Offset point) {
     var left = 0.0;
     for (final (space, name) in _drawn.take(letter)) {
-      left += space + cutLetterWidth(cutLetters[name]!);
+      left += space + cutLetterWidth(name);
     }
     return _place(point, left + _drawn[letter].$1);
   }

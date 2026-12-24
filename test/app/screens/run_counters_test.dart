@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderObject, RenderRepaintBoundary, debugOnProfilePaint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_text.dart';
@@ -132,6 +134,125 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(tester.widget(find.byType(FittedBox)), isNot(same(before)));
+  });
+
+  testWidgets('a number is painted into a picture only when it changes', (
+    tester,
+  ) async {
+    final alive = <ui.Image>{};
+    var made = 0;
+    ui.Image.onCreate = (image) {
+      made++;
+      alive.add(image);
+    };
+    ui.Image.onDispose = alive.remove;
+    addTearDown(() {
+      ui.Image.onCreate = null;
+      ui.Image.onDispose = null;
+    });
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final state = FakeState()..ballCount = 4;
+    Future<void> frames(int count) async {
+      for (var i = 0; i < count; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    }
+
+    await show(tester, state);
+    expect(made, 2);
+    state.cameraDepth = 0.9;
+    await frames(60);
+    expect(made, 2, reason: 'the pulse only moves the picture');
+    state.cameraDepth = 1;
+    await frames(2);
+    expect(made, 3);
+    state.ballCount = 3;
+    await frames(20);
+    expect(made, 4);
+    tester.view.devicePixelRatio = 2;
+    await frames(2);
+    expect(made, 6);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    await frames(2);
+    expect(made, 8);
+    expect(alive, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+    expect(alive, isEmpty);
+  });
+
+  testWidgets('a changed number is there in the same frame', (tester) async {
+    Future<Uint8List> picture() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('picture')),
+      );
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }))!;
+    }
+
+    const behind = Color(0xFF7FA6C0);
+    final state = FakeState()..ballCount = 6;
+    await show(tester, state, still: true, behind: behind);
+    final old = await picture();
+    state
+      ..ballCount = 5
+      ..cameraDepth = 7;
+    // The numbers are read and painted in this one frame.
+    await tester.pump();
+    final changed = await picture();
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, state, still: true, behind: behind);
+    expect(changed, await picture());
+    expect(changed, isNot(old));
+  });
+
+  testWidgets('only what changes is painted again', (tester) async {
+    final state = FakeState()..ballCount = 4;
+    const behind = Color(0xFF7FA6C0);
+    await show(tester, state, behind: behind);
+    final painted = <RenderObject>{};
+    debugOnProfilePaint = painted.add;
+    addTearDown(() => debugOnProfilePaint = null);
+    bool paintedIn(Finder part) => find
+        .descendant(of: part, matching: find.byType(CustomPaint))
+        .evaluate()
+        .any((element) => painted.contains(element.renderObject));
+    final background = tester.renderObject(
+      find.byWidgetPredicate(
+        (widget) => widget is ColoredBox && widget.color == behind,
+      ),
+    );
+
+    // The pulse of the count.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(paintedIn(balls(state)), isTrue);
+    expect(paintedIn(findLabel(l10n.depthMetres(0))), isFalse);
+    expect(paintedIn(find.byType(DrawnBall)), isFalse);
+    expect(painted, isNot(contains(background)));
+
+    // The depth, and nothing around the counters.
+    painted.clear();
+    state.cameraDepth = 1;
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(paintedIn(findLabel(l10n.depthMetres(1))), isTrue);
+    expect(painted, isNot(contains(background)));
+
+    // What is behind the counters, and not they. Six balls do not pulse.
+    state.ballCount = 6;
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    painted.clear();
+    await show(tester, state, behind: const Color(0xFF000000));
+    expect(painted, contains(background));
+    expect(paintedIn(find.byType(RunCounters)), isFalse);
+    debugOnProfilePaint = null;
   });
 
   for (final still in [false, true]) {

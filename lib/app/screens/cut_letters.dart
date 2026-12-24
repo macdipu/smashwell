@@ -8,12 +8,15 @@ typedef CutLetter = List<List<Offset>>;
 
 const cutLetterHeight = 130.0;
 
-double cutLetterWidth(CutLetter letter) =>
-    letter.first.fold(0, (most, corner) => math.max(most, corner.dx));
+/// The room that the letter [name] takes in a row, without the space between
+/// letters. All digits take the same, so that a counter does not jump about.
+/// The 1 is narrower and stands in the middle of its room.
+double cutLetterWidth(String name) => cutLetters[name == '1' ? '0' : name]!
+    .first
+    .fold(0, (most, corner) => math.max(most, corner.dx));
 
 /// The capitals, digits and signs that the screens need. The letters have the
-/// cut corners and heavy strokes of the glass around them. All digits are
-/// equally wide, so that a counter does not jump about.
+/// cut corners and heavy strokes of the glass around them.
 final Map<String, CutLetter> cutLetters = {
   for (final MapEntry(:key, :value) in _corners.entries)
     key: [

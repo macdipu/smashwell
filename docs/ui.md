@@ -33,7 +33,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 - While playing, only the ball count is large. The depth is smaller, and nothing sits in the middle of the screen.
 - Numbers are bold and can be read at a glance. A change is shown by a short movement, under 0.2 s, which reduced motion turns off.
 - Each screen has one main button. Everything else is quieter.
-- Drawings with many parts are painted once into a picture. Only the well moves, by stretching one picture of stone over a mesh, so that Home stays cheap while the first run is prepared.
+- Drawings with many parts are painted once into a picture. So are the numbers above the running game, again only when they change. Only the well moves, by stretching one picture of stone over a mesh, so that Home stays cheap while the first run is prepared.
 
 ## Display rules
 

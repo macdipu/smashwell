@@ -1,12 +1,14 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_glass.dart';
 import 'package:smashwell/app/screens/cut_letters.dart';
 import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/glass_name.dart';
+import 'package:smashwell/app/screens/screen_style.dart';
 
 import 'harness.dart';
 
@@ -73,7 +75,7 @@ const looks = {
 /// glass.
 Iterable<(Offset, bool)> cellsOf(String name) sync* {
   final rows = looks[name]!;
-  final width = cutLetterWidth(cutLetters[name]!);
+  final width = cutLetterWidth(name);
   for (final (y, row) in rows.indexed) {
     for (var x = 0; x < row.length; x++) {
       if (row[x] == '?') continue;
@@ -117,6 +119,7 @@ void main() {
     WidgetTester tester,
     Widget child, {
     double fontScale = 1,
+    Color behind = const Color(0xFF000000),
   }) => tester.pumpWidget(
     MediaQuery(
       data: MediaQueryData(
@@ -129,7 +132,7 @@ void main() {
         child: Center(
           child: RepaintBoundary(
             key: const ValueKey('picture'),
-            child: ColoredBox(color: const Color(0xFF000000), child: child),
+            child: ColoredBox(color: behind, child: child),
           ),
         ),
       ),
@@ -148,9 +151,24 @@ void main() {
 
   test('digits are equally wide, so that a counter does not jump', () {
     expect({
-      for (final digit in '0123456789'.split(''))
-        if (digit != '1') cutLetterWidth(cutLetters[digit]!),
+      for (final digit in '0123456789'.split('')) cutLetterWidth(digit),
     }, hasLength(1));
+  });
+
+  test('every digit stands in the middle of its room', () {
+    for (final digit in '0123456789'.split('')) {
+      final glass = outlinePath(cutLetters[digit]!).getBounds();
+      expect(glass.center.dx, cutLetterWidth(digit) / 2, reason: digit);
+    }
+  });
+
+  testWidgets('numbers with as many digits are equally wide', (tester) async {
+    final widths = <double>{};
+    for (final number in ['11', '18', '80']) {
+      await show(tester, CutText.number(number, size: 56));
+      widths.add(tester.getSize(find.byType(CutText)).width);
+    }
+    expect(widths, hasLength(1));
   });
 
   testWidgets('the name is painted with its nine letters', (tester) async {
@@ -210,6 +228,28 @@ void main() {
     expect(tester.getSize(find.byType(CutText)).height, shown.height * 2);
   });
 
+  testWidgets('the dark contour also goes around the thickness below', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const CutText.number('1', size: 100),
+      behind: const Color(0xFFFFFFFF),
+    );
+    final colorAt = await pixels(tester);
+    const unit = 72 / cutLetterHeight;
+    // The contour is 9 units wide, and the thickness 11 units high.
+    const foot = Offset(9 + 33, 9 + cutLetterHeight);
+    expect(
+      colorAt((foot + const Offset(0, 6)) * unit),
+      isNot(ScreenColors.contour),
+    );
+    expect(
+      colorAt((foot + const Offset(0, 11 + 5)) * unit),
+      ScreenColors.contour,
+    );
+  });
+
   testWidgets('titles are drawn in capitals and read as written', (
     tester,
   ) async {
@@ -236,6 +276,23 @@ void main() {
   ) async {
     await show(tester, const CutText.title('Réglages', size: 32));
     expect(find.text('Réglages'), findsOneWidget);
+    // Its contour: a sharp one, a soft one, and one below.
+    final shadows = tester
+        .renderObject<RenderParagraph>(find.text('Réglages'))
+        .text
+        .style!
+        .shadows!;
+    expect(shadows, hasLength(3));
+    for (final shadow in shadows) {
+      expect(shadow.color, ScreenColors.contour);
+    }
+    expect(
+      shadows.where((shadow) => shadow.offset == Offset.zero),
+      everyElement(
+        isA<Shadow>().having((it) => it.blurRadius, 'blur', greaterThan(0)),
+      ),
+    );
+    expect(shadows.where((shadow) => shadow.offset.dy > 0), hasLength(1));
     expect(tester.takeException(), isNull);
   });
 }

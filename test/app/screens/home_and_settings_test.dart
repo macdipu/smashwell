@@ -11,6 +11,7 @@ import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/glass_name.dart';
+import 'package:smashwell/app/screens/glass_page.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -55,6 +56,24 @@ void main() {
       _ => const [],
     },
   );
+
+  testWidgets('a screen reader reads the title of a page as a header', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final app = TestApp(tester);
+    await app.launch();
+    for (final title in [l10n.settings, l10n.credits]) {
+      await tap(tester, title);
+      final page = find.byType(GlassPage).last;
+      final node = tester.getSemantics(
+        find.descendant(of: page, matching: findLabel(title)).first,
+      );
+      expect(node.label, title);
+      expect(node.getSemanticsData().flagsCollection.isHeader, isTrue);
+    }
+    handle.dispose();
+  });
 
   group('best depth', () {
     testWidgets('is not shown before the first run', (tester) async {
