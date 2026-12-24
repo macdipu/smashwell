@@ -27,7 +27,7 @@ import 'package:smashwell_core/src/sim/throw_limit.dart';
 ///   rooms: (index) => RoomPlan(
 ///     world: 1,
 ///     depth: balance.roomDepth(1),
-///     speed: balance.worldSpeed(math.min(index + 1, worldCount)),
+///     speed: balance.worldSpeed(math.min(index + 1, balance.worldCount)),
 ///     panes: const [PanePlacement(type: PaneType.flat, depth: 16)],
 ///     gems: const [
 ///       GemPlacement(kind: GemKind.amber, x: 0.8, depth: 20, z: 0),
@@ -237,9 +237,15 @@ class WellGameSim implements GameSim {
     _addedDepth += room.depth;
   }
 
-  /// Refuses a room with glass that has no shard file, or with a gem that is
-  /// not wholly inside the shaft.
+  /// Refuses a room of an unknown world, with glass that has no shard file, or
+  /// with a gem that is not wholly inside the shaft.
   void _checkFits(RoomPlan room, int index) {
+    if (room.world > _balance.worldCount) {
+      throw ArgumentError(
+        'room $index: world must be 0 to ${_balance.worldCount}, not '
+        '${room.world}',
+      );
+    }
     for (final (i, pane) in room.panes.indexed) {
       if (!_glass.containsKey(pane.type)) {
         throw ArgumentError(

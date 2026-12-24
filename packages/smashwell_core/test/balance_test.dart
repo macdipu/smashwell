@@ -84,7 +84,7 @@ void main() {
       r'^\| w(\d\d) \|[^|]*\|[^|]*\| (\d+) \| ([\d.]+) \|',
       multiLine: true,
     ).allMatches(File('../../docs/levels.md').readAsStringSync()).toList();
-    expect(rows, hasLength(worldCount));
+    expect(rows, hasLength(balance.worldCount));
     for (final row in rows) {
       final world = int.parse(row.group(1)!);
       expect(balance.roomDepth(world), double.parse(row.group(2)!));
@@ -94,17 +94,18 @@ void main() {
       );
     }
     expect(() => balance.roomDepth(0), throwsRangeError);
-    expect(() => balance.roomDepth(worldCount + 1), throwsRangeError);
+    expect(() => balance.roomDepth(balance.worldCount + 1), throwsRangeError);
   });
 
   test('budgets, room shares and fairness match docs/levels.md', () {
-    final levels = Balance.parse(balanceText()).levels;
+    final balance = Balance.parse(balanceText());
+    final levels = balance.levels;
     final spec = File('../../docs/levels.md').readAsStringSync();
     final rows = RegExp(
       r'^\| (\d+) \| (\d+) \((\d+)\) \| (\d+) \| (\d+) \| (\d+) \|',
       multiLine: true,
     ).allMatches(spec).toList();
-    expect(rows, hasLength(worldCount));
+    expect(rows, hasLength(balance.worldCount));
     for (final row in rows) {
       final cells = [for (var i = 1; i <= 6; i++) int.parse(row.group(i)!)];
       final budget = levels.budget(cells[0]);
@@ -114,8 +115,8 @@ void main() {
         for (final kind in GemKind.values) budget.gems(kind),
       ], cells.sublist(1));
     }
-    expect(levels.budget(0), same(levels.budget(worldCount)));
-    expect(() => levels.budget(worldCount + 1), throwsRangeError);
+    expect(levels.budget(0), same(levels.budget(balance.worldCount)));
+    expect(() => levels.budget(balance.worldCount + 1), throwsRangeError);
     expect(spec, contains('Half the panes, 25% more gem value'));
     expect(levels.calmPaneFactor, 0.5);
     expect(levels.calmGemValueFactor, 1.25);
@@ -135,6 +136,20 @@ void main() {
     expect(levels.frostedGapSeconds, 1.5);
     expect(spec, contains('within 1 pane and 3 balls of gem value'));
     expect([levels.paneTolerance, levels.gemValueTolerance], [1, 3]);
+    expect(spec, contains('then 3 or 4 more times'));
+    expect([levels.leastNewRepeats, levels.mostNewRepeats], [3, 4]);
+    expect(spec, contains('New element plus those of the last two worlds'));
+    expect(levels.mixedWorlds, 2);
+    expect(spec, contains('up to 50 times'));
+    expect(levels.roomTries, 50);
+    expect(spec, contains('a star gem in the last 4 s'));
+    expect(levels.endStarSeconds, 4);
+    expect(spec, contains('at least 60% of its panes in the lower half'));
+    expect(levels.leastPushLateShare, 0.6);
+    expect(spec, contains('aims for 67%'));
+    expect(levels.pushLateShare, 0.67);
+    expect(spec, contains('0.7 of the most that one segment has'));
+    expect(levels.paceSlack, 0.7);
   });
 
   test('the clear view is long enough for R1 at the highest speed', () {
@@ -260,11 +275,16 @@ void main() {
       'physics.extraBallSpread': [3.0],
       'physics.verticalFovDegrees': [0, 180],
       'levels.segmentDepth.most': [7.9],
-      'levels.firstWorlds.door': [0, 13],
+      'levels.firstWorlds.door': [0, 99],
       'levels.clearView': [0],
       'levels.narrowestScreen': [0, 1.1],
       'levels.calmRoom.paneFactor': [0],
       'levels.paneTolerance': [0.5],
+      'levels.roomTries': [0, 1.5],
+      'levels.newRepeats.most': [2],
+      'levels.endStarSeconds': [0],
+      'levels.pushRoom.leastLateShare': [0.4, 0.8],
+      'levels.pushRoom.lateShare': [0.59, 0.76],
       'physics.shaftRadius': [double.nan, double.infinity],
     };
     for (final MapEntry(key: path, value: values) in wrong.entries) {
@@ -347,7 +367,7 @@ void main() {
     refused('streakLevels', [0, 16, 24], 'streakLevels[0]');
     refused('streakLevels', [8, 8, 24], 'streakLevels[1]');
     refused('streakLevels', [8, 16, 24.5], 'streakLevels[2]');
-    refused('worldRoomDepths', [120], 'worldRoomDepths');
+    refused('worldRoomDepths', [], 'worldRoomDepths');
     refused('worldRoomDepths', [
       ...List.filled(11, 120),
       0,

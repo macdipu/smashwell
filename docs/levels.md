@@ -1,33 +1,41 @@
 # Levels
 
-A room is 30 seconds long at normal speed, so speed = room depth / 30. Each world has 4 rooms.
+A room is 30 seconds long at normal speed, so speed = room depth / 30. Each world has 6 rooms, so it is 6 room depths long.
 
 ## Worlds
 
 | Key | World | New element | Room depth (m) | Speed (m/s) | Starts at (m) |
 | --- | --- | --- | --- | --- | --- |
 | w01 | Dawn Well | Flat panes, amber gems | 120 | 4.0 | 0 |
-| w02 | Moss Shaft | Gap panes, jade gems, Feather | 138 | 4.6 | 480 |
-| w03 | Lantern Deep | Rotating panes, Burst | 156 | 5.2 | 1,032 |
-| w04 | Tide Pipe | Sliding doors with a button | 174 | 5.8 | 1,656 |
-| w05 | Ember Core | Thick glass, star gems, Rain | 192 | 6.4 | 2,352 |
-| w06 | Star Floor | Hanging rods, first full mix | 210 | 7.0 | 3,120 |
-| w07 | Frost Vault | Frosted panes | 222 | 7.4 | 3,960 |
-| w08 | Clockwork Drop | Iris panes | 234 | 7.8 | 4,848 |
-| w09 | Mirror Hall | Gems that circle the shaft | 246 | 8.2 | 5,784 |
-| w10 | Storm Throat | Wind zones | 258 | 8.6 | 6,768 |
-| w11 | Coral Night | Linked panes | 270 | 9.0 | 7,800 |
-| w12 | Glass Heart | Everything, then the Heart pane | 282 | 9.4 | 8,880 |
-| w00 | Endless | Random world look per room | 288 and up | 9.6, +0.2 per room, max 12 | 10,008 |
+| w02 | Moss Shaft | Gap panes, jade gems, Feather | 138 | 4.6 | 720 |
+| w03 | Lantern Deep | Rotating panes, Burst | 156 | 5.2 | 1,548 |
+| w04 | Tide Pipe | Sliding doors with a button | 174 | 5.8 | 2,484 |
+| w05 | Ember Core | Thick glass, star gems, Rain | 192 | 6.4 | 3,528 |
+| w06 | Star Floor | Hanging rods, first full mix | 210 | 7.0 | 4,680 |
+| w07 | Frost Vault | Frosted panes | 222 | 7.4 | 5,940 |
+| w08 | Clockwork Drop | Iris panes | 234 | 7.8 | 7,272 |
+| w09 | Mirror Hall | Gems that circle the shaft | 246 | 8.2 | 8,676 |
+| w10 | Storm Throat | Wind zones | 258 | 8.6 | 10,152 |
+| w11 | Coral Night | Linked panes | 270 | 9.0 | 11,700 |
+| w12 | Glass Heart | Everything, then the Heart pane | 282 | 9.4 | 13,320 |
+| w00 | Endless | Random world look per room | 288 and up | 9.6, +0.2 per room, max 12 | 38,124 |
 
-## The four rooms
+The number of worlds, their depths and their budgets come from `balance.json`. `worldRoomDepths` and `levels.budgets` have one entry for each world. Endless, world 0, comes after the last one. The place of Endless in the table already counts worlds 13 to 24, which are still to be added.
+
+After the world with the last new obstacle, each world has a featured mix instead of a new element: 2 or 3 earlier obstacle types, but not the Heart pane. An earlier world without a new obstacle, such as world 9, may have one too. They are listed in `levels.featuredMixes`:
+
+`{ "world": 13, "types": ["door", "rods"] }`
+
+## The six rooms
 
 | Room | Purpose | Content |
 | --- | --- | --- |
-| 1. Meet | Learn the new element | It appears alone first, then 3 or 4 more times |
-| 2. Practise | Mix it in | New element plus those of the last two worlds |
+| 1. Meet | Learn the new element | It appears alone first, then 3 or 4 more times. A featured mix is shown one by one, each first alone |
+| 2. Practise | Mix it in | New element plus those of the last two worlds, or the featured mix |
 | 3. Calm | Rest and refill | Half the panes, 25% more gem value |
-| 4. Test | Prove the skill | The densest room, with a star gem near the end from world 5 |
+| 4. Mix | Use it with the rest | New element or featured mix, together with any earlier elements |
+| 5. Push | Build up speed | The panes come closer together towards the end |
+| 6. Test | Prove the skill | The densest room, with a star gem near the end from world 5 |
 
 ## Obstacles
 
@@ -43,7 +51,7 @@ A room is 30 seconds long at normal speed, so speed = room depth / 30. Each worl
 | `irisPane` | 8 | Open 2 beats, closed 2 beats | Fall through while open, or break it |
 | `windZone` | 10 | Pushes balls sideways, dust shows direction | Aim against the wind |
 | `linkedPanes` | 11 | 2 to 4 panes joined by a glowing line | Break one, all shatter |
-| `heartPane` | 12 | Four layers, once only, at the end of room 4 | Hit it four times |
+| `heartPane` | 12 | Four layers, once only, at the end of room 6 | Hit it four times |
 
 ## Ball budget per normal room
 
@@ -66,7 +74,7 @@ Assumes one throw per gem and pane, two per thick pane, 70% of gems hit and no c
 
 - A linked group counts as one pane. Doors and rods count as one pane each.
 - The Heart pane is extra, with one extra star gem just before it.
-- Endless rooms use the world 12 budget.
+- Endless rooms use the budget of the last world.
 
 ## Fairness rules
 
@@ -87,7 +95,7 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 - Times are metres divided by the room's speed. A time exactly at a limit is fair.
 - A room is judged on its own, and nothing counts as visible before it starts.
 - R1: clear glass hides nothing. A door hides everything below it until 1 s before arrival, and a frosted pane until arrival. Only what is at the next depth with an obstacle after a frosted pane is excepted, and only if it is at least 1.5 s further down. Obstacles at one depth do not hide each other, and their order in the file does not matter.
-- R3: counts only in the first room of the world that introduces the obstacle. Nothing at all, also no other obstacle or power-up, is within 1 s of its first one.
+- R3: counts only in the first room of the world that introduces the obstacle, or that has it in its featured mix. Nothing at all, also no other obstacle or power-up, is within 1 s of its first one.
 - R4: spacers do not count, so the same segment before and after one breaks the rule.
 - R6: a button counts as visible while it is on the narrowest screen (21:9, with `x` across its width and `z` along its height) and a hit can still open the door in time. The throw must also land in time, within the life of a ball.
 - R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
@@ -101,9 +109,24 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 1. Seed = run seed combined with the world and room number.
 2. Place an empty spacer of 3 s x speed at the top (R2).
 3. Pick segments by weight, respecting `minWorld`, `maxPerRoom`, R4 and the remaining budget.
-4. Fill any remainder under 8 m with an empty spacer, so the depth is exact.
+4. Fill any remainder under 8 m with an empty spacer at the bottom, so the depth is exact.
 5. Run the fairness check. On failure, retry with the next seed step, up to 50 times.
-6. If all fail, use the world's hand-listed safe room in `assets/levels/safe/` and log it.
+6. If all fail, use the hand-listed safe room for that room in `assets/levels/safe/` and log it.
+
+`RoomBuilder.build` does this. A room depends only on the run seed, its world and its number, so rooms can be built in any order. Changing a segment file or a number in `levels` changes which rooms a seed gives.
+
+How the builder reads the rules. `checkPurpose` checks them for built and safe rooms alike.
+
+- **Doors of two rooms:** no door is in the first 4 s of a room. The last door of the room before is at the latest at its end, so the two are always 4 s apart, and neither room has to know the other.
+- **Room 1:** the first obstacle is the new one, and it is in the first segment. The room has 4 or 5 of it in all. In world 1 every pane is new, so only the budget counts there. With a featured mix, the first 2 or 3 obstacles are its types, one of each, in any order. After them the mix comes at least 3 more times, and only the budget sets the most. A world with neither, such as 9 and 12 now, has a normal room here.
+- **Room 2:** each obstacle type that is new in this world or the last two is there at least once. With a featured mix, each of its types is instead. Else only flat and thick panes are, because the budget asks for thick panes in every world from 5 on. In world 12 all types may appear.
+- **Room 4:** the new obstacle or each of the featured mix is there at least once. All earlier types may appear.
+- **Room 5:** it has at least 60% of its panes in the lower half of what follows the first 3 s. The builder aims for 67%, growing evenly from top to bottom, and puts more of the gems in the upper half to make space.
+- **Room 6:** it has more panes than the budget by 1, and rooms 1, 2, 4 and 5 have at most the budget. So room 6 is always the densest. From world 5 on it has a star gem in the last 4 s. In world 12 its last segment ends with the Heart pane, with a star gem above it in the same segment. The Heart pane is nowhere else, also not in Endless.
+- **Gems:** besides the total value (R7), a room has no more gems of a kind than its budget, plus one amber gem. A kind with a budget of 0 is not in that world.
+- **Even spread:** while a room is built, its panes, gem value and so on stay near an even spread from top to bottom. They may differ from it by 0.7 of the most that one segment has. What room 1 shows first does not count, and room 5 is different as said above. Without this, most tries fail.
+
+The fairness check still judges one room at a time. The same segment can end one room and begin the next.
 
 ## Segment file
 
@@ -133,4 +156,18 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 
 `y` is above 0 and below the segment's depth. Ids are unique. `minWorld` is not before the first world of any obstacle in the segment.
 
+Files in `assets/levels/safe/` are not segments. See "Safe rooms".
+
 The build fails on an unknown type, a missing field or a position outside the shaft. Make at least 6 segments that introduce each world's new element, and at least 20 general ones.
+
+## Safe rooms
+
+One file for each room in `assets/levels/safe/`, with any name that ends in `.json`. It names segments by ID, from top to bottom.
+
+```json
+{ "world": 2, "room": 1, "segments": ["moss_gap_01", "flat_03", "moss_gap_02"] }
+```
+
+The spacers at the top and bottom are added, as in a built room, and are not listed. `room` is 1 to 6. Endless has one file, with `world` 0 and `room` 1. It serves every Endless room, so it must be fair at each speed from 9.6 to 12 m/s, and a faster room has a longer empty end.
+
+`loadSafeRooms` refuses an unknown segment, a room that is too deep or has 8 m or more left, a second file for the same room, and any room that breaks a fairness rule or a rule of the builder. If all tries fail and there is no safe room, building throws a `RoomBuildException` with the world, room and seed.

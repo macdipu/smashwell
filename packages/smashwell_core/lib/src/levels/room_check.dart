@@ -45,8 +45,34 @@ class FairnessProblem {
 /// gives an empty list.
 ///
 /// A room is judged on its own. Nothing counts as visible before it starts.
-List<FairnessProblem> checkRoom(LevelRoom room, Balance balance) =>
-    _RoomCheck(room, balance).run();
+List<FairnessProblem> checkRoom(LevelRoom room, Balance balance) {
+  final check = _RoomCheck(balance, room.world, room.purpose, room.speed);
+  room.segments.forEach(check.add);
+  return check.problems;
+}
+
+/// The beginning of a room that is still being built, for the room builder.
+///
+/// What is added below never mends what is wrong above. So a beginning that
+/// breaks a rule can never become a fair room. Rule R7 is about whole rooms.
+class FairBeginning {
+  FairBeginning(
+    Balance balance, {
+    required int world,
+    required RoomPurpose? purpose,
+    required double speed,
+  }) : _check = _RoomCheck(balance, world, purpose, speed);
+
+  final _RoomCheck _check;
+
+  /// Adds a segment, unless a rule would be broken.
+  bool add(Segment segment) {
+    _check.add(segment);
+    if (_check.isLastFair) return true;
+    _check.takeBack();
+    return false;
+  }
+}
 
 /// An item and the second in which the camera reaches it.
 class _Timed<T extends SegmentItem> {
@@ -62,24 +88,18 @@ class _Timed<T extends SegmentItem> {
 }
 
 class _RoomCheck {
-  _RoomCheck(this._room, this._balance) {
-    for (final (depth, item) in _room.items) {
-      final time = depth / _room.speed;
-      final timed = switch (item) {
-        DoorItem() => _Timed<DoorItem>(item, depth, time),
-        ObstacleItem() => _Timed<ObstacleItem>(item, depth, time),
-        _ => _Timed<SegmentItem>(item, depth, time),
-      };
-      _items.add(timed);
-      if (timed is _Timed<ObstacleItem>) _obstacles.add(timed);
-      if (timed is _Timed<DoorItem>) _doors.add(timed);
-    }
-    _obstacles.sort((a, b) => a.time.compareTo(b.time));
-    _doors.sort((a, b) => a.time.compareTo(b.time));
-  }
+  _RoomCheck(this._balance, this._world, this._purpose, this._speed);
 
-  final LevelRoom _room;
   final Balance _balance;
+  final int _world;
+  final RoomPurpose? _purpose;
+  final double _speed;
+  final List<Segment> _segments = [];
+
+  /// Metres from the top of the room to the top of each segment.
+  final List<double> _tops = [];
+
+  /// In the order of the segments.
   final List<_Timed<SegmentItem>> _items = [];
 
   /// From top to bottom.
@@ -89,7 +109,74 @@ class _RoomCheck {
 
   LevelBalance get _levels => _balance.levels;
 
-  List<FairnessProblem> run() {
+  /// Puts [segment] below the others.
+  void add(Segment segment) {
+    final top = _segments.isEmpty ? 0.0 : _tops.last + _segments.last.depth;
+    _segments.add(segment);
+    _tops.add(top);
+    for (final item in segment.items) {
+      final depth = top + item.y;
+      final time = depth / _speed;
+      switch (item) {
+        case DoorItem():
+          final door = _Timed<DoorItem>(item, depth, time);
+          _items.add(door);
+          _insert(_obstacles, door);
+          _insert(_doors, door);
+        case ObstacleItem():
+          final obstacle = _Timed<ObstacleItem>(item, depth, time);
+          _items.add(obstacle);
+          _insert(_obstacles, obstacle);
+        case _:
+          _items.add(_Timed(item, depth, time));
+      }
+    }
+  }
+
+  /// Keeps [list] in order, though a segment may have its items in any.
+  static void _insert<T extends SegmentItem>(
+    List<_Timed<T>> list,
+    _Timed<T> item,
+  ) {
+    var i = list.length;
+    while (i > 0 && list[i - 1].time > item.time) {
+      i--;
+    }
+    list.insert(i, item);
+  }
+
+  /// Takes back the last segment.
+  void takeBack() {
+    final segment = _segments.removeLast();
+    _tops.removeLast();
+    _items.length -= segment.items.length;
+    for (final item in segment.items) {
+      if (item is ObstacleItem) _obstacles.removeLast();
+      if (item is DoorItem) _doors.removeLast();
+    }
+  }
+
+  /// Whether the last segment breaks no rule, if those above do not either.
+  bool get isLastFair {
+    var obstacles = 0;
+    var doors = 0;
+    for (final item in _segments.last.items) {
+      if (item is ObstacleItem) obstacles++;
+      if (item is DoorItem) doors++;
+    }
+    _problems.clear();
+    _checkVisible(from: _obstacles.length - obstacles);
+    _checkStart();
+    _checkNew();
+    _checkRepeats();
+    _checkDoorGaps(from: _doors.length - doors);
+    _checkButtons(from: _doors.length - doors);
+    return _problems.isEmpty;
+  }
+
+  /// Everything wrong with the whole room.
+  List<FairnessProblem> get problems {
+    _problems.clear();
     _checkVisible();
     _checkStart();
     _checkNew();
@@ -108,7 +195,7 @@ class _RoomCheck {
   /// Clear glass hides nothing. A door is solid until it opens, at the latest
   /// just in time, and a frosted pane hides everything until it is passed.
   double _seenFrom(double time) {
-    var from = math.max(0, time - _levels.clearView / _room.speed).toDouble();
+    var from = math.max(0, time - _levels.clearView / _speed).toDouble();
     for (final cover in _obstacles) {
       if (!_isLess(cover.time, time)) break;
       switch (cover.item.type) {
@@ -122,8 +209,9 @@ class _RoomCheck {
     return from;
   }
 
-  void _checkVisible() {
-    for (final (i, obstacle) in _obstacles.indexed) {
+  void _checkVisible({int from = 0}) {
+    for (var i = from; i < _obstacles.length; i++) {
+      final obstacle = _obstacles[i];
       final seconds = obstacle.time - _seenFrom(obstacle.time);
       if (!_isLess(seconds, _levels.visibleSeconds)) continue;
       if (_isHiddenOnPurpose(i)) continue;
@@ -163,11 +251,12 @@ class _RoomCheck {
   }
 
   void _checkNew() {
-    if (_room.purpose != RoomPurpose.meet) return;
+    if (_purpose != RoomPurpose.meet) return;
+    final shown = _levels.shownIn(_world);
     final met = <ObstacleType>{};
     for (final obstacle in _obstacles) {
       final type = obstacle.item.type;
-      if (_levels.firstWorld(type) != _room.world || !met.add(type)) continue;
+      if (!shown.contains(type) || !met.add(type)) continue;
       for (final other in _items) {
         if (identical(other, obstacle)) continue;
         final seconds = (other.time - obstacle.time).abs();
@@ -184,7 +273,7 @@ class _RoomCheck {
 
   void _checkRepeats() {
     String? last;
-    for (final segment in _room.segments) {
+    for (final segment in _segments) {
       // Between two of the same, a spacer changes nothing.
       if (segment.isSpacer) continue;
       if (segment.id == last) {
@@ -194,8 +283,8 @@ class _RoomCheck {
     }
   }
 
-  void _checkDoorGaps() {
-    for (var i = 1; i < _doors.length; i++) {
+  void _checkDoorGaps({int from = 0}) {
+    for (var i = math.max(1, from); i < _doors.length; i++) {
       final seconds = _doors[i].time - _doors[i - 1].time;
       if (_isLess(seconds, _levels.doorGapSeconds)) {
         _refuse(
@@ -207,27 +296,27 @@ class _RoomCheck {
     }
   }
 
-  void _checkButtons() {
+  void _checkButtons({int from = 0}) {
     final physics = _balance.physics;
-    final speed = _room.speed;
+    final speed = _speed;
     // Metres that the narrowest screen shows for each metre down, from its
     // middle to its top or bottom, along z, and to its sides, along x.
     final viewZ = math.tan(physics.verticalFovDegrees * math.pi / 360);
     final viewX = viewZ * _levels.narrowestScreen;
-    for (final door in _doors) {
+    for (final door in _doors.skip(from)) {
       final item = door.item;
       final time = (door.depth - item.y + item.buttonY) / speed;
       final side = math.sqrt(
         item.buttonX * item.buttonX + item.buttonZ * item.buttonZ,
       );
-      final from = _seenFrom(time);
+      final seen = _seenFrom(time);
       final leavesView =
           time -
           math.max(item.buttonX.abs() / viewX, item.buttonZ.abs() / viewZ) /
               speed;
       final lastHit = math.min(time, door.time - _levels.doorOpenSeconds);
 
-      final seconds = math.max(0, math.min(leavesView, lastHit) - from);
+      final seconds = math.max(0, math.min(leavesView, lastHit) - seen);
       if (_isLess(seconds, _levels.visibleSeconds)) {
         _refuse(
           FairnessRule.r6,
@@ -242,7 +331,7 @@ class _RoomCheck {
       final ballSpeed = physics.ballSpeedRelativeToCamera;
       final range = ballSpeed * physics.ballLifeSeconds;
       final down = math.sqrt(math.max(0, range * range - side * side));
-      final thrown = math.max(from, time - down / speed);
+      final thrown = math.max(seen, time - down / speed);
       final below = (time - thrown) * speed;
       final hit = thrown + math.sqrt(below * below + side * side) / ballSpeed;
       if (thrown > leavesView || hit > lastHit) {
@@ -255,8 +344,8 @@ class _RoomCheck {
   }
 
   void _checkBudget() {
-    final budget = _levels.budget(_room.world);
-    final isCalm = _room.purpose == RoomPurpose.calm;
+    final budget = _levels.budget(_world);
+    final isCalm = _purpose == RoomPurpose.calm;
     final paneFactor = isCalm ? _levels.calmPaneFactor : 1;
     final gemFactor = isCalm ? _levels.calmGemValueFactor : 1;
     var panes = 0;
@@ -266,8 +355,8 @@ class _RoomCheck {
     for (final kind in GemKind.values) {
       rightGemValue += budget.gems(kind) * _balance.gemBalls(kind) * gemFactor;
     }
-    for (final (_, item) in _room.items) {
-      switch (item) {
+    for (final timed in _items) {
+      switch (timed.item) {
         case GemItem(:final kind):
           gemValue += _balance.gemBalls(kind);
         case ObstacleItem(type: ObstacleType.windZone) || PowerUpItem():

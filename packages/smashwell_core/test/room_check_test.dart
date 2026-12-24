@@ -85,6 +85,7 @@ void main() {
       );
       expect(room.depth, balance.roomDepth(1));
       expect(checkRoom(room, balance), isEmpty);
+      expect(checkPurpose(room, balance), isEmpty);
     });
 
     test('a room of world 4 with doors can be fair', () {
@@ -130,7 +131,7 @@ void main() {
       for (final (world, purpose) in [
         (0, RoomPurpose.meet),
         (1, null),
-        (13, RoomPurpose.meet),
+        (-1, RoomPurpose.meet),
       ]) {
         expect(
           () => LevelRoom(

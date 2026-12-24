@@ -58,7 +58,7 @@ class Segment {
       least: levels.leastSegmentDepth,
       most: levels.mostSegmentDepth,
     );
-    final minWorld = fields.count('minWorld', most: worldCount);
+    final minWorld = fields.count('minWorld', most: balance.worldCount);
     final items = fields.groups(
       'items',
       (item) => _readItem(item, depth, balance),

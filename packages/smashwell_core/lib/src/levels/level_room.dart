@@ -1,5 +1,6 @@
 import 'package:smashwell_core/src/levels/segment.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
+import 'package:smashwell_core/src/sim/room_plan.dart';
 
 /// A room put together from segments, before the rules play it.
 class LevelRoom {
@@ -10,8 +11,8 @@ class LevelRoom {
     required this.speed,
     required Iterable<Segment> segments,
   }) : segments = List.unmodifiable(segments) {
-    if (world < 0 || world > worldCount) {
-      throw ArgumentError('room: world must be 0 to $worldCount, not $world');
+    if (world < 0) {
+      throw ArgumentError('room: world must be 0 or more, not $world');
     }
     if ((purpose == null) != (world == 0)) {
       throw ArgumentError('room: world $world cannot have purpose $purpose');
@@ -43,5 +44,37 @@ class LevelRoom {
       }
       top += segment.depth;
     }
+  }
+
+  /// This room for the simulation. Throws an [UnsupportedError] for anything
+  /// that has no rules there yet.
+  RoomPlan toPlan() {
+    final panes = <PanePlacement>[];
+    final gems = <GemPlacement>[];
+    for (final (depth, item) in items) {
+      Never refuse(String what) => throw UnsupportedError(
+        'world $world, $what at ${depth.toStringAsFixed(1)} m: the simulation '
+        'has no rules for it yet',
+      );
+      switch (item) {
+        case ObstacleItem(type: ObstacleType.flatPane):
+          panes.add(PanePlacement(type: PaneType.flat, depth: depth));
+        case ObstacleItem(type: ObstacleType.thickPane):
+          panes.add(PanePlacement(type: PaneType.thick, depth: depth));
+        case ObstacleItem(:final type):
+          refuse(type.name);
+        case GemItem(:final kind, :final x, :final z):
+          gems.add(GemPlacement(kind: kind, x: x, depth: depth, z: z));
+        case PowerUpItem(:final kind):
+          refuse(kind.name);
+      }
+    }
+    return RoomPlan(
+      world: world,
+      depth: depth,
+      speed: speed,
+      panes: panes,
+      gems: gems,
+    );
   }
 }

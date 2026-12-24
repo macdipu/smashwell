@@ -47,6 +47,13 @@
     "paneTolerance": 1,
     "gemValueTolerance": 3,
     "calmRoom": { "paneFactor": 0.5, "gemValueFactor": 1.25 },
+    "roomTries": 50,
+    "paceSlack": 0.7,
+    "newRepeats": { "least": 3, "most": 4 },
+    "mixedWorlds": 2,
+    "featuredMixes": [],
+    "pushRoom": { "leastLateShare": 0.6, "lateShare": 0.67 },
+    "endStarSeconds": 4.0,
     "budgets": [
       { "panes": 8, "thick": 0, "amber": 10, "jade": 0, "star": 0 },
       { "panes": 10, "thick": 0, "amber": 6, "jade": 2, "star": 0 },
