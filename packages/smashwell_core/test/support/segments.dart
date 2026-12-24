@@ -99,9 +99,9 @@ Map<String, Object> _obstacle(String type, double y) => {
   'type': type,
   'y': y,
   if (type == 'gapPane' || type == 'rotatingPane') ...{
-    'gapX': 0.4,
+    'gapX': 0.55,
     'gapZ': 0,
-    'gapSize': 0.5,
+    'gapSize': 0.3,
   },
 };
 

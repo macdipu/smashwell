@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
@@ -81,7 +82,14 @@ void main() {
       expect(balance.levels.firstWorld(type), world, reason: name);
       final item = switch (type) {
         ObstacleType.door => door,
-        ObstacleType.gapPane || ObstacleType.rotatingPane => {
+        ObstacleType.gapPane => {
+          'type': name,
+          'y': 6,
+          'gapX': 0.33,
+          'gapZ': -0.44,
+          'gapSize': 0.3,
+        },
+        ObstacleType.rotatingPane => {
           'type': name,
           'y': 6,
           'gapX': 0,
@@ -227,7 +235,7 @@ void main() {
     }, 'gapX');
     for (final size in [0, 1]) {
       refused({
-        'type': 'gapPane',
+        'type': 'rotatingPane',
         'y': 3,
         'gapX': 0,
         'gapZ': 0,
@@ -238,6 +246,81 @@ void main() {
     // The button is above its door.
     refused({...door, 'buttonY': 11}, 'buttonY');
     refused({...door, 'buttonY': 0}, 'buttonY');
+  });
+
+  group('the opening of a gap pane', () {
+    Map<String, Object> gap(double x, double z, [Object size = 0.3]) => {
+      'type': 'gapPane',
+      'y': 3,
+      'gapX': x,
+      'gapZ': z,
+      'gapSize': size,
+    };
+
+    test('may be in any direction, 0.55 from the axis within 0.01', () {
+      for (var turn = 0; turn < 360; turn += 15) {
+        final angle = turn * math.pi / 180;
+        for (final distance in [0.54, 0.55, 0.56]) {
+          final x = distance * math.cos(angle);
+          final z = distance * math.sin(angle);
+          final pane = withItem(gap(x, z)).items.single as GapPaneItem;
+          expect(pane.gapX, closeTo(3 * x, 1e-9));
+          expect(pane.gapZ, closeTo(3 * z, 1e-9));
+        }
+      }
+    });
+
+    test('is refused at another distance, naming gapX', () {
+      for (final (x, z) in [
+        (0.0, 0.0),
+        (0.539, 0.0),
+        (0.0, 0.561),
+        (-0.3, 0.3),
+        (0.55, 0.55),
+        (0.0, -0.8),
+      ]) {
+        expect(
+          () => withItem(gap(x, z)),
+          _refuses('items[0].gapX', '0.55 from the axis'),
+          reason: '$x $z',
+        );
+      }
+    });
+
+    test('is refused in another size, naming gapSize', () {
+      for (final (size, problem) in [
+        (-0.3, 'must be'),
+        (0, 'must be'),
+        (0.29, 'must be 0.3'),
+        (0.301, 'must be 0.3'),
+        (0.5, 'must be 0.3'),
+        (1, 'must be'),
+      ]) {
+        expect(
+          () => withItem(gap(0.55, 0, size)),
+          _refuses('items[0].gapSize', problem),
+          reason: '$size',
+        );
+      }
+    });
+
+    test('takes its distance and size from the balance', () {
+      final other = Balance.fromJson(
+        balanceJson()..['gapPane'] = {'distance': 0.6, 'size': 0.25},
+      );
+      Segment load(Map<String, Object> item) => Segment.parse(
+        jsonEncode(
+          json()..addAll({
+            'items': [item],
+          }),
+        ),
+        file: 'moss.json',
+        balance: other,
+      );
+      load(gap(0, 0.6, 0.25));
+      expect(() => load(gap(0, 0.55, 0.25)), _refuses('items[0].gapX', '0.6'));
+      expect(() => load(gap(0, 0.6)), _refuses('items[0].gapSize', '0.25'));
+    });
   });
 
   test('a segment is refused in worlds before its obstacles', () {

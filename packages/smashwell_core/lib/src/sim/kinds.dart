@@ -9,7 +9,7 @@ enum GemKind { amber, jade, star }
 enum PowerUpKind { feather, burst, rain }
 
 /// The panes built so far. Later worlds add more.
-enum PaneType { flat, thick }
+enum PaneType { flat, thick, gap }
 
 /// What can be in the way, named as in the level files. The rules for most of
 /// them come with later worlds.

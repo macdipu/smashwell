@@ -29,7 +29,7 @@ abstract final class ItemLooks {
   ];
 
   static SceneLook glass(PaneType type) => switch (type) {
-    PaneType.flat => flatGlass,
+    PaneType.flat || PaneType.gap => flatGlass,
     PaneType.thick => thickGlass,
   };
 }

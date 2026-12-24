@@ -80,6 +80,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
   "gems": { "amber": 3, "jade": 6, "star": 12 },
   "streakLevels": [8, 16, 24],
   "paneHits": { "thick": 2, "heart": 4 },
+  "gapPane": { "distance": 0.55, "size": 0.3 },
   "maxThrowsPerSecond": 8,
   "continueBalls": 15,
   "continueWaitSeconds": 3.0,
@@ -112,6 +113,8 @@ Create `assets/config/balance.json` with these values. The economy values come f
 }
 ```
 
+`gapPane` is the opening of a gap pane: the distance of its middle from the axis, and its radius, as shares of the shaft radius. The gap models are made for these two numbers, so change them together.
+
 ## Glass breaking
 
 - Every pane is made of 12 to 24 ready-cut shards. One of 4 patterns is chosen from the seed and rotated.
@@ -120,6 +123,10 @@ Create `assets/config/balance.json` with these values. The economy values come f
 - When the camera reaches the pane, it is a crash if any remaining shard overlaps the 0.6 m circle at the centre.
 - Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits.
 - A ball that breaks glass keeps 60% of its speed and can hit something else.
+- Gap glass: a ball flies through the opening if the whole ball fits. It then breaks nothing and keeps its speed. If any part of it touches the edge, that is a hit where it touches the glass. Everywhere else the pane breaks at the first hit, like flat glass.
+- The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.78 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
+- The opening never reaches the 0.6 m circle of the camera, so a gap pane with an unbroken middle is a crash.
+- A gap pane is turned so that its opening is where the level file says. The seed chooses only its pattern.
 
 ## Multiple balls per throw
 
