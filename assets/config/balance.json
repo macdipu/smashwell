@@ -21,6 +21,47 @@
     "burst": { "seconds": 6, "radius": 1.5 },
     "rain": { "seconds": 5 }
   },
+  "levels": {
+    "segmentDepth": { "least": 8, "most": 16 },
+    "firstWorlds": {
+      "flatPane": 1,
+      "gapPane": 2,
+      "rotatingPane": 3,
+      "door": 4,
+      "thickPane": 5,
+      "rods": 6,
+      "frostedPane": 7,
+      "irisPane": 8,
+      "windZone": 10,
+      "linkedPanes": 11,
+      "heartPane": 12
+    },
+    "clearView": 34.0,
+    "narrowestScreen": 0.428,
+    "visibleSeconds": 2.5,
+    "startSeconds": 3.0,
+    "aloneSeconds": 1.0,
+    "doorGapSeconds": 4.0,
+    "doorOpenSeconds": 1.0,
+    "frostedGapSeconds": 1.5,
+    "paneTolerance": 1,
+    "gemValueTolerance": 3,
+    "calmRoom": { "paneFactor": 0.5, "gemValueFactor": 1.25 },
+    "budgets": [
+      { "panes": 8, "thick": 0, "amber": 10, "jade": 0, "star": 0 },
+      { "panes": 10, "thick": 0, "amber": 6, "jade": 2, "star": 0 },
+      { "panes": 12, "thick": 0, "amber": 6, "jade": 3, "star": 0 },
+      { "panes": 13, "thick": 0, "amber": 5, "jade": 4, "star": 0 },
+      { "panes": 14, "thick": 3, "amber": 4, "jade": 4, "star": 1 },
+      { "panes": 16, "thick": 4, "amber": 4, "jade": 4, "star": 1 },
+      { "panes": 17, "thick": 4, "amber": 4, "jade": 5, "star": 1 },
+      { "panes": 17, "thick": 5, "amber": 4, "jade": 5, "star": 1 },
+      { "panes": 18, "thick": 5, "amber": 4, "jade": 5, "star": 1 },
+      { "panes": 18, "thick": 6, "amber": 3, "jade": 4, "star": 2 },
+      { "panes": 19, "thick": 6, "amber": 3, "jade": 4, "star": 2 },
+      { "panes": 20, "thick": 7, "amber": 3, "jade": 4, "star": 2 }
+    ]
+  },
   "physics": {
     "shaftRadius": 3.0,
     "ballRadius": 0.15,

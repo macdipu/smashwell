@@ -97,6 +97,70 @@ void main() {
     expect(() => balance.roomDepth(worldCount + 1), throwsRangeError);
   });
 
+  test('budgets, room shares and fairness match docs/levels.md', () {
+    final levels = Balance.parse(balanceText()).levels;
+    final spec = File('../../docs/levels.md').readAsStringSync();
+    final rows = RegExp(
+      r'^\| (\d+) \| (\d+) \((\d+)\) \| (\d+) \| (\d+) \| (\d+) \|',
+      multiLine: true,
+    ).allMatches(spec).toList();
+    expect(rows, hasLength(worldCount));
+    for (final row in rows) {
+      final cells = [for (var i = 1; i <= 6; i++) int.parse(row.group(i)!)];
+      final budget = levels.budget(cells[0]);
+      expect([
+        budget.panes,
+        budget.thickPanes,
+        for (final kind in GemKind.values) budget.gems(kind),
+      ], cells.sublist(1));
+    }
+    expect(levels.budget(0), same(levels.budget(worldCount)));
+    expect(() => levels.budget(worldCount + 1), throwsRangeError);
+    expect(spec, contains('Half the panes, 25% more gem value'));
+    expect(levels.calmPaneFactor, 0.5);
+    expect(levels.calmGemValueFactor, 1.25);
+    expect(spec, contains('Depth is 8 to 16 m.'));
+    expect([levels.leastSegmentDepth, levels.mostSegmentDepth], [8, 16]);
+    expect(spec, contains('visible for at least 2.5 s before arrival'));
+    expect(levels.visibleSeconds, 2.5);
+    expect(spec, contains('no obstacle in the first 3 s'));
+    expect(levels.startSeconds, 3);
+    expect(spec, contains('no gem within 1 s of it'));
+    expect(levels.aloneSeconds, 1);
+    expect(spec, contains('two doors are at least 4 s apart'));
+    expect(levels.doorGapSeconds, 4);
+    expect(spec, contains('at least 1 s before arrival'));
+    expect(levels.doorOpenSeconds, 1);
+    expect(spec, contains('at least 1.5 s further down'));
+    expect(levels.frostedGapSeconds, 1.5);
+    expect(spec, contains('within 1 pane and 3 balls of gem value'));
+    expect([levels.paneTolerance, levels.gemValueTolerance], [1, 3]);
+  });
+
+  test('the clear view is long enough for R1 at the highest speed', () {
+    final balance = Balance.parse(balanceText());
+    expect(
+      balance.levels.clearView,
+      greaterThan(balance.endlessMaxSpeed * balance.levels.visibleSeconds),
+    );
+  });
+
+  test('a bad ball budget is refused by its position', () {
+    void refused(void Function(List<dynamic> budgets) damage, String field) {
+      final json = balanceJson();
+      damage((json['levels'] as Map)['budgets'] as List);
+      expect(() => Balance.fromJson(json), _refuses(field));
+    }
+
+    refused((b) => b.removeLast(), 'levels.budgets');
+    refused((b) => b[2] = 3, 'levels.budgets[2]');
+    refused((b) => (b[2] as Map).remove('jade'), 'levels.budgets[2].jade');
+    refused((b) => (b[2] as Map)['ruby'] = 1, 'levels.budgets[2].ruby');
+    refused((b) => (b[2] as Map)['panes'] = 0, 'levels.budgets[2].panes');
+    // More thick panes than panes.
+    refused((b) => (b[2] as Map)['thick'] = 99, 'levels.budgets[2].thick');
+  });
+
   test('every value reaches its own field', () {
     final balance = Balance.fromJson(balanceJson());
     expect(balance.startBalls, 30);
@@ -195,6 +259,12 @@ void main() {
       'physics.gemRadius': [0, 3.0],
       'physics.extraBallSpread': [3.0],
       'physics.verticalFovDegrees': [0, 180],
+      'levels.segmentDepth.most': [7.9],
+      'levels.firstWorlds.door': [0, 13],
+      'levels.clearView': [0],
+      'levels.narrowestScreen': [0, 1.1],
+      'levels.calmRoom.paneFactor': [0],
+      'levels.paneTolerance': [0.5],
       'physics.shaftRadius': [double.nan, double.infinity],
     };
     for (final MapEntry(key: path, value: values) in wrong.entries) {
@@ -225,6 +295,11 @@ void main() {
     refused('"jade"', r'"jade": 6, "j\u0061de"', 'gems.jade');
     // Refused even in a field that is not known, inside a list.
     refused('"gems"', '"x": [1, {"y": 1, "y": 2}], "gems"', 'x[1].y');
+  });
+
+  test('very long text is refused like any other', () {
+    final text = balanceText().replaceFirst('30', '"${'a' * 5000000}"');
+    expect(() => Balance.parse(text), _refuses('startBalls', 'must be'));
   });
 
   test('brackets and quotes inside text are not taken for fields', () {
