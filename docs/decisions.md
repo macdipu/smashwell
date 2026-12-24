@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | T024b and T025 start before gate 2. Gate 2 is still not passed | The owner asked for it |
 | 2026-12-24 | A ball passes the opening of a gap pane only if it fits whole, and touching the edge is a hit. The edge is that of the shards, also on a whole pane | It does not move when the pane breaks |
 | 2026-12-24 | A gap pane draws a random turn and ignores it, and has the look of flat glass. The 0.01 tolerance of its place is a constant, for rounding in level files only | Other panes in the room keep their look |
 | 2026-12-24 | Open worlds: a glowing part is small up to 0.6 m on near things, 0.15 m on frames and 7.5 m on the ground. Near a gem's colour means under 0.125 in OKLab. Overlapping halos do not add up | The loader can check it. Halos that add up hid jade in w02 |

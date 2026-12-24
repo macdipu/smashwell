@@ -147,12 +147,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kits of w02, then w01, in `docs/assets.md` (ground, landmarks, frame, props, picture of Home) are approved or replaced by a listed fallback, with their rules in `check.py`. The planned walls and props of w02 to w24 leave `manifest.json`.
   - w02 is built on the branch `t024a-open-kit-w02` and passes `check.py`, not reviewed. w01 is not started.
   - w02 comes first: it is the first complete world shown to the owner. The old stone kit on the branch `t024a-world2-kit` is not used.
-- [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
+- [~] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
 - [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
   - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: the gap pane, whole and with 4 breaks, passed `asset-checker` with no fallback. The flat panes are unchanged since T018. Not seen in the game yet (T021b).
-- [ ] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
+- [~] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
