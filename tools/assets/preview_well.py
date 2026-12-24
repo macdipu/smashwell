@@ -67,7 +67,7 @@ def game_wall(main, dark, accent, texture=None):
         sheen = max(normal . the middle between light and camera, 0) to the power of 4
         fill = max(normal . second light, 0)
         shine = white with 0.85 of the accent
-        colour = mix(dark, main, (0.04 + 0.92 * wrap * wrap) * open) * (0.35 + 0.65 * open)
+        colour = mix(dark, main, (0.85 * wrap * wrap) * open) * (0.2 + 0.6 * open)
                  + shine * ((0.08 + 0.28 * sheen) * sheen + 0.12 * fill * fill) * open
         colour += (colour - its grey) * 0.35 * near
         colour = mix(deep, colour, near)
@@ -94,7 +94,7 @@ def game_wall(main, dark, accent, texture=None):
     fill = calculate("MAXIMUM", dot(normal, FILL_LIGHT), 0.0)
 
     share = calculate("MULTIPLY", is_open, calculate(
-        "MULTIPLY_ADD", calculate("MULTIPLY", wrap, wrap), 0.92, 0.04))
+        "MULTIPLY", calculate("MULTIPLY", wrap, wrap), 0.85))
     if texture:
         image = nodes.new("ShaderNodeTexImage")
         image.image = bpy.data.images.load(str(texture))
@@ -103,7 +103,7 @@ def game_wall(main, dark, accent, texture=None):
     first, second = screen(dark), screen(main)
     rgb = vector("MULTIPLY_ADD", vector("SCALE", tuple(b - a for a, b in zip(first, second)),
                                         scale=share), (1.0, 1.0, 1.0), first)
-    rgb = vector("SCALE", rgb, scale=calculate("MULTIPLY_ADD", is_open, 0.65, 0.35))
+    rgb = vector("SCALE", rgb, scale=calculate("MULTIPLY_ADD", is_open, 0.6, 0.2))
     shine = calculate("MULTIPLY_ADD", calculate("MULTIPLY_ADD", sheen, 0.28, 0.08), sheen,
                       calculate("MULTIPLY", 0.12, calculate("MULTIPLY", fill, fill)))
     warm = tuple(1 + (v - 1) * ACCENT_IN_LIGHT for v in screen(accent))

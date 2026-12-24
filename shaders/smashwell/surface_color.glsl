@@ -60,8 +60,8 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     sheen *= sheen;
     float fill = max(dot(normal, vec3(-0.74, 0.1, -0.66)), 0.0);
     vec3 rgb = mix(look.detail.rgb, look.color.rgb,
-      (0.04 + 0.92 * wrap * wrap) * open);
-    rgb = rgb * (0.35 + 0.65 * open)
+      (0.85 * wrap * wrap) * open);
+    rgb = rgb * (0.2 + 0.6 * open)
       + look.edge_color.rgb
         * (((0.08 + 0.28 * sheen) * sheen + 0.12 * fill * fill) * open);
     // Colours are richer close to the camera.

@@ -201,10 +201,10 @@ void main() {
         color: ui.Color(0xFFFF0000),
         finish: SceneFinish.wall,
       );
-      // 0.87 of its colour and 0.28 of shine, times 0.5025 squared, half way to
+      // 0.61 of its colour and 0.28 of shine, times 0.5025 squared, half way to
       // the end of the fog.
       final p = pixel(await draw(wall, fogStart: 9, fogEnd: 10));
-      expect(p, near([79, 18, 209, 255]), reason: 'got $p');
+      expect(p, near([62, 18, 209, 255]), reason: 'got $p');
       final end = pixel(await draw(wall, fogStart: 3, fogEnd: 4));
       expect(end, near([0, 0, 255, 255]), reason: 'got $end');
     });
@@ -217,10 +217,10 @@ void main() {
         edgeColor: ui.Color(0xFF000000),
       );
       for (final (shade, colour) in [
-        (null, [59, 7, 189, 255]),
-        (1.0, [59, 7, 189, 255]),
-        (0.5, [19, 25, 189, 255]),
-        (0.0, [0, 24, 190, 255]),
+        (null, [42, 11, 189, 255]),
+        (1.0, [42, 11, 189, 255]),
+        (0.5, [13, 21, 190, 255]),
+        (0.0, [0, 14, 190, 255]),
       ]) {
         final part = place(_box(shade: shade));
         // Alone, and as a part of a batch.

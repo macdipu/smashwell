@@ -306,7 +306,9 @@ void main() {
       final fit = _mixOf(p, look.wall.color, look.wall.shadeColor);
       expect(fit.miss, lessThan(3), reason: '$p $fit');
       expect(fit.main, inInclusiveRange(-0.06, 1), reason: '$p $fit');
-      expect(fit.dark, inInclusiveRange(-0.06, 1.1), reason: '$p $fit');
+      // The light on the edges takes from this share, as both are blue. The
+      // colours of world 12 would need less than -1 of it.
+      expect(fit.dark, inInclusiveRange(-0.25, 1.1), reason: '$p $fit');
       expect(fit.main + fit.dark, inInclusiveRange(0.5, 1.15), reason: '$p');
 
       // The check can tell worlds apart: brown is not a mix of these blues.

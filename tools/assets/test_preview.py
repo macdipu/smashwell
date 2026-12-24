@@ -188,12 +188,12 @@ class Walls(unittest.TestCase):
                 is_open = 1 if shade is None else shade
                 angle = math.radians(turn)
                 normal = Vector((math.sin(angle), 0, math.cos(angle)))
-                share = (0.04 + 0.92 * (0.5 + 0.5 * normal.dot(sun)) ** 2) * is_open
+                share = 0.85 * (0.5 + 0.5 * normal.dot(sun)) ** 2 * is_open
                 between = (sun + Vector((0, 0, 1))).normalized()
                 sheen = max(normal.dot(between), 0) ** 4
                 fill = max(normal.dot(Vector((-0.74, 0.66, 0.1))), 0)
                 shine = ((0.08 + 0.28 * sheen) * sheen + 0.12 * fill ** 2) * is_open
-                colour = [(a + (b - a) * share) * (0.35 + 0.65 * is_open)
+                colour = [(a + (b - a) * share) * (0.2 + 0.6 * is_open)
                           + (255 * 0.15 + c * 0.85) * shine
                           for a, b, c in zip(rgb(DARK), rgb(MAIN), rgb(ACCENT))]
                 grey = 0.333 * sum(colour)
@@ -257,8 +257,8 @@ class SameAsTheGame(unittest.TestCase):
             "float sheen = max(dot(normal, normalize(view_dir + look.light.xyz)), 0.0); "
             "sheen *= sheen; sheen *= sheen; "
             f"float fill = max(dot(normal, vec3({x}, {z}, {-y})), 0.0); "
-            "vec3 rgb = mix(look.detail.rgb, look.color.rgb, (0.04 + 0.92 * wrap * wrap) * open); "
-            "rgb = rgb * (0.35 + 0.65 * open) + look.edge_color.rgb "
+            "vec3 rgb = mix(look.detail.rgb, look.color.rgb, (0.85 * wrap * wrap) * open); "
+            "rgb = rgb * (0.2 + 0.6 * open) + look.edge_color.rgb "
             "* (((0.08 + 0.28 * sheen) * sheen + 0.12 * fill * fill) * open); "
             "rgb += (rgb - dot(rgb, vec3(0.333))) * (0.35 * near); "
             "return vec4(mix(look.fog_color.rgb, rgb, near) * fade, fade);")
