@@ -10,7 +10,8 @@ abstract interface class MusicPlayer {
   /// can be played. Never throws.
   Future<bool> load(String file);
 
-  /// Frees the memory of [file]. If it is playing, it goes on to its end.
+  /// Frees the memory of [file], or gives up loading it. Then [load] returns
+  /// false. If it is playing, it goes on to its end.
   void unload(String file);
 
   /// Plays a loop that is loaded, or that is loading and comes in as soon as it

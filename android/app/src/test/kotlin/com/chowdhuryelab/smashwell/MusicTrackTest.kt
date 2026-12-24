@@ -2,6 +2,7 @@ package com.chowdhuryelab.smashwell
 
 import android.media.AudioTimestamp
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import kotlin.math.roundToInt
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -11,29 +12,57 @@ import org.junit.Test
 
 private const val RATE = LoopFormat.RATE
 
-/** Plays in real time like a phone, and remembers the last frame it was given. */
-private class FakeOutput : MusicOutput {
+/**
+ * Time that passes only while the music thread sleeps, so a busy computer changes nothing. What
+ * the test planned happens on that thread, exactly then.
+ */
+private class FakeTime : MusicTime {
+    private val started = CountDownLatch(1)
+    private val plans = sortedMapOf<Long, () -> Unit>()
+
+    @Volatile
+    private var ms = 0L
+
+    override fun nanos() = (START_MS + ms) * 1_000_000
+
+    override fun sleep(ms: Long) {
+        started.await()
+        repeat(ms.toInt()) {
+            this.ms++
+            plans.remove(this.ms)?.invoke()
+        }
+    }
+
+    fun at(ms: Long, plan: () -> Unit) {
+        plans[ms] = plan
+    }
+
+    /** Call after the last [at]. */
+    fun start() = started.countDown()
+
+    private companion object {
+        const val START_MS = 5_000L
+    }
+}
+
+/** Plays as fast as the time goes, and remembers the last frame it was given. */
+private class FakeOutput(private val time: FakeTime) : MusicOutput {
     private var began = 0L
     private var written = 0L
 
-    @Volatile
     var last = 0f
-
-    @Volatile
     var loudness = -1f
 
     @Volatile
     var releases = 0
-
-    @Volatile
     var breaks = false
 
     override val underruns = 0
 
-    private fun played(now: Long) = minOf(written, (now - began) * RATE / 1_000_000_000)
+    private fun played() = minOf(written, (time.nanos() - began) * RATE / 1_000_000_000)
 
     override fun play() {
-        began = System.nanoTime()
+        began = time.nanos()
     }
 
     override fun setVolume(volume: Float) {
@@ -41,14 +70,14 @@ private class FakeOutput : MusicOutput {
     }
 
     override fun readTime(stamp: AudioTimestamp): Boolean {
-        stamp.nanoTime = System.nanoTime()
-        stamp.framePosition = played(stamp.nanoTime)
+        stamp.nanoTime = time.nanos()
+        stamp.framePosition = played()
         return true
     }
 
     override fun write(samples: FloatArray, from: Int, size: Int): Int {
         if (breaks) return -6
-        val room = (RATE / 4 - (written - played(System.nanoTime()))).toInt() * 2
+        val room = (RATE / 4 - (written - played())).toInt() * 2
         val taken = minOf(size, room)
         written += taken / 2
         if (taken > 0) last = samples[from + taken - 2]
@@ -63,9 +92,10 @@ private class FakeOutput : MusicOutput {
 class MusicTrackTest {
     private val audio = FakeAudio()
     private val focus = GameFocus(audio)
+    private val time = FakeTime()
     private val outputs = Collections.synchronizedList(mutableListOf<FakeOutput>())
 
-    /** What reached the top of a thread. Android would end the app. */
+    /** Errors in a plan end here too, as Android would end the app. */
     private val uncaught = Collections.synchronizedList(mutableListOf<Throwable>())
     private var handler: Thread.UncaughtExceptionHandler? = null
 
@@ -81,82 +111,98 @@ class MusicTrackTest {
         assertEquals(emptyList<Throwable>(), uncaught)
     }
 
-    private fun waitFor(what: String, isTrue: () -> Boolean) {
-        val until = System.nanoTime() + 10_000_000_000
-        while (!isTrue()) {
-            assertTrue(what, System.nanoTime() < until)
-            Thread.sleep(5)
+    /** The output is heard at once. */
+    private val noDelay = StartDelay().apply { nanos = 0 }
+
+    private fun newOutput() = FakeOutput(time).also { outputs += it }
+
+    private fun play(step: Long = 0, newOutput: () -> MusicOutput = ::newOutput) =
+        MusicTrack(loop, RunClock(step, time.nanos()), 0.0, focus, noDelay, newOutput, time)
+
+    /** Lets the time go until the music has given up the focus, which it does last. */
+    private fun runToTheEnd() {
+        time.start()
+        val until = System.nanoTime() + 60_000_000_000
+        while (audio.abandons == 0) {
+            assertTrue("does not end", System.nanoTime() < until)
+            Thread.sleep(1)
         }
     }
 
-    private fun play(
-        step: Long = 0, newOutput: () -> MusicOutput = { FakeOutput().also { outputs += it } },
-    ) = MusicTrack(loop, RunClock(step, System.nanoTime()), 0.0, focus, StartDelay(), newOutput)
+    @Test
+    fun anEndAtOnceReleasesTheOutputAndTheFocus() {
+        val track = play()
+        val heard = mutableListOf<Float>()
+        time.at(500) {
+            heard += outputs.single().loudness
+            track.end(0)
+        }
+        runToTheEnd()
+        assertEquals(listOf(1f), heard)
+        assertEquals(0f, outputs.single().loudness)
+        assertEquals(1, outputs.single().releases)
+    }
 
     @Test
-    fun theEndReleasesTheOutputAndTheFocus() {
-        for (ms in listOf(0L, 300L)) {
-            val before = audio.abandons
-            val track = play()
-            waitFor("plays") { outputs.lastOrNull()?.let { it.last != 0f } == true }
-            val output = outputs.last()
-            assertEquals(1f, output.loudness)
-            track.end(ms)
-            waitFor("gives up the focus") { audio.abandons == before + 1 }
-            assertEquals(1, output.releases)
-            assertEquals(0f, output.loudness)
-            outputs.clear()
-        }
+    fun aFadeEndsWithTheSame() {
+        val track = play()
+        val heard = mutableListOf<Float>()
+        time.at(500) { track.end(2_000) }
+        time.at(1_519) { heard += outputs.single().loudness }
+        time.at(2_480) { heard += outputs.single().releases.toFloat() }
+        runToTheEnd()
+        assertEquals(0.707f, heard[0], 0.02f)
+        assertEquals("not yet", 0f, heard[1])
+        assertEquals(0f, outputs.single().loudness)
+        assertEquals(1, outputs.single().releases)
     }
 
     @Test
     fun tooFarFromTheRunItGoesToItsPlaceAtTheNextBar() {
-        // 0.5 s before a bar line.
-        val began = System.nanoTime()
+        // 0.5 s before a bar line, which is written about 0.25 s before it is heard.
+        val began = time.nanos()
         val track = play(step = 120)
-        waitFor("starts") { outputs.isNotEmpty() }
-        // The run is 0.2 s further than the clock said.
-        track.sync(132, began)
-        fun drift(): Int {
-            val output = outputs.single()
-            // About 0.25 s ahead of what is heard.
-            val frame = (output.last * 32_768).roundToInt() * FRAMES_PER_VALUE
-            val run = ((System.nanoTime() - began) * RATE / 1_000_000_000).toInt() + 132 * 800
-            return run - frame
+        val places = mutableListOf<Int>()
+        for (ms in listOf(100L, 200L, 1_000L)) {
+            time.at(ms) {
+                places += (outputs.single().last * 32_768).roundToInt() * FRAMES_PER_VALUE
+            }
         }
-        waitFor("is heard") { outputs.single().last != 0f }
-        Thread.sleep(100)
-        val before = drift()
-        Thread.sleep(900)
-        assertEquals("jumped 0.2 s", 0.2 * RATE, (before - drift()).toDouble(), 0.08 * RATE)
-        track.end(0)
-        waitFor("ends") { audio.abandons == 1 }
+        // The run is 0.2 s further than the clock said.
+        time.at(50) { track.sync(132, began) }
+        time.at(1_100) { track.end(0) }
+        runToTheEnd()
+        assertEquals("waits for the bar", RATE / 10.0, places[1] - places[0] + 0.0, 200.0)
+        assertEquals("0.2 s more", RATE * (0.8 + 0.2), places[2] - places[1] + 0.0, 200.0)
     }
 
     @Test
     fun aBrokenOutputIsReleasedAndTriedAgain() {
         val track = play()
-        waitFor("plays") { outputs.size == 1 && outputs[0].last != 0f }
-        outputs[0].breaks = true
-        waitFor("a new one") { outputs.size == 2 && outputs[1].last != 0f }
-        assertEquals(1, outputs[0].releases)
-        track.end(0)
-        waitFor("ends") { audio.abandons == 1 }
-        assertEquals(1, outputs[1].releases)
+        time.at(500) { outputs[0].breaks = true }
+        time.at(3_000) { track.end(0) }
+        runToTheEnd()
+        assertEquals(2, outputs.size)
+        assertEquals(listOf(1, 1), outputs.map { it.releases })
+        assertTrue(outputs[1].last != 0f)
     }
 
     @Test
-    fun noErrorLeavesTheThread() {
-        val track = play { throw OutOfMemoryError("no output") }
-        Thread.sleep(100)
-        track.end(0)
-        waitFor("ends") { audio.abandons == 1 }
+    fun withoutMemoryItTriesAgain() {
+        var tries = 0
+        val track = play { if (tries++ == 0) throw OutOfMemoryError("full") else newOutput() }
+        time.at(3_000) { track.end(0) }
+        runToTheEnd()
+        assertEquals(2, tries)
+        assertTrue(outputs.single().last != 0f)
+    }
+
+    @Test
+    fun anErrorInTheFocusOnlyEndsTheMusic() {
         audio.error = OutOfMemoryError("no focus")
-        val before = Thread.getAllStackTraces().keys.count { it.name == "music" }
         play()
-        waitFor("ends") {
-            Thread.getAllStackTraces().keys.count { it.name == "music" } <= before
-        }
+        runToTheEnd()
+        assertEquals(0, outputs.size)
     }
 
     private companion object {

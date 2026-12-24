@@ -86,7 +86,7 @@ class FakeMusic implements MusicPlayer {
 
   /// What can be played now, and what plays.
   final loaded = <String>{};
-  final _loadingNow = <String>{};
+  final _loadingNow = <String, Object>{};
   String? playing;
   double level = 0;
 
@@ -111,8 +111,9 @@ class FakeMusic implements MusicPlayer {
   @override
   Future<bool> load(String file) async {
     calls.add('load $file');
-    _loadingNow.add(file);
+    final load = _loadingNow[file] = Object();
     await loading?.future;
+    if (!identical(_loadingNow[file], load)) return false;
     _loadingNow.remove(file);
     return !missing.contains(file) && loaded.add(file);
   }
@@ -120,13 +121,15 @@ class FakeMusic implements MusicPlayer {
   @override
   void unload(String file) {
     _note('unload $file');
-    if (!loaded.remove(file)) throw StateError('$file is not loaded');
+    if (!loaded.remove(file) && _loadingNow.remove(file) == null) {
+      throw StateError('$file is not loaded');
+    }
   }
 
   @override
   void start(String file, {required StepTime from, required double level}) {
     _note('start $file at ${from.step}');
-    if (!loaded.contains(file) && !_loadingNow.contains(file)) {
+    if (!loaded.contains(file) && !_loadingNow.containsKey(file)) {
       throw StateError('$file is not there');
     }
     playing = file;

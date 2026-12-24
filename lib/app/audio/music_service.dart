@@ -61,7 +61,10 @@ class MusicService {
   late final AppLifecycleListener _lifecycle;
 
   final Set<String> _loaded = {};
-  final Set<String> _loading = {};
+
+  /// Each load has its own object, because the same file may load again after
+  /// the first time was given up.
+  final Map<String, Object> _loading = {};
 
   /// Not tried again before the next run.
   final Set<String> _failed = {};
@@ -92,7 +95,7 @@ class MusicService {
       _loadWanted();
     } else {
       _stop();
-      _keepOnly(null);
+      _dropAllBut(null);
     }
   }
 
@@ -133,14 +136,16 @@ class MusicService {
   Future<void> _load(String file) async {
     if (!_on || _disposed) return;
     if (_loaded.contains(file) || _failed.contains(file)) return;
-    if (!_loading.add(file)) return;
+    if (_loading.containsKey(file)) return;
+    final load = _loading[file] = Object();
     final ready = await _player.load(file);
+    if (!identical(_loading[file], load)) return;
     _loading.remove(file);
     if (!ready) {
       _failed.add(file);
       // It may have started already.
       if (_playing == file) _stop();
-    } else if (_on && !_disposed && (file == _wanted || file == _playing)) {
+    } else if (file == _wanted || file == _playing) {
       _loaded.add(file);
     } else {
       _player.unload(file);
@@ -151,6 +156,15 @@ class MusicService {
   void _keepOnly(String? file) {
     for (final other in _loaded.difference({file})) {
       _loaded.remove(other);
+      _player.unload(other);
+    }
+  }
+
+  /// Also gives up loading the others, which stops the decoder.
+  void _dropAllBut(String? file) {
+    _keepOnly(file);
+    for (final other in {..._loading.keys}.difference({file})) {
+      _loading.remove(other);
       _player.unload(other);
     }
   }
@@ -198,7 +212,7 @@ class MusicService {
   /// [file] starts while it loads.
   String? _firstFor(String file) {
     if (_loaded.contains(file)) return file;
-    return _loaded.lastOrNull ?? (_loading.contains(file) ? file : null);
+    return _loaded.lastOrNull ?? (_loading.containsKey(file) ? file : null);
   }
 
   StepTime _place(GameState state) => (step: state.step, at: _now());
@@ -228,7 +242,7 @@ class MusicService {
     _ended = false;
     _paused = false;
     // The run may have ended in another world.
-    _keepOnly(_fileOf(1));
+    _dropAllBut(_fileOf(1));
     prepare();
   }
 
@@ -246,6 +260,6 @@ class MusicService {
     _disposed = true;
     _lifecycle.dispose();
     _stop();
-    _keepOnly(null);
+    _dropAllBut(null);
   }
 }

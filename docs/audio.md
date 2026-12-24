@@ -82,10 +82,12 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of a new world loads when the world begins, and the old one plays until all of it is ready, also after a pause.
 - **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s at -24 (world 1) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
 - **Other apps:** a call or a short interruption makes music silent, like the sounds. If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The sounds go on.
-- **Memory:** a loop is decoded once, 11.5 MB. Two are held only while the world changes, or while the last one fades out after a run. That is 4% of the limit of 300 MB. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing.
+- **Memory:** a loop is decoded once, 11.5 MB. Two are held only while the world changes, or while the last one fades out after a run. One is 4% of the limit of 300 MB, two are 7.7%. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing, and a load that is no longer needed is given up.
 - **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run.
 
 ### Measuring the loop
+
+So far this was only measured on an emulator, never on a phone. Do not call the loop free of gaps on a phone before its log shows `2880000 of 2880000 frames`.
 
 Prepare as in steps 1 to 3 above, wait 20 s on Home, then play a run of over 2 minutes. Then:
 

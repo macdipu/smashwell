@@ -194,10 +194,50 @@ void main() {
       rig.player.loading = Completer();
       rig.state.world = 2;
       rig.frames(1);
+      rig.player.take();
       rig.service.leaveRun(ended: false);
+      expect(rig.player.take(), ['stop in 0', 'unload music_w02']);
       rig.player.loading!.complete();
       await pumpEventQueue();
       expect(rig.player.loaded, {'music_w01'});
+    });
+
+    test('frees the old loop if its own gets ready in a pause', () async {
+      final rig = _Rig();
+      await rig.play();
+      final loading = rig.player.loading = Completer();
+      rig.state.world = 2;
+      rig.frames(1);
+      rig.service.paused = true;
+      loading.complete();
+      await pumpEventQueue();
+      rig.service.paused = false;
+      rig.player.take();
+      expect(rig.frames(50), ['start music_w02 at 3', 'unload music_w01']);
+      expect(rig.player.loaded, {'music_w02'});
+    });
+
+    test('keeps the old loop that gets ready only now', () async {
+      final rig = _Rig();
+      final first = rig.player.loading = Completer();
+      rig.frames(1);
+      final second = rig.player.loading = Completer();
+      rig.state.world = 2;
+      rig.frames(1);
+      first.complete();
+      await pumpEventQueue();
+      expect(rig.player.loaded, {'music_w01'});
+      rig.service
+        ..paused = true
+        ..paused = false;
+      rig.player.take();
+      expect(rig.frames(1), ['start music_w01 at 3']);
+      second.complete();
+      await pumpEventQueue();
+      expect(rig.frames(1), [
+        'change to music_w02 in 2000',
+        'unload music_w01',
+      ]);
     });
 
     test('loads only its own loop when music is switched on', () async {
@@ -389,21 +429,38 @@ void main() {
       expect(rig.player.take(), isEmpty);
     });
 
-    test('off and on while it loads', () async {
-      for (final last in [false, true]) {
-        final rig = _Rig()..player.loading = Completer();
-        rig.service
-          ..prepare()
-          ..on = false;
-        if (last) rig.service.on = true;
-        rig.player.loading!.complete();
-        await pumpEventQueue();
-        expect(rig.player.take(), [
-          'load music_w01',
-          if (!last) 'unload music_w01',
-        ]);
-        expect(rig.frames(1), [if (last) 'start music_w01 at 1']);
-      }
+    test('off while it loads gives that up at once', () async {
+      final rig = _Rig()..player.loading = Completer();
+      expect(rig.frames(1), ['load music_w01', 'start music_w01 at 1']);
+      rig.service.on = false;
+      expect(rig.player.take(), ['stop in 0', 'unload music_w01']);
+      rig.player.loading!.complete();
+      await pumpEventQueue();
+      expect(rig.player.loaded, isEmpty);
+      expect(rig.frames(1), isEmpty);
+    });
+
+    test('off and on while it loads begins again, and the first load changes '
+        'nothing', () async {
+      final rig = _Rig();
+      final first = rig.player.loading = Completer();
+      rig.service
+        ..prepare()
+        ..on = false;
+      final second = rig.player.loading = Completer();
+      rig.service.on = true;
+      expect(rig.player.take(), [
+        'load music_w01',
+        'unload music_w01',
+        'load music_w01',
+      ]);
+      first.complete();
+      await pumpEventQueue();
+      expect(rig.frames(1), ['start music_w01 at 1']);
+      second.complete();
+      await pumpEventQueue();
+      expect(rig.player.loaded, {'music_w01'});
+      expect(rig.frames(50), isEmpty);
     });
 
     test('off and on while it is paused stays silent', () async {

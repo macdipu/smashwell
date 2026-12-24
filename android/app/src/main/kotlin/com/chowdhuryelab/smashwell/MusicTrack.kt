@@ -11,6 +11,19 @@ class StartDelay {
     var nanos = 50_000_000L
 }
 
+/** The clock of a [MusicTrack]. A test has its own. */
+interface MusicTime {
+    /** Never goes back. */
+    fun nanos(): Long
+    fun sleep(ms: Long)
+
+    object Real : MusicTime {
+        override fun nanos() = System.nanoTime()
+
+        override fun sleep(ms: Long) = Thread.sleep(ms)
+    }
+}
+
 /**
  * Plays music from now until its end is called, on a thread of its own that does all the work.
  * The other calls only say what to do and return at once.
@@ -22,6 +35,7 @@ class MusicTrack(
     private val focus: GameFocus,
     private val startDelay: StartDelay,
     private val newOutput: () -> MusicOutput = ::AndroidOutput,
+    private val time: MusicTime = MusicTime.Real,
 ) : PlayingMusic {
     private val lock = Any()
     private val mixer = LoopMixer(first)
@@ -43,7 +57,7 @@ class MusicTrack(
 
     override fun end(ms: Long) = synchronized(lock) { level.end(nowMs(), ms) }
 
-    private fun nowMs() = System.nanoTime() / 1_000_000
+    private fun nowMs() = time.nanos() / 1_000_000
 
     private fun isOver() = synchronized(lock) { level.isOver(nowMs()) }
 
@@ -59,7 +73,7 @@ class MusicTrack(
                     // No output, for example. It may come back.
                     Log.w(TAG, "the music does not play", error)
                     val retry = nowMs() + RETRY_MS
-                    while (nowMs() < retry && !isOver()) Thread.sleep(PAUSE_MS)
+                    while (nowMs() < retry && !isOver()) time.sleep(PAUSE_MS)
                 }
             }
         } catch (error: Throwable) {
@@ -78,7 +92,7 @@ class MusicTrack(
     private fun play() {
         val output = newOutput()
         try {
-            val began = System.nanoTime()
+            val began = time.nanos()
             synchronized(lock) { mixer.start(clock.frameAt(began + startDelay.nanos)) }
             output.play()
             debug { "music starts at frame ${mixer.position}" }
@@ -130,11 +144,11 @@ class MusicTrack(
                     )?.let { debug { it } }
                     left -= taken
                 } while (left == 0)
-                Thread.sleep(PAUSE_MS)
+                time.sleep(PAUSE_MS)
             }
             // The volume needs a moment to get to 0, or the end clicks.
             output.setVolume(0f)
-            Thread.sleep(QUIET_MS)
+            time.sleep(QUIET_MS)
         } finally {
             output.release()
         }

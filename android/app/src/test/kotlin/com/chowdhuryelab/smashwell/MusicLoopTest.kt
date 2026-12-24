@@ -120,6 +120,33 @@ class MusicLoopTest {
     }
 
     @Test
+    fun aChangeIsSilentWhereTheOldLoopEnds() {
+        val old = Loop(0).apply { put(part(3 * RATE), SECOND / 8) }
+        val new = Loop(0).apply { put(part(FRAMES), SECOND) }
+        val mixer = LoopMixer(old).apply { start(0) }
+        val before = mixer.take(2 * RATE)
+        mixer.change(new, 2 * RATE)
+        val part = before + mixer.take(3 * RATE)
+        assertTrue("does not click", largestStep(part) < 2 * fadeStep)
+        assertEquals("the new one alone", 32_000 / 32_768f, part.last(), 0.001f)
+    }
+
+    @Test
+    fun aJumpBackFromTheLastDecodedFramesDoesNotClick() {
+        val bar = LoopFormat.BAR
+        // The bar line is in the fade before the end of what is decoded.
+        val loop = Loop(0).apply { put(part(bar + 500), SECOND / 4) }
+        val mixer = LoopMixer(loop).apply { start(0) }
+        val before = mixer.take(bar - 100)
+        assertFalse(mixer.isOpen)
+        mixer.keepTime(10_000)
+        assertTrue(mixer.isJumping)
+        val part = before + mixer.take(10_000)
+        assertTrue("does not click", largestStep(part) < 2 * fadeStep)
+        assertEquals("is back", 32_000 / 32_768f, part.last(), 0.001f)
+    }
+
+    @Test
     fun moreThanOneLoopDoesNotFit() {
         val loop = Loop(0).apply { put(part(FRAMES - 10), SECOND) }
         loop.put(part(20), SECOND)

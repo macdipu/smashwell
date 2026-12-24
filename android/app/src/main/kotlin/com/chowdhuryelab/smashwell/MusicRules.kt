@@ -117,7 +117,8 @@ class LoopMixer(first: Loop) {
                 jumpTo = -1
                 jumped = 0
             }
-            isOpen = if (isOpen) ahead() > gain else mayPlayAt(position)
+            // Never louder than it can fade out again in the frames that are left.
+            isOpen = ahead() > gain && (isOpen || mayPlayAt(position))
             val fade = quarter(faded, fadeLength)
             val jump = quarter(jumped, JUMP_FRAMES)
             val start = gain.toFloat() / START_FRAMES
