@@ -145,6 +145,13 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_well.py -- --world w01 --mix 2 --panes 10 20 30
 ```
 
+`preview_gems.py` draws all gems and the Feather side by side at 10, 20 and 35 m, in the light of the game and in front of the colours of an open world, and each gem breaking:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_gems.py -- --world w02
+```
+
 `preview_worlds.py` draws the old plan with closed walls.
 
 For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together.
@@ -169,6 +176,13 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 - **Its side is drawn:** the camera sees it, so a whole gap pane has it, straight down from the bevel. At the opening the bottom of a shard is round too.
 - **`touchesRim`** means the outer rim only. The opening holds nothing.
 
+## Gems and the Feather
+
+- **Outline first:** 30 m away only the outline tells gems apart. Amber is a square, jade a pointed diamond of 0.9 x 0.59 m and star has five arms.
+- **Furthest point at 0.45 m**, the size that the rules hit. Other parts are nearer to the middle, so a ball can hit up to 0.18 m beside the jade that is seen, 0.24 m in a notch of the star and 0.39 m beside the narrow side of the Feather.
+- **A broken gem** has 8 objects, `shard_00` to `shard_07`, like the shards of a pane. In place they are exactly the whole gem, at the same turn. Each has its centre point at the centre of its volume, so at a height of its own, unlike shards of glass. It has no JSON, because a gem breaks as a whole in the rules. The game does not draw broken gems yet.
+- **The Feather** lies flat, facing the camera, with a bent quill and a wide and a narrow side, so that it does not look like a leaf.
+
 ## Automatic checks
 
 | Check | Limit |
@@ -180,6 +194,8 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Whole gap pane | 420 triangles, with the side of its opening |
 | Broken pane | 12 to 24 shards, 76 triangles each, at most 7 corners in the JSON |
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
+| Broken gem | 8 pieces of 6% to 22% of the gem, 32 triangles each. Together they are the whole gem, with no gap |
+| Feather | Under 320 triangles, arching up |
 | Ball | 432 triangles |
 | Baked shadow | On every wall and prop. On a prop it changes by at most 0.3 inside a triangle. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
 | App icon | 1 MB, foreground inside the circle, light and dark parts far apart at 48 px |

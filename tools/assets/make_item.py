@@ -1,4 +1,4 @@
-"""Makes the ball and the power-ups. Only the ball is written so far.
+"""Makes the ball and the power-ups. The ball and the Feather are written so far.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_item.py -- --type ball --out build/assets
@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
+import items  # noqa: E402
 
 # Squares along each edge of the cube below. 6 gives 432 triangles. 24 balls can be live.
 BALL_SQUARES = 6
@@ -46,7 +47,15 @@ def ball(job):
     return obj
 
 
-SHAPES = {"ball": ball}
+def feather(job):
+    """Its hit radius is that of a gem, so its furthest point is there."""
+    obj = tools.mesh_object(job.name,
+                            *items.feather(job.style["sharedSizes"]["gemRadiusM"]["value"]))
+    tools.finish(obj, centre=(0, 0, 0))
+    return obj
+
+
+SHAPES = {"ball": ball, "feather": feather}
 
 
 def add_args(parser):
