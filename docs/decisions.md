@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T030 and T039a start before gates 2 and 3, neither of which is passed. The other tasks of stage 4 still wait | The owner asked for other work in parallel, and the rest of stage 3 waits for three branches that are not on GitHub. Both are needed whatever players say |
 | 2026-12-25 | `RoomEnded` is sent only for a room that was passed. The room in which a run ends has none | `RunEnded` names that room, and its balls at the end are always 0 |
 | 2026-12-25 | The step that reaches the next room belongs to that room, with its throws, gems and crashes. A power-up used in it counts for the room before | One rule, the order of events, places every event and every ball in exactly one room |
 | 2026-12-25 | Why a run ended is `endReason` in the state: what took the last balls. "Out of balls" does not mean that crashes played no part | A field on `RunEnded` would have changed existing tests |

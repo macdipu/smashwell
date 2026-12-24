@@ -211,7 +211,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 4: full content
 
-- [ ] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
+- [~] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
   - Accept: rotating pane, door, thick pane and rods have rule tests.
 - [ ] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
   - Accept: all power-up edge cases have tests.
@@ -246,7 +246,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: same as T022.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
-- [ ] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
+- [~] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
   - List the new files in `shippedFiles` in `feedback_service.dart`.
   - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
