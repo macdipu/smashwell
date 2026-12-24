@@ -8,11 +8,10 @@ packages/smashwell_core decide the sizes, so these come from the style and the b
 
 import math
 
-import items
-
 DOOR_PARTS = ("half_left", "half_right")
 BUTTON_PARTS = ("glass", "sign")
-BUTTON_SQUARES = 6  # Along each edge of the cube that becomes the glass ball: 432 triangles.
+GLASS_SIDES = 36  # Around the glass ball, whose outline is what the player sees.
+GLASS_RINGS = (70, 50, 32, 15, 0, -20, -50)  # Degrees up. Few below, where the camera never looks.
 RIM_STEP = 5  # Degrees. The rim of a door has the 72 sides of a pane.
 SEAM = (0.04, 0.1)  # The groove along the seam: its width in each half, and its depth in metres.
 EDGE = (0.03, 0.03)  # The same for the bevel at the rim.
@@ -117,6 +116,22 @@ def door(style, balance):
     return {"half_left": (turned, faces, (0, 0, 0)), "half_right": (points, faces, (0, 0, 0))}
 
 
+def _glass_ball(radius):
+    """Its poles are above and below, so that its widest place has the most corners."""
+    points = []
+    for up in GLASS_RINGS:
+        reach, z = _polar(radius, up)
+        points += [(*_polar(reach, 360 * i / GLASS_SIDES), z) for i in range(GLASS_SIDES)]
+    faces = [(n + i, n + GLASS_SIDES + i, n + GLASS_SIDES + (i + 1) % GLASS_SIDES,
+              n + (i + 1) % GLASS_SIDES)
+             for n in range(0, len(points) - GLASS_SIDES, GLASS_SIDES) for i in range(GLASS_SIDES)]
+    last, top = len(points) - GLASS_SIDES, len(points)
+    points += [(0.0, 0.0, radius), (0.0, 0.0, -radius)]
+    faces += [(top, i, (i + 1) % GLASS_SIDES) for i in range(GLASS_SIDES)]
+    faces += [(top + 1, last + (i + 1) % GLASS_SIDES, last + i) for i in range(GLASS_SIDES)]
+    return points, faces
+
+
 def button(style, balance):
     """A glass ball, and a sign in it: two arrows for the way the halves go, and four pieces of a
     ring at its widest place. The ring is open, because only a gap has a closed one."""
@@ -131,8 +146,8 @@ def button(style, balance):
     for side in (1, -1):  # Arrows, with sides that slope.
         def arrow(grow, z):
             return [(side * x * radius, side * y * radius, z * radius) for x, y in (
-                (0.14 - grow, -0.4 - 2 * grow), (0.68 + 1.4 * grow, 0.0),
-                (0.14 - grow, 0.4 + 2 * grow))]
+                (0.1 - grow, -0.46 - 2 * grow), (0.76 + 1.4 * grow, 0.0),
+                (0.1 - grow, 0.46 + 2 * grow))]
         add([*arrow(0.0, -0.06), *arrow(0.0, 0.0), *arrow(-0.04, 0.08)],
             [(2, 1, 0), (6, 7, 8), *((n + i, n + (i + 1) % 3, n + 3 + (i + 1) % 3, n + 3 + i)
                                      for n in (0, 3) for i in range(3))])
@@ -141,13 +156,13 @@ def button(style, balance):
         corners = []
         for i in range(steps + 1):
             turn = 90 * quarter + 9 + 72 * i / steps
-            for reach, z in ((0.9, 0.0), (0.99, -0.05), (1.0, 0.0), (0.95, 0.06)):
+            for reach, z in ((0.9, 0.0), (1.0, 0.0), (0.95, 0.06)):
                 corners.append((*_polar(reach * radius, turn), z * radius))
-        sides = [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j)
-                 for i in range(steps) for j in range(4)]
+        sides = [(3 * i + j, 3 * i + (j + 1) % 3, 3 * i + 3 + (j + 1) % 3, 3 * i + 3 + j)
+                 for i in range(steps) for j in range(3)]
         add(corners, [side[::-1] for side in sides]
-            + [(0, 1, 2, 3), tuple(4 * steps + i for i in (3, 2, 1, 0))])
-    return {"glass": (*items.ball(radius, BUTTON_SQUARES), (0, 0, 0)),
+            + [(0, 1, 2), tuple(3 * steps + i for i in (2, 1, 0))])
+    return {"glass": (*_glass_ball(radius), (0, 0, 0)),
             "sign": (points, faces, (0, 0, 0))}
 
 

@@ -18,11 +18,14 @@ TURN_DEGREES = 52  # It lies across the screen, not along an edge.
 BURST_CORE = 0.56
 SPIKE_WIDE, SPIKE_SIDES = 0.21, 5  # Half the width of a spike at its foot.
 SPIKE_FOOT = 0.42  # Inside the core.
+SPIKE_LEAN = 22  # Degrees. A spike that points at the camera looks like a hole.
 
 DROP_SIDES = 10
-# From the tip to the round end: how far along, and how wide, for a drop that is 1 wide each way.
-DROP_NECK = ((2.02, 0.055), (1.86, 0.15), (1.64, 0.285), (1.4, 0.44), (1.15, 0.605), (0.9, 0.755))
-DROP_ROUND = (40, 20, 0, -20, -40, -58, -74)  # Degrees on the round part.
+DROP_TIP = 2.1
+# From the tip to the round end: how far along, and how wide, if the round part has a radius of 1.
+# The neck is a little hollow and runs on into the round part, or the light would show a ring.
+DROP_NECK = ((1.9, 0.09), (1.68, 0.2), (1.46, 0.32), (1.24, 0.442), (1.02, 0.565), (0.8, 0.692))
+DROP_ROUND = (31, 15, -1, -17, -34, -51, -70)  # Degrees on the round part.
 
 
 def ball(radius, squares):
@@ -54,13 +57,15 @@ def ball(radius, squares):
 
 
 def spikes():
-    """The directions of the 12 spikes, as even as can be. One points straight up, and from above
-    the ten beside it lie around it."""
+    """The directions of the 12 spikes, as even as can be. From above, ten lie around the one that
+    points up. All lean to the side, across the way in which the game rocks power-ups."""
     up = 1 / math.sqrt(5)
     turns = [math.tau * i / 10 + 0.15 for i in range(10)]  # Not along an edge of the screen.
-    return [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+    even = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
             *((2 * up * math.cos(t), 2 * up * math.sin(t), up if i % 2 else -up)
               for i, t in enumerate(turns))]
+    cos, sin = math.cos(math.radians(SPIKE_LEAN)), math.sin(math.radians(SPIKE_LEAN))
+    return [(x * cos + z * sin, y, z * cos - x * sin) for x, y, z in even]
 
 
 def burst(radius):
@@ -69,7 +74,7 @@ def burst(radius):
     points, faces = list(points), list(faces)
     for direction in spikes():
         flat = math.hypot(direction[0], direction[1])
-        side = (-direction[1] / flat, direction[0] / flat, 0.0) if flat else (1.0, 0.0, 0.0)
+        side = (-direction[1] / flat, direction[0] / flat, 0.0)
         other = (direction[1] * side[2] - direction[2] * side[1],
                  direction[2] * side[0] - direction[0] * side[2],
                  direction[0] * side[1] - direction[1] * side[0])
@@ -99,12 +104,12 @@ def rain(radius):
               n + DROP_SIDES + i)
              for n in range(0, len(points) - DROP_SIDES, DROP_SIDES) for i in range(DROP_SIDES)]
     last, tip, end = len(points) - DROP_SIDES, len(points), len(points) + 1
-    points += [(0.0, 2.1, 0.0), (0.0, -1.0, 0.0)]
+    points += [(0.0, DROP_TIP, 0.0), (0.0, -1.0, 0.0)]
     faces += [(tip, (i + 1) % DROP_SIDES, i) for i in range(DROP_SIDES)]
     faces += [(end, last + i, last + (i + 1) % DROP_SIDES) for i in range(DROP_SIDES)]
     _, centre = volume_and_centre(points, [(f[0], f[n], f[n + 1]) for f in faces
                                            for n in range(1, len(f) - 1)])
-    size = radius / (2.1 - centre[1])
+    size = radius / (DROP_TIP - centre[1])
     return [(size * x, size * (y - centre[1]), size * z) for x, y, z in points], faces
 
 
