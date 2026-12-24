@@ -172,6 +172,21 @@ def finish(obj, centre=None, stay=False):
     obj.data.update()
 
 
+def set_surface(obj, triangles, normals, uvs):
+    """Gives every corner its own normal and texture position. Call it after finish().
+
+    normals and uvs hold one entry for each corner of each triangle, in the same order.
+    """
+    mesh = obj.data
+    if [tuple(p.vertices) for p in mesh.polygons] != [tuple(t) for t in triangles]:
+        sys.exit(f"ERROR: {obj.name}: finish() changed the triangles, so normals cannot be set")
+    layer = mesh.uv_layers.new(name="UVMap")
+    for loop, uv in zip(layer.data, uvs, strict=True):
+        loop.uv = uv
+    mesh.normals_split_custom_set(normals)
+    mesh.update()
+
+
 def export_glb(objects, path):
     """Writes the objects to one GLB file with +Y up. Stops first if any number is bad."""
     bpy.context.view_layer.update()

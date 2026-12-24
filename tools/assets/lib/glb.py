@@ -26,6 +26,7 @@ class Part:
     top_level: bool
     points: list = field(default_factory=list)
     normals: list = field(default_factory=list)
+    uvs: list = field(default_factory=list)  # Texture positions. Only 32-bit ones are read.
     triangles: list = field(default_factory=list)
     materials: set = field(default_factory=set)  # Indexes, None for no material.
 
@@ -176,6 +177,9 @@ def _parse(raw):
             part.points += points
             if "NORMAL" in attributes:
                 part.normals += values(attributes["NORMAL"], "normals", "VEC3", [5126])
+            uvs = attributes.get("TEXCOORD_0")
+            if uvs is not None and data["accessors"][uvs]["componentType"] == 5126:
+                part.uvs += values(uvs, "texture positions", "VEC2", [5126])
             order = ([v[0] for v in values(primitive["indices"], "indexes", "SCALAR",
                                            [5121, 5123, 5125])]
                      if "indices" in primitive else list(range(len(points))))

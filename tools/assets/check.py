@@ -34,6 +34,8 @@ import geometry  # noqa: E402
 import glb  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
+import png  # noqa: E402
+import walls  # noqa: E402
 
 SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
@@ -45,6 +47,11 @@ OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded d
 BEVEL_TOLERANCE_M = 0.0002
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
+
+JOIN_TOLERANCE_M = 0.0002
+JOIN_NORMAL_TOLERANCE = 0.002  # Blender rounds normals. This is about 0.1 degrees.
+TEXTURE_DARKEST = 224  # Of 255, so the walls lose at most an eighth of their light.
+TEXTURE_STEP = 3
 
 # Limits for sounds. The specs give peak, loudness range and length. We chose the rest.
 SOUND_BYTES = 40_000  # The 30 effects together then stay under 1.2 MB of the 45 MB.
@@ -357,6 +364,178 @@ def pane_outline(asset):
         if off is None or off > OUTLINE_TOLERANCE_M:
             problems.append(f"{part.name}: edge is not the {shards.RIM_SIDES}-sided pane outline")
     return problems
+
+
+# Walls. lib/walls.py explains the two rules that keep glass and balls inside the shaft.
+
+def upright(part):
+    """(points, normals) of a model in Blender's axes, with z up, as lib/walls.py has them."""
+    return [(x, -z, y) for x, y, z in part.points], [(x, -z, y) for x, y, z in part.normals]
+
+
+def shaft_sizes(style):
+    return (style["sharedSizes"]["shaftRadiusM"]["value"], style["choices"]["wallSectionHeightM"],
+            style["choices"]["wallThicknessM"])
+
+
+def wall_size(style):
+    radius, height, thickness = shaft_sizes(style)
+    across = 2 * walls.shell_radius(radius, thickness)
+    return [across, height, across]
+
+
+def centred_on_shaft(asset):
+    """The centre point is the middle of the shaft, halfway up, and not the centre of volume."""
+    low, high = geometry.bounds([p for part in asset.model.parts for p in part.points])
+    off = max(abs(a + b) / 2 for a, b in zip(low, high))
+    return ([] if off <= CENTRE_TOLERANCE_M
+            else [f"centre point is {off:.3f} m from the middle of the section"])
+
+
+def outside_shaft(asset):
+    """No part of a wall is where the game lets balls and glass be."""
+    radius = shaft_sizes(asset.style)[0]
+    nearest = min(walls.nearest_distance(upright(part)[0], part.triangles)
+                  for part in asset.model.parts)
+    return ([] if nearest >= radius
+            else [f"reaches {radius - nearest:.4f} m into the shaft"])
+
+
+def rim_near_wall(asset):
+    """A pane at any height has the wall close behind most of its rim."""
+    radius, height, _ = shaft_sizes(asset.style)
+    return [problem for part in asset.model.parts
+            for problem in walls.rim_problems(upright(part)[0], part.triangles, radius, height)]
+
+
+def joins(asset):
+    """Both ends have the places and normals that every section has, so no joint shows."""
+    radius, height, thickness = shaft_sizes(asset.style)
+    plain = walls.section(walls.plain_layout(), radius, height, thickness)
+    problems = []
+    for part in asset.model.parts:
+        points, normals = upright(part)
+        own = [normals[i] for t in part.triangles for i in t]
+        for up, label in ((1, "upper"), (-1, "lower")):
+            wanted = walls.end_corners(plain.points, plain.triangles, plain.normals, up, height,
+                                       radius)
+            found = walls.end_corners(points, part.triangles, own, up, height, radius)
+
+            def alone(some, others):
+                return sum(all(math.dist(a[:2], b[:2]) > JOIN_TOLERANCE_M
+                               or math.dist(a[2:], b[2:]) > JOIN_NORMAL_TOLERANCE for b in others)
+                           for a in some)
+            count = max(alone(found, wanted), alone(wanted, found))
+            if count:
+                problems.append(f"{part.name}: {count} corners of the {label} end do not fit "
+                                "the next section")
+    return problems
+
+
+def wall_texture_places(asset):
+    """The texture runs on from one section to the next and once around without a break."""
+    radius, height, _ = shaft_sizes(asset.style)
+    problems = []
+    for part in asset.model.parts:
+        if len(part.uvs) != len(part.points):
+            problems.append(f"{part.name}: texture positions are missing")
+            continue
+        wrong = 0
+        for (x, y, z), (u, v) in zip(part.points, part.uvs):
+            around = math.atan2(-z, x) / math.tau * walls.UV_AROUND - u
+            # GLB files count v from the top of the image, Blender from the bottom.
+            up = 1 - (y / height + 0.5) * walls.UV_UP - v
+            wrong += any(abs(off - round(off)) > 0.001 for off in (around, up))
+        if wrong:
+            problems.append(f"{part.name}: the texture is out of place at {wrong} points")
+    return problems
+
+
+def prop_places(asset):
+    """The JSON file belongs to this wall, and every place in it is free and out of the way."""
+    try:
+        data = glb.strict_json((asset.folder / f"{asset.name}.json").read_text(encoding="utf-8"))
+        want = {"name": asset.name, "seed": asset.entry["seed"],
+                "twistDegrees": walls.TWIST_DEGREES, "turnDegrees": walls.TURN_DEGREES}
+        problems = [f"place file: {key} is {data[key]!r}, expected {value!r}"
+                    for key, value in want.items() if data[key] != value]
+        spots = [{key: float(spot[key]) for key in ("x", "y", "z", "turn", "width", "height")}
+                 for spot in data["propSpots"]]
+    except (OSError, ValueError, KeyError, TypeError, glb.GlbError) as error:
+        return [f"place file: {error!r}"]
+    if not spots:
+        problems.append("place file: has no places for props")
+    points, triangles = upright(asset.model.parts[0])[0], asset.model.parts[0].triangles
+    return problems + [f"place {n}: {problem}" for n, spot in enumerate(spots) for problem in
+                       walls.spot_problems(spot, points, triangles, shaft_sizes(asset.style)[0])]
+
+
+def stands(asset):
+    """A prop's centre point is in the middle of its base, so it can be put on a floor."""
+    low, high = geometry.bounds([p for part in asset.model.parts for p in part.points])
+    off = max(abs(low[1]), abs(low[0] + high[0]) / 2, abs(low[2] + high[2]) / 2)
+    return ([] if off <= CENTRE_TOLERANCE_M
+            else [f"centre point is {off:.3f} m from the middle of the base"])
+
+
+def fits_niche(asset):
+    low, high = geometry.bounds([p for part in asset.model.parts for p in part.points])
+    return [f"{label} is {b - a:.3f} m, but the place for a prop has {most} m"
+            for label, a, b, most in zip(("width", "height", "depth"), low, high,
+                                         walls.PROP_BOX_M) if b - a > most]
+
+
+# Textures get the rows of pixels, from the top down.
+
+@dataclass
+class Texture:
+    name: str
+    style: dict
+    rows: list
+
+
+def texture_size(texture):
+    want = texture.style["imageSizes"]["wallTexturePx"]
+    found = (len(texture.rows[0]), len(texture.rows))
+    return [] if found == (want, want) else [f"is {found[0]} x {found[1]}, expected {want} square"]
+
+
+def quiet(texture):
+    """Almost white and nearly even, because the style allows no detailed textures."""
+    values = [v for row in texture.rows for v in row]
+    low, high = min(values), max(values)
+    problems = []
+    if low < TEXTURE_DARKEST:
+        problems.append(f"is as dark as {low}, the limit is {TEXTURE_DARKEST}")
+    if high < 250:
+        problems.append(f"is nowhere brighter than {high}, so it would dull the walls")
+    if high - low < 8:
+        problems.append("is one flat colour")
+    return problems
+
+
+def _steps(texture):
+    """The biggest steps between pixels next to each other: (inside, across the borders)."""
+    rows = texture.rows
+    size, tall = len(rows[0]), len(rows)
+    inside = max(max(abs(row[x] - row[x - 1]) for row in rows for x in range(1, size)),
+                 max(abs(a - b) for above, below in zip(rows, rows[1:])
+                     for a, b in zip(above, below)))
+    across = max(max(abs(row[0] - row[-1]) for row in rows),
+                 max(abs(a - b) for a, b in zip(rows[0], rows[tall - 1])))
+    return inside, across
+
+
+def seamless(texture):
+    inside, across = _steps(texture)
+    return ([] if across <= inside
+            else [f"has a seam: a step of {across} across its border, and at most {inside} inside"])
+
+
+def soft(texture):
+    inside, _ = _steps(texture)
+    return ([] if inside <= TEXTURE_STEP
+            else [f"has a hard edge: a step of {inside}, the limit is {TEXTURE_STEP}"])
 
 
 def triangle_limit(outline):
@@ -673,7 +852,17 @@ BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), so
                moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
                box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
 
+WALL = [one_object, triangles(1500), solid, moved(), centred_on_shaft, one_material,
+        style_material, box(wall_size), outside_shaft, rim_near_wall, joins, wall_texture_places,
+        prop_places]
+PROP = [one_object, triangles(800), solid, moved(), one_material, style_material, stands,
+        fits_niche]
+TEXTURE = [texture_size, quiet, seamless, soft]
+
 RULES = {
+    **{f"w01_wall_{variant:02d}": WALL for variant in walls.RECIPES},
+    **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
+    "w01_tex_01": TEXTURE,
     "glass_flat_whole": WHOLE_PANE,
     **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
     "gem_amber_whole": [one_object, triangles(320), *COMMON,
@@ -711,6 +900,16 @@ def check_sound(name, folder, entry):
     return run([sound_format], sound) or run(RULES[name], sound), clip
 
 
+def check_texture(name, folder, style):
+    try:
+        rows = png.read_grey(folder / f"{name}.png")
+    except png.PngError as error:
+        return [str(error)], None
+    texture = Texture(name, style, rows)
+    # A wrong size is reported alone, because the others expect a full square.
+    return run([texture_size], texture) or run(RULES[name], texture), texture
+
+
 def check_asset(name, folder, style, manifest):
     """Returns (list of problems, model or sound clip or None)."""
     entry = next((a for a in manifest["assets"] if a["name"] == name), None)
@@ -724,6 +923,8 @@ def check_asset(name, folder, style, manifest):
         return ["check.py has no rules for this asset yet"], None
     if name.startswith("sfx_"):
         return check_sound(name, folder, entry)
+    if "_tex_" in name:
+        return check_texture(name, folder, style)
     try:
         model = glb.read(folder / f"{name}.glb")
     except glb.GlbError as error:
@@ -746,6 +947,10 @@ def describe(model):
     if isinstance(model, sounds.Clip):
         return (f"{model.seconds:.2f} s, {sounds.loudness(model.samples):.1f} LUFS, "
                 f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")
+    if isinstance(model, Texture):
+        values = [v for row in model.rows for v in row]
+        return (f"{len(model.rows[0])} x {len(model.rows)}, grey {min(values)} to {max(values)}, "
+                f"{sum(values) / len(values):.0f} on average")
     points = [[p + at for p, at in zip(point, part.position)]
               for part in model.parts for point in part.points]
     low, high = geometry.bounds(points)
