@@ -217,7 +217,13 @@ SegmentItem _readItem(JsonFields item, double depth, Balance balance) {
       return GemItem(kind: kind, x: x, y: y, z: z);
     case _powerUp:
       final kind = item.choice('kind', PowerUpKind.values.asNameMap());
-      final (x, z) = _place(item, 'x', 'z', physics);
+      final (x, z) = _place(
+        item,
+        'x',
+        'z',
+        physics,
+        size: physics.powerUpRadius,
+      );
       return PowerUpItem(kind: kind, x: x, y: y, z: z);
     case ObstacleType.gapPane || ObstacleType.rotatingPane:
       final (x, z) = _place(item, 'gapX', 'gapZ', physics);

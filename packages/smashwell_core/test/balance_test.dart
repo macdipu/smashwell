@@ -211,6 +211,7 @@ void main() {
     expect(physics.cameraRadius, 0.6);
     expect(physics.breakRadius, 0.9);
     expect(physics.gemRadius, 0.45);
+    expect(physics.powerUpRadius, 0.45);
     expect(physics.verticalFovDegrees, 75);
   });
 
@@ -272,6 +273,7 @@ void main() {
       'physics.cameraRadius': [0, 3.0],
       'physics.breakRadius': [0, 3.1],
       'physics.gemRadius': [0, 3.0],
+      'physics.powerUpRadius': [0, 3.0],
       'physics.extraBallSpread': [3.0],
       'physics.verticalFovDegrees': [0, 180],
       'levels.segmentDepth.most': [7.9],

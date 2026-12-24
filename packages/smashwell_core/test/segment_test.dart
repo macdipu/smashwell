@@ -102,12 +102,16 @@ void main() {
     expect(loaded.buttonY, 2);
     expect(loaded.buttonZ, -1.5);
     final feather =
-        withItem({'type': 'powerUp', 'kind': 'feather', 'x': 0, 'y': 1, 'z': 1})
-                .items
-                .single
+        withItem({
+              'type': 'powerUp',
+              'kind': 'feather',
+              'x': 0,
+              'y': 1,
+              'z': 0.5,
+            }).items.single
             as PowerUpItem;
     expect(feather.kind, PowerUpKind.feather);
-    expect(feather.z, 3);
+    expect(feather.z, 1.5);
   });
 
   test('a missing field is refused by name', () {
@@ -204,13 +208,16 @@ void main() {
     // The middle is inside, but not the whole gem.
     refused(gem(0.86, 0), 'x');
     withItem(gem(0.85, 0));
-    refused({
+    // The same for a power-up.
+    Map<String, Object> powerUp(double x) => {
       'type': 'powerUp',
       'kind': 'rain',
-      'x': 0.8,
+      'x': x,
       'y': 3,
-      'z': 0.8,
-    }, 'x');
+      'z': 0,
+    };
+    refused(powerUp(0.86), 'x');
+    withItem(powerUp(0.85));
     refused({
       'type': 'gapPane',
       'y': 3,
