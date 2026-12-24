@@ -6,7 +6,8 @@ and the buttons of each world beside it.
 
 writes open_designed.png with all worlds of style.json and open_endless.png with 24 endless ones of
 --seed. The grounds are flat sketches in the colours of play, so this shows whether worlds look
-alike and whether things stand out. It shows no models and no landmarks.
+alike and whether things stand out. Glowing parts wider than LARGE are dark, narrow ones bright.
+The large pane has an opening with its glowing ring. It shows no models and no landmarks.
 """
 
 import argparse
@@ -25,6 +26,7 @@ from preview_worlds import (HIGH, LABEL, WIDE, around, ball, fill, gem, rgb, rin
                             sheet)
 
 VIEW = 330  # The width of the part that shows play.
+LARGE = 23  # The same share of VIEW as 75 pixels of 1080. See "What glows" in docs/style.md.
 
 
 def _lines(value, wide):
@@ -117,6 +119,31 @@ def stroke(image, points, wide, colour, opacity=1.0):
                      (x0 - a - c, y0 - b - d)], colour, opacity)
 
 
+def _box(share, wide):
+    """The mean over a square of `wide` pixels, an odd number, around each pixel."""
+    for axis in (0, 1):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (wide // 2 + 1, wide // 2)
+        total = np.cumsum(np.pad(share, pad, mode="edge"), axis=axis)
+        ends = np.split(total, [wide], axis=axis)[1]
+        share = (ends - np.take(total, range(ends.shape[axis]), axis=axis)) / wide
+    return share
+
+
+def large(share):
+    """Where a glowing part is wider than LARGE pixels, so that it has to stay dark."""
+    def near_any(places, radius):
+        """Where one of the places is at most `radius` pixels away."""
+        size = [n + 2 * LARGE for n in places.shape]
+        y, x = np.ogrid[-LARGE:LARGE + 1, -LARGE:LARGE + 1]
+        disc = (np.hypot(x, y) <= radius).astype(float)
+        found = np.fft.irfft2(np.fft.rfft2(places, size) * np.fft.rfft2(disc, size), size)
+        return found[LARGE:LARGE + places.shape[0], LARGE:LARGE + places.shape[1]] > 0.5
+
+    # The disc must fit into the part. The 3 pixels more take in its soft edge.
+    return near_any(~near_any(share <= 0.3, LARGE / 2), LARGE / 2 + 3)
+
+
 def button(image, shape, x, y, wide, high, screen, main=True):
     def placed(points):
         return [(x + a * wide / 2, y + b * high / 2) for a, b in points]
@@ -138,19 +165,31 @@ def tile(style, look, kit, title, note):
     x, y = np.meshgrid(np.arange(VIEW), np.arange(HIGH))
     x, y = (x - VIEW / 2) / 130, (y - HIGH / 2) / 130
     first, second, other = ground(kit, x, y)
-    first, second = (np.clip(share, 0, 1)[..., None] for share in (first, second))
+    first, second = (np.clip(np.asarray(share, float), 0, 1) for share in (first, second))
     shown = np.where(np.asarray(other, bool)[..., None], rgb(look["groundColour2"]),
                      rgb(look["groundColour"]))
     haze = 0.3 * np.exp(-2 * np.hypot(x, y))[..., None]
     shown = shown + (rgb(look["haze"]) - shown) * haze
-    for share, key in ((first, "light"), (second, "second")):
-        shown = shown + (rgb(looks.glow_seen(style, look[key])) - shown) * share
+    glow = style["openWorlds"]["glow"]
+    most = glow["haloPeak"][1] * (1 - glow["haloCovered"]) ** 2
+    lights = [(share, large(share), look[key])
+              for share, key in ((first, "light"), (second, "second"))]
+    for share, _, light in lights:
+        halo = np.minimum(_box(_box(share, 31), 31), most)[..., None]
+        shown = np.minimum(shown + halo * rgb(looks.glow_seen(style, light, True)), 1)
+    for share, wide, light in lights:
+        seen = np.where(wide[..., None], rgb(looks.glow_seen(style, light)),
+                        rgb(looks.glow_seen(style, light, True)))
+        shown = shown + (seen - shown) * share[..., None]
     part = image[LABEL:, :VIEW]
     part[:] = shown
     glass, middle = style["glass"]["glass"], (VIEW / 2, HIGH / 2)
     for radius in (150, 62):
         fill(part, around(*middle, radius, 72), glass["colour"], glass["opacity"] * .4)
         ring(part, *middle, radius, 3.5, glass["edgeColour"], 0.95)
+    opening = (middle[0] - 58, middle[1] + 58)
+    ring(part, *opening, 45, 2.5, glass["edgeColour"], 0.95)
+    ring(part, *opening, 41, 3, looks.gap_ring(style, look))
     rim = looks.open_rim(style, look)
     for n, name in enumerate(style["gems"]):
         gem(part, style, name, 76 + 84 * n, 78, 23, rim == name)
