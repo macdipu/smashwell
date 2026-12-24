@@ -38,6 +38,8 @@ class _PageGuardState extends State<PageGuard> {
   }
 
   void _wait() {
+    // A finger that was down when the page went still reports that it lifts.
+    if (!mounted) return;
     _timer?.cancel();
     _timer = Timer(PageGuard.time, () => setState(() => _open = true));
   }

@@ -136,10 +136,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
   - Accept: world 1 to 2 shows no loading screen.
-- [~] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
+- [x] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
+  - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. Not run on a phone.
 - [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
+  - Settings opens only from Home so far, so game over needs a way there. Decide whether the second tap of a double tap on Play may throw a ball. World select needs its own task.
 - [x] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
   - Result: all 7 event types go to `analytics.jsonl` in the background, at most 1,000. Failed writes wait and never reach the game. Reviewed with 2,700 injected faults, and none lost or doubled an event. Not connected to the game (T028b) and not run on Android.

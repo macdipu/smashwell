@@ -22,6 +22,13 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The save stays at version 3. Best depth and settings are extra entries | The gate 2 build and newer builds can read the counts in each other's file |
+| 2026-12-24 | Best depth is the deepest run that ended by the rules, one for the phone, also for the next test player | A run that broke can report a wrong depth |
+| 2026-12-24 | Reduced motion is on if the player or the phone asks for it, and the game cannot turn off the choice of the phone | The phone setting is there for a reason |
+| 2026-12-24 | A page that appears takes no touches until 0.4 s after the last touch. Taps from a screen reader always work | The second tap of a double tap changed a setting |
+| 2026-12-24 | The music switch comes with T025, and World select with its own task | No control that does nothing |
+| 2026-12-24 | The well on Home is painted, not the 3D scene | The 3D scene is still being prepared behind Home |
+| 2026-12-24 | Open, check on the phone: the frame rate of Home with the moving well | Not measured |
 | 2026-12-24 | The fairness numbers, ball budgets and first worlds of obstacles are in `levels` in `balance.json` | No balance number in code |
 | 2026-12-24 | R1 to R7 are read as in `docs/levels.md`, "How the checker reads the rules". The least obvious: thick panes are compared separately, R4 skips spacers, and R3 counts only in room 1 | The rules left these points open |
 | 2026-12-24 | The narrowest screen is 21:9, so `narrowestScreen` is 0.428 | `room_runs_test.dart` already assumed it, and no spec gives one |
