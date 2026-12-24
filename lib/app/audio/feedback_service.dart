@@ -14,7 +14,7 @@ enum Sfx {
   breakGlass('break'),
   gem('gem', tuned: true),
   streak('streak', tuned: true),
-  power('power'),
+  power('power', tuned: true),
   crash('crash');
 
   Sfx(this.id, {this.tuned = false});
@@ -29,15 +29,14 @@ enum Sfx {
 }
 
 /// How many files each sound has in `assets/audio/`. A sound with 0 is silent.
-/// When T039a adds files, change only the number here.
 const Map<Sfx, int> shippedFiles = {
   Sfx.throwBall: 2,
-  Sfx.low: 0,
-  Sfx.crack: 0,
+  Sfx.low: 1,
+  Sfx.crack: 2,
   Sfx.breakGlass: 6,
   Sfx.gem: 8,
-  Sfx.streak: 0,
-  Sfx.power: 0,
+  Sfx.streak: 3,
+  Sfx.power: 3,
   Sfx.crash: 2,
 };
 

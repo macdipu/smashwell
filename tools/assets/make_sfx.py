@@ -1,4 +1,4 @@
-"""Makes the sound effects. Throw, break, gem and crash are written so far.
+"""Makes the 30 sound effects.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_sfx.py -- --event break --variant 1 --out build/assets
@@ -6,7 +6,7 @@
 Samples are calculated here, because `aud` has no noise and cannot fade each tone by itself.
 `aud` only saves the file. To add an event, write a function that takes (job, variant) and
 returns samples, add it to EVENTS, and give the event a loudness in lib/sounds.py and its
-rules in check.py.
+rules in check.py. variant is a number, or a word for the events that take --kind.
 """
 
 import sys
@@ -180,7 +180,145 @@ def crash_sound(job, variant):
     return result
 
 
-EVENTS = {"throw": throw_sound, "break": break_sound, "gem": gem_sound, "crash": crash_sound}
+def crack_sound(job, variant):
+    """Thick glass that holds: a dull knock and a few low crunches, with no ring and no tinkles."""
+    random = job.random
+    low, high, fades, crunches = {
+        1: (380, 1100, (0.07, 0.12), (0.018, 0.034, 0.057)),  # Deep, crumbling.
+        2: (620, 1700, (0.04, 0.07), (0.07,))}[variant]  # Drier, in two steps.
+    result = silence(0.24)
+    add(result, 0.7 * noise(random, 0.02, low, high))
+    for hz in uneven(random, 6, low, high):
+        add(result, random.uniform(0.25, 0.4) * tone(hz, random.uniform(*fades),
+                                                     random.uniform(0, 2 * np.pi)))
+    for at in crunches:
+        level = random.uniform(0.45, 0.6)
+        at += random.uniform(-0.003, 0.003)
+        add(result, level * noise(random, 0.025, low, high), at)
+        add(result, 0.5 * level * tone(random.uniform(low, high), 0.05), at)
+    return result
+
+
+def plucked(note, seconds, overtones):
+    """A plucked note. overtones lists the levels of the 2nd, 3rd... tone, all exactly in tune."""
+    hz = sounds.note_hz(note)
+    result = tone(hz, seconds)
+    for number, level in enumerate(overtones, 2):
+        add(result, level * tone(hz * number, seconds / number ** 0.7))
+    return result
+
+
+def streak_sound(job, variant):
+    """The chord of its level, strummed quickly. Rounder than the bell of the gem chimes."""
+    result = silence(0.85)
+    for i, note in enumerate(sounds.STREAK_CHORDS[variant]):
+        level = (1 - 0.12 * i) * job.random.uniform(0.95, 1.05)
+        add(result, level * plucked(note, 0.8, (0.45, 0.25, 0.12, 0.06)), 0.022 * i)
+    add(result, 0.1 * noise(job.random, 0.008, 1500, 5000))
+    return result
+
+
+def slide(notes, step_s, glide_s, length_s):
+    """The frequency of each sample, for one voice that slides from note to note."""
+    length = round(length_s * RATE)
+    steps = np.minimum(np.arange(length) / RATE // step_s, len(notes) - 1).astype(int)
+    pitch = np.array(notes, dtype=float)[steps]
+    # An average over glide_s turns each step into a slide. It starts and ends on its notes.
+    reach = round(glide_s * RATE)
+    padded = np.concatenate([np.full(reach - 1, pitch[0]), pitch])
+    total = np.cumsum(np.append(0, padded))
+    return sounds.note_hz((total[reach:] - total[:-reach]) / reach)
+
+
+def feather_sound(random):
+    """One soft voice that floats up the scale without a break, with a little air around it."""
+    length_s = 1.2
+    cycles = np.cumsum(slide((64, 67, 69, 72, 74, 76), 0.1, 0.07, length_s)) / RATE
+    size = len(cycles)
+    voice = sum(level * np.sin(2 * np.pi * cycles * number)
+                for number, level in ((1, 1.0), (2, 0.16), (3, 0.05)))
+    times = np.arange(size) / RATE
+    # It breathes in slow waves, and falls away from the last note on.
+    swell = (np.minimum(1, 0.35 + times / 0.006) * (0.85 + 0.15 * np.cos(2 * np.pi * 5.3 * times))
+             * 10 ** (-0.35 * times) * np.where(times < 0.6, 1, 10 ** (-2.4 * (times - 0.6) / 0.6)))
+    air = noise(random, 6.0, 2500, 7000)[:size]
+    return swell * (voice + 0.1 * air)
+
+
+def burst_sound(random):
+    """Four hard, buzzing notes that leap up in 0.2 s, and a small blast on the last."""
+    result = silence(0.5)
+    buzz = [1 / number for number in range(2, 9)]
+    for i, note in enumerate((57, 64, 69, 76)):
+        last = i == 3
+        add(result, (1.0 if last else 0.75) * plucked(note, 0.38 if last else 0.12, buzz),
+            0.055 * i)
+    add(result, 0.25 * noise(random, 0.02, 600, 3000))
+    add(result, 0.6 * noise(random, 0.16, 500, 4000), 0.165)
+    return result
+
+
+def rain_sound(random):
+    """Separate drops that climb the scale high up. Each one bends up into its note."""
+    result = silence(0.9)
+    at = 0.0
+    for i, note in enumerate((76, 79, 81, 84, 86, 88, 91, 93)):
+        hz, seconds = sounds.note_hz(note), 0.25 if i == 7 else 0.09
+        drop = tone(hz * 0.72, seconds, end_hz=hz, glide_s=0.006)
+        add(drop, 0.12 * tone(hz * 2, seconds / 3))
+        add(result, random.uniform(0.85, 1) * drop, at)
+        at += random.uniform(0.07, 0.1)
+    return result
+
+
+def power_sound(job, kind):
+    return {"feather": feather_sound, "burst": burst_sound, "rain": rain_sound}[kind](job.random)
+
+
+def low_sound(job, variant):
+    """One heartbeat of two soft beats. The game repeats it every second.
+
+    A small speaker cannot play the 80 Hz of a real one, so most of each beat is between 200
+    and 500 Hz.
+    """
+    result = silence(0.42)
+    for at, level, pitch in ((0.0, 1.0, 1.0), (0.2, 0.75, 1.12)):
+        beat = silence(0.2)
+        for hz, share, seconds in ((95, 0.35, 0.2), (215, 0.5, 0.16), (330, 0.8, 0.13),
+                                   (470, 0.45, 0.1)):
+            hz *= pitch * job.random.uniform(0.98, 1.02)
+            add(beat, share * tone(hz * 1.35, seconds, end_hz=hz, glide_s=0.02))
+        attack = round(0.003 * RATE)
+        beat[:attack] *= np.sin(np.linspace(0, np.pi / 2, attack)) ** 2
+        add(result, level * beat, at)
+    return result
+
+
+def menu_sound(job, kind):
+    random = job.random
+    if kind == "tap":
+        result = silence(0.09)
+        add(result, plucked(81, 0.08, (0.2, 0.08)))
+        add(result, 0.15 * noise(random, 0.004, 1500, 5000))
+    elif kind == "back":
+        result = silence(0.2)
+        add(result, plucked(76, 0.09, (0.2, 0.08)))
+        add(result, 0.9 * plucked(69, 0.12, (0.2, 0.08)), 0.065)
+    else:  # A new record: a skipping run up, then an open chord with a glitter of high bells.
+        result = silence(1.42)
+        for i, (note, at) in enumerate(((67, 0), (74, 0.1), (72, 0.2), (79, 0.3))):
+            add(result, 0.9 * plucked(note, 0.35, (0.4, 0.2, 0.1)), at)
+        for note, level in ((72, 0.4), (79, 0.45), (84, 0.9)):
+            add(result, level * plucked(note, 1.0, (0.4, 0.2, 0.1)), 0.42)
+        for i, note in enumerate((91, 96, 93, 98)):
+            add(result, 0.12 * tone(sounds.note_hz(note), 0.4),
+                0.5 + 0.09 * i + random.uniform(0, 0.03))
+    return result
+
+
+EVENTS = {"throw": throw_sound, "break": break_sound, "crack": crack_sound, "gem": gem_sound,
+          "streak": streak_sound, "crash": crash_sound, "power": power_sound, "low": low_sound,
+          "menu": menu_sound}
 
 
 # --- Finishing -----------------------------------------------------------------
@@ -203,7 +341,7 @@ def finish(job, samples):
     samples[:start] *= np.linspace(0, 1, start)
     samples[-end:] *= np.linspace(1, 0, end)
     samples = np.concatenate([samples, silence(END_SILENCE_S)])
-    path, want = job.output(".ogg"), sounds.LOUDNESS[job.args.event]
+    path, want = job.output(".ogg"), sounds.wanted_loudness(job.name)
     gain = 10 ** ((want - sounds.loudness(samples)) / 20)
     top_db = PEAK_DB
     for _ in range(12):
@@ -229,10 +367,8 @@ def add_args(parser):
 
 def main():
     job = tools.start(__file__, add_args)
-    if job.args.event not in EVENTS:
-        sys.exit(f"ERROR: {job.name}: make_sfx.py cannot make {job.args.event} sounds yet, "
-                 f"only {', '.join(EVENTS)}")
-    finish(job, EVENTS[job.args.event](job, job.args.variant))
+    which = job.args.variant if job.args.kind is None else job.args.kind
+    finish(job, EVENTS[job.args.event](job, which))
 
 
 main()

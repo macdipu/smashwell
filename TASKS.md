@@ -218,7 +218,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
-- [ ] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
+- [~] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
 - [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
@@ -246,10 +246,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: same as T022.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
-- [~] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
+- [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
-  - List the new files in `shippedFiles` in `feedback_service.dart`.
-  - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
+  - Result: the 12 missing effects passed `asset-checker`, and both gaps in `check.py` are closed. The game plays 27 of the 30. The 3 menu sounds wait for T039d. Judged by measurement only, so the owner still has to listen.
+- [ ] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
+  - Accept: tap, back and new record are played by the screens, follow the Sound switch, and never sound like a throw during a run.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
   - First add rules to `lib/music.py`: clicks and gaps anywhere in the file, beats on the 96 BPM grid, the loss in mono, and the strongest tone outside the scale. Altered loops with these faults passed the review of T025.
