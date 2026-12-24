@@ -159,7 +159,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
   "weight": 3,
   "maxPerRoom": 2,
   "items": [
-    { "type": "gapPane", "y": 6, "gapX": 0.4, "gapZ": 0.0, "gapSize": 0.5 },
+    { "type": "gapPane", "y": 6, "gapX": 0.55, "gapZ": 0.0, "gapSize": 0.3 },
     { "type": "gem", "kind": "jade", "x": -0.6, "y": 9, "z": 0.3 }
   ]
 }
@@ -169,7 +169,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | --- | --- |
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
 | `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z` |
-| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1 |
+| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1. The models have one opening: `gapSize` is 0.3, its radius, and its middle is 0.55 from the axis in any direction, all as shares of the shaft radius |
 | `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
 | Other obstacles | None yet. The task that builds one adds what it needs |
 

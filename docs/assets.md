@@ -44,6 +44,7 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 | Together | 28,652 | 54 draw calls | Under 30,000 and 55 |
 
 - **Free middle:** only frames may be nearer to the middle than 3.3 m, and never nearer than 3.005 m. A frame never covers the bright edge of its pane.
+- **One frame for every pane.** The opening of a gap pane has a radius of 0.3 and its middle 0.55 from the axis, as shares of the shaft radius. That leaves 0.45 m of glass to the rim, so no frame reaches into it. Nothing glowing may stand where it would mark an opening: only the edge of the glass shows it.
 - **What holds a frame** may reach further out than the frame. It covers at most two thirds of the way around, so that rims behind each other do not become a tube.
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.

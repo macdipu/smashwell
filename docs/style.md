@@ -221,7 +221,7 @@ No blur, no bloom and no second picture. Each kind of glow has its own cheap way
 
 ### What the renderer has and what is missing
 
-Checked against `lib/render` and the prototype of T026c (commit `a6402cc`, branch `t026c-open-world`). Nothing of it is in the game yet.
+Checked against `lib/render` and the prototype of T026c (commits up to `a6402cc`, branch `t026c-open-world`). Nothing of it is in the game yet.
 
 | Need | In the prototype |
 | --- | --- |
@@ -233,6 +233,7 @@ Checked against `lib/render` and the prototype of T026c (commit `a6402cc`, branc
 | The limit for the light of glowing things | **Missing.** The prototype shows lights in full colour, up to 0.85 light in OKLCH, and halos at up to 0.85 of it. Use the colours of `glow_seen` and halos of 0.3 instead |
 | Limits for halos: number, area, fade | **Missing.** The band of light around a frame alone covers about half of the picture when its pane is 7 m away. Leave it out |
 | Baked coloured light on things nearby | **Missing.** The vertex colours hold only the shadow and which colour a corner has |
+| Pixel test of glass, gems and ball in the dark places | Yes, for two places, without power-ups and without the brightest glow behind them. **Missing:** those two |
 | Halos in batches | **Missing.** Eight halos in two colours could then cost two draw calls |
 | Two lights that change from room to room | **Missing.** Both are colours of a material, so it needs no new shader |
 
