@@ -96,6 +96,8 @@ class FakeState implements GameState {
   @override
   RunPhase phase = RunPhase.playing;
   @override
+  RunEndReason? endReason;
+  @override
   double cameraDepth = 0;
   @override
   double previousCameraDepth = 0;

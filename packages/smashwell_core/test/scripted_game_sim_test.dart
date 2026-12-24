@@ -52,6 +52,7 @@ void main() {
 
   test('every event type happens at least once', () {
     // A new event type stops this switch from compiling.
+    // The script has one room, which it does not pass, so no RoomEnded.
     String nameOf(GameEvent event) => switch (event) {
       BallThrown() => 'BallThrown',
       PaneCracked() => 'PaneCracked',
@@ -64,6 +65,7 @@ void main() {
       PowerUpUsed() => 'PowerUpUsed',
       PowerUpEnded() => 'PowerUpEnded',
       RoomEntered() => 'RoomEntered',
+      RoomEnded() => 'RoomEnded',
       WorldEntered() => 'WorldEntered',
       RunEnded() => 'RunEnded',
     };
@@ -472,6 +474,7 @@ void main() {
                 PowerUpUsed() ||
                 PowerUpEnded() ||
                 RoomEntered() ||
+                RoomEnded() ||
                 WorldEntered() ||
                 RunEnded():
           }

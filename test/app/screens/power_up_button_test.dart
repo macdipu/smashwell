@@ -1,7 +1,14 @@
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/power_up_button.dart';
+import 'package:smashwell/app/screens/screen_look.dart';
+import 'package:smashwell/l10n/app_localizations.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -128,13 +135,30 @@ void main() {
     final app = await start(tester, sim);
     sim.state.heldPowerUp = PowerUpKind.feather;
     await app.frames(2);
-    final near = tester.getCenter(mark) + const Offset(32, 32);
-    await tester.tapAt(near);
+    await tester.pump(PowerUpButton.guard);
+    // Outside the button, and less than its margin away.
+    const out = PowerUpButton.size / 2 + PowerUpButton.margin / 2;
+    final near = [
+      for (final way in const [
+        Offset(-1, 0),
+        Offset(0, -1),
+        Offset(1, 0),
+        Offset(0, 1),
+        Offset(-1, -1),
+      ])
+        tester.getCenter(mark) + way * out,
+    ];
+    for (final place in near) {
+      await tester.tapAt(place);
+    }
     expect(sim.aims, isEmpty);
+    expect(sim.used, 0);
     sim.state.heldPowerUp = null;
     await app.frames(2);
-    await tester.tapAt(near);
-    expect(sim.aims, hasLength(1));
+    for (final place in near) {
+      await tester.tapAt(place);
+    }
+    expect(sim.aims, hasLength(near.length));
   });
 
   testWidgets('a press that a pause interrupts is not kept for later', (
@@ -149,6 +173,173 @@ void main() {
     await finger.up();
     expect(sim.used, 0);
     await app.frames(2);
+  });
+
+  for (final inFrame in [true, false]) {
+    testWidgets('a finger held through a pause and the countdown does not use '
+        'it, with a frame in the pause: $inFrame', (tester) async {
+      final sim = _Sim()..state.heldPowerUp = PowerUpKind.feather;
+      final app = await start(tester, sim);
+      await tester.pump(PowerUpButton.guard);
+      final place = tester.getCenter(mark);
+      final finger = await tester.startGesture(place, pointer: 41);
+      if (inFrame) {
+        await app.pause();
+        await tester.tap(findLabel(l10n.resume));
+        await tester.pump(const Duration(seconds: 3));
+        await app.frames(5);
+      } else {
+        // Lifted before anything is built again.
+        await tester.tap(pauseButton);
+      }
+      await finger.up();
+      await app.frames(5);
+      expect(sim.used, 0);
+      if (!inFrame) {
+        await tester.pump(PageGuard.time);
+        await tester.pump();
+        await tester.tap(findLabel(l10n.resume));
+        await tester.pump(const Duration(seconds: 3));
+        await app.frames(5);
+      }
+      expect(sim.used, 0);
+      expect(sim.aims, isEmpty);
+      // A new press works at once.
+      await tester.tapAt(place);
+      expect(sim.used, 1);
+    });
+  }
+
+  group('drawn', () {
+    final look = ScreenLook.of(1);
+    const picture = ValueKey('picture');
+    const side = 200.0;
+
+    /// The button alone, on black.
+    Future<void> show(WidgetTester tester, FakeState state) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: RepaintBoundary(
+              key: picture,
+              child: SizedBox.square(
+                dimension: side,
+                child: ColoredBox(
+                  color: Colors.black,
+                  child: LookScope(
+                    look: look,
+                    child: PowerUpButton(state: state, onUse: () {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(PowerUpButton.guard);
+      await tester.pump();
+    }
+
+    /// The colour at an angle, clockwise from the top, and a distance from the
+    /// middle of the button.
+    Future<Color Function(double degrees, double distance)> colours(
+      WidgetTester tester,
+    ) async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(picture),
+      );
+      final data = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final data = await image.toByteData();
+        image.dispose();
+        return data;
+      }))!;
+      const middle = side - PowerUpButton.margin - PowerUpButton.size / 2;
+      Color colour(double degrees, double distance) {
+        final angle = degrees * math.pi / 180;
+        final x = (middle + distance * math.sin(angle)).floor();
+        final y = (middle - distance * math.cos(angle)).floor();
+        final at = (y * side.toInt() + x) * 4;
+        return Color.fromARGB(
+          data.getUint8(at + 3),
+          data.getUint8(at),
+          data.getUint8(at + 1),
+          data.getUint8(at + 2),
+        );
+      }
+
+      return colour;
+    }
+
+    /// The angles, in steps of 10 degrees, at which the ring is lit.
+    Future<List<int>> lit(WidgetTester tester) async {
+      final colour = await colours(tester);
+      final ring = look.secondLine;
+      return [
+        for (var degrees = 5; degrees < 360; degrees += 10)
+          if (colour(degrees.toDouble(), 30) case final seen
+              when (seen.r - ring.r).abs() < 0.1 &&
+                  (seen.g - ring.g).abs() < 0.1 &&
+                  (seen.b - ring.b).abs() < 0.1)
+            degrees,
+      ];
+    }
+
+    List<int> from(int first) => [
+      for (var degrees = first; degrees < 360; degrees += 10) degrees,
+    ];
+
+    testWidgets('the ring runs out clockwise from the top, in the time that '
+        'the power-up had when it was used', (tester) async {
+      final state = FakeState()
+        ..activePowerUp = PowerUpKind.feather
+        ..activePowerUpStepsLeft = 300;
+      Future<List<int>> at(int steps) async {
+        state.activePowerUpStepsLeft = steps;
+        await tester.pump();
+        await tester.pump();
+        return await lit(tester);
+      }
+
+      await show(tester, state);
+      expect(await at(300), from(5));
+      expect(await at(225), from(95));
+      // The number of seconds stays 4, so only the ring is painted again.
+      expect(await at(190), from(135));
+      expect(await at(150), from(185));
+      expect(await at(75), from(275));
+      // Used again before it ended: full again, also with another time.
+      expect(await at(240), from(5));
+      expect(await at(120), from(185));
+    });
+
+    testWidgets('it glows only while a power-up is held', (tester) async {
+      /// The least light around the button, just outside its line.
+      Future<double> glow(FakeState state) async {
+        await show(tester, state);
+        final colour = await colours(tester);
+        return [
+          for (var degrees = 0.0; degrees < 360; degrees += 30)
+            colour(degrees, PowerUpButton.size / 2 + 4).computeLuminance(),
+        ].reduce(math.min);
+      }
+
+      expect(
+        await glow(FakeState()..heldPowerUp = PowerUpKind.feather),
+        greaterThan(0.01),
+      );
+      await tester.pumpWidget(const SizedBox());
+      expect(
+        await glow(
+          FakeState()
+            ..activePowerUp = PowerUpKind.feather
+            ..activePowerUpStepsLeft = 300,
+        ),
+        0,
+      );
+    });
   });
 
   testWidgets('it is gone when the run ends, without a PowerUpEnded', (

@@ -14,6 +14,7 @@ import 'package:smashwell_core/src/sim/kinds.dart';
 /// The script says when things are thrown, what each throw hits and which
 /// shards fall. Costs, gains, speeds and durations come from the [Balance].
 /// Nothing is worked out from collisions, and balls fly in straight lines.
+/// It has one room, in which it ends, so it never sends a [RoomEnded].
 class ScriptedGameSim implements GameSim {
   ScriptedGameSim(this._balance) {
     _state
@@ -416,7 +417,10 @@ class ScriptedGameSim implements GameSim {
   }
 
   void _endRun() {
-    _state.phase = RunPhase.ended;
+    // The last pane takes the last balls. See _panes.
+    _state
+      ..phase = RunPhase.ended
+      ..endReason = RunEndReason.crash;
     for (final ball in _state.balls) {
       ball.active = false;
     }

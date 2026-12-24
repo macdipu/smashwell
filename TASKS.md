@@ -170,16 +170,20 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
   - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. On an Android 16 emulator, best depth and settings survived a force-stop, and a replay count from the gate 2 build survived the update. Not run on a phone.
-- [~] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
+- [x] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
-  - Merged on 2026-12-25 at the owner's word, before the review was back. Tick it when the review has passed.
+  - Result: Paused, streak dots, the button for a power-up, and Home and Settings on game over. Reviewed, and the findings are fixed. 854 core, 559 app and 75 GPU tests passed. On an Android 16 emulator the main flow worked and the best depth survived a force-stop. Not run on a phone. Nobody can reach the power-up button yet, because the room of world 1 has no Feather.
   - Settings opens only from Home so far, so game over needs a way there. Decide whether the second tap of a double tap on Play may throw a ball. World select needs its own task.
 - [x] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
   - Result: all 7 event types go to `analytics.jsonl` in the background, at most 1,000. Failed writes wait and never reach the game. Reviewed with 2,700 injected faults, and none lost or doubled an event. Not connected to the game (T028b) and not run on Android.
-- [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
+- [x] **T028c Room and run ends in the rules** · game-core · needs T023, T028a · release, gameplay
+  - Accept: the simulation reports the end of each room, with its world, number and balls at start and end, and why a run ended, both with tests. No rule and no stored run changes. Split from T028b.
+  - Result: `RoomEnded` and `endReason`, with 22 new tests. 3,000 random runs on the old and new rules were identical in every step, and the balls added up in 9,075 rooms. Reviewed. 876 core, 559 app and 75 GPU tests passed.
+- [ ] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
-  - Core has no event for the end of a room, no cause of the end of a run and no run number. Settle these first. Make one `AnalyticsFile` at app start, and update the privacy text.
+  - The run number is counted by the app. Make one `AnalyticsFile` at app start, and update the privacy text.
+  - `run_end` also needs the world and room, or nobody can see which room ends the most runs. Take the world and room of each event from the order of events, not from the state after the step. See `docs/release.md`.
 - [x] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
@@ -211,6 +215,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: rotating pane, door, thick pane and rods have rule tests.
 - [ ] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
   - Accept: all power-up edge cases have tests.
+  - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
 - [ ] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
@@ -266,6 +271,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 - [ ] **T050 Continue with an ad** · app-ui · needs GATE 4 · release, ui, gameplay
   - Accept: works with test ads, and the game is unchanged when `adsEnabled` is false.
+  - `continueRun` must set `endReason` back to null, and the 15 balls need an event, or the balls of that room no longer add up.
 - [ ] **T051 Analytics and crash reporting** · app-ui · needs GATE 4 and answer Q5 · release
   - Accept: offline events arrive later, and a test crash is received.
 - [ ] **T052a Store images** · modeller · needs GATE 4 · release, style

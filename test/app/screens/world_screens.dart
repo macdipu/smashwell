@@ -28,6 +28,9 @@ enum WorldScreen {
 
   /// With a Feather that works, at the highest streak.
   active,
+
+  /// The same, with a third of its time left.
+  activeLate,
   paused,
   countdown,
 }
@@ -69,6 +72,9 @@ Future<void> showWorldScreen(
     ..streak = gems
     ..streakLevel = level
     ..ballsPerThrow = level + 1;
+  final active = streak(24, 3)
+    ..activePowerUp = PowerUpKind.feather
+    ..activePowerUpStepsLeft = 300;
   final pause = PauseButton(onPressed: () {});
   Widget gameOver({required bool newBest}) => GameOverScreen(
     depth: 1284,
@@ -119,12 +125,7 @@ Future<void> showWorldScreen(
             streak(13, 1)..heldPowerUp = PowerUpKind.feather,
             [pause],
           ),
-          WorldScreen.active => run(
-            streak(24, 3)
-              ..activePowerUp = PowerUpKind.feather
-              ..activePowerUpStepsLeft = 300,
-            [pause],
-          ),
+          WorldScreen.active || WorldScreen.activeLate => run(active, [pause]),
           WorldScreen.paused => run(
             streak(5, 0)..heldPowerUp = PowerUpKind.feather,
             [
@@ -150,6 +151,11 @@ Future<void> showWorldScreen(
       ),
     ),
   );
+  if (screen == WorldScreen.activeLate) {
+    // The button must have seen the full time first.
+    await tester.pump();
+    active.activePowerUpStepsLeft = 100;
+  }
   // Until Play again looks ready.
   await tester.pump(GameOverScreen.tapGuard);
   await tester.pump(const Duration(milliseconds: 200));

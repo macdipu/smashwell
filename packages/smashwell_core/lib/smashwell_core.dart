@@ -24,6 +24,7 @@ export 'src/sim/game_state.dart'
         GemState,
         PaneState,
         PowerUpState,
+        RunEndReason,
         RunPhase,
         maxLiveBalls;
 export 'src/sim/kinds.dart';

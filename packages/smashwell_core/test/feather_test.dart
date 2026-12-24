@@ -14,6 +14,12 @@ PowerUpPlacement _at(double depth, {double x = 0, double z = 0}) =>
 
 const _used = PowerUpUsed(kind: _feather);
 const _ended = PowerUpEnded(kind: _feather);
+const _roomEnded = RoomEnded(
+  world: 1,
+  room: 1,
+  ballsAtStart: 30,
+  ballsAtEnd: 30,
+);
 
 void main() {
   final balance = Balance.parse(balanceText());
@@ -328,6 +334,7 @@ void main() {
       expect(events, [
         (400, _ended),
         // 150 steps late.
+        (1950, _roomEnded),
         (1950, const RoomEntered(world: 1, room: 2)),
       ]);
       expect(sim.state.roomStartDepth, 120);
@@ -426,6 +433,7 @@ void main() {
       expect(sim.state.fallSpeed, 5);
       events.addAll(eventsTo(sim, 600));
       expect(events, [
+        (351, _roomEnded),
         (351, const WorldEntered(world: 2)),
         (351, const RoomEntered(world: 2, room: 1)),
         (550, _ended),
@@ -463,6 +471,7 @@ void main() {
       useNow(sim);
       expect(eventsTo(sim, 460), [
         (450, _ended),
+        (450, _roomEnded),
         (450, const RoomEntered(world: 1, room: 2)),
       ]);
     });

@@ -210,6 +210,7 @@ class FeedbackService {
         case PowerUpCollected():
         case PowerUpEnded():
         case RoomEntered():
+        case RoomEnded():
         case WorldEntered():
         case RunEnded():
           break;
