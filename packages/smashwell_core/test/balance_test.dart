@@ -297,6 +297,11 @@ void main() {
     refused('"gems"', '"x": [1, {"y": 1, "y": 2}], "gems"', 'x[1].y');
   });
 
+  test('very long text is refused like any other', () {
+    final text = balanceText().replaceFirst('30', '"${'a' * 5000000}"');
+    expect(() => Balance.parse(text), _refuses('startBalls', 'must be'));
+  });
+
   test('brackets and quotes inside text are not taken for fields', () {
     // Not a repeat, so it gets as far as the first missing field.
     expect(

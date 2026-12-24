@@ -5,6 +5,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
+import 'support/well.dart' show balanceWith;
 
 void main() {
   final balance = Balance.parse(balanceText());
@@ -47,8 +48,12 @@ void main() {
 
   ObstacleItem pane(double y, [ObstacleType type = ObstacleType.flatPane]) =>
       ObstacleItem(type: type, y: y);
-  DoorItem door(double y, {required double button, double x = 0}) =>
-      DoorItem(y: y, buttonX: x, buttonY: button, buttonZ: 0);
+  DoorItem door(
+    double y, {
+    required double button,
+    double x = 0,
+    double z = 0,
+  }) => DoorItem(y: y, buttonX: x, buttonY: button, buttonZ: z);
   GemItem gem(double y, [GemKind kind = GemKind.amber]) =>
       GemItem(kind: kind, x: 0, y: y, z: 0);
 
@@ -183,6 +188,44 @@ void main() {
       fails(r1, after(1.4, 2.5));
       fails(r1, after(1.5, 2.4));
     });
+
+    test('does not depend on the order of obstacles at one depth', () {
+      LevelRoom room(List<int> order, double next) => timed((v) {
+        final items = [
+          pane(10 * v, ObstacleType.frostedPane),
+          pane(10 * v),
+          pane((10 + next) * v),
+          pane((10 + next) * v),
+        ];
+        return [for (final i in order) items[i]];
+      }, world: 7);
+      for (final order in [
+        [0, 1, 2, 3],
+        [1, 0, 2, 3],
+        [3, 1, 2, 0],
+      ]) {
+        passes(r1, room(order, 1.5));
+        fails(r1, room(order, 1.4));
+      }
+    });
+
+    test('takes depths that differ only by rounding as one', () {
+      passes(
+        r1,
+        timed(
+          (v) => [
+            pane(10 * v, ObstacleType.frostedPane),
+            pane(10 * v + 1e-12),
+            pane(11.5 * v),
+          ],
+          world: 7,
+        ),
+      );
+    });
+
+    test('sees a door that comes later in the file', () {
+      fails(r1, timed((v) => [pane(11 * v), door(10 * v, button: 5 * v)]));
+    });
   });
 
   group('R2: no obstacle in the first 3 s', () {
@@ -192,7 +235,13 @@ void main() {
       passes(r2, timed((v) => [gem(v), pane(3 * v)]));
     });
 
-    test('fails before', () => fails(r2, timed((v) => [pane(2.9 * v)])));
+    test('fails just before', () {
+      fails(r2, timed((v) => [pane(2.999 * v)]));
+    });
+
+    test('fails when the first obstacle comes last in the file', () {
+      fails(r2, timed((v) => [pane(10 * v), pane(2 * v)]));
+    });
   });
 
   group('R3: a new obstacle first appears alone', () {
@@ -310,7 +359,47 @@ void main() {
         speed: balance.endlessMaxSpeed,
       );
       passes(r6, at(0));
-      fails(r6, at(2));
+      passes(r6, at(1.2));
+      fails(r6, at(1.4));
+      fails(r6, at(-1.4));
+    });
+
+    test('allows more towards the top and bottom of the tall screen', () {
+      LevelRoom at({required double z, double x = 0}) => timed(
+        (v) => [door(10 * v, button: 7 * v, x: x, z: z)],
+        world: 0,
+        purpose: null,
+        speed: balance.endlessMaxSpeed,
+      );
+      passes(r6, at(z: 1.4));
+      passes(r6, at(z: -1.4, x: -1.2));
+      final near = tuned('', 'clearView', 32);
+      passes(r6, at(z: 1.4), near);
+      fails(r6, at(z: 1.6), near);
+      fails(r6, at(z: -1.6), near);
+    });
+
+    test('works for a door in a later segment', () {
+      const speed = 5.0;
+      LevelRoom after(double seconds) => LevelRoom(
+        world: 4,
+        purpose: RoomPurpose.practise,
+        speed: speed,
+        segments: [
+          Segment.spacer(seconds * speed),
+          Segment(
+            id: 'door',
+            depth: 5 * speed,
+            minWorld: 4,
+            weight: 1,
+            maxPerRoom: 1,
+            items: [door(4 * speed, button: speed)],
+          ),
+        ],
+      );
+      passes(r6, after(10));
+      // The same segment, too near the start of the room.
+      fails(r6, after(1));
     });
 
     test('fails when another door or a frosted pane hides it', () {
@@ -341,10 +430,27 @@ void main() {
 
     test('fails when no throw gets there in time', () {
       final room = timed((v) => [door(10 * v, button: 8 * v, x: 1.5)]);
-      // Such a ball flies 1.2 m, less than the way to the side.
-      fails(r6, room, tuned('physics', 'ballLifeSeconds', 0.04));
-      // And this one needs far longer than the button is there.
-      fails(r6, room, tuned('physics', 'ballSpeedRelativeToCamera', 1));
+      Balance ball({required double speed, required double range}) =>
+          balanceWith(
+            physics: {
+              'ballSpeedRelativeToCamera': speed,
+              'ballLifeSeconds': range / speed,
+            },
+          );
+      passes(r6, room, ball(speed: 30, range: 5));
+      // Less than the way to the side.
+      fails(r6, room, ball(speed: 30, range: 1.2));
+      // Far enough only once the button has left the screen.
+      fails(r6, room, ball(speed: 30, range: 1.6));
+      // Far enough, but it lands long after the button is passed.
+      fails(r6, room, ball(speed: 2, range: 200));
+    });
+
+    test('the way to the button counts both directions across', () {
+      final room = timed((v) => [door(10 * v, button: 8 * v, z: 1.5)]);
+      // On screen until 1.95 m above it, which is 2.46 m away.
+      fails(r6, room, tuned('physics', 'ballLifeSeconds', 2.4 / 30));
+      passes(r6, room, tuned('physics', 'ballLifeSeconds', 2.5 / 30));
     });
   });
 
@@ -408,6 +514,21 @@ void main() {
       fails(r7, room(8, 10));
       fails(r7, room(4, 11));
       fails(r7, room(4, 14));
+    });
+
+    test('a calm room has half the thick panes', () {
+      // World 5: 7 panes, 1.5 of them thick, and 60 balls.
+      LevelRoom room(int thick) => filled(
+        panes: 7,
+        thick: thick,
+        amber: 20,
+        world: 5,
+        purpose: RoomPurpose.calm,
+      );
+      passes(r7, room(1));
+      passes(r7, room(2));
+      fails(r7, room(0));
+      fails(r7, room(3));
     });
 
     test('Endless uses the budget of world 12', () {

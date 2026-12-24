@@ -110,7 +110,7 @@ class _RoomCheck {
   double _seenFrom(double time) {
     var from = math.max(0, time - _levels.clearView / _room.speed).toDouble();
     for (final cover in _obstacles) {
-      if (cover.time >= time) break;
+      if (!_isLess(cover.time, time)) break;
       switch (cover.item.type) {
         case ObstacleType.door:
           from = math.max(from, cover.time - _levels.doorOpenSeconds);
@@ -126,20 +126,29 @@ class _RoomCheck {
     for (final (i, obstacle) in _obstacles.indexed) {
       final seconds = obstacle.time - _seenFrom(obstacle.time);
       if (!_isLess(seconds, _levels.visibleSeconds)) continue;
-      if (i > 0) {
-        // The one that a frosted pane is there to hide.
-        final above = _obstacles[i - 1];
-        if (above.item.type == ObstacleType.frostedPane &&
-            !_isLess(obstacle.time - above.time, _levels.frostedGapSeconds)) {
-          continue;
-        }
-      }
+      if (_isHiddenOnPurpose(i)) continue;
       _refuse(
         FairnessRule.r1,
         '${obstacle.item.type.name} ${obstacle.place} is visible for only '
         '${_text(seconds)} s',
       );
     }
+  }
+
+  /// Whether a frosted pane is there to hide obstacle [i]: it is at the next
+  /// depth above with any obstacle, and far enough away. What else is at either
+  /// depth makes no difference.
+  bool _isHiddenOnPurpose(int i) {
+    final time = _obstacles[i].time;
+    double? above;
+    for (final cover in _obstacles.take(i).toList().reversed) {
+      if (!_isLess(cover.time, time)) continue;
+      if (_isLess(cover.time, above ??= cover.time)) return false;
+      if (cover.item.type == ObstacleType.frostedPane) {
+        return !_isLess(time - cover.time, _levels.frostedGapSeconds);
+      }
+    }
+    return false;
   }
 
   void _checkStart() {
@@ -201,10 +210,10 @@ class _RoomCheck {
   void _checkButtons() {
     final physics = _balance.physics;
     final speed = _room.speed;
-    // Metres to the side that the narrowest screen shows for each metre down.
-    final sideView =
-        math.tan(physics.verticalFovDegrees * math.pi / 360) *
-        _levels.narrowestScreen;
+    // Metres that the narrowest screen shows for each metre down, from its
+    // middle to its top or bottom, along z, and to its sides, along x.
+    final viewZ = math.tan(physics.verticalFovDegrees * math.pi / 360);
+    final viewX = viewZ * _levels.narrowestScreen;
     for (final door in _doors) {
       final item = door.item;
       final time = (door.depth - item.y + item.buttonY) / speed;
@@ -212,7 +221,10 @@ class _RoomCheck {
         item.buttonX * item.buttonX + item.buttonZ * item.buttonZ,
       );
       final from = _seenFrom(time);
-      final leavesView = time - side / sideView / speed;
+      final leavesView =
+          time -
+          math.max(item.buttonX.abs() / viewX, item.buttonZ.abs() / viewZ) /
+              speed;
       final lastHit = math.min(time, door.time - _levels.doorOpenSeconds);
 
       final seconds = math.max(0, math.min(leavesView, lastHit) - from);
@@ -225,14 +237,15 @@ class _RoomCheck {
       }
 
       // The first throw at it that gets that far. As seen from the camera, a
-      // ball flies straight. Its gravity only makes it quicker.
+      // ball flies straight. Its gravity only makes it quicker. One that cannot
+      // even reach the side is only thrown once the button has left the view.
       final ballSpeed = physics.ballSpeedRelativeToCamera;
       final range = ballSpeed * physics.ballLifeSeconds;
       final down = math.sqrt(math.max(0, range * range - side * side));
       final thrown = math.max(from, time - down / speed);
       final below = (time - thrown) * speed;
       final hit = thrown + math.sqrt(below * below + side * side) / ballSpeed;
-      if (range < side || thrown > leavesView || hit > lastHit) {
+      if (thrown > leavesView || hit > lastHit) {
         _refuse(
           FairnessRule.r6,
           'no throw reaches the button of the door ${door.place} in time',

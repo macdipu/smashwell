@@ -86,10 +86,10 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 
 - Times are metres divided by the room's speed. A time exactly at a limit is fair.
 - A room is judged on its own, and nothing counts as visible before it starts.
-- R1: clear glass hides nothing. A door hides everything below it until 1 s before arrival, and a frosted pane until arrival. Only the next obstacle after a frosted pane is excepted, and only if it is at least 1.5 s further down.
+- R1: clear glass hides nothing. A door hides everything below it until 1 s before arrival, and a frosted pane until arrival. Only what is at the next depth with an obstacle after a frosted pane is excepted, and only if it is at least 1.5 s further down. Obstacles at one depth do not hide each other, and their order in the file does not matter.
 - R3: counts only in the first room of the world that introduces the obstacle. Nothing at all, also no other obstacle or power-up, is within 1 s of its first one.
 - R4: spacers do not count, so the same segment before and after one breaks the rule.
-- R6: a button counts as visible while it is on the narrowest screen (21:9) and a hit can still open the door in time. The throw must also land in time, within the life of a ball.
+- R6: a button counts as visible while it is on the narrowest screen (21:9, with `x` across its width and `z` along its height) and a hit can still open the door in time. The throw must also land in time, within the life of a ball.
 - R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
 
 ## The gate 2 room

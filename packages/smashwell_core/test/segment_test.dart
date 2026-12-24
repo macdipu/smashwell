@@ -250,6 +250,17 @@ void main() {
     }
   });
 
+  test('very long text is read like any other', () {
+    for (final id in ['a' * 5000000, r'\"' * 2000000]) {
+      final long = example.replaceFirst('moss_gap_01', id);
+      expect(parse(long).id, jsonDecode('"$id"'));
+      expect(
+        () => parse(long.replaceFirst('"y": 6', '"y": 6, "y": 7')),
+        _refuses('items[0].y', 'repeated'),
+      );
+    }
+  });
+
   group('all files together', () {
     test('come out in the order of their ids, however they are given', () {
       String file(String id) => jsonEncode(json()..['id'] = id);
