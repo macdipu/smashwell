@@ -59,9 +59,9 @@ void main() {
     final pane = segment.items[0] as GapPaneItem;
     expect(pane.type, ObstacleType.gapPane);
     expect(pane.y, 6);
-    expect(pane.gapX, closeTo(0.4 * balance.physics.shaftRadius, 1e-9));
+    expect(pane.gapX, closeTo(0.55 * balance.physics.shaftRadius, 1e-9));
     expect(pane.gapZ, 0);
-    expect(pane.gapSize, 0.5);
+    expect(pane.gapSize, 0.3);
     final gem = segment.items[1] as GemItem;
     expect(gem.kind, GemKind.jade);
     expect(gem.x, closeTo(-0.6 * balance.physics.shaftRadius, 1e-9));

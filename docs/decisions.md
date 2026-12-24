@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Gap panes have one opening: radius 0.3 and distance 0.55 from the axis, as shares of the shaft radius, in any direction. Balls pass through it, the camera does not | One whole model and 4 breaks fit every gap pane. `docs/levels.md` already asks the player to break the middle |
+| 2026-12-24 | Open, settle before the rotating pane is made: how the player falls through it. The opening of the gap pane never reaches the middle when it turns | It needs another opening or another rule |
+| 2026-12-24 | A whole gap pane may have 420 triangles instead of 220 | The bevel and inner side of the opening need 202. The totals per frame must be counted again for open worlds |
+| 2026-12-24 | Using a power-up while one is active ends the first, and their times do not add up. One collected meanwhile waits in the hand. A tap with nothing held is forgotten | Simple, and no use by accident |
+| 2026-12-24 | A power-up has a hit radius of 0.45 m, from the balance, and lies wholly inside the shaft | Same as gems |
+| 2026-12-24 | No `PowerUpEnded` is sent if the run ends during a Feather. If a Feather leaves a room in the middle of a step, the rest of the step counts in the next room | Displays and sounds listen to `RunEnded` as well. No time is lost |
 | 2026-12-24 | Design direction B, "Light in the dark", replaces A for all 24 worlds: open places in the dark, lit by things that glow, and thin glowing buttons | The owner preferred B after seeing both at full size |
 | 2026-12-24 | Design direction A, "Living places": bright, warm miniature worlds in the open, and buttons made of what the world is made of. It holds for all 24 worlds | The owner chose it from three directions shown as pictures |
 | 2026-12-24 | The worlds become open places with a far view instead of a closed round shaft. The play zone and the round panes stay. The rules for walls in `docs/assets.md` hold only until the new design is chosen, and the wall kit of world 2 is stopped | Owner's decision: no pipe or cylinder as the background |
@@ -74,7 +80,6 @@ Agents use the default until the owner answers.
 | 2026-12-24 | The narrowest screen is 21:9, so `narrowestScreen` is 0.428 | `room_runs_test.dart` already assumed it, and no spec gives one |
 | 2026-12-24 | A segment is refused if its `minWorld` is before the first world of one of its obstacles | An obstacle could otherwise appear before its introduction |
 | 2026-12-24 | A door has `buttonX`, `buttonY` and `buttonZ`, and a power-up has `type: powerUp` with `kind`, `x` and `z`. Rods, wind and linked panes have only `y` until T030 and T032 | The spec gave no fields |
-| 2026-12-24 | Open, settle before T022: whether `gapSize` is a radius or a width, and of what | The loader only requires a value between 0 and 1 |
 | 2026-12-24 | Events are one JSON object per line in `analytics.jsonl`, each with a version | A kill damages at most the last line, and versions can share the file |
 | 2026-12-24 | When there would be more than 1,000 events, the newest 900 stay | The file is rewritten once in 100 events, not for every event |
 | 2026-12-24 | Events are written in the background and not forced to disk. Events that cannot be written wait for the next one, and an event with a number that JSON cannot hold is dropped | No frame waits for the disk. Losing the last moment is acceptable |
