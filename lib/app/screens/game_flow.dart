@@ -15,6 +15,10 @@ import 'package:smashwell_core/smashwell_core.dart';
 enum _Stage { home, settings, playing, ending, gameOver }
 
 /// Moves between Home, Settings, playing and game over, and counts replays.
+/// Pausing is up to the [PlayingScreen].
+///
+/// A run that the player gives up while paused counts for nothing: not for the
+/// best depth, the world reached, or any of the counts.
 class GameFlow extends StatefulWidget {
   const GameFlow({
     required this.save,
@@ -46,6 +50,9 @@ class GameFlow extends StatefulWidget {
 
 class _GameFlowState extends State<GameFlow> {
   _Stage _stage = _Stage.home;
+
+  /// Where Settings goes back to.
+  _Stage _settingsFrom = _Stage.home;
   GameSim? _sim;
   double _depth = 0;
 
@@ -79,14 +86,32 @@ class _GameFlowState extends State<GameFlow> {
     _startRun(sim);
   }
 
+  /// Gives up [sim], which is paused, for a new run.
+  void _restart(GameSim sim) {
+    if (_stage != _Stage.playing || !identical(sim, _sim)) return;
+    _startRun(widget.newSim());
+  }
+
+  /// Gives up [sim], which is paused.
+  void _leaveRun(GameSim sim) {
+    if (_stage != _Stage.playing || !identical(sim, _sim)) return;
+    setState(() => _stage = _Stage.home);
+  }
+
+  void _leaveGameOver() {
+    if (_stage != _Stage.gameOver) return;
+    setState(() => _stage = _Stage.home);
+  }
+
   void _openSettings() {
-    if (_stage != _Stage.home) return;
+    if (_stage != _Stage.home && _stage != _Stage.gameOver) return;
+    _settingsFrom = _stage;
     setState(() => _stage = _Stage.settings);
   }
 
   void _closeSettings() {
     if (_stage != _Stage.settings) return;
-    setState(() => _stage = _Stage.home);
+    setState(() => _stage = _settingsFrom);
   }
 
   void _startRun(GameSim sim) => setState(() {
@@ -116,7 +141,7 @@ class _GameFlowState extends State<GameFlow> {
     _newBest =
         !widget.save.unreadable &&
         wholeMetres(depth) > wholeMetres(widget.save.bestDepth);
-    _stage = _Stage.ending;
+    setState(() => _stage = _Stage.ending);
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
     widget.save.runFinished(depth, world: end.world);
@@ -194,6 +219,11 @@ class _GameFlowState extends State<GameFlow> {
           buildView: widget.buildPlayingView,
           onEvents: (events) => _onEvents(sim, events),
           onFailed: () => _onFailed(sim),
+          ended: _stage == _Stage.ending,
+          settings: widget.save.settings,
+          onSettingsChanged: widget.onSettingsChanged,
+          onRestart: () => _restart(sim),
+          onHome: () => _leaveRun(sim),
         );
       case _Stage.gameOver:
         return GameOverScreen(
@@ -202,6 +232,8 @@ class _GameFlowState extends State<GameFlow> {
           newBest: _newBest,
           world: _world,
           onPlayAgain: _playAgain,
+          onHome: _leaveGameOver,
+          onOpenSettings: _openSettings,
           onShowReplayCounts: showReplayCounts,
         );
     }

@@ -8,6 +8,7 @@ import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -822,15 +823,26 @@ void main() {
       expect(platformCalls, isNot(contains('SystemNavigator.pop')));
     });
 
-    testWidgets('leaves the app from game over, counting nothing', (
+    testWidgets('goes Home from game over, and then leaves, counting nothing', (
       tester,
     ) async {
       final app = await start(tester);
-      await app.reachGameOver();
+      await app.endRun();
+      // Meant for the run.
+      await tester.binding.handlePopRoute();
+      await tester.settle();
+      expect(find.byType(GameOverScreen), findsOneWidget);
+      await tester.pump(GameOverScreen.tapGuard);
+      await tester.binding.handlePopRoute();
+      await tester.settle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(platformCalls, isNot(contains('SystemNavigator.pop')));
       await tester.binding.handlePopRoute();
       await tester.settle();
       expect(platformCalls, contains('SystemNavigator.pop'));
       expect(app.savedReplays, [0]);
+      expect(app.savedReopened, [0]);
+      expect(app.sims, hasLength(1));
     });
 
     testWidgets('closes the replay counts first', (tester) async {
@@ -845,9 +857,8 @@ void main() {
     });
   });
 
-  testWidgets('the run stands still while another app is in front', (
-    tester,
-  ) async {
+  testWidgets('the run stands still while another app is in front, and goes on '
+      'after Resume and 3 seconds', (tester) async {
     final app = TestApp(tester);
     await app.launchGame();
     await app.startGame(l10n.play);
@@ -865,6 +876,13 @@ void main() {
     expect(state.step, step);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await frames(300);
+    expect(state.step, step);
+    await tester.tap(findLabel(l10n.resume));
+    // A little less than 3 s.
+    await frames(178);
+    expect(state.step, step);
+    await frames(2);
     // The first two frames only start the clock again. The third would see all
     // the time that has passed.
     await frames(3);

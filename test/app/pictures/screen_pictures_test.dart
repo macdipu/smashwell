@@ -1,10 +1,10 @@
-// Pictures of the four screens in the look of all 24 worlds, to judge by eye:
+// Pictures of the screens in the look of all 24 worlds, to judge by eye:
 //
 //     flutter test --dart-define=PICTURES=true test/app/pictures
 //
 // They go to build/screens, one file for each screen and world and a sheet for
 // each screen. They are widgets drawn on a PC, not photos of a phone. Behind
-// the counters is the drawing of Home, not the game.
+// a run is the drawing of Home, not the game.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;

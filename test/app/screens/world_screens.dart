@@ -2,16 +2,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
+import 'package:smashwell/app/screens/paused_panel.dart';
+import 'package:smashwell/app/screens/playing_screen.dart';
+import 'package:smashwell/app/screens/power_up_button.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
 import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
+import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
 
 /// The parts of the app that take the look of a world.
-enum WorldScreen { home, counters, countersLow, settings, gameOver, newBest }
+enum WorldScreen {
+  home,
+  counters,
+  countersLow,
+  settings,
+  gameOver,
+  newBest,
+
+  /// With a streak and a Feather to use.
+  held,
+
+  /// With a Feather that works, at the highest streak.
+  active,
+  paused,
+  countdown,
+}
 
 const Key worldScreenKey = ValueKey('screen');
 
@@ -23,25 +42,42 @@ Future<void> showWorldScreen(
   ScreenLook look, {
   Color? behind,
 }) async {
-  Widget counters(int balls) => Stack(
-    fit: StackFit.expand,
-    children: [
-      if (behind == null) const WorldBackdrop() else ColoredBox(color: behind),
-      RunCounters(
-        state: FakeState()
-          ..world = look.world
-          ..ballCount = balls
-          ..cameraDepth = 412,
-        lowBalls: 5,
-      ),
-    ],
+  /// As in PlayingScreen and PlayingView, with [above] on top.
+  Widget run(FakeState state, [List<Widget> above = const []]) => Scaffold(
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (behind == null)
+          const WorldBackdrop()
+        else
+          ColoredBox(color: behind),
+        RunCounters(
+          state: state
+            ..world = look.world
+            ..cameraDepth = 412,
+          lowBalls: 5,
+          streakLevels: const [8, 16, 24],
+        ),
+        PowerUpButton(state: state, onUse: () {}),
+        ...above,
+      ],
+    ),
   );
+  Widget counters(int balls) => run(FakeState()..ballCount = balls);
+  FakeState streak(int gems, int level) => FakeState()
+    ..ballCount = 27
+    ..streak = gems
+    ..streakLevel = level
+    ..ballsPerThrow = level + 1;
+  final pause = PauseButton(onPressed: () {});
   Widget gameOver({required bool newBest}) => GameOverScreen(
     depth: 1284,
     bestDepth: newBest ? 1284 : 2310,
     newBest: newBest,
     world: look.world,
     onPlayAgain: () {},
+    onHome: () {},
+    onOpenSettings: () {},
     onShowReplayCounts: () {},
   );
   await tester.pumpWidget(
@@ -74,6 +110,32 @@ Future<void> showWorldScreen(
           ),
           WorldScreen.gameOver => gameOver(newBest: false),
           WorldScreen.newBest => gameOver(newBest: true),
+          WorldScreen.held => run(
+            streak(13, 1)..heldPowerUp = PowerUpKind.feather,
+            [pause],
+          ),
+          WorldScreen.active => run(
+            streak(24, 3)
+              ..activePowerUp = PowerUpKind.feather
+              ..activePowerUpStepsLeft = 300,
+            [pause],
+          ),
+          WorldScreen.paused => run(
+            streak(5, 0)..heldPowerUp = PowerUpKind.feather,
+            [
+              PausedPanel(
+                settings: (sound: true, vibration: false, reducedMotion: false),
+                onSettingsChanged: (_) {},
+                onResume: () {},
+                onRestart: () {},
+                onHome: () {},
+              ),
+            ],
+          ),
+          WorldScreen.countdown => run(streak(5, 0), [
+            pause,
+            const ResumeCountdown(seconds: 3),
+          ]),
         },
       ),
     ),

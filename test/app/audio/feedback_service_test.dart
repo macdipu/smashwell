@@ -610,6 +610,25 @@ void main() {
     rig.service.dispose();
   });
 
+  for (final ended in [false, true]) {
+    testWidgets('a run left while paused leaves no heartbeat, ended: $ended', (
+      tester,
+    ) async {
+      final rig = await ready(files: _allFiles);
+      int beats() => rig.player.files.where((f) => f == 'sfx_low_01').length;
+      rig.send([_throw], balls: 3);
+      expect(beats(), 1);
+      rig.service.paused = true;
+      expect(rig.player.started, isFalse);
+      rig.service.leaveRun(ended: ended);
+      expect(rig.service.paused, isFalse);
+      expect(rig.player.started, isTrue, reason: 'awake for the next run');
+      await tester.pump(const Duration(seconds: 3));
+      expect(beats(), 1);
+      rig.service.dispose();
+    });
+  }
+
   testWidgets('after a run ended, its last sounds play out', (tester) async {
     final rig = await ready(files: _allFiles);
     rig.send([_throw], balls: 3);

@@ -8,6 +8,77 @@
   "@play": {
     "description": "Button that starts the first run."
   },
+  "pause": "Pause",
+  "@pause": {
+    "description": "Read aloud by a screen reader for the round button that pauses a run."
+  },
+  "paused": "Paused",
+  "@paused": {
+    "description": "Title of the panel above a run that stands still."
+  },
+  "resume": "Resume",
+  "@resume": {
+    "description": "Main button while paused. The run goes on after a countdown of 3 seconds."
+  },
+  "restart": "Restart",
+  "@restart": {
+    "description": "Button while paused. Gives up this run and starts a new one."
+  },
+  "home": "Home",
+  "@home": {
+    "description": "Button while paused, where it gives up the run, and at game over. Goes to the first screen."
+  },
+  "countdown": "{seconds}",
+  "@countdown": {
+    "description": "Shown large before a paused run goes on: 3, 2, 1.",
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "goesOnIn": "Goes on in {seconds}",
+  "@goesOnIn": {
+    "description": "Read aloud by a screen reader in place of countdown.",
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "usePowerUp": "{powerUp, select, feather{Use Feather} other{Use power-up}}",
+  "@usePowerUp": {
+    "description": "Read aloud by a screen reader for the round button that uses the power-up the player holds. Feather lets the player fall at half speed.",
+    "placeholders": {
+      "powerUp": { "type": "String" }
+    }
+  },
+  "powerUpActive": "{powerUp, select, feather{Feather} other{Power-up}}, {seconds, plural, =1{1 second left} other{{seconds} seconds left}}",
+  "@powerUpActive": {
+    "description": "Read aloud by a screen reader while a power-up works.",
+    "placeholders": {
+      "powerUp": { "type": "String" },
+      "seconds": { "type": "int" }
+    }
+  },
+  "secondsLeft": "{seconds}",
+  "@secondsLeft": {
+    "description": "Shown on the button of a power-up while it works.",
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "streak": "Streak {gems}, {balls, plural, =1{1 ball per throw} other{{balls} balls per throw}}",
+  "@streak": {
+    "description": "Read aloud by a screen reader for the dots below the depth. A streak is the number of gems broken in a row.",
+    "placeholders": {
+      "gems": { "type": "int" },
+      "balls": { "type": "int" }
+    }
+  },
+  "ballsPerThrow": "×{balls}",
+  "@ballsPerThrow": {
+    "description": "Balls thrown by one tap, beside the dots of the streak. Shown from 2 on.",
+    "placeholders": {
+      "balls": { "type": "int" }
+    }
+  },
   "bestDepth": "Best depth",
   "@bestDepth": {
     "description": "Label beside the depth of the deepest run, on the Home screen."
@@ -25,7 +96,7 @@
   },
   "settings": "Settings",
   "@settings": {
-    "description": "Button on the Home screen, and the title of the screen it opens."
+    "description": "Button on the Home screen and at game over, and the title of the screen it opens."
   },
   "back": "Back",
   "@back": {
@@ -33,19 +104,19 @@
   },
   "sound": "Sound",
   "@sound": {
-    "description": "Switch in Settings for all game sounds."
+    "description": "Switch in Settings and while paused, for all game sounds."
   },
   "switchOn": "On",
   "@switchOn": {
-    "description": "Beside a switch in Settings that is on."
+    "description": "Beside a switch that is on."
   },
   "switchOff": "Off",
   "@switchOff": {
-    "description": "Beside a switch in Settings that is off."
+    "description": "Beside a switch that is off."
   },
   "vibration": "Vibration",
   "@vibration": {
-    "description": "Switch in Settings."
+    "description": "Switch in Settings and while paused."
   },
   "reducedMotion": "Reduced motion",
   "@reducedMotion": {

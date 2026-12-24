@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/streak_dots.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -42,7 +43,11 @@ void main() {
               behavior: HitTestBehavior.opaque,
               onPointerDown: (_) => onTap?.call(),
             ),
-            RunCounters(state: state, lowBalls: 5),
+            RunCounters(
+              state: state,
+              lowBalls: 5,
+              streakLevels: const [8, 16, 24],
+            ),
           ],
         ),
       ),
@@ -286,6 +291,71 @@ void main() {
     await show(tester, FakeState()..ballCount = 12);
     expect(find.bySemanticsLabel(RegExp('12 balls')), findsOneWidget);
     handle.dispose();
+  });
+
+  group('the dots of a streak', () {
+    test('show how far the next level is', () {
+      const levels = [8, 16, 24];
+      for (final (streak, dots, filled) in [
+        (1, 8, 1),
+        (7, 8, 7),
+        (8, 8, 0),
+        (13, 8, 5),
+        (23, 8, 7),
+        (24, 8, 8),
+        (90, 8, 8),
+      ]) {
+        expect(StreakDots.dotsOf(streak, levels), (dots: dots, filled: filled));
+      }
+      expect(StreakDots.dotsOf(4, [3, 10]), (dots: 7, filled: 1));
+      expect(StreakDots.dotsOf(5, [5]), (dots: 5, filled: 5));
+    });
+
+    testWidgets('follow the state on the lower edge, and nothing jumps', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final state = FakeState();
+      await show(tester, state);
+      final dots = find.byType(StreakDots);
+      expect(dots, findsNothing);
+      Rect panel() => tester.getRect(
+        find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is CustomPaint && widget.painter is LinePainter,
+            )
+            .first,
+      );
+      final before = panel();
+      Future<void> set(int streak, int level) async {
+        state
+          ..streak = streak
+          ..streakLevel = level
+          ..ballsPerThrow = level + 1;
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await set(3, 0);
+      expect(tester.getRect(dots).center.dy, closeTo(before.bottom, 1));
+      expect(panel(), before);
+      expect(
+        find.bySemanticsLabel(RegExp('Streak 3, 1 ball per throw')),
+        findsOneWidget,
+      );
+      expect(findLabel(l10n.ballsPerThrow(1)), findsNothing);
+      await set(9, 1);
+      expect(findLabel('\u00d72'), findsOneWidget);
+      expect(tester.getRect(dots).width, lessThanOrEqualTo(before.width));
+      expect(
+        find.bySemanticsLabel(RegExp('Streak 9, 2 balls per throw')),
+        findsOneWidget,
+      );
+      await set(0, 0);
+      expect(dots, findsNothing);
+      handle.dispose();
+    });
   });
 
   testWidgets('a tap on them still reaches the well', (tester) async {

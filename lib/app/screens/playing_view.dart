@@ -1,19 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/screens/power_up_button.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// One run on the screen: the well, with the counters above it. Plays its
-/// sounds and vibrations. Writes how the run went, and how fast it was drawn,
-/// to the phone's log.
+/// One run on the screen: the well, with the counters and the power-up button
+/// above it. Plays its sounds and vibrations, and is silent while the
+/// [TickerMode] around it is off. Writes how the run went, and how fast it was
+/// drawn, to the phone's log.
 class PlayingView extends StatefulWidget {
   const PlayingView({
     required this.sim,
     required this.name,
     required this.lowBalls,
+    required this.streakLevels,
     required this.feedback,
     required this.onEvents,
     required this.onFailed,
@@ -27,6 +30,7 @@ class PlayingView extends StatefulWidget {
   /// Tells this run from others in the log.
   final String name;
   final int lowBalls;
+  final List<int> streakLevels;
 
   /// Outlives this view. An error in it does not stop the run.
   final FeedbackService feedback;
@@ -84,9 +88,31 @@ class _PlayingViewState extends State<PlayingView> {
     widget.onFailed();
   }
 
+  bool get _standsStill => !TickerMode.valuesOf(context).enabled;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final paused = _standsStill;
+    if (paused == widget.feedback.paused) return;
+    _guard(() => widget.feedback.paused = paused);
+  }
+
+  /// A tap while the run stands still must not wait until it goes on.
+  void _usePowerUp() {
+    if (!_standsStill) widget.sim.usePowerUp();
+  }
+
+  /// Not in [dispose], which comes after the view of the next run was made.
+  /// That one would end the pause and make the old heartbeat beat once more.
+  @override
+  void deactivate() {
+    _guard(() => widget.feedback.leaveRun(ended: _ended));
+    super.deactivate();
+  }
+
   @override
   void dispose() {
-    _guard(() => widget.feedback.leaveRun(ended: _ended));
     // Does nothing if the run is over already.
     _log.end('left', widget.sim.state);
     super.dispose();
@@ -103,7 +129,12 @@ class _PlayingViewState extends State<PlayingView> {
         log: _log,
         renderer: widget.renderer,
       ),
-      RunCounters(state: widget.sim.state, lowBalls: widget.lowBalls),
+      RunCounters(
+        state: widget.sim.state,
+        lowBalls: widget.lowBalls,
+        streakLevels: widget.streakLevels,
+      ),
+      PowerUpButton(state: widget.sim.state, onUse: _usePowerUp),
     ],
   );
 }
