@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Worlds 13 to 24 have 20 to 24 panes, 7 to 9 of them thick, and a net of +7 down to +4. World 24 has +4 like world 12, so Endless stays as generous | More panes or a third star gem made up to 11% of some rooms impossible to build with the test segments. The speed makes these worlds harder |
+| 2026-12-24 | Worlds 13 to 18 feature 2 obstacles and worlds 19 to 24 feature 3. Two worlds in a row share none, and no mix comes twice. They are in `docs/levels.md` | Variety, and each fits its place in `docs/style.md` |
+| 2026-12-24 | Endless is 12 m/s from its first room. `endlessSpeedStep` stays in `balance.json` at 0.2 but does nothing while start and most are equal | It can speed up again by changing one number |
+| 2026-12-24 | The safe room of Endless is for 360 m at 12 m/s and the budget of world 24. The one made in T022 must be checked and probably made again | Endless now comes after world 24 |
 | 2026-12-24 | T024b and T025 start before gate 2. Gate 2 is still not passed | The owner asked for it |
 | 2026-12-24 | A ball passes the opening of a gap pane only if it fits whole, and touching the edge is a hit. The edge is that of the shards, also on a whole pane | It does not move when the pane breaks |
 | 2026-12-24 | A gap pane draws a random turn and ignores it, and has the look of flat glass. The 0.01 tolerance of its place is a constant, for rounding in level files only | Other panes in the room keep their look |

@@ -140,6 +140,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
   - On the branch `t022-segments`: 56 segments and 13 safe rooms. 10,000 rooms per world pass. Not met: the simulated player ends about 4 to 5 balls a room above the budget, and the owner has to choose what to change. Not reviewed.
+  - Since T029e an Endless room is 360 m at 12 m/s with the budget of world 24, so the Endless safe room on the branch probably has to be made again.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
@@ -185,11 +186,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
   - On the branch `t029c-open-kits`: the real scene draws w02 from a draft kit. A border between worlds and the fullest room are not tested, and it is not reviewed.
+  - The app has looks for 12 worlds only (`worldCount` in `kinds.dart`, `WorldLook.of`). The fallback must cover worlds 13 to 24 before the app plays built rooms, or it crashes at world 13.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
-- [~] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
+- [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
   - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
   - Set Endless to start at 12 m/s, or it is slower than world 24.
+  - Result: worlds 13 to 24 are in `balance.json` with checks, and Endless starts at 38,124 m at 12 m/s. Rooms of worlds 1 to 12 are unchanged. Reviewed. 854 core, 489 app and 75 GPU tests passed. There are no real segments for these worlds, most of their obstacles have no rules yet, and the Endless safe room of T022 must be checked again.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content
