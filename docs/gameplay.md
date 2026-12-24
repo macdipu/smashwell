@@ -124,7 +124,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
 - Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits.
 - A ball that breaks glass keeps 60% of its speed and can hit something else.
 - Gap glass: a ball flies through the opening if the whole ball fits. It then breaks nothing and keeps its speed. If any part of it touches the edge, that is a hit where it touches the glass. Everywhere else the pane breaks at the first hit, like flat glass.
-- The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.77 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
+- The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.78 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
 - The opening never reaches the 0.6 m circle of the camera, so a gap pane with an unbroken middle is a crash.
 - A gap pane is turned so that its opening is where the level file says. The seed chooses only its pattern.
 

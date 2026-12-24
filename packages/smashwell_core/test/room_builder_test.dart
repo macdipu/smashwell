@@ -844,14 +844,29 @@ void main() {
         speed: 4.6,
         segments: [
           const Segment.spacer(20),
-          segments.firstWhere((segment) => segment.id == 'gapPane_1'),
+          const Segment(
+            id: 'a',
+            depth: 10,
+            minWorld: 2,
+            weight: 1,
+            maxPerRoom: 1,
+            items: [
+              GapPaneItem(
+                type: ObstacleType.gapPane,
+                y: 4,
+                gapX: 0.99,
+                gapZ: -1.32,
+                gapSize: 0.3,
+              ),
+            ],
+          ),
         ],
       ).toPlan()..check();
       final pane = plan.panes.single;
       expect(pane.type, PaneType.gap);
       expect(pane.depth, 24);
-      expect(pane.gapX, closeTo(0.55 * 3, 1e-9));
-      expect(pane.gapZ, 0);
+      // Off both axes, so that neither direction can get lost.
+      expect((pane.gapX, pane.gapZ), (0.99, -1.32));
     });
 
     test('anything else is refused by its type and place', () {

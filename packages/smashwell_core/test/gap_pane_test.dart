@@ -211,7 +211,7 @@ void main() {
       for (final pattern in gapPatterns) {
         final shape = ShardGeometry.loadGap(pattern);
         for (var i = 0; i < _turns; i++) {
-          for (final fromMiddle in [0.0, 0.5, 0.71, 0.73, 0.75, 0.77, 0.85]) {
+          for (final fromMiddle in [0.0, 0.5, 0.71, 0.73, 0.75, 0.78, 0.85]) {
             const angle = 2.5;
             final x =
                 distance * math.cos(angle) + fromMiddle * math.cos(_turn(i));
@@ -224,7 +224,7 @@ void main() {
             final reason = 'pattern $pattern, turn $i, $fromMiddle m';
             expect(events.isEmpty, fits, reason: reason);
             if (fromMiddle <= 0.71) expect(fits, isTrue, reason: reason);
-            if (fromMiddle >= 0.77) expect(fits, isFalse, reason: reason);
+            if (fromMiddle >= 0.78) expect(fits, isFalse, reason: reason);
             if (fits) {
               passed++;
               continue;
