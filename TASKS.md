@@ -218,7 +218,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
-- [ ] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
+- [~] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
 - [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
