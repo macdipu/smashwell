@@ -159,7 +159,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
   "weight": 3,
   "maxPerRoom": 2,
   "items": [
-    { "type": "gapPane", "y": 6, "gapX": 0.55, "gapZ": 0.0, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 6, "gapX": 0.4, "gapZ": 0.0, "gapSize": 0.5 },
     { "type": "gem", "kind": "jade", "x": -0.6, "y": 9, "z": 0.3 }
   ]
 }
@@ -168,8 +168,8 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | Type | Fields besides `type` and `y` |
 | --- | --- |
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
-| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z` |
-| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1. The models have one opening: `gapSize` is 0.3, its radius, and its middle is 0.55 from the axis in any direction, all as shares of the shaft radius |
+| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft. The simulation has only `feather` so far |
+| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1. The models have one opening: `gapSize` is 0.3, its radius, and its middle is 0.55 from the axis in any direction, all as shares of the shaft radius. The example above shows only the format |
 | `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
 | Other obstacles | None yet. The task that builds one adds what it needs |
 

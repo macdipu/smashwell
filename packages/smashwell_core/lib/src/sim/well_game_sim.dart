@@ -38,7 +38,7 @@ import 'package:smashwell_core/src/sim/throw_limit.dart';
 /// final events = sim.step(); // 60 times a second
 /// ```
 ///
-/// Not there yet: power-ups and going on after an ad.
+/// Not there yet: Burst, Rain and going on after an ad.
 class WellGameSim implements GameSim {
   /// The same seed, [rooms] and input always give the same run. [glass] has
   /// the break patterns of every type of pane used.
@@ -73,9 +73,11 @@ class WellGameSim implements GameSim {
   /// Where the last added room ends.
   double _addedDepth = 0;
 
-  /// The room that the camera is in, and the step in which it began.
+  /// The room that the camera is in, and how far it has fallen there, counted
+  /// in steps at normal speed. Without Feather these are whole numbers, so
+  /// adding them up is exact.
   late RoomPlan _room;
-  int _roomStartStep = 0;
+  double _fallenSteps = 0;
 
   final ThrowLimit _limit;
   final _state = MutableGameState();
@@ -87,10 +89,13 @@ class WellGameSim implements GameSim {
   int _tapCount = 0;
   int _nextBallId = 0;
 
+  /// Whether to use the held power-up in the next step.
+  bool _wantsPowerUp = false;
+
   /// Until this step, a crash does not count.
   int _graceEnd = 0;
 
-  /// Panes and gems never share an ID.
+  /// Panes, gems and power-ups never share an ID.
   int _nextThingId = 1;
 
   /// The shard found by the last [_timeToPane], or -1 for a whole pane.
@@ -110,7 +115,7 @@ class WellGameSim implements GameSim {
   }
 
   @override
-  void usePowerUp() {}
+  void usePowerUp() => _wantsPowerUp = true;
 
   @override
   void continueRun() {}
@@ -132,7 +137,12 @@ class WellGameSim implements GameSim {
         ..add(WorldEntered(world: _state.world))
         ..add(RoomEntered(world: _state.world, room: _state.room));
     }
-    if (_state.step - _roomStartStep == _room.steps) {
+    _updatePowerUp();
+    _fallenSteps += _fallShare;
+    if (_fallenSteps >= _room.steps) {
+      // With Feather a room may end in the middle of a step. The rest of the
+      // step belongs to the next room, so that no time is lost.
+      _fallenSteps -= _room.steps;
       final world = _state.world;
       _enterRoom();
       if (_state.world != world) _events.add(WorldEntered(world: _state.world));
@@ -140,7 +150,8 @@ class WellGameSim implements GameSim {
     }
     _state
       ..previousCameraDepth = _state.cameraDepth
-      ..cameraDepth = _cameraDepthAt(_state.step);
+      ..cameraDepth =
+          _state.roomStartDepth + _fallenSteps * _room.depth / _room.steps;
     for (var i = 0; i < maxLiveBalls; i++) {
       final ball = _state.balls[i];
       if (ball.active) _moveBall(ball);
@@ -179,18 +190,49 @@ class WellGameSim implements GameSim {
     }
   }
 
+  /// Counts down the active power-up, and starts the held one if asked to. That
+  /// one takes the place of one that is still active.
+  void _updatePowerUp() {
+    final wanted = _wantsPowerUp ? _state.heldPowerUp : null;
+    _wantsPowerUp = false;
+    if (_state.activePowerUp case final active?) {
+      _state.activePowerUpStepsLeft--;
+      if (_state.activePowerUpStepsLeft == 0 || wanted != null) {
+        _state
+          ..activePowerUp = null
+          ..activePowerUpStepsLeft = 0;
+        _events.add(PowerUpEnded(kind: active));
+      }
+    }
+    if (wanted != null) {
+      _state
+        ..heldPowerUp = null
+        ..activePowerUp = wanted
+        ..activePowerUpStepsLeft = stepsIn(_balance.powerUpSeconds(wanted));
+      _events.add(PowerUpUsed(kind: wanted));
+    }
+    _setFallSpeed();
+  }
+
+  /// The part of the normal speed at which the camera falls.
+  double get _fallShare => _state.activePowerUp == PowerUpKind.feather
+      ? _balance.featherSpeedFactor
+      : 1;
+
+  void _setFallSpeed() => _state.fallSpeed =
+      _room.depth * stepsPerSecond / _room.steps * _fallShare;
+
   /// Moves on to the next room, which begins in this step.
   void _enterRoom() {
     final isFirst = _state.step == 0;
     final room = _room = _roomsAhead.removeFirst();
-    _roomStartStep = _state.step;
     final start = _state.roomEndDepth;
     _state
       ..room = isFirst || room.world != _state.world ? 1 : _state.room + 1
       ..world = room.world
       ..roomStartDepth = start
-      ..roomEndDepth = start + room.depth
-      ..fallSpeed = room.depth * stepsPerSecond / room.steps;
+      ..roomEndDepth = start + room.depth;
+    _setFallSpeed();
   }
 
   /// Keeps the whole next room ready, so that it can be drawn from afar, and
@@ -233,12 +275,26 @@ class WellGameSim implements GameSim {
         ),
       );
     }
+    final powerUps = room.powerUps.toList()
+      ..sort((a, b) => a.depth.compareTo(b.depth));
+    for (final item in powerUps) {
+      _state.livePowerUps.add(
+        MutablePowerUp(
+          id: _nextThingId++,
+          kind: item.kind,
+          x: item.x,
+          depth: _addedDepth + item.depth,
+          z: item.z,
+        ),
+      );
+    }
     _roomsAhead.add(room);
     _addedDepth += room.depth;
   }
 
-  /// Refuses a room of an unknown world, with glass that has no shard file, or
-  /// with a gem that is not wholly inside the shaft.
+  /// Refuses a room of an unknown world, with glass that has no shard file,
+  /// with a power-up that has no rules yet, or with a gem or power-up that is
+  /// not wholly inside the shaft.
   void _checkFits(RoomPlan room, int index) {
     if (room.world > _balance.worldCount) {
       throw ArgumentError(
@@ -254,14 +310,26 @@ class WellGameSim implements GameSim {
         );
       }
     }
-    final reach = _physics.shaftRadius - _physics.gemRadius + _rounding;
     for (final (i, gem) in room.gems.indexed) {
-      if (gem.x * gem.x + gem.z * gem.z > reach * reach) {
+      _checkInside('room $index, gem $i', gem.x, gem.z, _physics.gemRadius);
+    }
+    for (final (i, item) in room.powerUps.indexed) {
+      final name = 'room $index, power-up $i';
+      if (item.kind != PowerUpKind.feather) {
         throw ArgumentError(
-          'room $index, gem $i: x ${gem.x} and z ${gem.z} put it partly or '
-          'wholly outside the shaft',
+          '$name: kind is ${item.kind.name}, which has no rules yet',
         );
       }
+      _checkInside(name, item.x, item.z, _physics.powerUpRadius);
+    }
+  }
+
+  void _checkInside(String name, double x, double z, double radius) {
+    final reach = _physics.shaftRadius - radius + _rounding;
+    if (x * x + z * z > reach * reach) {
+      throw ArgumentError(
+        '$name: x $x and z $z put it partly or wholly outside the shaft',
+      );
     }
   }
 
@@ -300,13 +368,13 @@ class WellGameSim implements GameSim {
         gems.removeAt(i);
       }
     }
+    final powerUps = _state.livePowerUps;
+    for (var i = powerUps.length - 1; i >= 0; i--) {
+      if (powerUps[i].isCollected || powerUps[i].depth <= _state.cameraDepth) {
+        powerUps.removeAt(i);
+      }
+    }
   }
-
-  /// Worked out from the step count, because adding up steps would drift. A
-  /// room lasts whole steps, so each begins exactly at its own depth.
-  double _cameraDepthAt(int step) =>
-      _state.roomStartDepth +
-      (step - _roomStartStep) * _room.depth / _room.steps;
 
   /// Handles gems that the camera has reached. They were not hit in time.
   void _passGems() {
@@ -466,6 +534,7 @@ class WellGameSim implements GameSim {
     MutablePane? hitPane;
     var hitShard = -1;
     MutableGem? hitGem;
+    MutablePowerUp? hitPowerUp;
     final panes = _state.livePanes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
@@ -494,6 +563,24 @@ class WellGameSim implements GameSim {
         hitGem = gem;
       }
     }
+    final powerUps = _state.livePowerUps;
+    for (var i = 0; i < powerUps.length; i++) {
+      final item = powerUps[i];
+      if (item.isCollected) continue;
+      final time = timeToSphere(
+        dx: ball.x - item.x,
+        dDepth: ball.depth - item.depth,
+        dz: ball.z - item.z,
+        vx: ball.velocityX,
+        vDepth: ball.velocityDepth,
+        vz: ball.velocityZ,
+        reach: _physics.powerUpRadius + radius,
+      );
+      if (time < first) {
+        first = time;
+        hitPowerUp = item;
+      }
+    }
     final isHit = first <= seconds;
     final used = isHit ? first : seconds;
     ball
@@ -502,8 +589,11 @@ class WellGameSim implements GameSim {
       ..z += ball.velocityZ * used;
     _keepInShaft(ball);
     if (!isHit) return seconds;
-    // Gems are tested last, so a gem found is nearer than any pane found.
-    if (hitGem != null) {
+    // Panes are tested first, then gems, then power-ups. So the last kind that
+    // was found is the nearest.
+    if (hitPowerUp != null) {
+      _hitPowerUp(ball, hitPowerUp);
+    } else if (hitGem != null) {
       _hitGem(ball, hitGem);
     } else if (hitPane != null) {
       _hitPane(ball, hitPane, hitShard);
@@ -661,6 +751,23 @@ class WellGameSim implements GameSim {
       ),
     );
     _setStreak(_state.streak + 1);
+    _slowAfterBreak(ball);
+  }
+
+  /// Puts a power-up in the player's hand, in place of any other. The ball
+  /// flies on, as through a gem.
+  void _hitPowerUp(MutableBall ball, MutablePowerUp item) {
+    item.isCollected = true;
+    _state.heldPowerUp = item.kind;
+    _events.add(
+      PowerUpCollected(
+        powerUpId: item.id,
+        kind: item.kind,
+        x: item.x,
+        depth: item.depth,
+        z: item.z,
+      ),
+    );
     _slowAfterBreak(ball);
   }
 

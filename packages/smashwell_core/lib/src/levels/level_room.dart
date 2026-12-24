@@ -51,6 +51,7 @@ class LevelRoom {
   RoomPlan toPlan() {
     final panes = <PanePlacement>[];
     final gems = <GemPlacement>[];
+    final powerUps = <PowerUpPlacement>[];
     for (final (depth, item) in items) {
       Never refuse(String what) => throw UnsupportedError(
         'world $world, $what at ${depth.toStringAsFixed(1)} m: the simulation '
@@ -65,6 +66,15 @@ class LevelRoom {
           refuse(type.name);
         case GemItem(:final kind, :final x, :final z):
           gems.add(GemPlacement(kind: kind, x: x, depth: depth, z: z));
+        case PowerUpItem(kind: PowerUpKind.feather, :final x, :final z):
+          powerUps.add(
+            PowerUpPlacement(
+              kind: PowerUpKind.feather,
+              x: x,
+              depth: depth,
+              z: z,
+            ),
+          );
         case PowerUpItem(:final kind):
           refuse(kind.name);
       }
@@ -75,6 +85,7 @@ class LevelRoom {
       speed: speed,
       panes: panes,
       gems: gems,
+      powerUps: powerUps,
     );
   }
 }
