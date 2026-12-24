@@ -15,7 +15,7 @@ Prove that falling and breaking glass is fun enough to replay. Players are casua
 ## Version 1 scope
 
 - Android 10 or newer, portrait only, playable offline
-- 12 worlds of 4 rooms, then an endless well
+- 24 worlds of 4 rooms, each with its own walls, props and look of the screens, then endless worlds made from a seed
 - 3 gem types, a streak bonus, 3 power-ups
 - Best depth and settings saved on the device
 - Sound, music, vibration, reduced motion
@@ -37,7 +37,7 @@ Do not build "Later" items or add hooks for them.
 | F5 | Crash | Must | One collision costs balls once, with a short shake and sound |
 | F6 | Room builder | Must | The same seed always builds the same room |
 | F7 | Worlds | Must | Moving to the next world shows no loading screen |
-| F8 | Endless well | Must | Starts after world 12 and runs until the balls are gone |
+| F8 | Endless well | Must | Starts after world 24, shows a new world made from the seed in each room, and runs until the balls are gone |
 | F9 | Game over | Must | Shows depth and best depth, and restarts in one tap |
 | F10 | Pause | Must | Pauses when the app loses focus, resumes after a 3-second countdown |
 | F11 | Local save | Must | Best depth and settings survive a restart |

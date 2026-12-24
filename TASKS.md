@@ -138,7 +138,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Settle first whether `gapSize` is a radius or a width.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
-- [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
+- [~] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the 4 walls, 3 props and 1 texture of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
@@ -162,6 +162,16 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
   - Core has no event for the end of a room, no cause of the end of a run and no run number. Settle these first. Make one `AnalyticsFile` at app start, and update the privacy text.
+- [~] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
+  - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
+- [ ] **T029b Screens in the look of a world** · app-ui · needs T029a · ui, style
+  - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
+- [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets
+  - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
+- [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
+  - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
+- [ ] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
+  - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content
@@ -184,8 +194,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
 - [ ] **T034c Wall and prop kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
   - Accept: 16 walls, 12 props and 4 textures approved or replaced by a listed fallback.
-- [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c · assets, style
-  - Accept: a side-by-side image shows 12 distinct worlds.
+- [ ] **T034e Wall and prop kits, worlds 13 to 18** · modeller · needs T029a · assets, style
+  - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
+- [ ] **T034f Wall and prop kits, worlds 19 to 24** · modeller · needs T029a · assets, style
+  - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
+- [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
+  - Accept: a side-by-side image shows 24 distinct worlds.
 - [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels

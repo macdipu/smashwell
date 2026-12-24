@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The game gets 24 designed worlds instead of 12, each with its own walls, props and look of the screens. After them come endless worlds that a seed makes from shapes, props, colours and light. This work starts before gate 2, which is not passed. It replaces "12 worlds" in the scope and the answer to Q6 | Owner's decision. The owner wants a practically unlimited number of worlds |
+| 2026-12-24 | Default until the owner says otherwise: worlds 13 to 24 bring no new obstacle. Each features a mix of 2 or 3 earlier ones | New rules for 12 more worlds would double the work on rules, glass and tests |
+| 2026-12-24 | Default until the owner says otherwise: worlds 13 to 24 rise from 9.6 to 11.8 m/s by 0.2 a world, and Endless stays at 12 m/s. The Heart pane stays at the end of world 12 | The steps of the old endless well, so nothing gets faster than planned |
+| 2026-12-24 | The limits stay: 45 MB of assets, 60 MB to download, 60,000 triangles, and only the kits near the camera are loaded | More worlds may not cost speed or space |
 | 2026-12-24 | T021 starts before gate 2, after the owner said to move on. Gate 2 is not passed, and the other stage 3 tasks still wait | Rooms have to be built whatever the test says about difficulty |
 | 2026-12-24 | Pane models have a rim of 72 sides, and the shard JSON keeps 24. This replaces "Pane edges have 24 sides". A whole pane may have 220 triangles and a shard 76 | Corners showed at 10 m with 24 and 48 sides. The rules and their stored runs do not change |
 | 2026-12-24 | Whole flat panes have no side and no bottom. Panes with an opening (gap, iris) need the inner sides | The camera never sees them on a flat pane, but it does see into an opening |
