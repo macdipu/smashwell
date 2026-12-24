@@ -23,8 +23,8 @@ void main() {
     await app.launchGame();
     // The game never settles, so pump single frames.
     await app.startGame(l10n.play);
-    expect(find.text(l10n.depthMetres(0)), findsOneWidget);
-    expect(find.text(l10n.ballCount(loadBalance().startBalls)), findsOneWidget);
+    expect(findLabel(l10n.depthMetres(0)), findsOneWidget);
+    expect(findLabel(l10n.ballCount(loadBalance().startBalls)), findsOneWidget);
 
     var frames = 0;
     while (find.byType(GameOverScreen).evaluate().isEmpty) {
@@ -33,14 +33,14 @@ void main() {
     }
     // 1800 steps, and then the end is held for 48 frames.
     expect(frames, inInclusiveRange(1843, 1853), reason: '60 steps a second');
-    expect(find.text(l10n.depthMetres(110)), findsOneWidget);
+    expect(findLabel(l10n.depthMetres(110)), findsOneWidget);
     expect(app.savedReplays, [0]);
 
     await tester.pump(GameOverScreen.tapGuard);
     app.renderer = FakeRenderer();
     await app.startGame(l10n.playAgain);
     expect(find.byType(GameOverScreen), findsNothing);
-    expect(find.text(l10n.depthMetres(0)), findsOneWidget);
+    expect(findLabel(l10n.depthMetres(0)), findsOneWidget);
     expect(app.sims, hasLength(2));
     expect(app.savedReplays, [1]);
     await app.frames(60);
@@ -111,13 +111,13 @@ void main() {
       for (var i = 0; i < 7; i++) {
         await tester.pump(const Duration(milliseconds: 100));
         expect(find.byType(WellView), findsOneWidget);
-        expect(find.text(l10n.ballCount(0)), findsOneWidget);
+        expect(findLabel(l10n.ballCount(0)), findsOneWidget);
         expect(find.byType(GameOverScreen), findsNothing);
       }
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
       expect(find.byType(GameOverScreen), findsOneWidget);
-      expect(find.text(l10n.depthMetres(2)), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(2)), findsOneWidget);
       expect(heard, [Crashed, PaneBroken, RunEnded]);
     });
 
@@ -165,7 +165,7 @@ void main() {
       final late = await tester.startGesture(centre);
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pump();
-      final button = tester.getCenter(find.text(l10n.playAgain));
+      final button = tester.getCenter(findLabel(l10n.playAgain));
       await late.moveTo(button);
       await late.up();
       await tester.tapAt(button);
@@ -190,7 +190,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(GameOverScreen), findsOneWidget);
-      expect(find.text(l10n.depthMetres(2)), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(2)), findsOneWidget);
       expect(app.savedBroken, [0]);
       await tester.pump(GameFlow.endHold + GameOverScreen.tapGuard);
       await app.playAgain();
@@ -393,7 +393,7 @@ void main() {
       await app.launch();
       await app.openReplayCounts(l10n.appTitle);
       expect(
-        find.text('Player 1: 2 replays, 0 reopened, 1 broken'),
+        findLabel('Player 1: 2 replays, 0 reopened, 1 broken'),
         findsOneWidget,
       );
     });
@@ -417,7 +417,7 @@ void main() {
       await tester.pump();
       expect(find.byType(GameOverScreen), findsOneWidget);
       final depth = app.sims.last.state.cameraDepth;
-      expect(find.text(l10n.depthMetres(depth.floor())), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(depth.floor())), findsOneWidget);
       await tester.pump(GameOverScreen.tapGuard);
       await tester.pump();
       app.renderer = FakeRenderer();
@@ -548,7 +548,7 @@ void main() {
 
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.playerCounts(1, 2, 0, 0)), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(1, 2, 0, 0)), findsOneWidget);
   });
 
   testWidgets('a later Play by a player who finished a run is a reopening', (
@@ -568,9 +568,9 @@ void main() {
     expect(app.savedReopened, [1]);
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.playerCounts(1, 1, 1, 0)), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(1, 1, 1, 0)), findsOneWidget);
     expect(
-      find.text('Player 1: 1 replay, 1 reopened, 0 broken'),
+      findLabel('Player 1: 1 replay, 1 reopened, 0 broken'),
       findsOneWidget,
     );
     await app.startNextPlayer(2);
@@ -595,13 +595,13 @@ void main() {
   ) async {
     final app = TestApp(tester);
     await app.launch();
-    await tester.tap(find.text(l10n.play));
-    await tester.tap(find.text(l10n.play), warnIfMissed: false);
+    await tester.tap(findLabel(l10n.play));
+    await tester.tap(findLabel(l10n.play), warnIfMissed: false);
     await tester.settle();
     expect(app.sims, hasLength(1));
 
     await app.reachGameOver();
-    final button = find.text(l10n.playAgain);
+    final button = findLabel(l10n.playAgain);
     await tester.tap(button);
     await tester.tap(button);
     await tester.settle();
@@ -614,7 +614,7 @@ void main() {
     await app.launch();
     await app.play();
     await app.reachGameOver();
-    final centre = tester.getCenter(find.text(l10n.playAgain));
+    final centre = tester.getCenter(findLabel(l10n.playAgain));
     final first = await tester.startGesture(centre, pointer: 11);
     final second = await tester.startGesture(centre, pointer: 12);
     await first.up();
@@ -630,7 +630,7 @@ void main() {
     await app.launch();
     await app.play();
     await app.endRun();
-    final centre = tester.getCenter(find.text(l10n.playAgain));
+    final centre = tester.getCenter(findLabel(l10n.playAgain));
 
     await tester.tapAt(centre);
     await tester.pump(const Duration(milliseconds: 150));
@@ -659,7 +659,7 @@ void main() {
     await app.launch();
     await app.play();
     await app.endRun();
-    final centre = tester.getCenter(find.text(l10n.playAgain));
+    final centre = tester.getCenter(findLabel(l10n.playAgain));
     final corner = tester.getTopLeft(find.byType(GameOverScreen));
     bool looksReady() =>
         tester.widget<FilledButton>(find.byType(FilledButton)).enabled;
@@ -693,12 +693,12 @@ void main() {
     await app.play();
     await app.reachGameOver();
     for (final other in [
-      tester.getCenter(find.text(l10n.gameOver)),
+      tester.getCenter(findLabel(l10n.gameOver)),
       const Offset(5, 5),
     ]) {
       final resting = await tester.startGesture(other, pointer: 21);
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text(l10n.playAgain));
+      await tester.tap(findLabel(l10n.playAgain));
       await tester.pump(const Duration(milliseconds: 100));
       await resting.up();
       await tester.pump(GameOverScreen.quietTime);
@@ -724,7 +724,7 @@ void main() {
         await resting.moveBy(Offset(0, i.isEven ? 1 : -1));
       }
       await tester.pump();
-      await tester.tap(find.text(l10n.playAgain), pointer: 22);
+      await tester.tap(findLabel(l10n.playAgain), pointer: 22);
       await tester.settle();
       await resting.up();
       expect(app.savedReplays, [1]);
@@ -740,7 +740,7 @@ void main() {
     await tester.pump(GameOverScreen.quietTime);
     await other.cancel();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text(l10n.playAgain));
+    await tester.tap(findLabel(l10n.playAgain));
     await tester.settle();
     expect(app.savedReplays, [0]);
     await app.playAgain();
@@ -756,7 +756,7 @@ void main() {
     await tester.pump(GameFlow.endHold);
     await tester.settle();
     expect(find.byType(GameOverScreen), findsOneWidget);
-    expect(find.text(l10n.depthMetres(110)), findsOneWidget);
+    expect(findLabel(l10n.depthMetres(110)), findsOneWidget);
 
     await tester.pump(GameOverScreen.tapGuard);
     await app.playAgain();
@@ -823,7 +823,7 @@ void main() {
       await app.openReplayCounts(l10n.gameOver);
       await tester.binding.handlePopRoute();
       await tester.settle();
-      expect(find.text(l10n.replayCountsTitle), findsNothing);
+      expect(findLabel(l10n.replayCountsTitle), findsNothing);
       expect(find.byType(GameOverScreen), findsOneWidget);
       expect(platformCalls, isNot(contains('SystemNavigator.pop')));
     });

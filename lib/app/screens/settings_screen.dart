@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
+import 'package:smashwell/app/screens/cut_glass.dart';
 import 'package:smashwell/app/screens/glass_page.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -45,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               if (notSaved) ...[
                 GlassPanel(
-                  edgeColor: ScreenColors.low,
+                  warning: true,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
@@ -157,20 +158,11 @@ class _GlassSwitch extends StatelessWidget {
   final bool on;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: ShapeDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: on
-            ? const [ScreenColors.accent, Color(0xFFE0A860)]
-            : const [ScreenColors.deep, ScreenColors.dark],
-      ),
-      shape: const GlassEdge(cut: 8),
-    ),
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _SlotPainter(on: on),
     child: SizedBox(
-      width: 64,
-      height: 34,
+      width: 70,
+      height: 38,
       child: AnimatedAlign(
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
@@ -178,12 +170,56 @@ class _GlassSwitch extends StatelessWidget {
         curve: Curves.easeOut,
         alignment: Alignment(on ? 1 : -1, 0),
         child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6),
-          child: DrawnBall(size: 22),
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: DrawnBall(size: 30),
         ),
       ),
     ),
   );
+}
+
+/// The slot is cut into the panel, so its upper side is in shade and its lower
+/// side catches the light.
+class _SlotPainter extends CustomPainter {
+  const _SlotPainter({required this.on});
+
+  final bool on;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final outline = cutCorners(rect, 13);
+    canvas.drawPath(
+      outlinePath([outline]),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: on
+              ? const [Color(0xFFD88A35), Color(0xFFFFCE86)]
+              : const [Color(0xFF050D14), Color(0xFF17384C)],
+        ).createShader(rect),
+    );
+    paintCut(
+      canvas,
+      outline,
+      4,
+      on
+          ? const GlassTone(
+              light: Color(0xFF8A4E17),
+              middle: Color(0xFFE9A855),
+              shade: Color(0xFFFFF3DA),
+            )
+          : const GlassTone(
+              light: Color(0xFF02070B),
+              middle: Color(0xFF1B3F54),
+              shade: Color(0xFF8CCBEE),
+            ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SlotPainter oldDelegate) => oldDelegate.on != on;
 }
 
 /// What the game keeps, in plain words.

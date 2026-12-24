@@ -7,6 +7,7 @@ import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/replay_counts_dialog.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
+import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// While `ending`, the run is over but the player still sees how it ended.
@@ -46,6 +47,10 @@ class _GameFlowState extends State<GameFlow> {
   _Stage _stage = _Stage.home;
   GameSim? _sim;
   double _depth = 0;
+
+  /// Whether the last run was deeper than all before it, as the player sees
+  /// it: in whole metres.
+  bool _newBest = false;
   Timer? _endTimer;
 
   /// Whether the last run broke down.
@@ -83,6 +88,7 @@ class _GameFlowState extends State<GameFlow> {
   void _startRun(GameSim sim) => setState(() {
     _sim = sim;
     _broken = false;
+    _newBest = false;
     _stage = _Stage.playing;
   });
 
@@ -101,6 +107,10 @@ class _GameFlowState extends State<GameFlow> {
   void _endRun(GameSim sim, double depth) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
     _depth = depth;
+    // Nobody knows the best depth in a file that could not be read.
+    _newBest =
+        !widget.save.unreadable &&
+        wholeMetres(depth) > wholeMetres(widget.save.bestDepth);
     _stage = _Stage.ending;
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
@@ -169,6 +179,8 @@ class _GameFlowState extends State<GameFlow> {
       case _Stage.gameOver:
         return GameOverScreen(
           depth: _depth,
+          bestDepth: widget.save.unreadable ? 0 : widget.save.bestDepth,
+          newBest: _newBest,
           onPlayAgain: _playAgain,
           onShowReplayCounts: showReplayCounts,
         );

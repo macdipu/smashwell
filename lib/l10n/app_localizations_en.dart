@@ -19,6 +19,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bestDepth => 'Best depth';
 
   @override
+  String bestDepthIs(int depth) {
+    return 'Best depth $depth m';
+  }
+
+  @override
+  String get newBestDepth => 'New best depth';
+
+  @override
   String get settings => 'Settings';
 
   @override

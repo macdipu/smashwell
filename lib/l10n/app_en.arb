@@ -12,6 +12,17 @@
   "@bestDepth": {
     "description": "Label beside the depth of the deepest run, on the Home screen."
   },
+  "bestDepthIs": "Best depth {depth} m",
+  "@bestDepthIs": {
+    "description": "Under the title of the game over screen, when an earlier run was as deep or deeper.",
+    "placeholders": {
+      "depth": { "type": "int" }
+    }
+  },
+  "newBestDepth": "New best depth",
+  "@newBestDepth": {
+    "description": "Under the title of the game over screen, when this run was the deepest so far."
+  },
   "settings": "Settings",
   "@settings": {
     "description": "Button on the Home screen, and the title of the screen it opens."

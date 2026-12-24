@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +10,12 @@ import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/credits_screen.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/glass_name.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
-import 'package:smashwell/app/screens/well_screen.dart';
+import 'package:smashwell/app/screens/shaft.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -27,9 +29,9 @@ void main() {
   Settings saved(TestApp app) => SaveStore.open(app.folder).settings;
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.ensureVisible(find.text(label));
+    await tester.ensureVisible(findLabel(label));
     await tester.settle();
-    await tester.tap(find.text(label));
+    await tester.tap(findLabel(label));
     await tester.settle();
     // The page that may have opened takes taps from now on.
     await tester.pump(PageGuard.time);
@@ -37,7 +39,7 @@ void main() {
 
   bool isOn(WidgetTester tester, String label) =>
       tester
-          .getSemantics(find.text(label))
+          .getSemantics(findLabel(label))
           .getSemanticsData()
           .flagsCollection
           .isToggled ==
@@ -58,8 +60,8 @@ void main() {
     testWidgets('is not shown before the first run', (tester) async {
       final app = TestApp(tester);
       await app.launch();
-      expect(find.text(l10n.bestDepth), findsNothing);
-      expect(find.text(l10n.play), findsOneWidget);
+      expect(findLabel(l10n.bestDepth), findsNothing);
+      expect(findLabel(l10n.play), findsOneWidget);
     });
 
     testWidgets('is the deepest run, and survives a restart', (tester) async {
@@ -71,12 +73,12 @@ void main() {
       await app.reachGameOver(90);
 
       await app.launch();
-      expect(find.text(l10n.bestDepth), findsOneWidget);
-      expect(find.text(l10n.depthMetres(212)), findsOneWidget);
+      expect(findLabel(l10n.bestDepth), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(212)), findsOneWidget);
       await app.play();
       await app.reachGameOver(300);
       await app.launch();
-      expect(find.text(l10n.depthMetres(300)), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(300)), findsOneWidget);
     });
 
     testWidgets('does not come from a run that broke down', (tester) async {
@@ -88,7 +90,7 @@ void main() {
       await tester.settle();
       await tester.pump(GameOverScreen.tapGuard);
       await app.launch();
-      expect(find.text(l10n.bestDepth), findsNothing);
+      expect(findLabel(l10n.bestDepth), findsNothing);
     });
   });
 
@@ -187,11 +189,11 @@ void main() {
         ).changeSettings((sound: true, vibration: true, reducedMotion: chosen));
         await app.launch();
         await tap(tester, l10n.settings);
-        expect(find.text(l10n.reducedMotionByPhone), findsOneWidget);
+        expect(findLabel(l10n.reducedMotionByPhone), findsOneWidget);
         await tap(tester, l10n.reducedMotion);
         expect(saved(app).reducedMotion, chosen);
         final heard = tester
-            .getSemantics(find.text(l10n.reducedMotion))
+            .getSemantics(findLabel(l10n.reducedMotion))
             .getSemanticsData();
         expect(heard.flagsCollection.isToggled, Tristate.isTrue);
         expect(heard.flagsCollection.isEnabled, Tristate.isFalse);
@@ -200,7 +202,7 @@ void main() {
         // The phone changes its mind while the screen is open.
         phoneAsks(tester, still: false);
         await tester.settle();
-        expect(find.text(l10n.reducedMotionDetails), findsOneWidget);
+        expect(findLabel(l10n.reducedMotionDetails), findsOneWidget);
         expect(isOn(tester, l10n.reducedMotion), chosen);
         await tap(tester, l10n.reducedMotion);
         expect(saved(app).reducedMotion, !chosen);
@@ -242,20 +244,86 @@ void main() {
     expect(await inOneSecond(), closeTo(MovingShaft.reducedSpeed, 0.01));
   });
 
+  testWidgets('nothing but the well and the light on the name is painted again '
+      'on Home', (tester) async {
+    final app = TestApp(tester);
+    SaveStore.open(app.folder).runFinished(247);
+    await app.launch();
+    Set<RenderObject> inside(Finder finder) {
+      final found = <RenderObject>{};
+      void add(RenderObject object) {
+        found.add(object);
+        object.visitChildren(add);
+      }
+
+      add(tester.renderObject(finder));
+      return found;
+    }
+
+    final still = {
+      ...inside(find.byType(MainButton)),
+      ...inside(find.byType(QuietButton)),
+      ...inside(findLabel(l10n.bestDepth)),
+    };
+    final name = inside(find.byType(GlassName));
+    final painted = <RenderObject>[];
+    var frames = 0;
+    var lit = 0;
+    debugOnProfilePaint = painted.add;
+    try {
+      // One whole round of the light.
+      const frame = Duration(milliseconds: 16);
+      for (var t = Duration.zero; t < GlassName.shineEvery; t += frame) {
+        painted.clear();
+        await tester.pump(frame);
+        expect(painted, isNotEmpty);
+        expect(painted.where(still.contains), isEmpty);
+        frames++;
+        if (painted.any(name.contains)) lit++;
+      }
+      // It is seen, but only for a short part of the round.
+      expect(lit, inInclusiveRange(20, frames ~/ 4));
+    } finally {
+      debugOnProfilePaint = null;
+    }
+  });
+
+  for (final size in const [Size(360, 640), Size(360, 780), Size(320, 480)]) {
+    testWidgets('the best depth is large enough to read at $size', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..padding = const FakeViewPadding(top: 24, bottom: 24);
+      addTearDown(tester.view.reset);
+      final app = TestApp(tester);
+      SaveStore.open(app.folder).runFinished(247);
+      await app.launch();
+      final label = findLabel(l10n.bestDepth);
+      // How much smaller it is drawn than its style says.
+      final scale = tester.getRect(label).height / tester.getSize(label).height;
+      final written = tester.widget<Text>(label).style!.fontSize!;
+      expect(written * scale, greaterThanOrEqualTo(16));
+      // The name fills the width all the same.
+      expect(tester.getSize(find.byType(GlassName)).width, size.width - 16);
+    });
+  }
+
   testWidgets('settings that cannot be saved still work, with a warning', (
     tester,
   ) async {
     final app = TestApp(tester);
     await app.launch();
     await tap(tester, l10n.settings);
-    expect(find.text(l10n.settingsNotSaved), findsNothing);
+    expect(findLabel(l10n.settingsNotSaved), findsNothing);
     app.blockWrites();
     await tap(tester, l10n.sound);
-    expect(find.text(l10n.settingsNotSaved), findsOneWidget);
+    expect(findLabel(l10n.settingsNotSaved), findsOneWidget);
     expect(app.feedback.soundOn, isFalse);
     app.unblockWrites();
     await tap(tester, l10n.vibration);
-    expect(find.text(l10n.settingsNotSaved), findsNothing);
+    expect(findLabel(l10n.settingsNotSaved), findsNothing);
     expect(saved(app), (sound: false, vibration: false, reducedMotion: false));
   });
 
@@ -274,7 +342,7 @@ void main() {
     await tester.tap(find.byType(BackArrowButton));
     await tester.settle();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.playerCounts(1, 1, 0, 0)), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(1, 1, 0, 0)), findsOneWidget);
   });
 
   testWidgets('Android back goes from page to page, and only Home leaves the '
@@ -297,7 +365,7 @@ void main() {
     await app.launch();
     await tap(tester, l10n.settings);
     await tap(tester, l10n.privacy);
-    expect(find.text(l10n.privacyText), findsOneWidget);
+    expect(findLabel(l10n.privacyText), findsOneWidget);
     await back();
     expect(find.byType(PrivacyScreen), findsNothing);
     expect(find.byType(SettingsScreen), findsOneWidget);
@@ -367,7 +435,7 @@ void main() {
             );
           }
 
-          await quickly(find.text(l10n.settings));
+          await quickly(findLabel(l10n.settings));
           expect(anywhere(SettingsScreen), findsOneWidget, reason: reason);
           expect(anywhere(PrivacyScreen), findsNothing, reason: reason);
           expect(anywhere(CreditsScreen), findsNothing, reason: reason);
@@ -378,9 +446,9 @@ void main() {
             (l10n.privacy, PrivacyScreen),
             (l10n.credits, CreditsScreen),
           ]) {
-            await tester.ensureVisible(find.text(label));
+            await tester.ensureVisible(findLabel(label));
             await tester.settle();
-            await quickly(find.text(label));
+            await quickly(findLabel(label));
             expect(anywhere(page), findsOneWidget, reason: reason);
             await tester.pump(PageGuard.time);
             await quickly(find.byType(BackArrowButton));
@@ -398,7 +466,7 @@ void main() {
 
         // Nor does a second tap where the buttons of Home are.
         for (final label in [l10n.play, l10n.settings]) {
-          final place = tester.getCenter(find.text(label));
+          final place = tester.getCenter(findLabel(label));
           await tap(tester, l10n.settings);
           await tester.tap(find.byType(BackArrowButton));
           await tester.pump();
@@ -419,11 +487,11 @@ void main() {
       'do too', (tester) async {
     final app = TestApp(tester);
     await app.launch();
-    await tester.tap(find.text(l10n.settings));
+    await tester.tap(findLabel(l10n.settings));
     await tester.pump();
     await tester.pump(PageGuard.time);
     for (var taps = 1; taps <= 5; taps++) {
-      await tester.tap(find.text(l10n.sound));
+      await tester.tap(findLabel(l10n.sound));
       await tester.pump(const Duration(milliseconds: 60));
       expect(saved(app).sound, taps.isEven);
     }
@@ -433,7 +501,7 @@ void main() {
   testWidgets('a screen reader can tap at once', (tester) async {
     final app = TestApp(tester);
     await app.launch();
-    await tester.tap(find.text(l10n.settings));
+    await tester.tap(findLabel(l10n.settings));
     await tester.pump();
     tester.semantics.tap(find.semantics.byLabel(l10n.sound));
     await tester.settle();
@@ -445,9 +513,9 @@ void main() {
   ) async {
     final app = TestApp(tester);
     await app.launch();
-    final play = tester.getCenter(find.text(l10n.play));
+    final play = tester.getCenter(findLabel(l10n.play));
     await app.openReplayCounts(l10n.appTitle);
-    await tester.tap(find.text(l10n.close));
+    await tester.tap(findLabel(l10n.close));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tapAt(play);
@@ -496,8 +564,8 @@ void main() {
   ) async {
     final app = TestApp(tester);
     await app.launch();
-    final settings = tester.getCenter(find.text(l10n.settings));
-    await tester.tap(find.text(l10n.play));
+    final settings = tester.getCenter(findLabel(l10n.settings));
+    await tester.tap(findLabel(l10n.play));
     await tester.tapAt(settings);
     await tester.settle();
     expect(app.sims, hasLength(1));
@@ -523,14 +591,14 @@ void main() {
       await app.launch();
       await tap(tester, l10n.settings);
       await tap(tester, l10n.credits);
-      expect(find.text(l10n.creditsText), findsOneWidget);
+      expect(findLabel(l10n.creditsText), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Alpha')).dy,
-        lessThan(tester.getTopLeft(find.text('zebra')).dy),
+        tester.getTopLeft(findLabel('Alpha')).dy,
+        lessThan(tester.getTopLeft(findLabel('zebra')).dy),
       );
       await tap(tester, 'zebra');
-      expect(find.text('Shared words'), findsOneWidget);
-      expect(find.text('More words'), findsOneWidget);
+      expect(findLabel('Shared words'), findsOneWidget);
+      expect(findLabel('More words'), findsOneWidget);
       await tester.tap(find.byType(BackArrowButton));
       await tester.settle();
       expect(find.byType(CreditsScreen), findsOneWidget);
@@ -543,7 +611,7 @@ void main() {
       await tap(tester, l10n.settings);
       await tap(tester, l10n.credits);
       expect(tester.takeException(), isStateError);
-      expect(find.text('Alpha'), findsOneWidget);
+      expect(findLabel('Alpha'), findsOneWidget);
     });
   });
 
@@ -583,7 +651,7 @@ void main() {
             l10n.play,
             l10n.settings,
           ])
-            find.text(label),
+            findLabel(label),
         ];
         for (var i = 0; i < onHome.length; i++) {
           expectInside(onHome[i]);
@@ -598,7 +666,7 @@ void main() {
         expectTargets(TextButton);
 
         await tap(tester, l10n.settings);
-        expectInside(find.text(l10n.settings));
+        expectInside(findLabel(l10n.settings));
         expectTargets(TextButton);
         expectTargets(InkWell);
         for (final label in [
@@ -609,19 +677,19 @@ void main() {
           l10n.privacy,
           l10n.credits,
         ]) {
-          await tester.ensureVisible(find.text(label));
+          await tester.ensureVisible(findLabel(label));
           await tester.settle();
-          expectInside(find.text(label));
+          expectInside(findLabel(label));
         }
         await tap(tester, l10n.privacy);
         expect(find.byType(PrivacyScreen), findsOneWidget);
-        expectInside(find.text(l10n.privacy));
+        expectInside(findLabel(l10n.privacy));
         await tester.binding.handlePopRoute();
         await tester.settle();
         await tester.pump(PageGuard.time);
         await tap(tester, l10n.credits);
         expect(find.byType(CreditsScreen), findsOneWidget);
-        expectInside(find.text(l10n.credits));
+        expectInside(findLabel(l10n.credits));
       });
     }
   }
@@ -633,7 +701,7 @@ void main() {
     await app.launch();
     await tap(tester, l10n.settings);
     expect(
-      tester.getSemantics(find.text(l10n.sound)),
+      tester.getSemantics(findLabel(l10n.sound)),
       matchesSemantics(
         label: l10n.sound,
         hasToggledState: true,

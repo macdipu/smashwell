@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -102,7 +103,8 @@ class _RunCountersState extends State<RunCounters>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final color = _low ? ScreenColors.low : ScreenColors.text;
+    // The ball gets a red ring with the red count.
+    final ring = _low ? ScreenColors.low : ScreenColors.contour;
     return IgnorePointer(
       child: SafeArea(
         child: Align(
@@ -110,48 +112,56 @@ class _RunCountersState extends State<RunCounters>
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: RepaintBoundary(
-              child: GlassPanel(
-                edgeColor: color,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 8,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const DrawnBall(size: 30),
-                            const SizedBox(width: 10),
-                            ValueListenableBuilder(
-                              valueListenable: _motion,
-                              builder: (context, motion, child) =>
-                                  Transform.translate(
-                                    offset: Offset(0, motion.shift),
-                                    child: Transform.scale(
-                                      scale: motion.scale,
-                                      child: child,
-                                    ),
-                                  ),
-                              child: Text(
-                                l10n.ballCount(_balls),
-                                semanticsLabel: l10n.ballsLeft(_balls),
-                                style: boldText(context, 44, color: color),
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: const CircleBorder(
+                              side: BorderSide(
+                                color: ScreenColors.contour,
+                                width: 2,
                               ),
                             ),
-                          ],
+                            color: ring,
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.all(5),
+                            child: DrawnBall(size: 40),
+                          ),
                         ),
-                        Text(
-                          l10n.depthMetres(_metres),
-                          style: boldText(context, 18),
+                        const SizedBox(width: 6),
+                        ValueListenableBuilder(
+                          valueListenable: _motion,
+                          builder: (context, motion, child) =>
+                              Transform.translate(
+                                offset: Offset(0, motion.shift),
+                                child: Transform.scale(
+                                  scale: motion.scale,
+                                  child: child,
+                                ),
+                              ),
+                          child: CutText.number(
+                            l10n.ballCount(_balls),
+                            semanticsLabel: l10n.ballsLeft(_balls),
+                            size: 56,
+                            ink: _low ? CutInk.red : CutInk.ice,
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    CutText.number(
+                      l10n.depthMetres(_metres),
+                      size: 24,
+                      ink: CutInk.amber,
+                    ),
+                  ],
                 ),
               ),
             ),

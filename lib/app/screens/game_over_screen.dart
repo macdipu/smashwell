@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_glass.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -9,11 +11,13 @@ import 'package:smashwell/app/screens/well_screen.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
-/// A simple game over for the fun test. Best depth, world reached and Home
-/// come in T027b.
+/// The depth of the run as its result, and how it compares with the best. World
+/// reached and Home come in T027b.
 class GameOverScreen extends StatefulWidget {
   const GameOverScreen({
     required this.depth,
+    required this.bestDepth,
+    required this.newBest,
     required this.onPlayAgain,
     required this.onShowReplayCounts,
     super.key,
@@ -27,6 +31,12 @@ class GameOverScreen extends StatefulWidget {
 
   /// The score, in metres.
   final double depth;
+
+  /// In metres. Not shown before the first whole metre.
+  final double bestDepth;
+
+  /// Whether this run is the deepest so far.
+  final bool newBest;
   final VoidCallback onPlayAgain;
 
   /// A long hold on the title. Only the owner knows about it.
@@ -80,34 +90,116 @@ class _GameOverScreenState extends State<GameOverScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final best = wholeMetres(widget.bestDepth);
     final ready = _guardOver && _quiet;
     return Scaffold(
       body: WellScreen(
         broken: true,
-        title: PressGate(
-          ready: ready,
-          builder: ({required enabled}) => OwnerHold(
-            onHeld: enabled ? widget.onShowReplayCounts : null,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(l10n.gameOver, style: boldText(context, 36)),
+        warm: widget.newBest,
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Spacer(),
+            Flexible(
+              flex: 5,
+              child: PressGate(
+                ready: ready,
+                builder: ({required enabled}) => OwnerHold(
+                  onHeld: enabled ? widget.onShowReplayCounts : null,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: CutText.title(l10n.gameOver, size: 44),
+                  ),
+                ),
+              ),
             ),
-          ),
+            if (widget.newBest || best > 0)
+              Flexible(
+                flex: 4,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: widget.newBest
+                        ? _NewBest(l10n.newBestDepth)
+                        : Text(
+                            l10n.bestDepthIs(best),
+                            style: boldText(
+                              context,
+                              20,
+                              color: ScreenColors.glass,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+          ],
         ),
-        middle: Text(
+        middle: CutText.number(
           l10n.depthMetres(wholeMetres(widget.depth)),
-          style: boldText(context, 80),
+          size: 80,
+          ink: widget.newBest ? CutInk.amber : CutInk.ice,
         ),
         button: PressGate(
           ready: ready,
           builder: ({required enabled}) => MainButton(
             label: l10n.playAgain,
             onPressed: enabled ? widget.onPlayAgain : null,
-            height: 88,
-            fontSize: 30,
+            height: 92,
+            fontSize: 34,
           ),
         ),
       ),
     );
   }
+}
+
+/// Between two pieces of amber glass.
+class _NewBest extends StatelessWidget {
+  const _NewBest(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const _Gem(),
+      const SizedBox(width: 12),
+      CutText.title(label, size: 24, ink: CutInk.amber),
+      const SizedBox(width: 12),
+      const _Gem(),
+    ],
+  );
+}
+
+class _Gem extends StatelessWidget {
+  const _Gem();
+
+  @override
+  Widget build(BuildContext context) =>
+      const CustomPaint(size: Size.square(20), painter: _GemPainter());
+}
+
+class _GemPainter extends CustomPainter {
+  const _GemPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final area = Offset.zero & size;
+    final outline = [
+      area.topCenter,
+      area.centerRight,
+      area.bottomCenter,
+      area.centerLeft,
+    ];
+    canvas.drawPath(
+      outlinePath([outline]),
+      Paint()..color = const Color(0xFFFFD08A),
+    );
+    paintCut(canvas, outline, size.width * 0.2, GlassTone.amber);
+  }
+
+  @override
+  bool shouldRepaint(_GemPainter oldDelegate) => false;
 }

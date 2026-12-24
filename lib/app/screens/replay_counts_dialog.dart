@@ -117,10 +117,10 @@ class _GlassDialog extends StatelessWidget {
     backgroundColor: ScreenColors.dialog,
     surfaceTintColor: Colors.transparent,
     elevation: 0,
-    shape: const GlassEdge(cut: 18),
+    shape: const GlassEdge(cut: 18, width: 6),
     title: Text(title, style: boldText(context, 26)),
     contentTextStyle: Theme.of(context).textTheme.bodyLarge!
-        .copyWith(color: ScreenColors.text),
+        .copyWith(color: ScreenColors.text, letterSpacing: 0),
     content: content,
     actions: actions,
     actionsOverflowButtonSpacing: 12,
