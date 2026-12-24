@@ -22,6 +22,12 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The fairness numbers, ball budgets and first worlds of obstacles are in `levels` in `balance.json` | No balance number in code |
+| 2026-12-24 | R1 to R7 are read as in `docs/levels.md`, "How the checker reads the rules". The least obvious: thick panes are compared separately, R4 skips spacers, and R3 counts only in room 1 | The rules left these points open |
+| 2026-12-24 | The narrowest screen is 21:9, so `narrowestScreen` is 0.428 | `room_runs_test.dart` already assumed it, and no spec gives one |
+| 2026-12-24 | A segment is refused if its `minWorld` is before the first world of one of its obstacles | An obstacle could otherwise appear before its introduction |
+| 2026-12-24 | A door has `buttonX`, `buttonY` and `buttonZ`, and a power-up has `type: powerUp` with `kind`, `x` and `z`. Rods, wind and linked panes have only `y` until T030 and T032 | The spec gave no fields |
+| 2026-12-24 | Open, settle before T022: whether `gapSize` is a radius or a width, and of what | The loader only requires a value between 0 and 1 |
 | 2026-12-24 | Events are one JSON object per line in `analytics.jsonl`, each with a version | A kill damages at most the last line, and versions can share the file |
 | 2026-12-24 | When there would be more than 1,000 events, the newest 900 stay | The file is rewritten once in 100 events, not for every event |
 | 2026-12-24 | Events are written in the background and not forced to disk. Events that cannot be written wait for the next one, and an event with a number that JSON cannot hold is dropped | No frame waits for the disk. Losing the last moment is acceptable |
