@@ -13,7 +13,8 @@ a check. Broken panes share BROKEN_PANE, which also checks the shard file next t
 Gap panes have rules of their own, because glass beside an opening is hollow.
 
 Sounds work the same way, with a Sound instead of an Asset. Every one gets the checks in SOUND,
-which measure the decoded file. No check can say whether a sound is pleasant: a person must listen.
+which measure the decoded file. Music has its rules in lib/music.py. No check can say whether a
+sound is pleasant: a person must listen.
 
 Every asset, whatever its rules, must have finite numbers, a different name for each object,
 a material on every face, and no
@@ -34,6 +35,7 @@ import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
+import music  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
@@ -1420,6 +1422,7 @@ RULES = {
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
     **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()
        for number in range(1, asset_config.SOUNDS[event] + 1)},
+    **{f"music_{world}": music.RULES for world in (asset_config.ENDLESS, *asset_config.WORLDS)},
 }
 
 
@@ -1444,7 +1447,8 @@ def check_sound(name, folder, entry):
         return [str(error)], None
     sound = Sound(name, folder, clip, entry)
     # The measurements expect the right format, so a wrong one is reported alone.
-    return run([sound_format], sound) or run(RULES[name], sound), clip
+    first = music.right_format if name.startswith("music_") else sound_format
+    return run([first], sound) or run(RULES[name], sound), clip
 
 
 def check_texture(name, folder, style):
@@ -1480,7 +1484,7 @@ def check_asset(name, folder, style, manifest):
         return missing, None
     if name not in RULES:
         return ["check.py has no rules for this asset yet"], None
-    if name.startswith("sfx_"):
+    if name.startswith(("sfx_", "music_")):
         return check_sound(name, folder, entry)
     if "_tex_" in name:
         return check_texture(name, folder, style)
@@ -1505,6 +1509,8 @@ def check_asset(name, folder, style, manifest):
 
 
 def describe(model):
+    if isinstance(model, sounds.Clip) and model.channels == music.CHANNELS:
+        return music.describe(model)
     if isinstance(model, sounds.Clip):
         return (f"{model.seconds:.2f} s, {sounds.loudness(model.samples):.1f} LUFS, "
                 f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")

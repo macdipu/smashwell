@@ -1,7 +1,8 @@
 """Shared sound steps: limits, measurements, and reading and writing Ogg Vorbis files.
 
-make_sfx.py, check.py and preview_sound.py all use this. A sound is a numpy array of samples
-from -1 to 1, one channel, at RATE. Only `read` and `write` need Blender, for its `aud`.
+make_sfx.py, make_music.py, check.py and preview_sound.py all use this. A sound is a numpy array
+of samples from -1 to 1, one channel, at RATE. Music has a column for each channel: lib/music.py.
+Only `read` and `write` need Blender, for its `aud`.
 """
 
 import math
@@ -103,6 +104,7 @@ class Clip:
     channels: int
     length: int  # Samples a player gets. aud leaves out up to the last 128.
     size: int  # Bytes in the file.
+    every: np.ndarray  # All channels, a column for each.
 
     @property
     def seconds(self):
@@ -125,16 +127,21 @@ def read(path):
     samples = samples.reshape(len(samples), -1)
     if not len(samples) or length <= 0:
         raise SoundError("has no sound in it")
-    return Clip(samples[:, 0], rate, channels, length, len(data))
+    return Clip(samples[:, 0], rate, channels, length, len(data), samples)
 
 
-def write(path, samples, rate=RATE, channels=CHANNELS):
-    """Saves an Ogg Vorbis file. The same samples always give the same bytes."""
+def write(path, samples, rate=RATE, channels=CHANNELS, bitrate=BITRATE):
+    """Saves an Ogg Vorbis file. The same samples always give the same bytes.
+
+    samples is one channel, copied to all, or has a column for each channel.
+    """
     import aud
-    block = np.repeat(np.asarray(samples, dtype=np.float32)[:, None], channels, axis=1)
+    block = np.asarray(samples, dtype=np.float32)
+    if block.ndim == 1:
+        block = np.repeat(block[:, None], channels, axis=1)
     aud.Sound.buffer(np.ascontiguousarray(block), rate).write(
         str(path), rate, channels, aud.FORMAT_FLOAT32, aud.CONTAINER_OGG, aud.CODEC_VORBIS,
-        BITRATE, 1024)
+        bitrate, 1024)
     path.write_bytes(with_serial(path.read_bytes()))
 
 
@@ -153,7 +160,7 @@ def _biquad(frequencies, b, a):
     return np.abs((b[0] + b[1] * z + b[2] * z * z) / (1 + a[0] * z + a[1] * z * z))
 
 
-def _k_weighting(frequencies):
+def k_weighting(frequencies):
     """The hearing filter of ITU-R BS.1770, with its published numbers for 48 kHz."""
     return (_biquad(frequencies, (1.53512485958697, -2.69169618940638, 1.19839281085285),
                     (-1.69065929318241, 0.73248077421585))
@@ -170,7 +177,7 @@ def filtered(samples, gain):
 def loudness(samples):
     """The loudest 0.4 s in LUFS (EBU momentary loudness)."""
     window = RATE * 2 // 5
-    energy = np.concatenate([[0], np.cumsum(filtered(samples, _k_weighting) ** 2),
+    energy = np.concatenate([[0], np.cumsum(filtered(samples, k_weighting) ** 2),
                              np.zeros(window)])
     energy[len(samples) + 1:] = energy[len(samples)]
     most = float(np.max(energy[window:] - energy[:-window]))
