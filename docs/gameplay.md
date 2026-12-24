@@ -86,8 +86,11 @@ Create `assets/config/balance.json` with these values. The economy values come f
   "continueWaitSeconds": 3.0,
   "continueClearSeconds": 3.0,
   "roomSeconds": 30,
-  "worldRoomDepths": [120, 138, 156, 174, 192, 210, 222, 234, 246, 258, 270, 282],
-  "endlessStartSpeed": 9.6,
+  "worldRoomDepths": [
+    120, 138, 156, 174, 192, 210, 222, 234, 246, 258, 270, 282,
+    288, 294, 300, 306, 312, 318, 324, 330, 336, 342, 348, 354
+  ],
+  "endlessStartSpeed": 12.0,
   "endlessSpeedStep": 0.2,
   "endlessMaxSpeed": 12.0,
   "powerUps": {

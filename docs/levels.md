@@ -20,30 +20,29 @@ The worlds are open places (`docs/style.md`). "The shaft" in this file means the
 | w10 | Storm Throat | Wind zones | 258 | 8.6 | 10,152 |
 | w11 | Coral Night | Linked panes | 270 | 9.0 | 11,700 |
 | w12 | Glass Heart | Everything, then the Heart pane | 282 | 9.4 | 13,320 |
-| w00 | Endless | Random world look per room | 288 and up | 9.6, +0.2 per room, max 12 | 38,124 |
+| w13 | Tile Bath | Mix: gap panes, frosted panes | 288 | 9.6 | 15,012 |
+| w14 | Paper Fold | Mix: rotating panes, wind zones | 294 | 9.8 | 16,740 |
+| w15 | Willow Weave | Mix: rods, linked panes | 300 | 10.0 | 18,504 |
+| w16 | Velvet Drop | Mix: doors, iris panes | 306 | 10.2 | 20,304 |
+| w17 | Honey Hollow | Mix: gap panes, linked panes | 312 | 10.4 | 22,140 |
+| w18 | Fossil Bed | Mix: rotating panes, thick glass | 318 | 10.6 | 24,012 |
+| w19 | Dune Drift | Mix: gap panes, rods, wind zones | 324 | 10.8 | 25,920 |
+| w20 | Northern Veil | Mix: rotating panes, frosted panes, iris panes | 330 | 11.0 | 27,864 |
+| w21 | Signal Tower | Mix: doors, thick glass, linked panes | 336 | 11.2 | 29,844 |
+| w22 | Lilac Arbour | Mix: gap panes, iris panes, wind zones | 342 | 11.4 | 31,860 |
+| w23 | Quiet Library | Mix: doors, rods, frosted panes | 348 | 11.6 | 33,912 |
+| w24 | Sun Crown | Mix: rotating panes, iris panes, linked panes | 354 | 11.8 | 36,000 |
+| w00 | Endless | A new world from the seed in each room | 360 | 12.0 | 38,124 |
 
-Worlds 13 to 24 come before Endless, in this order. They bring no new obstacle. T029e adds their numbers.
+The number of worlds, their depths and their budgets come from `balance.json`. `worldRoomDepths` and `levels.budgets` have one entry for each world. Endless, world 0, comes after the last one, and must not be slower than it.
 
-| Key | World |
-| --- | --- |
-| w13 | Tile Bath |
-| w14 | Paper Fold |
-| w15 | Willow Weave |
-| w16 | Velvet Drop |
-| w17 | Honey Hollow |
-| w18 | Fossil Bed |
-| w19 | Dune Drift |
-| w20 | Northern Veil |
-| w21 | Signal Tower |
-| w22 | Lilac Arbour |
-| w23 | Quiet Library |
-| w24 | Sun Crown |
-
-The number of worlds, their depths and their budgets come from `balance.json`. `worldRoomDepths` and `levels.budgets` have one entry for each world. Endless, world 0, comes after the last one. The place of Endless in the table already counts worlds 13 to 24, which are still to be added.
+Endless falls at 12 m/s from its first room. `endlessStartSpeed` and `endlessMaxSpeed` are both 12, so `endlessSpeedStep` does nothing now. With a lower start, Endless would speed up by that step in each room.
 
 After the world with the last new obstacle, each world has a featured mix instead of a new element: 2 or 3 earlier obstacle types, but not the Heart pane. An earlier world without a new obstacle, such as world 9, may have one too. They are listed in `levels.featuredMixes`:
 
-`{ "world": 13, "types": ["door", "rods"] }`
+`{ "world": 13, "types": ["gapPane", "frostedPane"] }`
+
+Worlds 13 to 18 have 2 types and worlds 19 to 24 have 3. Two worlds in a row share no type, and no mix comes twice. Each mix fits its place, such as wind and turning panes for paper, or doors and irises for a theatre.
 
 ## The six rooms
 
@@ -90,7 +89,21 @@ Assumes one throw per gem and pane, two per thick pane, 70% of gems hit and no c
 | 10 | 18 (6) | 3 | 4 | 2 | 33 | 40 | +7 |
 | 11 | 19 (6) | 3 | 4 | 2 | 34 | 40 | +6 |
 | 12 | 20 (7) | 3 | 4 | 2 | 36 | 40 | +4 |
+| 13 | 20 (7) | 3 | 5 | 2 | 37 | 44 | +7 |
+| 14 | 21 (7) | 3 | 5 | 2 | 38 | 44 | +6 |
+| 15 | 21 (7) | 3 | 5 | 2 | 38 | 44 | +6 |
+| 16 | 21 (8) | 3 | 5 | 2 | 39 | 44 | +5 |
+| 17 | 22 (8) | 3 | 5 | 2 | 40 | 44 | +4 |
+| 18 | 22 (8) | 2 | 6 | 2 | 40 | 46 | +6 |
+| 19 | 23 (8) | 2 | 6 | 2 | 41 | 46 | +5 |
+| 20 | 23 (8) | 2 | 6 | 2 | 41 | 46 | +5 |
+| 21 | 24 (8) | 2 | 6 | 2 | 42 | 46 | +4 |
+| 22 | 24 (8) | 3 | 6 | 2 | 43 | 48 | +5 |
+| 23 | 24 (8) | 3 | 6 | 2 | 43 | 48 | +5 |
+| 24 | 24 (9) | 3 | 6 | 2 | 44 | 48 | +4 |
 
+- Throws = panes + thick + gems. Back = 70% of 3 x amber + 6 x jade + 12 x star, rounded. For world 24: 24 + 9 + 11 = 44, and 70% of 9 + 36 + 24 = 69 is 48.3, so 48.
+- From world 13 on, panes grow by 4 in all, and the speed does the rest. Net falls from +7 to +4, and goes up again when more gem value comes in worlds 18 and 22.
 - A linked group counts as one pane. Doors and rods count as one pane each.
 - The Heart pane is extra, with one extra star gem just before it.
 - Endless rooms use the budget of the last world.
@@ -188,6 +201,6 @@ One file for each room in `assets/levels/safe/`, with any name that ends in `.js
 { "world": 2, "room": 1, "segments": ["moss_gap_01", "flat_03", "moss_gap_02"] }
 ```
 
-The spacers at the top and bottom are added, as in a built room, and are not listed. `room` is 1 to 6. Endless has one file, with `world` 0 and `room` 1. It serves every Endless room, so it must be fair at each speed from 9.6 to 12 m/s, and a faster room has a longer empty end.
+The spacers at the top and bottom are added, as in a built room, and are not listed. `room` is 1 to 6. Endless has one file, with `world` 0 and `room` 1. It serves every Endless room, so it must be fair at each speed that Endless has. That is only 12 m/s now, so it fits a room of 360 m and the budget of world 24.
 
 `loadSafeRooms` refuses an unknown segment, a room that is too deep or has 8 m or more left, a second file for the same room, and any room that breaks a fairness rule or a rule of the builder. If all tries fail and there is no safe room, building throws a `RoomBuildException` with the world, room and seed.

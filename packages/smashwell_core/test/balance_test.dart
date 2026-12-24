@@ -90,9 +90,17 @@ void main() {
       r'^\| w(\d\d) \|[^|]*\|[^|]*\| (\d+) \| ([\d.]+) \|',
       multiLine: true,
     ).allMatches(File('../../docs/levels.md').readAsStringSync()).toList();
-    expect(rows, hasLength(balance.worldCount));
+    expect(rows, hasLength(balance.worldCount + 1));
     for (final row in rows) {
       final world = int.parse(row.group(1)!);
+      if (world == 0) {
+        expect(balance.endlessSpeed(1), double.parse(row.group(3)!));
+        expect(
+          balance.endlessSpeed(1) * balance.roomSeconds,
+          double.parse(row.group(2)!),
+        );
+        continue;
+      }
       expect(balance.roomDepth(world), double.parse(row.group(2)!));
       expect(
         balance.worldSpeed(world),
@@ -198,7 +206,7 @@ void main() {
     expect(balance.continueWaitSeconds, 3);
     expect(balance.continueClearSeconds, 3);
     expect(balance.roomSeconds, 30);
-    expect(balance.endlessStartSpeed, 9.6);
+    expect(balance.endlessStartSpeed, 12);
     expect(balance.endlessSpeedStep, 0.2);
     expect(balance.endlessMaxSpeed, 12);
     expect(
@@ -271,7 +279,7 @@ void main() {
       'startBalls': [0, 30.5],
       'maxThrowsPerSecond': [0, 61],
       'roomSeconds': [0],
-      'endlessMaxSpeed': [9.5],
+      'endlessMaxSpeed': [11.9],
       'powerUps.feather.speedFactor': [0, 1.1],
       'gapPane.distance': [0, 1],
       // An opening of 0.45 would touch the wall.

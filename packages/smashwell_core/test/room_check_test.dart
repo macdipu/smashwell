@@ -532,14 +532,14 @@ void main() {
       fails(r7, room(3));
     });
 
-    test('Endless uses the budget of world 12', () {
-      // 20 panes, 7 of them thick, and 57 balls.
+    test('Endless uses the budget of world 24', () {
+      // 24 panes, 9 of them thick, and 69 balls.
       LevelRoom room(int amber) => timed(
         (v) => [
-          for (var i = 0; i < 20; i++)
+          for (var i = 0; i < 24; i++)
             pane(
               40.0 + i,
-              i < 7 ? ObstacleType.thickPane : ObstacleType.flatPane,
+              i < 9 ? ObstacleType.thickPane : ObstacleType.flatPane,
             ),
           for (var i = 0; i < amber; i++) gem(40.5 + i),
         ],
@@ -547,8 +547,11 @@ void main() {
         purpose: null,
         speed: balance.endlessStartSpeed,
       );
-      passes(r7, room(19));
-      fails(r7, room(17));
+      for (final amber in [22, 23, 24]) {
+        passes(r7, room(amber));
+      }
+      fails(r7, room(21));
+      fails(r7, room(25));
     });
 
     test('wind is no pane, and the Heart pane brings a star gem', () {
