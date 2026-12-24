@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Events are one JSON object per line in `analytics.jsonl`, each with a version | A kill damages at most the last line, and versions can share the file |
+| 2026-12-24 | When there would be more than 1,000 events, the newest 900 stay | The file is rewritten once in 100 events, not for every event |
+| 2026-12-24 | Events are written in the background and not forced to disk. Events that cannot be written wait for the next one, and an event with a number that JSON cannot hold is dropped | No frame waits for the disk. Losing the last moment is acceptable |
+| 2026-12-24 | `run_end` has the cause `crash`, `outOfBalls`, `left` or `failed`, and `continue_offer` is one event per offer with three yes or no values | `docs/release.md` does not list the causes, and can be read either way for the offer |
+| 2026-12-24 | Open, settle when a service is chosen: events have no time and no app version | The table in `docs/release.md` lists none |
 | 2026-12-24 | T020, T027a and T028a start before gate 2. The owner was asked and said to keep going. All other stage 3 tasks still wait, and gate 2 is not passed | They are useful even if the difficulty changes. Gate 2 uses the saved build of `e5fccfb`, without this work |
 | 2026-12-24 | Wall light wraps around the shaft: `0.2 + 0.65 × wrap²` | The side away from the light was one flat colour. Lit walls are a little darker too, so that glass stays the clearest thing |
 | 2026-12-24 | Worlds 2 to 12 use the wall and prop shapes of world 1 in their own colours until they have their own | It looks better than the stand-in grid and needs no extra files |

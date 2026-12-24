@@ -137,10 +137,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
 - [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
-- [~] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
+- [x] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
+  - Result: all 7 event types go to `analytics.jsonl` in the background, at most 1,000. Failed writes wait and never reach the game. Reviewed with 2,700 injected faults, and none lost or doubled an event. Not connected to the game (T028b) and not run on Android.
 - [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
+  - Core has no event for the end of a room, no cause of the end of a run and no run number. Settle these first. Make one `AnalyticsFile` at app start, and update the privacy text.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content

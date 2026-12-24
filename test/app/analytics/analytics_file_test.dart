@@ -184,6 +184,54 @@ void main() {
     expect(file.readAsStringSync(), startLines(103, 1002));
   });
 
+  test('events added while a write is failing stay in order', () async {
+    file.writeAsStringSync(startLines(1, 1000));
+    final sink = AnalyticsFile(folder);
+    await sink.settled;
+    final inTheWay = Directory('${file.path}.new')..createSync();
+    sink
+      ..add(start(1001))
+      ..add(start(1002));
+    await sink.settled;
+    inTheWay.deleteSync();
+    await addAll(sink, [1003]);
+    expect(file.readAsStringSync(), startLines(104, 1003));
+  });
+
+  test('a new file that cannot take the place of the old one leaves the old '
+      'one whole', () async {
+    file.writeAsStringSync(startLines(1, 1000));
+    final files = _RenameFails();
+    await IOOverrides.runWithIOOverrides(() async {
+      final sink = AnalyticsFile(folder);
+      await addAll(sink, [1001]);
+      expect(files.failed, 1);
+      expect(file.readAsStringSync(), startLines(1, 1000));
+      files.fail = false;
+      await addAll(sink, [1002]);
+    }, files);
+    expect(file.readAsStringSync(), startLines(103, 1002));
+  });
+
+  test('each answer to an offer has its own value', () async {
+    final sink = AnalyticsFile(folder)
+      ..add(
+        const ContinueOfferEvent(
+          shown: true,
+          accepted: false,
+          completed: false,
+        ),
+      )
+      ..add(
+        const ContinueOfferEvent(shown: true, accepted: true, completed: true),
+      );
+    await sink.settled;
+    expect(file.readAsStringSync(), '''
+{"v":1,"event":"continue_offer","shown":true,"accepted":false,"completed":false}
+{"v":1,"event":"continue_offer","shown":true,"accepted":true,"completed":true}
+''');
+  });
+
   test('while nothing can be written, the newest 1,000 wait', () async {
     final inTheWay = Directory(file.path)..createSync();
     final sink = AnalyticsFile(folder);
@@ -233,4 +281,40 @@ void main() {
     const AnalyticsOff().add(start(1));
     expect(folder.listSync(), isEmpty);
   });
+}
+
+/// Real files, but the new file cannot be renamed while [fail] is true.
+final class _RenameFails extends IOOverrides {
+  bool fail = true;
+  int failed = 0;
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path.endsWith('.new') ? _NewFile(file, this) : file;
+  }
+}
+
+final class _NewFile implements File {
+  _NewFile(this._file, this._files);
+
+  final File _file;
+  final _RenameFails _files;
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) => _file.writeAsBytes(bytes, mode: mode, flush: flush);
+
+  @override
+  Future<File> rename(String newPath) async {
+    if (!_files.fail) return await _file.rename(newPath);
+    _files.failed++;
+    throw FileSystemException('cannot rename', _file.path);
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
