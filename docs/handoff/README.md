@@ -1,5 +1,13 @@
 # Handoff, 2026-12-24 evening
 
+## Update, later on 2026-12-24, on the Windows PC
+
+- **Done and on `main`:** T029e (24 worlds in the rules), T029b (screens in the look of a world), T024b (all gems and Feather, as models) and T025 (music for worlds 1 and 2). 854 core, 500 app and 75 GPU tests pass.
+- **The three branches below are not on GitHub**, so nothing in the steps for T022, T024a and T029c could be done. Push them from the other machine, or take them from the bundle on the drive.
+- **When they arrive:** the Endless safe room of T022 was made for 288 m at 9.6 m/s and must fit 360 m at 12 m/s now. `WorldLook.of` crashes from world 13 on (T029c). When the Home picture of Moss Valley is approved, see `docs/decisions.md` for the two places to list it.
+- **New tasks:** T024d (draw the new gems and the Feather) waits for T029c. T025b (play the music) can start.
+- **Waiting for the owner:** listen to `assets/audio/music_w01.ogg` and `music_w02.ogg`.
+
 The owner goes on with another machine. Delete this folder when the steps below are done.
 
 ## Where the game stands

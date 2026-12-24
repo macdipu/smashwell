@@ -8,6 +8,10 @@ given, with its number on top. Above is the waveform, from -1 to 1. Below is the
 time from left to right with a line every 0.1 s, and pitch from 100 Hz to 20 kHz upwards on an even
 musical scale. Darker is louder, over 70 dB. Every column covers 1.5 s and uses the same
 colours, so sounds can be compared by eye. It also prints the measurements.
+
+Music loops, such as music_w01, are drawn below each other instead, each 60 s wide with a line
+every 4 bars and numbers in seconds. On the right is the loop point in the middle of its own
+picture, the end on the left of it and the start on the right: above 5 ms on each side, below 1 s.
 """
 
 import argparse
@@ -21,11 +25,14 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
+import music  # noqa: E402
 import sounds  # noqa: E402
 
 SECONDS, WIDTH, WAVE, SPECTRUM = 1.5, 300, 100, 360
 LEFT, TOP, GAP, BOTTOM = 40, 24, 14, 24
 LOW_HZ, HIGH_HZ, RANGE_DB = 100, 20000, 70
+MUSIC_WIDTH, SEAM_WIDTH = 1440, 360
+SEAM_WAVE_S, SEAM_S = 0.005, 1  # On each side of the loop point.
 BANDS = (("under 300 Hz", 0, 300), ("to 1 kHz", 300, 1000), ("to 2 kHz", 1000, 2000),
          ("above", 2000, 24000))
 PAPER, GRID, INK = (252, 252, 251), (222, 222, 218), (60, 60, 58)
@@ -52,12 +59,12 @@ def height(hz):
     return (SPECTRUM - 1) * (1 - np.log(hz / LOW_HZ) / np.log(HIGH_HZ / LOW_HZ))
 
 
-def spectrogram(samples):
+def spectrogram(samples, seconds=SECONDS, width=WIDTH):
     """Levels in dB for each pixel: rows from high to low pitch, columns over time."""
     window = 2048
     padded = np.concatenate([np.zeros(window // 2), samples,
-                             np.zeros(int(SECONDS * sounds.RATE) + window)])
-    starts = (np.arange(WIDTH) / WIDTH * SECONDS * sounds.RATE).astype(int)
+                             np.zeros(int(seconds * sounds.RATE) + window)])
+    starts = (np.arange(width) / width * seconds * sounds.RATE).astype(int)
     frames = np.stack([padded[s:s + window] for s in starts]) * np.hanning(window)
     levels = 20 * np.log10(np.abs(np.fft.rfft(frames, axis=1)) / (window / 4) + 1e-9)
     rows = LOW_HZ * (HIGH_HZ / LOW_HZ) ** (1 - np.arange(SPECTRUM) / (SPECTRUM - 1))
@@ -74,25 +81,76 @@ def shade(levels):
                     MIDDLE + (DARK - MIDDLE) * (amount * 2 - 1))
 
 
+def waveform(image, x, middle, samples, seconds, width, scale=1.0):
+    image[middle, x:x + width] = GRID
+    edges = (np.arange(width + 1) / width * seconds * sounds.RATE).astype(int)
+    for i, (start, end) in enumerate(zip(edges, edges[1:])):
+        part = samples[start:max(end, start + 1)]
+        if len(part):
+            top, low = (round(middle - v * scale * (WAVE // 2 - 1))
+                        for v in (part.max(), part.min()))
+            image[top:low + 1, x + i] = MIDDLE
+
+
+def pitch_picture(image, x, top, samples, seconds, width):
+    image[top:top + SPECTRUM, x:x + width] = shade(spectrogram(samples, seconds, width))
+    for hz in (300, 1000, 3000, 10000):
+        image[top + round(height(hz)), x:x + width:4] = INK
+
+
 def draw(image, x, samples, number):
     write_text(image, number, x, 7)
-    middle = TOP + WAVE // 2
-    image[middle, x:x + WIDTH] = GRID
-    edges = (np.arange(WIDTH + 1) / WIDTH * SECONDS * sounds.RATE).astype(int)
-    for i, (start, end) in enumerate(zip(edges, edges[1:])):
-        part = samples[start:end]
-        if len(part):
-            top, low = (round(middle - v * (WAVE // 2 - 1)) for v in (part.max(), part.min()))
-            image[top:low + 1, x + i] = MIDDLE
+    waveform(image, x, TOP + WAVE // 2, samples, SECONDS, WIDTH)
     top = TOP + WAVE + GAP
-    image[top:top + SPECTRUM, x:x + WIDTH] = shade(spectrogram(samples))
-    for hz in (300, 1000, 3000, 10000):
-        image[top + round(height(hz)), x:x + WIDTH:4] = INK
+    pitch_picture(image, x, top, samples, SECONDS, WIDTH)
     for tenth in range(1, 15):
         column = x + round(tenth / 15 * WIDTH)
         image[top:top + SPECTRUM:(3 if tenth % 5 == 0 else 8), column] = INK
         if tenth % 5 == 0:
             write_text(image, f"{tenth / 10}s", column - 14, top + SPECTRUM + 7)
+
+
+def draw_music(image, y, loop, number):
+    """One loop and its loop point, with the top at row y."""
+    mono, seam_x = loop.mean(axis=1), LEFT + MUSIC_WIDTH + GAP
+    write_text(image, number, LEFT, y + 7)
+    waveform(image, LEFT, y + TOP + WAVE // 2, mono, 60, MUSIC_WIDTH)
+    near = music.around_seam(mono, SEAM_WAVE_S)
+    waveform(image, seam_x, y + TOP + WAVE // 2, near, 2 * SEAM_WAVE_S, SEAM_WIDTH,
+             0.9 / max(np.abs(near).max(), 1e-6))
+    top = y + TOP + WAVE + GAP
+    pitch_picture(image, LEFT, top, mono, 60, MUSIC_WIDTH)
+    pitch_picture(image, seam_x, top, music.around_seam(mono, SEAM_S), 2 * SEAM_S, SEAM_WIDTH)
+    image[y + TOP:top + SPECTRUM:6, seam_x + SEAM_WIDTH // 2] = INK
+    for phrase in range(1, music.BARS // 4):
+        column = LEFT + phrase * 4 * MUSIC_WIDTH // music.BARS
+        image[y + TOP:top + SPECTRUM:6, column] = INK
+        write_text(image, f"{phrase * 10}s", column - 14, top + SPECTRUM + 7)
+
+
+def music_sheet(names, folder):
+    size = TOP + WAVE + GAP + SPECTRUM + BOTTOM
+    image = np.empty((len(names) * size, LEFT + MUSIC_WIDTH + 2 * GAP + SEAM_WIDTH, 3))
+    image[:] = PAPER
+    for i, name in enumerate(names):
+        clip = read(folder, name)
+        for hz, label in ((300, ".3k"), (1000, "1k"), (3000, "3k"), (10000, "10k")):
+            write_text(image, label, 8, i * size + TOP + WAVE + GAP + round(height(hz)) - 5)
+        draw_music(image, i * size, clip.every, name[-2:])
+        print(f"{name}: {music.describe(clip)}")
+        phone = np.stack([sounds.on_a_phone(channel) for channel in clip.every.T], axis=1)
+        for label, loop in (("", clip.every), (" on a small speaker", phone)):
+            parts = np.split(loop[:len(loop) // 6 * 6], 6)
+            print(f"  LUFS of each 4 bars{label}: "
+                  + ", ".join(f"{music.loudness(part):.1f}" for part in parts))
+    return image
+
+
+def read(folder, name):
+    try:
+        return sounds.read(folder / f"{name}.ogg")
+    except (OSError, sounds.SoundError) as error:
+        sys.exit(f"ERROR: {name}: {error}")
 
 
 def save_png(path, image):
@@ -113,16 +171,20 @@ def main():
     parser.add_argument("--out", type=tools.folder)
     args = parser.parse_args(tools.script_args())
     out = args.out or asset_config.REPO / "build" / "previews" / f"{args.names[0]}_sheet.png"
+    loops = [name for name in args.names if name.startswith("music_")]
+    if loops and loops != args.names:
+        sys.exit("ERROR: draw music and sound effects in separate pictures")
+    save(out, music_sheet(loops, args.dir) if loops else effects_sheet(args.names, args.dir))
+
+
+def effects_sheet(names, folder):
     image = np.empty((TOP + WAVE + GAP + SPECTRUM + BOTTOM,
-                      LEFT + len(args.names) * (WIDTH + GAP), 3))
+                      LEFT + len(names) * (WIDTH + GAP), 3))
     image[:] = PAPER
     for hz, label in ((300, ".3k"), (1000, "1k"), (3000, "3k"), (10000, "10k")):
         write_text(image, label, 8, TOP + WAVE + GAP + round(height(hz)) - 5)
-    for i, name in enumerate(args.names):
-        try:
-            clip = sounds.read(args.dir / f"{name}.ogg")
-        except (OSError, sounds.SoundError) as error:
-            sys.exit(f"ERROR: {name}: {error}")
+    for i, name in enumerate(names):
+        clip = read(folder, name)
         draw(image, LEFT + i * (WIDTH + GAP), clip.samples, name[-2:])
         bands = ", ".join(f"{label} {sounds.band_db(clip.samples, low, high):.1f}"
                           for label, low, high in BANDS)
@@ -131,6 +193,10 @@ def main():
               f"({phone:.1f} on a small speaker), peak {sounds.peak_db(clip.samples):.1f} dBFS, "
               f"starts at {sounds.start_seconds(clip.samples) * 1000:.2f} ms, "
               f"{clip.size} bytes, dB by band: {bands}")
+    return image
+
+
+def save(out, image):
     out.parent.mkdir(parents=True, exist_ok=True)
     save_png(out, image)
     print(f"Wrote {out}")

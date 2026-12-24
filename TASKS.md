@@ -157,8 +157,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
   - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: the gap pane, whole and with 4 breaks, passed `asset-checker` with no fallback. The flat panes are unchanged since T018. Not seen in the game yet (T021b).
-- [~] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
+- [x] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
+  - Result: both loops passed `asset-checker`: exactly 60 s, no click at the join in 3 decoders, -16.0 LUFS, and clearly different. They are in `assets/audio/`. Judged by measurement only, so the owner still has to listen. Not played on a phone, and the game does not play music yet (T025b).
+- [ ] **T025b Play the music** · app-ui · needs T025 · audio, ui
+  - Accept: the loop of the running world plays without a gap or click, measured on a device, follows the pause, call, crash and calm room rules of `docs/audio.md`, and has a switch in Settings that is saved.
+  - The music is louder than the effects in the files. Start near -12 dB and judge it by ear on a phone. `SoundDecoder.kt` refuses stereo. A decoded loop takes 11.5 MB.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
@@ -242,6 +246,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - First close two gaps in `check.py`: a clipped sound that fades fast passes, and so does a faint tick followed by a late break.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
+  - First add rules to `lib/music.py`: clicks and gaps anywhere in the file, beats on the 96 BPM grid, the loss in mono, and the strongest tone outside the scale. Altered loops with these faults passed the review of T025.
 - [ ] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
   - Accept: 6 loops pass the checks, and all 13 have matching loudness.
 - [ ] **T040 Beat timing** · renderer · needs T035, T039 · audio

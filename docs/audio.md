@@ -70,6 +70,8 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - Endless plays its own loop, `music_w00`, in its first world. After that it plays the loop of the world whose walls it shows.
 - Write loops at about 96 kbit/s, 0.72 MB each, so that 25 take 18 MB.
 - Cross-fade over 2 s between worlds.
+- Loops are 48 kHz stereo Ogg Vorbis of exactly 2,880,000 samples. `make_music.py` holds each world as data. `lib/instruments.py` mixes on a ring, so tails and echo go on at the start.
+- An ordinary Vorbis file of a loop clicks quietly where it joins, because its two ends are in different blocks. `lib/music.py` cuts the file so that it starts and ends in the middle of the same block. Never save a loop again with another program: that brings the click back.
 - Calm rooms lower the percussion by lowering the volume of the whole track by 4 dB.
 
 ## Beat timing

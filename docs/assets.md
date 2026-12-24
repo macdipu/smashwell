@@ -154,7 +154,7 @@ blender --background --factory-startup --python-exit-code 1 \
 
 `preview_worlds.py` draws the old plan with closed walls.
 
-For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together.
+For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together. Music gets a sheet of its own, with the loop point enlarged.
 
 `check.py` fails an asset it has no rules for, so add its rules with its script. It also refuses textures, vertex colours and material extensions unless the rules name them. Run `tools/assets/test_check.py` after changing `check.py`, and `tools/assets/lib/test_blender_tools.py` after changing the shared Blender steps. `preview.py` shows the asset 10 m below the camera; change this with `--distance`. It draws see-through assets with the game's formula from `shaders/smashwell/`: bevels and sides as bands of thick glass, and pale flat faces. Change both together. `tools/assets/test_preview.py` checks that they match, so run it after changing either.
 
@@ -203,7 +203,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Shard fit | Shards fill at least 98% of the whole pane |
 | Shard data | Every shard has a path to the rim before breaking |
 | Sound effect | Under 1.5 s, no clipping, within 2 dB of the group's loudness |
-| Music | Whole number of beats, no click at the loop point |
+| Music | Exactly 2,880,000 samples, -16 LUFS within 1 dB, peaks at most -1 dBFS also between samples, 760 kB, no click or hole at the loop point, in the scale of the chimes, no 1 to 12 bars that repeat, little above 2 kHz where the glass is, unlike the other loops. Limits: `lib/music.py`, tests: `test_music.py` |
 | All assets | 45 MB in total |
 
 **Triangles in one frame** of an open world, with every pool of `lib/render/well` full and the surroundings at their limit. The limit in `docs/architecture.md` is 60,000. The closed well of today has 53,942: walls of 27,170 and props of 4,608 instead of the first row.
