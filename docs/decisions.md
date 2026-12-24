@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T033c starts before gate 3, like T031 and T033a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the rules of door, button, rods, Burst and Rain fix the shapes |
+| 2026-12-25 | In every pane file the bevel starts at height 0. Thick glass runs from -0.12 to +0.03 m, with a bevel of 0.03 m. This settles the entry for T033a | The shader takes the edge band from the height of the corners. Shards spin 0.045 m above their middle, which is not seen |
+| 2026-12-25 | Patterns 2 to 4 of rotating panes have their own makers, and the daggers of the burst point outwards from the opening. "Smaller near the middle" there compares shards nearer to the opening with those nearer to the rim | The middle of the pane has no glass |
+| 2026-12-25 | Frosted panes have the shape of flat ones, with their own break seeds. Cracked thick glass has no model: its shards are shown in place | The look of frosted glass comes from the style and the shader, and the renderer already shows cracked panes this way |
+| 2026-12-25 | A hit beside the axis may clear the way up to 0.10 less often on a rotating pane than on a gap pane | No spec asks for a number. The largest difference in the first files is 0.096, at 0.6 m, and up to 0.29 m every hit clears the way |
+| 2026-12-25 | Open, settle in T035a: whole thick glass looks almost like flat glass from above, so the renderer needs a cue, such as a stronger or double rim line | 0.15 m of thickness cannot be seen from straight above |
+| 2026-12-25 | Open, settle in T035a: the rim of a rotating pane swings out to 3.45 m, but frames start at 3.005 m and the world is kept only 3.3 m away | Found in the review of T033a |
+| 2026-12-25 | Open, settle in T035b: frosted glass must not get clearer towards the middle. The shared glass formula cuts its opacity there from 85% to about 9% from 14 m on | It must hide the next obstacle until arrival |
 | 2026-12-25 | T031 starts before gate 3, like T030, T033a and T039a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the game needs both power-ups whatever the test players say |
 | 2026-12-25 | A rotating pane hangs 0.45 m beside the axis and turns around its own middle, once in 4 beats. Its opening is over the axis on the third beat, counted from the start of the run, and it stops turning when it first breaks. This settles the open entry on how the player falls through it | Around the axis, no opening could ever line up |
 | 2026-12-25 | Open, settle in T035a: a strip of up to 0.45 m on one side of a rotating pane has no glass, and the pane reaches 0.45 m past the play zone on the other | It follows from the pane beside the axis. How it looks beside the frames is not known |

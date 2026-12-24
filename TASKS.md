@@ -219,11 +219,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
-- [~] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
+- [x] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
+  - Result: 3 whole and 12 broken panes, 17 to 22 shards each, no fallback used. `asset-checker` passed all 15. The rules of rotating panes work with the real files. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035b).
 - [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
-- [ ] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
+  - `shards.py` lets every pane with an opening have a crack that ends beside a corner of the rim. Only gap pattern 4 needs that, so narrow it to gap panes.
+- [~] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
   - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
 - [ ] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
   - Accept: the open kit of each world approved or replaced by a listed fallback.
@@ -239,8 +241,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: a side-by-side image shows 24 distinct worlds.
 - [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
+  - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
+  - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
 - [ ] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
 - [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
