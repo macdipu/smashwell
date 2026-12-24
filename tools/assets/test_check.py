@@ -1089,6 +1089,248 @@ class BrokenPanes(CheckTest):
         self.assertPaneProblem("shard objects fill 9", nodes=double)
 
 
+GAP = shards.pane_settings(STYLE, gap=True)
+GAP_NAMES = [f"glass_gap_break_{pattern:02d}" for pattern in shards.PATTERNS]
+GAP_CUTS = {name: shards.cut_pane(GAP, SEEDS[name], pattern)
+            for pattern, name in zip(shards.PATTERNS, GAP_NAMES)}
+BESIDE = next(s.id for s in GAP_CUTS[GAP_NAMES[0]] if any(
+    shards.on_opening(a, b, GAP) for a, b in zip(s.outline, s.outline[1:] + s.outline[:1])))
+
+
+def ear_free(points, faces):
+    """Cuts the hollow flat faces into triangles. to_model() can only cut convex ones."""
+    def turn(a, b, c):
+        return ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]))
+    result = []
+    for face in faces:
+        way = 1 if all(points[i][2] > 0.02 for i in face) else -1
+        if len({points[i][2] for i in face}) > 1:
+            result.append(face)
+            continue
+        left = list(face)
+        while len(left) > 3:
+            for n, b in enumerate(left):
+                a, c = left[n - 1], left[(n + 1) % len(left)]
+                corner = [points[i] for i in (a, b, c)]
+                if way * turn(*corner) > 1e-9 and not any(
+                        min(way * turn(p, q, points[i]) for p, q in
+                            zip(corner, corner[1:] + corner[:1])) >= 0
+                        for i in left if i not in (a, b, c)):
+                    result.append((a, b, c))
+                    del left[n]
+                    break
+            else:
+                raise ValueError("no corner can be cut off")
+        result.append(tuple(left))
+    return points, result
+
+
+def blue_glass(name):
+    blue = material(name)
+    blue["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
+    return blue
+
+
+def many_triangles(shape, limit):
+    """Splits a triangle of the flat top again and again, so the shape stays the same."""
+    while len(shape[1]) <= limit:
+        shape = split_top(shape)
+    return shape
+
+
+class WholeGapPane(CheckTest):
+    name = "glass_gap_whole"
+    good = to_model(*shards.whole_pane(GAP))
+
+    def moved(self, change):
+        return [change(*p) for p in self.good[0]], self.good[1]
+
+    def cases(self):
+        turned = math.radians(4.5)  # Half a side of the opening.
+
+        def turn_opening(x, y, z):
+            if math.dist((x, z), (1.65, 0)) > 0.93:
+                return x, y, z
+            return (1.65 + (x - 1.65) * math.cos(turned) - z * math.sin(turned), y,
+                    (x - 1.65) * math.sin(turned) + z * math.cos(turned))
+        return [
+            ("has 2 objects", {"copies": 2}),
+            ("422 triangles, the limit is 420", {"shape": many_triangles(self.good, 420)}),
+            ("not closed", {"shape": (self.good[0], self.good[1][:-1])}),
+            ("transforms not applied", {"nodes": [{"name": "a", "mesh": 0, "scale": [2, 2, 2]}]}),
+            ("uses 2 materials", {"materials": [material(self.name)] * 2,
+                                  "edit": add_second_material}),
+            ("material colour is", {"materials": [blue_glass(self.name)]}),
+            ("do not match their face",
+             {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}),
+            ("y size is", {"shape": self.moved(lambda x, y, z: (x, y * 0.9, z))}),
+            ("the foot outline is not that of a gap pane", {"shape": self.moved(turn_opening)}),
+            ("the bevel is not", {"shape": self.moved(shrunk_top(0.998))}),
+        ]
+
+    def test_good(self):
+        self.assertEqual(self.problems(self.name, self.good), [])
+
+    def test_each_rule_is_in_use(self):
+        for text, case in self.cases():
+            with self.subTest(problem=text):
+                self.assertProblem(text, name=self.name, **{"shape": self.good, **case})
+
+    def test_the_cases_cover_each_rule(self):
+        rules = check.RULES[self.name]
+        self.assertEqual(len(rules), len(self.cases()))
+        for index, rule in enumerate(rules):
+            fewer = rules[:index] + rules[index + 1:]
+            with self.subTest(dropped=index), mock.patch.dict(check.RULES, {self.name: fewer}):
+                self.assertTrue(any(
+                    not any(text in p for p in self.problems(
+                        self.name, **{"shape": self.good, **case}))
+                    for text, case in self.cases()), f"no test notices that {rule} is gone")
+
+    def test_wrong_panes(self):
+        """A flat pane, an opening that is not round, on the other side, or without its side."""
+        text = "outline is not that of a gap pane"
+        self.assertProblem(text, name=self.name, shape=GOOD_SHAPES["glass_flat_whole"])
+        with mock.patch.object(shards, "OPENING_SIDES", 20):
+            coarse = to_model(*shards.whole_pane(GAP))
+        self.assertProblem(text, name=self.name, shape=coarse)
+        self.assertProblem(text, name=self.name,
+                           shape=self.moved(lambda x, y, z: (-x, y, -z)))
+        points, triangles = self.good
+        self.assertProblem("the bottom outline is not", name=self.name, shape=(points, [
+            t for t in triangles if min(points[i][1] for i in t) > -0.001]))
+        self.assertProblem("height", name=self.name,
+                           shape=self.moved(lambda x, y, z: (x, y + 0.001, z)))
+
+    def test_bevel_size(self):
+        for size in (0.02, 0.024):
+            shape = to_model(*shards.whole_pane(GAP._replace(bevel=size)))
+            self.assertProblem("at a wrong height", name=self.name, shape=shape)
+
+        def pull(x, y, z):
+            """Only the opening's bevel is too wide."""
+            off = math.dist((x, z), (1.65, 0))
+            share = 1.005 if y > 0.024 and off < 1.0 else 1
+            return 1.65 + (x - 1.65) * share, y, z * share
+        self.assertProblem("the bevel is not", name=self.name, shape=self.moved(pull))
+
+
+class BrokenGapPanes(CheckTest):
+    name = GAP_NAMES[0]
+
+    def pane_problems(self, name=None, shapes=None, nodes=None, data=None, **options):
+        """Like that of BrokenPanes."""
+        name = name or self.name
+        pieces = GAP_CUTS[name]
+        meshes = [list(to_model(*ear_free(*shards.shard_prism(s, GAP)))) for s in pieces]
+        entries = [{"name": shards.object_name(s.id), "mesh": s.id,
+                    "translation": [s.centre[0], 0, -s.centre[1]]} for s in pieces]
+        file = json.loads(json.dumps(shards.to_data(pieces, GAP, name, "gap", int(name[-2:]),
+                                                    SEEDS[name])))
+        for change, target in ((shapes, meshes), (nodes, entries), (data, file)):
+            if change:
+                change(target)
+        change_normals = options.pop("change_normals", lambda normals: normals)
+        ready = [split(*mesh) for mesh in meshes]
+        write_glb(self.folder / f"{name}.glb",
+                  [(p, t, change_normals(n), 0) for p, t, n in ready],
+                  options.pop("materials", [material(name)]), entries, **options)
+        (self.folder / f"{name}.json").write_text(json.dumps(file), encoding="utf-8")
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def assertPaneProblem(self, text, **case):
+        problems = self.pane_problems(**case)
+        self.assertTrue(any(text in p for p in problems), f"{text!r} not in {problems}")
+
+    def cases(self):
+        def one(change):
+            def apply(meshes):
+                meshes[BESIDE][0] = [change(*p) for p in meshes[BESIDE][0]]
+            return apply
+
+        def every(change):
+            def apply(meshes):
+                for mesh in meshes:
+                    mesh[0] = [change(*p) for p in mesh[0]]
+            return apply
+
+        def heavy(meshes):
+            meshes[BESIDE][:] = many_triangles(meshes[BESIDE], shards.MAX_SHARD_TRIANGLES)
+
+        def drop(count):
+            def apply(nodes):
+                del nodes[count:]
+            return apply
+        return [
+            ("has 11 shard objects", {"nodes": drop(11)}),
+            ("triangles, the limit is 76", {"shapes": heavy}),
+            ("not closed", {"shapes": lambda meshes: meshes[BESIDE][1].pop()}),
+            ("transforms not applied",
+             {"nodes": lambda nodes: nodes[BESIDE].update(scale=[1, 1, 1])}),
+            ("uses 2 materials", {"materials": [material(self.name)] * 2,
+                                  "edit": add_second_material}),
+            ("material colour is", {"materials": [blue_glass(self.name)]}),
+            ("do not match their face",
+             {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}),
+            ("y size is", {"shapes": every(lambda x, y, z: (x, y * 0.9, z))}),
+            ("the bevel is not", {"shapes": one(shrunk_top(0.98))}),
+            ("m2 compared with the whole pane", {"nodes": drop(-1)}),
+            ("shard file: shard 0: neighbours are",
+             {"data": lambda data: data["shards"][0]["neighbours"].pop()}),
+            ("that follows from the shard file", {"data": swap_z}),
+        ]
+
+    def test_good_patterns_pass(self):
+        for name in GAP_NAMES:
+            self.assertEqual(self.pane_problems(name), [], name)
+            self.assertIs(check.RULES[name], check.BROKEN_GAP_PANE)
+
+    def test_each_rule_is_in_use(self):
+        for text, case in self.cases():
+            with self.subTest(problem=text):
+                self.assertPaneProblem(text, **case)
+
+    def test_the_cases_cover_each_rule(self):
+        rules = check.RULES[self.name]
+        self.assertEqual(len(rules), len(self.cases()))
+        for index, rule in enumerate(rules):
+            fewer = rules[:index] + rules[index + 1:]
+            with self.subTest(dropped=index), mock.patch.dict(check.RULES, {self.name: fewer}):
+                self.assertTrue(any(
+                    not any(text in p for p in self.pane_problems(**case))
+                    for text, case in self.cases()), f"no test notices that {rule} is gone")
+
+    def test_the_opening_must_be_round_and_upright(self):
+        """Not the straight side of the shard file, and not pulled in at the bottom."""
+        shard = GAP_CUTS[self.name][BESIDE]
+
+        def straight_side(meshes):
+            flat = GAP._replace(opening=None)
+            meshes[BESIDE][:] = to_model(*shards.shard_prism(shard, flat))
+        name = shards.object_name(BESIDE)
+        for level in ("foot", "bottom"):
+            self.assertPaneProblem(f"{name}: the {level} outline is", shapes=straight_side)
+        for level in ("middle", "bottom"):
+            def pull(meshes):
+                meshes[BESIDE][:] = pulled_in(meshes[BESIDE], level, None, 0.001)
+            self.assertPaneProblem(f"{name}: the {'foot' if level == 'middle' else level} outline",
+                                   shapes=pull)
+
+    def test_upside_down(self):
+        def flip(meshes):
+            meshes[BESIDE][:] = upside_down(*meshes[BESIDE])
+        self.assertPaneProblem("the bevel is not", shapes=flip)
+
+    def test_model_and_file_disagree(self):
+        def swap_names(nodes):
+            nodes[0]["name"], nodes[1]["name"] = nodes[1]["name"], nodes[0]["name"]
+        self.assertPaneProblem("shard_00: origin is", nodes=swap_names)
+        self.assertPaneProblem("is in only one of the model and the shard file",
+                               nodes=lambda nodes: nodes[3].update(name="piece"))
+        self.assertPaneProblem("shard file: type is 'flat'",
+                               data=lambda data: data.update(type="flat"))
+
+
 class ShardHelpers(CheckTest):
     """Options for models with many objects."""
     MOVED = [{"name": "a", "mesh": 0, "translation": [-1, 0, 0]},

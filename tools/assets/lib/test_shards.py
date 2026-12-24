@@ -1,4 +1,4 @@
-"""Tests for shards.py, run on the four flat panes with their manifest seeds.
+"""Tests for shards.py, run on the flat and gap panes with their manifest seeds.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/lib/test_shards.py
@@ -114,10 +114,10 @@ def camera_blockers(pieces, released):
 
 # --- How different two patterns look ---------------------------------------
 
-def look(data):
+def look(data, hub=(0.0, 0.0)):
     """Shares of crack length: running outwards, running around, and in one shared direction.
 
-    None of them changes when the game rotates the pattern.
+    None of them changes when the game rotates the pattern. Outwards and around are seen from hub.
     """
     cracks = []
     for s in data["shards"]:
@@ -125,8 +125,8 @@ def look(data):
             if min(math.hypot(*a), math.hypot(*b)) < 0.98 * PANE.radius:  # Not the pane's edge.
                 middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                 way = math.atan2(b[1] - a[1], b[0] - a[0])
-                off = abs((way - math.atan2(middle[1], middle[0]) + math.pi / 2) % math.pi
-                          - math.pi / 2)
+                outwards = math.atan2(middle[1] - hub[1], middle[0] - hub[0])
+                off = abs((way - outwards + math.pi / 2) % math.pi - math.pi / 2)
                 cracks.append((math.dist(a, b), way, math.degrees(off)))
     total = sum(c[0] for c in cracks)
 
@@ -138,8 +138,8 @@ def look(data):
             max(together(math.radians(d)) for d in range(180)) / total)
 
 
-def look_distance(a, b):
-    return max(abs(x - y) for x, y in zip(look(a), look(b)))
+def look_distance(a, b, hubs=((0.0, 0.0),)):
+    return max(abs(x - y) for hub in hubs for x, y in zip(look(a, hub), look(b, hub)))
 
 
 CLEARLY_DIFFERENT = 0.15
@@ -440,6 +440,155 @@ class Meshes(unittest.TestCase):
                 self.check_solid(vertices, bad, 76)
         with self.assertRaises(AssertionError):
             self.check_solid(vertices, faces, shards.triangle_count(faces) - 1)
+
+
+GAP = shards.pane_settings(STYLE, gap=True)
+GAP_SEEDS = {p: next(a["seed"] for a in MANIFEST["assets"]
+                     if a["name"] == f"glass_gap_break_{p:02d}") for p in shards.PATTERNS}
+GAP_CUT = {p: shards.cut_pane(GAP, seed, p) for p, seed in GAP_SEEDS.items()}
+
+
+def gap_data(pattern):
+    return shards.to_data(GAP_CUT[pattern], GAP, f"glass_gap_break_{pattern:02d}", "gap", pattern,
+                          GAP_SEEDS[pattern])
+
+
+GAP_FILES = {p: json.loads(shards.to_json_text(gap_data(p))) for p in GAP_CUT}
+
+
+class GapPanes(unittest.TestCase):
+    """The opening is a circle of 0.9 m around (1.65, 0)."""
+    def each(self):
+        for pattern, data in GAP_FILES.items():
+            with self.subTest(pattern=shards.PATTERNS[pattern]):
+                yield pattern, data["shards"]
+
+    def test_the_opening_and_the_camera(self):
+        """The numbers of docs/levels.md. The camera's path is all glass, with 0.1 m to spare."""
+        self.assertAlmostEqual(GAP.opening.distance, 1.65)
+        self.assertAlmostEqual(GAP.opening.radius, 0.9)
+        for _, pieces in self.each():
+            for p in disc(CAMERA + 0.1, 0.05):
+                self.assertEqual(sum(contains(s["outline"], (p[0] + 0.0013, p[1] + 0.0007))
+                                     for s in pieces), 1)
+
+    def test_shards_follow_every_rule(self):
+        for pattern, pieces in self.each():
+            self.assertEqual(shards.problems(GAP_CUT[pattern], GAP), [])
+            self.assertTrue(12 <= len(pieces) <= 24, len(pieces))
+            for s in pieces:
+                o = s["outline"]
+                self.assertGreater(min(turn(o[i - 2], o[i - 1], o[i]) for i in range(len(o))), 0)
+                self.assertGreaterEqual(narrowest(o), 0.08, s["id"])
+                self.assertLess(math.dist(s["centre"], balance_point(o)), 2e-5, s["id"])
+            everyone = {s["id"] for s in pieces}
+            self.assertEqual(reaches_rim(pieces, everyone), everyone)
+            self.assertGreater(shards.size_growth(GAP_CUT[pattern], GAP), 1.4)
+
+    def test_fill(self):
+        """Every point is in one shard or, in the opening, in none. Grid of 4 cm."""
+        points = [(x + 0.0013, y + 0.0007) for x, y in disc(PANE.radius, 0.04)]
+        glass = math.pi * (3.0 ** 2 - 0.9 ** 2)
+        for _, pieces in self.each():
+            for p in points:
+                count = sum(contains(s["outline"], p) for s in pieces)
+                off = math.dist(p, (1.65, 0)) - 0.9
+                if off < -0.04:
+                    self.assertEqual(count, 0, p)
+                elif off > 0.04 and math.hypot(*p) < 3.0 * math.cos(math.pi / 24):
+                    self.assertEqual(count, 1, p)
+                self.assertLess(count, 2, p)
+            total = sum(turn((0, 0), a, b) / 2 for s in pieces for a, b in edges(s["outline"]))
+            self.assertGreaterEqual(total / glass, 0.98)
+
+    def test_centre_hit_clears_the_camera(self):
+        for pattern, pieces in self.each():
+            touching = {s["id"] for s in pieces if nearest(s["outline"], (0, 0)) <= BREAK}
+            standing = {s["id"] for s in pieces} - touching
+            expected = touching | (standing - reaches_rim(pieces, standing))
+            released = shards.released_by(GAP_CUT[pattern], (0.0, 0.0), BREAK)
+            self.assertEqual(released, sorted(expected))
+            self.assertEqual(camera_blockers(pieces, released), set())
+            self.assertGreaterEqual(shards.gap_radius(GAP_CUT[pattern], released), CAMERA)
+            self.assertLess(len(released), len(pieces), "some glass should stay on the rim")
+
+    def test_patterns_look_different(self):
+        """The web's spokes and rings go around the opening, and the daggers around the axis."""
+        hubs = (0.0, 0.0), (1.65, 0.0)
+        for a in GAP_FILES:
+            for b in range(1, a):
+                self.assertGreater(look_distance(GAP_FILES[a], GAP_FILES[b], hubs),
+                                   CLEARLY_DIFFERENT,
+                                   f"{shards.PATTERNS[a]} and {shards.PATTERNS[b]}")
+
+    def test_same_seed_same_text(self):
+        for pattern, pieces in self.each():
+            random.seed(pattern)
+            self.assertEqual(shards.cut_pane(GAP, GAP_SEEDS[pattern], pattern), GAP_CUT[pattern])
+            self.assertEqual(shards.from_data(GAP_FILES[pattern]), GAP_CUT[pattern])
+
+    def test_shard_models(self):
+        """Closed, upright at the opening, with an edge at height 0 and the round opening."""
+        glass = 0.0
+        for radius, sides, sign in ((3.0, 72, 1), (0.9, 40, -1)):
+            glass += sign * sides / 2 * radius ** 2 * math.sin(math.tau / sides)
+        for pattern, pieces in self.each():
+            total = 0.0
+            for s in GAP_CUT[pattern]:
+                vertices, faces = shards.shard_prism(s, GAP)
+                self.assertLessEqual(shards.triangle_count(faces), 76)
+                self.assertEqual({round(v[2], 9) for v in vertices}, {-0.025, 0.0, 0.025})
+                used = Counter(edge for f in faces for edge in edges(f))
+                self.assertEqual(set(used.values()), {1})
+                self.assertEqual({(b, a) for a, b in used}, set(used), "a hole")
+                levels = {z: [(x + s.centre[0], y + s.centre[1]) for x, y, h in vertices
+                              if abs(h - z) < 1e-9] for z in (-0.025, 0.0)}
+                total += sum(turn((0, 0), a, b) / 2 for a, b in edges(levels[0.0]))
+                around = [{p for p in ring if math.dist(p, (1.65, 0)) < 0.91}
+                          for ring in levels.values()]
+                for p in around[1]:  # The foot of the bevel is right above the bottom.
+                    self.assertLess(min(math.dist(p, q) for q in around[0]), 1e-6)
+                    self.assertAlmostEqual(math.dist(p, (1.65, 0)), 0.9, delta=0.003)
+            self.assertAlmostEqual(total, glass, 3)
+
+    def test_the_opening_looks_round(self):
+        pixels = 2340 / 2 / math.tan(math.radians(75 / 2)) * GAP.opening.radius / 10
+        self.assertLess((1 - math.cos(math.pi / shards.OPENING_SIDES)) * pixels, 0.5)
+        self.assertEqual(len(shards.round_opening(GAP)), shards.OPENING_SIDES)
+
+    def test_whole_pane(self):
+        """The bevels, the top and the side of the opening. With the hidden faces it is closed."""
+        vertices, faces = shards.whole_pane(GAP)
+        self.assertEqual(shards.triangle_count(faces), 416)
+        self.assertEqual({round(v[2], 9) for v in vertices}, {-0.025, 0.0, 0.025})
+        self.assertTrue(all(math.dist(v[:2], (1.65, 0)) < 0.901 for v in vertices if v[2] < -0.01))
+        below, others = shards.whole_pane_shell(GAP)
+
+        def triangles(faces):
+            return [(f[0], *f[i:i + 2]) for f in faces for i in range(1, len(f) - 1)]
+        points, all_faces = geometry.joined((vertices, triangles(faces)),
+                                            (below, triangles(others)))
+        self.assertEqual(geometry.surface_problems(points, all_faces), [])
+        volume, _ = geometry.volume_and_centre(points, all_faces)
+        self.assertAlmostEqual(volume, 0.05 * math.pi * (9 - 0.81), delta=0.012)
+
+    def test_bad_openings_are_caught(self):
+        pieces = GAP_CUT[1]
+        self.assertTrue(any("sides of the opening" in p
+                            for p in shards.problems(shards.cut_pane(PANE, SEEDS[1], 1), GAP)))
+        beside = next(s for s in pieces if any(shards.on_opening(a, b, GAP)
+                                               for a, b in edges(s.outline)))
+        rest = shards.make_shards([s.outline for s in pieces if s is not beside], GAP)
+        self.assertIn("the sides of the opening do not close", shards.problems(rest, GAP))
+        inner = next(s for s in pieces if not s.touches_rim and not any(
+            shards.on_opening(a, b, GAP) for a, b in edges(s.outline)))
+        rest = shards.make_shards([s.outline for s in pieces if s is not inner], GAP)
+        self.assertTrue(any("of glass is missing" in p for p in shards.problems(rest, GAP)))
+
+    def test_bad_settings(self):
+        for opening in (shards.Opening(1.65, 0.0), shards.Opening(math.nan, 0.9)):
+            with self.assertRaises(shards.ShardError):
+                shards.whole_pane(GAP._replace(opening=opening))
 
 
 class Broken(unittest.TestCase):

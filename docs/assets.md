@@ -124,6 +124,14 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 - **What may differ from the JSON:** a shard's bottom face has exactly the outline in the JSON. From the foot of the bevel up, its rim edges bulge out by at most 0.026 m, never past the circle. A crack runs on in its own direction to the rounder rim, so neighbours still meet. `check.py` refuses a bulge anywhere else, and any gap.
 - **Whole panes are open below:** the file has only the bevel and the flat top, because the game always sees a whole pane from above. The preview from below is therefore empty. `check.py` adds the side and bottom to look for holes. Shards tumble, so they are closed.
 
+## Opening of a gap pane
+
+- **One set of models:** the opening is a circle of 0.9 m radius with its middle 1.65 m from the axis, always at +x (z = 0) in the files. The game turns the whole pane around the axis to put the opening elsewhere. A whole pane and its 4 patterns share it, and the pattern gets no turn of its own.
+- **Camera:** the opening ends 0.75 m from the axis, and the camera is 0.6 m wide each way. So its path is all glass and must be broken.
+- **Two openings, like the rim:** shards must be convex in the JSON, so the opening there is a polygon of 9 or 10 sides with a crack at each corner. The models have a circle of 40 sides, 0.4 pixels off at 10 m. The two are at most 0.04 m apart. The JSON has no field for the opening: it is where no shard is.
+- **Its side is drawn:** the camera sees it, so a whole gap pane has it, straight down from the bevel. At the opening the bottom of a shard is round too.
+- **`touchesRim`** means the outer rim only. The opening holds nothing.
+
 ## Automatic checks
 
 | Check | Limit |
@@ -131,6 +139,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Wall section | 2,800 triangles, with no outside or flat ends |
 | Prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
+| Whole gap pane | 420 triangles, with the side of its opening |
 | Broken pane | 12 to 24 shards, 76 triangles each, at most 7 corners in the JSON |
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
 | Ball | 432 triangles |
@@ -160,6 +169,8 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5 s, and 60 come from at least 3 panes. If all 60 were of the largest kind, it would be 55,754.
 
 A broken pane has 620 to 928 triangles instead of 214. It counts in full while any shard is in place, because the renderer sends the whole pane and only shrinks the missing shards to nothing. So each adds up to 714: 8 of the largest fit, with 59,654, and 9 do not, with 60,368. If all 16 panes were broken it would be 65,366. Every pool full at once is unlikely: a run on the emulator reached 36,908.
+
+**Gap panes.** A whole one has 416 triangles, 202 more than a flat one, and a broken one 956 to 1,130. If all 16 panes are gap panes the total is 57,780, counting 3,234 for 60 flying shards of pattern 3. With power-ups under 320 triangles it is 55,988, and 5 broken ones fit, each adding up to 714.
 
 **Power-up models must stay under 320 triangles.** With that the total is 52,150, which leaves room for 10 broken panes.
 
