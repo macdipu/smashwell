@@ -98,6 +98,14 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
   - Result: 24 pooled glints for 1 more draw call. Glass is now drawn on its near side only, so an amber gem behind three panes in w01 has 2.4 times the contrast, and the scripted run needs at most 45 draw calls instead of 71. A pane keeps an OKLab contrast of at least 0.084 up to 30 m in all 12 worlds, w07 being the weakest. Reviewed. Not run on a phone.
+- [~] **T018d Richer light, glass and smooth edges** · renderer · needs T019b · style, architecture
+  - Accept: pictures before and after show every point of the second list under "Quality bar" in `docs/style.md` that belongs to light and edges. Glass and gems stand out at least as well as before in all 12 worlds, and the draw limits hold. Smoothing can be turned off, and a device without it still plays. Owns `lib/render/` and `shaders/`.
+- [~] **T018e Richer models and the icon** · modeller · needs T019a · assets, style
+  - Accept: `asset-checker` approves a faceted amber gem, a rounder ball, world 1 walls and props with baked shadow in the vertex colour, and the app icon.
+- [~] **T018f Drawn name and richer screens** · app-ui · needs T027a · ui, style
+  - Accept: the name is drawn lettering, and Home, the counters, Settings and game over look richer in pictures at 360x780. Every tap guard and count rule stays. Owns `lib/app/screens/`.
+- [ ] **T018g Rounder panes** · glass-maker · needs T018d · assets, style
+  - Accept: `asset-checker` approves whole and broken panes whose rim shows no corners at 10 m, with the break patterns and shard data unchanged for the rules.
 - [x] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
   - Accept: the 4 walls, 3 props and 1 texture of w01 are approved by `asset-checker` or replaced by a listed fallback. Moved here from T024a by the owner.
   - Result: all 8 assets approved by `asset-checker`, the 4 walls at the second try. Walls have 1,144 to 1,426 triangles and props 540 to 684, and all rebuild byte for byte. The game does not use the texture. Drawn in the game since T019b.

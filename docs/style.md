@@ -21,7 +21,16 @@ The owner wants the game to look rich and finished (2026-12-24). These are quali
 - **Glow:** gems have a soft light at their heart that is visible from far away.
 - **Restraint:** large calm surfaces, few colours, and one clear thing to look at.
 
-Reflections and glows are cheap formulas in our own shader. No extra render passes, and the limits in `docs/architecture.md` still hold.
+The owner saw the build of `33f720d` and found it cheap (2026-12-24). A new look must fix these causes:
+
+- **Smooth edges:** no stair steps on edges, and nothing round shows its corners at game distance.
+- **Solid walls:** joints, niches and the places under ledges are darker than open surfaces. Blocks have a lit edge and a hint of polish, and near walls are clearly richer than far ones. No large area is one flat tone.
+- **Thick glass:** an edge is a band of glass with a bright line, a darker inside and a tint, not a solid white bar. It stays easy to see.
+- **Cut gems:** facets differ in brightness and flash as the gem turns. The glow sits inside the crystal and does not hide the facets.
+- **Deep well:** the middle of the well is the darkest place, so gems and glass stand out against it.
+- **Name:** the name on Home is our own drawn lettering in cut glass, not a font with a shadow. The app icon shows the same glass and ball.
+
+Reflections and glows are cheap formulas in our own shader. Edge smoothing may use multisampling. No other extra render passes, and the limits in `docs/architecture.md` still hold.
 
 ## Worlds
 

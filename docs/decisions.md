@@ -22,6 +22,9 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The look is improved again before gate 2 (T018d to T018g), and the gate 2 build is made again after that | The owner found the graphics, the 3D shapes and the display of the name cheap |
+| 2026-12-24 | Edges are smoothed after all, with a way to turn it off. This replaces "No edge smoothing for now" | The stair steps are a main cause of the cheap look. The cost on the phone is not measured yet |
+| 2026-12-24 | Walls and props carry their baked shadow in the red channel of the vertex colour: 1 is open, 0 is fully shaded. A model without it counts as 1 | It gives depth to the joints for almost no cost |
 | 2026-12-24 | The save stays at version 3. Best depth and settings are extra entries | The gate 2 build and newer builds can read the counts in each other's file |
 | 2026-12-24 | Best depth is the deepest run that ended by the rules, one for the phone, also for the next test player | A run that broke can report a wrong depth |
 | 2026-12-24 | Reduced motion is on if the player or the phone asks for it, and the game cannot turn off the choice of the phone | The phone setting is there for a reason |
