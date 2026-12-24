@@ -108,7 +108,12 @@ Future<void> showWorldScreen(
           WorldScreen.counters => counters(27),
           WorldScreen.countersLow => counters(4),
           WorldScreen.settings => SettingsScreen(
-            settings: (sound: true, vibration: false, reducedMotion: false),
+            settings: (
+              music: true,
+              sound: true,
+              vibration: false,
+              reducedMotion: false,
+            ),
             motionReducedByPhone: false,
             notSaved: false,
             onChanged: (_) {},
@@ -125,7 +130,12 @@ Future<void> showWorldScreen(
             streak(5, 0)..heldPowerUp = PowerUpKind.feather,
             [
               PausedPanel(
-                settings: (sound: true, vibration: false, reducedMotion: false),
+                settings: (
+                  music: true,
+                  sound: true,
+                  vibration: false,
+                  reducedMotion: false,
+                ),
                 onSettingsChanged: (_) {},
                 onResume: () {},
                 onRestart: () {},

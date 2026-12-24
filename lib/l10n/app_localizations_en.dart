@@ -103,6 +103,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get back => 'Back';
 
   @override
+  String get music => 'Music';
+
+  @override
   String get sound => 'Sound';
 
   @override

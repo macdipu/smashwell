@@ -8,10 +8,16 @@ import android.media.AudioManager
  * so this runs in a plain test.
  *
  * Only a call or a short interruption makes the game quiet. When another app takes the sound for
- * good, such as the player's own music, the game plays over it.
+ * good, such as the player's own music, the sounds play over it, but our music does not.
  */
 class Quiet {
     private var interrupted = false
+    private var otherMusic = false
+
+    /** [usages] are those of all sounds playing when the game starts to play. */
+    fun onStart(usages: List<Int>) {
+        otherMusic = AudioAttributes.USAGE_MEDIA in usages
+    }
 
     /** What Android answered when asked for the focus. */
     fun onRequested(answer: Int) {
@@ -22,6 +28,8 @@ class Quiet {
     /** True if the sounds that play now must end. */
     fun onFocusChange(change: Int): Boolean {
         interrupted = change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        // Most likely the player started music. Ours stays silent until it starts again.
+        if (change == AudioManager.AUDIOFOCUS_LOSS) otherMusic = true
         // For AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK Android itself lowers the volume.
         return interrupted
     }
@@ -32,6 +40,9 @@ class Quiet {
 
     /** The mode also covers a call while we do not hold the focus. */
     fun isQuiet(audioMode: Int) = interrupted || audioMode != AudioManager.MODE_NORMAL
+
+    /** Two pieces of music at once are only noise, so that of the player goes first. */
+    fun allowsMusic(audioMode: Int) = !otherMusic && !isQuiet(audioMode)
 
     companion object {
         /**

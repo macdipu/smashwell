@@ -1,0 +1,265 @@
+import 'dart:async';
+import 'dart:developer';
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+import 'package:smashwell/app/audio/music_player.dart';
+import 'package:smashwell/app/audio/sound_player.dart' show StepTime;
+import 'package:smashwell_core/smashwell_core.dart';
+
+/// The worlds whose loop is in `assets/audio/`. T039b adds the others here.
+const Set<int> shippedLoops = {1, 2};
+
+/// Plays the loop of the running world, by `docs/audio.md`.
+///
+/// Music plays only while a run goes on: it starts with a frame of the run,
+/// and never by itself. So it is silent on every other screen, while the run is
+/// paused, and in the countdown.
+class MusicService {
+  MusicService({
+    required this._player,
+    this._loops = shippedLoops,
+    this._isCalm = _neverCalm,
+    Duration Function()? now,
+  }) : _now = now ?? (() => Duration(microseconds: Timeline.now)) {
+    _inFront = switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.resumed => true,
+      _ => false,
+    };
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _inFront = state == AppLifecycleState.resumed;
+        if (!_inFront) _stop();
+      },
+    );
+  }
+
+  /// How much quieter the music is than its files, which are louder than the
+  /// effects. Judge it by ear on a phone.
+  static const level = -12.0;
+
+  /// On top of [level].
+  static const calmLevel = -4.0;
+  static const Duration calmFade = Duration(seconds: 1);
+  static const crashLevel = -6.0;
+  static const crashTime = Duration(milliseconds: 500);
+
+  static const worldFade = Duration(seconds: 2);
+  static const endFade = Duration(seconds: 2);
+
+  /// Half a second. The player corrects the music once in a bar of 2.5 s.
+  static const int _syncSteps = stepsPerSecond ~/ 2;
+
+  static bool _neverCalm(GameState state) => false;
+
+  final MusicPlayer _player;
+  final Set<int> _loops;
+
+  /// Whether the camera is in a calm room.
+  final bool Function(GameState state) _isCalm;
+  final Duration Function() _now;
+  late final AppLifecycleListener _lifecycle;
+
+  final Set<String> _loaded = {};
+
+  /// Each load has its own object, because the same file may load again after
+  /// the first time was given up.
+  final Map<String, Object> _loading = {};
+
+  /// Not tried again before the next run.
+  final Set<String> _failed = {};
+
+  /// What the run needs now. Other loops are freed.
+  String? _wanted;
+
+  /// What plays now, or null.
+  String? _playing;
+
+  /// Whether music may still be fading out after a run.
+  bool _fading = false;
+  bool _calm = false;
+  int _syncedStep = 0;
+
+  bool _on = true;
+  bool _inFront = true;
+  bool _paused = false;
+  bool _ended = false;
+  bool _disposed = false;
+
+  bool get on => _on;
+  set on(bool value) {
+    if (value == _on) return;
+    _on = value;
+    if (value) {
+      _wanted ??= _fileOf(1);
+      _loadWanted();
+    } else {
+      _stop();
+      _dropAllBut(null);
+    }
+  }
+
+  /// Set while the run stands still. The music goes on with the next frame of
+  /// the run after it.
+  bool get paused => _paused;
+  set paused(bool value) {
+    _paused = value;
+    if (value) _stop();
+  }
+
+  /// The loop for [world], or null without any. 0 is Endless. A world without
+  /// its own loop has that of the last world before it that has one.
+  String? _fileOf(int world) {
+    final best = _loops.contains(world)
+        ? world
+        : _loops.fold(
+            0,
+            (best, loop) => world == 0 || loop < world ? max(best, loop) : best,
+          );
+    if (!_loops.contains(best)) return null;
+    return 'music_w${'$best'.padLeft(2, '0')}';
+  }
+
+  /// Loads the loop that every run starts with. Call it when nothing else has
+  /// to be loaded, because it keeps the phone busy for a while. Without it the
+  /// loop loads in the first run, and the music starts a little later.
+  void prepare() {
+    _wanted = _fileOf(1);
+    _loadWanted();
+  }
+
+  void _loadWanted() {
+    _failed.clear();
+    if (_wanted case final file?) unawaited(_load(file));
+  }
+
+  Future<void> _load(String file) async {
+    if (!_on || _disposed) return;
+    if (_loaded.contains(file) || _failed.contains(file)) return;
+    if (_loading.containsKey(file)) return;
+    final load = _loading[file] = Object();
+    final ready = await _player.load(file);
+    if (!identical(_loading[file], load)) return;
+    _loading.remove(file);
+    if (!ready) {
+      _failed.add(file);
+      // It may have started already.
+      if (_playing == file) _stop();
+    } else if (file == _wanted || file == _playing) {
+      _loaded.add(file);
+    } else {
+      _player.unload(file);
+    }
+  }
+
+  /// A loop takes 11.5 MB.
+  void _keepOnly(String? file) {
+    for (final other in _loaded.difference({file})) {
+      _loaded.remove(other);
+      _player.unload(other);
+    }
+  }
+
+  /// Also gives up loading the others, which stops the decoder.
+  void _dropAllBut(String? file) {
+    _keepOnly(file);
+    for (final other in {..._loading.keys}.difference({file})) {
+      _loading.remove(other);
+      _player.unload(other);
+    }
+  }
+
+  /// Call after the steps of each frame in which the run goes on, with the
+  /// [state] after them.
+  void onFrame(GameState state) {
+    if (!_on || !_inFront || _paused || _ended || _disposed) return;
+    final file = _fileOf(state.world);
+    if (file == null) return;
+    _wanted = file;
+    // Until it is ready, the loop of the world before goes on.
+    if (!_loaded.contains(file)) unawaited(_load(file));
+    final calm = _isCalm(state);
+    if (_playing == null) {
+      final first = _firstFor(file);
+      if (first == null) return;
+      _syncedStep = state.step;
+      _player.start(
+        first,
+        from: _place(state),
+        level: _levelIn(calm: calm),
+      );
+      _fading = false;
+      _calm = calm;
+      _playing = first;
+      if (first == file) _keepOnly(file);
+    } else if (_playing != file && _loaded.contains(file)) {
+      _player.change(file, fade: worldFade);
+      _playing = file;
+      _keepOnly(file);
+    }
+    if (calm != _calm) {
+      _calm = calm;
+      _player.setLevel(_levelIn(calm: calm), fade: calmFade);
+    }
+    if (state.step - _syncedStep >= _syncSteps) {
+      _syncedStep = state.step;
+      _player.sync(_place(state));
+    }
+  }
+
+  /// What to start when the world has [file]. If that is not there yet, it is
+  /// the loop of the world before, for example after a pause. Without that,
+  /// [file] starts while it loads.
+  String? _firstFor(String file) {
+    if (_loaded.contains(file)) return file;
+    return _loaded.lastOrNull ?? (_loading.containsKey(file) ? file : null);
+  }
+
+  StepTime _place(GameState state) => (step: state.step, at: _now());
+
+  static double _levelIn({required bool calm}) =>
+      calm ? level + calmLevel : level;
+
+  /// Call right after the step that made [events].
+  void onEvents(List<GameEvent> events) {
+    for (final event in events) {
+      if (event is Crashed && _playing != null) {
+        _player.dip(crashLevel, time: crashTime);
+      }
+      if (event is RunEnded) {
+        _ended = true;
+        _stop(fade: endFade);
+      }
+    }
+  }
+
+  /// Call when a run leaves the screen. If the run [ended] by the rules, its
+  /// music goes on fading out. Otherwise it is silent at once.
+  ///
+  /// This also ends a pause.
+  void leaveRun({required bool ended}) {
+    if (!ended) _stop();
+    _ended = false;
+    _paused = false;
+    // The run may have ended in another world.
+    _dropAllBut(_fileOf(1));
+    prepare();
+  }
+
+  void _stop({Duration fade = Duration.zero}) {
+    final fades = fade > Duration.zero;
+    // Music that fades out can still be ended at once.
+    if (_playing == null && (fades || !_fading)) return;
+    _playing = null;
+    _fading = fades;
+    _player.stop(fade: fade);
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _lifecycle.dispose();
+    _stop();
+    _dropAllBut(null);
+  }
+}

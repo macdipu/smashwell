@@ -55,7 +55,7 @@ class PlayingScreen extends StatefulWidget {
   /// paused then.
   final bool ended;
   final Settings settings;
-  final ValueChanged<Settings> onSettingsChanged;
+  final ChangeSettings onSettingsChanged;
 
   /// Both give up the run, and come from the panel only.
   final VoidCallback onRestart;

@@ -49,7 +49,12 @@ void main() {
       'countsLost': false,
       'bestDepth': 0.0,
       'worldReached': 1,
-      'settings': {'sound': true, 'vibration': true, 'reducedMotion': false},
+      'settings': {
+        'music': true,
+        'sound': true,
+        'vibration': true,
+        'reducedMotion': false,
+      },
     });
     expect(SaveStore.open(folder).players, [counts(replays: 2)]);
   });
@@ -127,8 +132,18 @@ void main() {
   });
 
   group('best depth and settings', () {
-    const quiet = (sound: false, vibration: false, reducedMotion: true);
-    const usual = (sound: true, vibration: true, reducedMotion: false);
+    const quiet = (
+      music: false,
+      sound: false,
+      vibration: false,
+      reducedMotion: true,
+    );
+    const usual = (
+      music: true,
+      sound: true,
+      vibration: true,
+      reducedMotion: false,
+    );
 
     test('start at 0 and with everything on', () {
       final save = SaveStore.open(folder);
@@ -140,7 +155,7 @@ void main() {
       SaveStore.open(folder)
         ..runFinished(120.5, world: 1)
         ..runFinished(80, world: 1)
-        ..changeSettings(quiet);
+        ..changeSettings((_) => quiet);
       final save = SaveStore.open(folder);
       expect(save.bestDepth, 120.5);
       expect(save.settings, quiet);
@@ -152,7 +167,7 @@ void main() {
     test('are kept for the next player', () {
       SaveStore.open(folder)
         ..runFinished(120, world: 1)
-        ..changeSettings(quiet)
+        ..changeSettings((_) => quiet)
         ..startNextPlayer();
       expect(SaveStore.open(folder).bestDepth, 120);
       expect(SaveStore.open(folder).settings, quiet);
@@ -183,7 +198,7 @@ void main() {
       expect(save.bestDepth, 0);
       expect(save.worldReached, 1);
       expect(save.settings, usual);
-      save.changeSettings(quiet);
+      save.changeSettings((_) => quiet);
 
       final again = SaveStore.open(folder);
       expect(again.players, players);
@@ -197,7 +212,7 @@ void main() {
       SaveStore.open(folder)
         ..addReplay()
         ..runFinished(120, world: 1)
-        ..changeSettings(quiet);
+        ..changeSettings((_) => quiet);
       return jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
     }
 
@@ -265,6 +280,16 @@ void main() {
       expect(save.players, [counts(replays: 1, ran: true)]);
     });
 
+    test('a save of the build without music has it on', () {
+      final json = written();
+      (json['settings']! as Map).remove('music');
+      file.writeAsStringSync(jsonEncode(json));
+      final save = SaveStore.open(folder);
+      expect(save.settings, quiet.copyWith(music: true));
+      expect(save.bestDepth, 120);
+      expect(save.countsLost, isFalse);
+    });
+
     test('a damaged setting costs only itself', () {
       final json = written();
       file.writeAsStringSync(
@@ -275,6 +300,7 @@ void main() {
       );
       final save = SaveStore.open(folder);
       expect(save.settings, (
+        music: true,
         sound: true,
         vibration: true,
         reducedMotion: true,
