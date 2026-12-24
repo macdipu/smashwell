@@ -61,6 +61,27 @@ def bake(points, triangles, normals, around=(), strength=STRENGTH, reach=REACH_M
     return shades
 
 
+def soften(triangles, shades, most):
+    """Lightens dark corners until no triangle goes from light to dark by more than `most`.
+
+    Where two shapes pass through each other, corners hidden inside one of them are black, and
+    the triangles between them and the open ones would show as ragged dark teeth.
+    """
+    corners = [i for t in triangles for i in t]
+    best = {}
+    for i, shade in zip(corners, shades, strict=True):
+        best[i] = max(shade, best.get(i, 0.0))
+    changed = True
+    while changed:
+        changed = False
+        for triangle in triangles:
+            least = max(best[i] for i in triangle) - most
+            for i in triangle:
+                if best[i] < least - 1e-9:
+                    best[i], changed = least, True
+    return [round(best[i], 3) for i in corners]
+
+
 def turned(points, degrees, up):
     """Points turned around z and moved up, for the section next to this one."""
     matrix = Matrix.Translation((0, 0, up)) @ Matrix.Rotation(math.radians(degrees), 4, "Z")

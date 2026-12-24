@@ -42,10 +42,17 @@ SIZE_TOLERANCE = 0.01  # Share of the wanted size.
 CENTRE_TOLERANCE_M = 0.002
 FLAT_NORMAL_DEGREES = 1.0
 ROUND_NORMAL_DEGREES = 2.0  # Smooth normals are averages, so they differ a little.
-BALL_SIZE_TOLERANCE = 0.015  # Flat faces cut up to 1.3% off the width of our 588-triangle ball.
-BALL_VOLUME_SHARE = 0.975  # Our ball has 0.979 of a true sphere's volume.
+BALL_SIZE_TOLERANCE = 0.01  # An even number of squares has points at its full width.
+BALL_VOLUME_SHARE = 0.965  # Our ball has 0.971 of a true sphere's volume.
 FACETS_FROM_ABOVE = 20  # At least this many on a cut gem.
 LARGEST_FACET = 0.2  # Share of what is seen from above. The rejected pyramid had 0.25.
+# Between facets of a gem that share an edge, in the light of the game, at the worst turn. The gem
+# rejected for one brightness had an average step of 0.063, with 0.24 of its edges hardly showing.
+GAME_LIGHT = (0.3, 0.9, 0.3)  # lightDirection in lib/render/flame3d/scene_batch.dart, y up.
+LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45  # The same in shaders/smashwell/surface_color.glsl.
+FACET_STEP = 0.1
+WEAK_STEP, WEAK_EDGES = 0.02, 0.12
+SHADE_STEP = 0.3  # The most inside a triangle of a prop. A ragged one had 154 with over 0.4.
 SHADE_TOLERANCE = 0.01  # A shade is rounded to 0.01 when it is baked.
 OPEN_SHADE, CLOSED_SHADE = 0.9, 0.35  # The lightest is over the first, the darkest under the other.
 WALL_LIGHT = 0.6  # Of the area. Darker on average, and a wall would only look dirty.
@@ -157,11 +164,15 @@ def triangles(limit, each=False):
     return check
 
 
-def solid(asset):
-    """No holes, no inside-out faces, and normals that agree with the faces."""
+def solid(asset, shell=None):
+    """No holes, no inside-out faces, and normals that agree with the faces.
+
+    shell is (points, triangles) that close a model with a side that nobody sees.
+    """
     problems = []
     for part in asset.model.parts:
-        found = geometry.surface_problems(part.points, part.triangles)
+        found = geometry.surface_problems(
+            *geometry.joined((part.points, part.triangles), shell))
         if len(part.normals) != len(part.points):
             found.append("normals are missing")
         else:
@@ -411,16 +422,36 @@ def shaft_sizes(style):
             style["choices"]["wallThicknessM"])
 
 
-def wall_size(style):
-    radius, height, thickness = shaft_sizes(style)
-    across = 2 * walls.shell_radius(radius, thickness)
-    return [across, height, across]
+def solid_inside(asset):
+    """The inside of a wall has no holes: with the outside and flat ends of any section it is closed.
+
+    The file leaves those out, because nobody sees them. If it had them, or any other face at the
+    ends, edges would belong to more than two faces here.
+    """
+    points, triangles = walls.without_shell(
+        walls.section(walls.plain_layout(), *shaft_sizes(asset.style)))[1]
+    return solid(asset, ([(x, z, -y) for x, y, z in points], triangles))
+
+
+def wall_size(asset):
+    """As high as every section, and nowhere thicker than a wall."""
+    radius, height, thickness = shaft_sizes(asset.style)
+    points = [p for part in asset.model.parts for p in part.points]
+    low, high = geometry.bounds(points)
+    reach = max(math.hypot(x, z) for x, _, z in points)
+    problems = []
+    if abs(high[1] - low[1] - height) > height * SIZE_TOLERANCE:
+        problems.append(f"y size is {high[1] - low[1]:.3f} m, expected {height:.3f} m")
+    if reach > radius + thickness:
+        problems.append(f"reaches {reach - radius:.3f} m behind the shaft radius, "
+                        f"the limit is {thickness} m")
+    return problems
 
 
 def centred_on_shaft(asset):
-    """The centre point is the middle of the shaft, halfway up, and not the centre of volume."""
+    """The centre point is halfway up. That it is the middle of the shaft follows from joins()."""
     low, high = geometry.bounds([p for part in asset.model.parts for p in part.points])
-    off = max(abs(a + b) / 2 for a, b in zip(low, high))
+    off = abs(low[1] + high[1]) / 2
     return ([] if off <= CENTRE_TOLERANCE_M
             else [f"centre point is {off:.3f} m from the middle of the section"])
 
@@ -533,6 +564,45 @@ def fits_niche(asset):
                                          walls.PROP_BOX_M) if b - a > most]
 
 
+def bright_steps(asset):
+    """Facets next to each other differ clearly in brightness, however the gem is turned."""
+    light = [v / math.hypot(*GAME_LIGHT) for v in GAME_LIGHT]
+    edges, normals = {}, []
+    for part in asset.model.parts:
+        for triangle in part.triangles:
+            normal = geometry.face_normal(part.points, triangle)
+            length = math.hypot(*normal)
+            if normal[1] <= 0.02 * length:
+                continue  # Not seen from above.
+            normals.append([v / length for v in normal])
+            corners = [part.points[i] for i in triangle]
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                edges.setdefault(frozenset((a, b)), []).append(len(normals) - 1)
+    pairs = [(math.dist(*((x, z) for x, _, z in edge)), *(normals[n] for n in faces))
+             for edge, faces in edges.items() if len(faces) == 2
+             and degrees_between(*(normals[n] for n in faces)) > FLAT_NORMAL_DEGREES]
+    total = sum(length for length, _, _ in pairs)
+    if not total:
+        return ["has no edges between facets on top"]
+    averages, weak = [], []
+    for turn in range(0, 360, 15):
+        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        lit = (light[0] * c - light[2] * s, light[1], light[0] * s + light[2] * c)
+        steps = [(length, LIGHT_SHARE * abs(max(geometry.dot(a, lit), 0.0)
+                                            - max(geometry.dot(b, lit), 0.0)))
+                 for length, a, b in pairs]
+        averages.append(sum(length * step for length, step in steps) / total)
+        weak.append(sum(length for length, step in steps if step < WEAK_STEP) / total)
+    problems = []
+    if min(averages) < FACET_STEP:
+        problems.append(f"facets next to each other differ by {min(averages):.3f} in brightness, "
+                        f"needs {FACET_STEP}")
+    if max(weak) > WEAK_EDGES:
+        problems.append(f"{max(weak):.0%} of the edges between facets hardly show, "
+                        f"the limit is {WEAK_EDGES:.0%}")
+    return problems
+
+
 # The shadow baked into walls and props. The game multiplies light by the red channel of COLOR_0.
 
 def baked_shadow(asset):
@@ -555,6 +625,21 @@ def baked_shadow(asset):
     return problems
 
 
+def even_shadow(asset):
+    """No ragged teeth of shadow, as where two shapes pass through each other."""
+    problems = []
+    for part in asset.model.parts:
+        if len(part.colours) != len(part.points):
+            continue  # baked_shadow reports it.
+        steps = [max(shades) - min(shades) for shades in (
+            [part.colours[i][0] for i in t] for t in part.triangles)]
+        ragged = sum(step > SHADE_STEP for step in steps)
+        if ragged:
+            problems.append(f"{part.name}: the baked shadow is ragged: it changes by over "
+                            f"{SHADE_STEP} in {ragged} triangles")
+    return problems
+
+
 def wall_shadow(asset):
     """Dark in the joints, light on the whole, and the same at the ends of every section."""
     radius, height, _ = shaft_sizes(asset.style)
@@ -567,8 +652,6 @@ def wall_shadow(asset):
         for triangle in part.triangles:
             points = [part.points[i] for i in triangle]
             depths = [math.hypot(x, z) - radius for x, _, z in points]
-            if max(depths) > walls.NICHE_M + 0.01:
-                continue  # The outside, which nobody sees.
             shades = [part.colours[i][0] for i in triangle]
             size = math.hypot(*geometry.face_normal(part.points, triangle))
             light, area = light + size * sum(shades) / 3, area + size
@@ -1016,11 +1099,11 @@ BROKEN_PANE = [shard_count, triangles(shards.MAX_SHARD_TRIANGLES, each=True), so
                moved(allowed=True), centred_in_outline, one_material, style_material, flat_normals,
                box(pane_size), bevel_on_top, glass_volume, shard_fill, shard_file, shards_match]
 
-WALL = [allow("COLOR_0"), one_object, triangles(3000), solid, moved(), centred_on_shaft,
-        one_material, style_material, box(wall_size), outside_shaft, rim_near_wall, joins, no_dents,
-        wall_texture_places, prop_places, baked_shadow, wall_shadow]
-PROP = [allow("COLOR_0"), one_object, triangles(720), solid, moved(), one_material, style_material,
-        stands, fits_niche, baked_shadow]
+WALL = [allow("COLOR_0"), one_object, triangles(2800), solid_inside, moved(),
+        centred_on_shaft, one_material, style_material, wall_size, outside_shaft, rim_near_wall,
+        joins, no_dents, wall_texture_places, prop_places, baked_shadow, wall_shadow]
+PROP = [allow("COLOR_0"), one_object, triangles(768), solid, moved(), one_material, style_material,
+        stands, fits_niche, baked_shadow, even_shadow]
 ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
@@ -1031,11 +1114,11 @@ RULES = {
     "store_icon": ICON,
     "glass_flat_whole": WHOLE_PANE,
     **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
-    "gem_amber_whole": [one_object, triangles(320), *COMMON,
+    "gem_amber_whole": [one_object, triangles(80), *COMMON,
                         radius(lambda style: style["sharedSizes"]["gemRadiusM"]["value"]),
                         box(amber_size), flat_normals, points_up,
-                        cut_facets],
-    "item_ball_01": [one_object, triangles(600), *COMMON,
+                        cut_facets, bright_steps],
+    "item_ball_01": [one_object, triangles(432), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
     **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()

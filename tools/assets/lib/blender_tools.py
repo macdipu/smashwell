@@ -143,12 +143,14 @@ def points_and_triangles(obj):
     return [tuple(v.co) for v in obj.data.vertices], [tuple(p.vertices) for p in obj.data.polygons]
 
 
-def finish(obj, centre=None, stay=False):
+def finish(obj, centre=None, stay=False, shell=None):
     """Makes an object ready for export, or stops with its name and the reason.
 
     Applies rotation and scale, turns faces into triangles, then puts the centre point at
     `centre`, or at the centre of its volume if None. The object ends at the world origin.
     With stay=True it stays in place instead, for shards that must fit together.
+    shell is (points, triangles) that close a shape with a side nobody sees. It is only used to
+    look for holes, and is not added to the object.
     """
     obj.data.transform(obj.matrix_basis)
     obj.matrix_basis = Matrix()
@@ -159,7 +161,7 @@ def finish(obj, centre=None, stay=False):
     shape.to_mesh(obj.data)
     shape.free()
 
-    problems = geometry.surface_problems(*points_and_triangles(obj))
+    problems = geometry.surface_problems(*geometry.joined(points_and_triangles(obj), shell))
     if problems:
         sys.exit(f"ERROR: {obj.name}: {'; '.join(problems)}")
     if centre is None:

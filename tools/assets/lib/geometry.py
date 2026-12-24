@@ -60,6 +60,17 @@ def weld(points, triangles):
     return list(index), [tuple(joined[i] for i in t) for t in triangles]
 
 
+def joined(mesh, shell=None, near=1e-4):
+    """The mesh with the triangles of `shell`, whose points move to those of the mesh if near."""
+    points, triangles = mesh
+    if not shell:
+        return points, triangles
+    first = len(points)
+    moved = [min(points, key=lambda p: math.dist(p, q)) for q in shell[0]]
+    return ([*points, *(p if math.dist(p, q) <= near else q for p, q in zip(moved, shell[0]))],
+            [*triangles, *(tuple(first + i for i in t) for t in shell[1])])
+
+
 def pieces(triangles):
     """Splits triangles into groups that share no point."""
     parent = {}

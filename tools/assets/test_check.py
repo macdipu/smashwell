@@ -109,7 +109,7 @@ def pyramid():
             [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 2, 1), (0, 3, 2)])
 
 
-def ball(squares=7):
+def ball(squares=6):
     """A sphere made from a cube with squares x squares on each side."""
     points, index, triangles = [], {}, []
     steps = [math.tan(math.pi / 4 * (2 * i / squares - 1)) for i in range(squares + 1)]
@@ -247,8 +247,8 @@ def rule_cases(name):
     wrong_colour["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
     cases = [
         ("has 2 objects", {"copies": 2}),
-        ("2048 triangles, the limit is " + {"glass_flat_whole": "200", "item_ball_01": "600"}.get(
-            name, "320"), {"shape": octahedron(rounds=4)}),
+        ("2048 triangles, the limit is " + {"glass_flat_whole": "200", "item_ball_01": "432"}.get(
+            name, "80"), {"shape": octahedron(rounds=4)}),
         ("not closed", {"shape": (points, triangles[:-1])}),
         ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
                                                       "scale": [2, 2, 2]}]}),
@@ -264,6 +264,7 @@ def rule_cases(name):
     if name == "gem_amber_whole":
         cases += [("does not point up", {"shape": changed(name, lambda x, y, z: (x, -y, -z))}),
                   ("facets seen from above, needs", {"shape": pyramid()}),
+                  ("in brightness, needs", {"shape": changed(name, lambda x, y, z: (x, y * 0.5, z))}),
                   ("do not match their face", sideways)]
     elif name == "glass_flat_whole":
         turn = math.radians(5)
@@ -317,7 +318,7 @@ class GoodModels(CheckTest):
 
 class BrokenModels(CheckTest):
     def test_too_many_triangles(self):
-        self.assertProblem("2048 triangles, the limit is 600", name="item_ball_01",
+        self.assertProblem("2048 triangles, the limit is 432", name="item_ball_01",
                            shape=octahedron(rounds=4))
 
     def test_hole(self):
@@ -440,6 +441,14 @@ class BrokenModels(CheckTest):
             return x * share, y, z * share
         self.assertProblem("of the gem seen from above",
                            shape=changed("gem_amber_whole", wide_table))
+
+    def test_gem_of_one_brightness(self):
+        """The first cut gem had many facets, but its star was too flat to show them."""
+        def flatter(x, y, z):
+            return x, y * 0.5, z
+        shape = changed("gem_amber_whole", flatter)
+        self.assertProblem("differ by 0.0", shape=shape)
+        self.assertProblem("edges between facets hardly show", shape=shape)
 
     def test_repeated_names(self):
         """Shard IDs come from object names. The rule list does not have to ask for this."""
@@ -1206,8 +1215,8 @@ def test_blocks():
 
 def test_wall(blocks=None):
     """(points, triangles, normals, uvs) with a point of its own for each corner, in GLB axes."""
-    made = walls.section(blocks or test_blocks(), SHAFT, SECTION,
-                         STYLE["choices"]["wallThicknessM"])
+    made = walls.without_shell(walls.section(blocks or test_blocks(), SHAFT, SECTION,
+                                             STYLE["choices"]["wallThicknessM"]))[0]
 
     def turned(v):
         return (v[0], v[2], -v[1])
@@ -1221,7 +1230,8 @@ def test_shades():
     """A shade for each point of test_wall(), as make_wall.py bakes them."""
     made = walls.section(test_blocks(), SHAFT, SECTION, STYLE["choices"]["wallThicknessM"])
     shades = shadow.bake(made.points, made.triangles, made.normals)
-    return walls.finish_shades(made, shades, SHAFT, SECTION)
+    shades = walls.finish_shades(made, shades, SHAFT, SECTION)
+    return shades[:len(walls.without_shell(made)[0].normals)]
 
 
 def grey(shades):
@@ -1283,8 +1293,10 @@ class WorldOne(CheckTest):
                 data["propSpots"][0][key] *= 0.95
         return [
             ("has 2 objects", {"copies": 2}),
-            ("the limit is 3000", {"copies": 2}),
+            ("the limit is 2800", {"copies": 2}),
             ("not closed", {"triangles": -1}),
+            ("behind the shaft radius, the limit", {"change": lambda x, y, z: (
+                (x * 1.05, y, z * 1.05) if math.hypot(x, z) > SHAFT + 0.4 else (x, y, z))}),
             ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
                                                           "scale": [2, 2, 2]}]}),
             ("from the middle of the section", {"change": lambda x, y, z: (x, y + 0.01, z)}),
@@ -1341,6 +1353,20 @@ class WorldOne(CheckTest):
         self.assertEqual([rule for rule in check.WALL
                           if rule not in alone and not isinstance(rule, check.allow)], [])
 
+    def test_a_wall_with_its_outside(self):
+        """Nobody sees the outside and the flat ends, so they may not take up triangles."""
+        made = walls.section(test_blocks(), SHAFT, SECTION, STYLE["choices"]["wallThicknessM"])
+        points = [(x, z, -y) for x, y, z in made.points]
+        shown = made.triangles[:len(made.triangles) - made.shell]
+        folder = self.folder / f"{WALL}.glb"
+        for triangles, text in ((made.triangles, "belong to more than two faces"),
+                                (shown[:900] + shown[901:], "not closed"),
+                                ([shown[0][::-1], *shown[1:]], "inside-out faces")):
+            write_glb(folder, [(*split(points, triangles), 0)], [material(WALL)])
+            asset = check.Asset(WALL, self.folder, STYLE, glb.read(folder))
+            with self.subTest(problem=text):
+                self.assertTrue(any(text in p for p in check.solid_inside(asset)))
+
     def test_wrong_normals_at_a_joint(self):
         def lean(point, normal):
             return (normal[0], normal[1] + 0.05, normal[2]) if point[1] < -2.99 else normal
@@ -1385,12 +1411,13 @@ class WorldOne(CheckTest):
             self.assertNotEqual(walls.layout(2, 5), walls.layout(2, 6))
 
     def test_props(self):
-        def prop(x=0.35, y=0.3, z=0.12, up=0.0, copies=1, rounds=1, least=0.0, **options):
+        def prop(x=0.35, y=0.33, z=0.12, up=0.0, copies=1, rounds=2, least=0.0, rise=0.6,
+                 **options):
             points, triangles = octahedron(1, rounds)
             points = [(a * x, b * y + y + up, c * z) for a, b, c in points]
             name = "w01_prop_01"
             mesh = split(points, triangles)
-            shades = [least + (1 - least) * min(1, p[1] / 0.3) for p in mesh[0]]
+            shades = [least + (1 - least) * min(1, max(0, p[1] - 0.05) / rise) for p in mesh[0]]
             write_glb(self.folder / f"{name}.glb", [(*mesh, 0)] * copies,
                       options.get("materials", [material(name)]),
                       extra={"COLOR_0": (grey(shades), "VEC4")})
@@ -1398,8 +1425,9 @@ class WorldOne(CheckTest):
         self.assertEqual(prop(), [])
         for text, case in (("width is", {"x": 0.65}), ("height is", {"y": 0.4}),
                            ("depth is", {"z": 0.2}), ("middle of the base", {"up": 0.05}),
-                           ("has 2 objects", {"copies": 2}), ("the limit is 720", {"rounds": 4}),
+                           ("has 2 objects", {"copies": 2}), ("the limit is 768", {"rounds": 4}),
                            ("no place is darker", {"least": 0.5}),
+                           ("shadow is ragged", {"rise": 0.1}),
                            ("material colour", {"materials": [material("gem_amber_whole")]})):
             with self.subTest(problem=text):
                 problems = prop(**case)

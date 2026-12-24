@@ -33,6 +33,7 @@ Each wall section has a JSON file with the places where props can stand.
 - **Behind a pane's rim:** a pane can be at any height. At every height at least 50% of the rim has the wall within 0.15 m, at most 20% is over 0.2 m away, and one deep place is at most 1.65 m wide.
 - **Joining:** sections go in any order, but not the same one twice in a row. Section n from the top is turned by `n x 60 + k x 120` degrees around +y, for any whole k. Any other turn leaves gaps. Never turn one upside down.
 - **Light:** blocks look rounded because `make_wall.py` sets their normals. Along every triangle edge of a block the normals must open outwards, or the light shows a dent.
+- **Only what is seen:** the file has no outside and no flat ends, 168 triangles a section. `check.py` adds them back to look for holes.
 - **Shape:** blocks of 4 x 5 cells or more have a raised panel, and niches are arches, so that no large block is bare.
 - **Baked shadow:** `tools/assets/lib/shadow.py` works out how open each corner is, and the scripts for walls and props keep it in the vertex colour `COLOR_0`: linear grey, 1 where it is open and near 0 in the deepest places. The game multiplies the light by the red channel. At the ends of a section the shade depends only on the depth, so that every section joins.
 - **Texture:** it repeats 6 times around and 2 times up a section, so it needs a repeating sampler. Multiply the wall's light by it, not the finished colour, or the far end no longer fades to the dark colour.
@@ -117,13 +118,13 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 
 | Check | Limit |
 | --- | --- |
-| Wall section | 3,000 triangles |
-| Prop | 720 triangles |
+| Wall section | 2,800 triangles, with no outside or flat ends |
+| Prop | 768 triangles |
 | Whole pane | 200 triangles |
 | Broken pane | 12 to 24 shards, 40 triangles each |
-| Gem | 320 triangles, at least 20 facets seen from above, none over 20% of the view |
-| Ball | 600 triangles |
-| Baked shadow | On every wall and prop. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
+| Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
+| Ball | 432 triangles |
+| Baked shadow | On every wall and prop. On a prop it changes by at most 0.3 inside a triangle. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
 | App icon | 1 MB, foreground inside the circle, light and dark parts far apart at 48 px |
 | Shape | No holes, no inside-out faces, size in metres, centre point set, transforms applied |
 | Shard fit | Shards fill at least 98% of the whole pane |
@@ -132,7 +133,21 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 | Music | Whole number of beats, no click at the loop point |
 | All assets | 45 MB in total |
 
-Triangles with every pool full stay under the 60,000 of `docs/architecture.md`: 12 walls 36,000, 24 balls 14,112, 60 shards 2,400, 6 props 4,320, 20 gems 1,240, glints 192, which leaves about 1,700 for panes.
+**Triangles in one frame**, with every pool of `lib/render/well` full and the largest models of world 1. The limit in `docs/architecture.md` is 60,000.
+
+| Part | Triangles |
+| --- | --- |
+| 12 wall sections, 2,762 and 2,672 by turns | 32,604 |
+| 24 balls of 432 | 10,368 |
+| 6 props of 768 | 4,608 |
+| 4 power-ups of 768, the stand-in ring | 3,072 |
+| 20 gems of 62, each with a copy for its rim | 2,480 |
+| 60 flying shards of at most 40 | 2,400 |
+| 16 whole panes of 140 | 2,240 |
+| 24 glints of 8 | 192 |
+| Together | 57,964 |
+
+A broken pane in view has 432 to 740 triangles instead of 140. So 3 of the largest still fit, with 59,764, and 4 do not, with 60,364. If all 16 panes were broken it would be 67,564. Every pool full at once is unlikely, but power-up models should stay under 320 triangles, which leaves room for 3 more broken panes.
 
 ## Rules
 

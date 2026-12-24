@@ -42,7 +42,6 @@ WELL_CAMERA_M, WELL_FOV = 1.6, 74  # Above the pane, for the picture of the shaf
 AROUND = 8
 HOLE_M, SPLIT_M = 0.5, (0.93, 0.7, 0.82, 0.64)
 THICK_M, BEVEL_M = 0.07, 0.028
-SPARKS = 9
 GLOW_M = 0.88
 
 
@@ -202,23 +201,6 @@ def broken_pane(job, material):
         inner.location += Vector((*place(middle, 0.02), 0.16))
 
 
-def sparks(job):
-    """Thin warm darts that fly away from the hit, like the glints in the game."""
-    n = Nodes("spark")
-    material = n.finish((*asset_config.linear(job.style["worlds"]["w01"]["accent"]), 1))
-    for number in range(SPARKS):
-        turn = math.tau * (number + job.random.uniform(-0.3, 0.3)) / SPARKS
-        near, far = job.random.uniform(0.56, 0.66), job.random.uniform(0.8, 0.97)
-        wide = 0.02
-        across = Vector((-math.sin(turn), math.cos(turn), 0)) * wide
-        along = Vector((math.cos(turn), math.sin(turn), 0))
-        middle = along * (near * 0.35 + far * 0.65)
-        lift = Vector((0, 0, 0.42))
-        spark = tools.mesh_object(f"spark {number}", [tuple(p + lift) for p in (
-            along * near, middle - across, along * far, middle + across)], [(0, 1, 2, 3)])
-        tools.set_material(spark, material)
-
-
 def glow(style):
     """Warm light from the gems further down, behind the ball. It fades out before the rim."""
     n = Nodes("glow")
@@ -331,7 +313,6 @@ def icon(job):
     sizes = style["imageSizes"]
     shaft(style)
     broken_pane(job, glass(style))
-    sparks(job)
     glow(style)
     ball(job, metal(style))
     # The pane just fills the circle that every phone shows.

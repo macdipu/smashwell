@@ -135,6 +135,7 @@ class Section:
     normals: list  # One for each corner of each triangle.
     uvs: list  # The same.
     least: list  # The same: the darkest shade it may have.
+    shell: int = 0  # How many of the last triangles are the outside and the flat ends.
 
 
 # --- Where the blocks go ---------------------------------------------------------
@@ -659,14 +660,30 @@ def shell_radius(radius, thickness):
     return (radius + thickness) / math.cos(math.pi / SHELL_SIDES)
 
 
+def without_shell(made):
+    """What the game draws, and the rest: (Section, (points, triangles)).
+
+    Nobody sees the outside and the flat ends, so files leave them out. They are still made,
+    because only a closed shape can be tested for holes.
+    """
+    kept = len(made.triangles) - made.shell
+    triangles = made.triangles[:kept]
+    count = max(i for t in triangles for i in t) + 1
+    return (replace(made, points=made.points[:count], triangles=triangles,
+                    normals=made.normals[:3 * kept], uvs=made.uvs[:3 * kept],
+                    least=made.least[:3 * kept], shell=0),
+            (made.points, made.triangles[kept:]))
+
+
 def section(blocks, radius, height, thickness):
-    """The whole closed section."""
+    """The whole closed section. Its last `shell` triangles are the outside and the flat ends."""
     mesh = _Mesh(height)
     corners = {(c % COLUMNS, r) for b in blocks for c in (b.column, b.column + b.columns)
                for r in (b.low, b.high)}
     for block in blocks:
         _add_block(mesh, _Outline(block, radius, height, corners))
 
+    seen = len(mesh.triangles)
     shell = shell_radius(radius, thickness)
     rims = {}
     for up in (-1, 1):
@@ -679,7 +696,8 @@ def section(blocks, radius, height, thickness):
     for i in range(SHELL_SIDES):
         middle = (i + 0.5) * math.tau / SHELL_SIDES
         mesh.between(rims[-1][i:i + 2], rims[1][i:i + 2], (math.cos(middle), math.sin(middle), 0.0))
-    return Section(blocks, mesh.points, mesh.triangles, mesh.normals, mesh.uvs, mesh.least)
+    return Section(blocks, mesh.points, mesh.triangles, mesh.normals, mesh.uvs, mesh.least,
+                   len(mesh.triangles) - seen)
 
 
 def end_shade(depth):

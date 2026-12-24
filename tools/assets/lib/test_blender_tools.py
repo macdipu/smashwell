@@ -16,6 +16,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve
 import blender_tools as tools  # noqa: E402
 import glb  # noqa: E402
 import preview  # noqa: E402
+import shadow  # noqa: E402
 
 POINTS = [(1, 0, 0), (0, 1, 0), (-1, -1, 0), (0, 0, 1)]
 FACES = [(2, 1, 0), (0, 1, 3), (1, 2, 3), (2, 0, 3)]
@@ -76,6 +77,17 @@ class BadShapes(unittest.TestCase):
             path = Path(folder) / "shape.glb"
             tools.export_glb([self.obj], path)
             self.assertTrue(path.exists())
+
+    def test_a_shell_closes_a_shape_without_being_added(self):
+        obj = tools.mesh_object("open", POINTS, FACES[1:])
+        tools.finish(obj, centre=(0, 0, 0), shell=(POINTS, FACES[:1]))
+        self.assertEqual(len(obj.data.polygons), 3)
+
+    def test_soft_shadow(self):
+        """No triangle changes by more than the limit, and nothing gets darker."""
+        triangles, shades = [(0, 1, 2), (1, 2, 3), (2, 3, 4)], [1, 0.9, 0, 0.9, 0, 0, 0, 0, 0]
+        soft = shadow.soften(triangles, shades, 0.3)
+        self.assertEqual(soft, [1, 0.9, 0.7, 0.9, 0.7, 0.6, 0.7, 0.6, 0.4])
 
     def test_shades_reach_the_file(self):
         """Blender can write a white COLOR_0 and put the real colours in COLOR_1."""
