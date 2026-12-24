@@ -57,7 +57,8 @@ class Place {
   /// What everything turns into with distance, and the middle of the view.
   final Color haze;
 
-  /// For the ball and the gems.
+  /// For the ball and the gems. The ball mirrors its main colour, which must be
+  /// dark in a bright place, or half of the ball looks like what is behind it.
   final WorldLook look;
   final Piece ground;
   final Piece ring;
@@ -479,7 +480,7 @@ WorldLook _things(int main, int dark, int accent, [GemKind? rim]) =>
 Place _forest(MeshRenderer renderer) => _grove(
   renderer,
   haze: const Color(0xFF3F8A62),
-  look: _things(0xFF5FB07A, 0xFF1E4A35, 0xFFF2E8B6, GemKind.jade),
+  look: _things(0xFF17402F, 0xFF1E4A35, 0xFFF2E8B6, GemKind.jade),
   ground: _ground(0xFF5DB562, 0xFF2F7F55, 0xFF6FD0E6, 0.8),
   trunk: _land(0xFF8A5638, 0xFF6DB13F, 0xFFE2503A),
   island: _land(0xFF7CC04A, 0xFF7A5238, 0xFFE2503A),
@@ -611,7 +612,7 @@ Place _paper(MeshRenderer renderer) {
   final white = _land(0xFFF7F1EA, 0xFF9CC4E8, 0xFFF7B45C);
   return Place(
     haze: const Color(0xFF3F9BCB),
-    look: _things(0xFF5FB4E0, 0xFF1F5F8E, 0xFFFFC1CE),
+    look: _things(0xFF123F66, 0xFF1F5F8E, 0xFFFFC1CE),
     contour: const Color(0xFF0F5288),
     contourStrength: 0.9,
     ground: (
