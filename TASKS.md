@@ -165,7 +165,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
-- [~] **T029b Screens in the look of a world** · app-ui · needs T029a · ui, style
+- [~] **T029f New direction for worlds and screens** · art-director · needs T029a · style, ui
+  - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
+- [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
 - [ ] **T029c Own walls and props for each world** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
@@ -195,9 +197,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 12 walls, 9 props and 3 textures approved or replaced by a listed fallback.
 - [ ] **T034c Wall and prop kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
   - Accept: 16 walls, 12 props and 4 textures approved or replaced by a listed fallback.
-- [ ] **T034e Wall and prop kits, worlds 13 to 18** · modeller · needs T029a · assets, style
+- [ ] **T034e Wall and prop kits, worlds 13 to 18** · modeller · needs T029f · assets, style
   - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
-- [ ] **T034f Wall and prop kits, worlds 19 to 24** · modeller · needs T029a · assets, style
+- [ ] **T034f Wall and prop kits, worlds 19 to 24** · modeller · needs T029f · assets, style
   - Accept: 24 walls and 18 props approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.

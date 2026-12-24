@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | The look of the worlds and screens from T029a is rejected. Three new directions are made as pictures, and no more kits or world screens are started before the owner chooses one | Owner's decision. A look is cheap to change before the models are made |
 | 2026-12-24 | `standOut` in `style.json` sets the least OKLab distance from the walls: glass 0.33, gems 0.14, ball 0.22. The loader refuses a world below it. From w13 on, no wall shape or prop comes twice, and main colours are at least 0.085 apart | Glass must stay the clearest thing in every world, and no two worlds may look alike |
 | 2026-12-24 | The colours of the screens follow by rule from the main, dark and accent colour of the world, and each world has one ornament | Endless worlds then get their screens the same way |
 | 2026-12-24 | The look of an endless world depends only on the seed and its number. It lasts one room. All 24 wall kits come once before one returns | Same seed, same world, and something new every 30 seconds |
