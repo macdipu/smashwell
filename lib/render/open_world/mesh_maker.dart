@@ -65,7 +65,7 @@ class MeshMaker {
   int get triangles => indices.length ~/ 3;
 
   /// From 0 up to 1.
-  double next() => random.nextUint32() / 0x100000000;
+  double next() => random.nextDouble();
 
   double between(double least, double most) => least + (most - least) * next();
 

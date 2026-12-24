@@ -9,7 +9,7 @@ import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Where one piece stands. Follows from its number alone.
-typedef Standing = ({int piece, double depth, double x, double z, double turn});
+typedef Standing = ({int piece, double x, double z, double turn});
 
 /// Prototype: an open place around the shaft instead of its walls.
 ///
@@ -25,24 +25,15 @@ class OpenWorld implements Surroundings {
         _renderer.addSlots(count, any.ground.model, any.ground.look);
     _ground = slots(1).single;
     _rings = slots(16);
-    final columns = _places.map((p) => p.columns.length).reduce(math.max);
-    _columns = [
-      for (var i = 0; i < columns; i++)
-        _Row(slots((reach / Place.sectionMetres).ceil() + 1)),
+    List<_Row> rows(int count, double spacing) => [
+      for (var i = 0; i < count; i++)
+        _Row(spacing, slots((reach / spacing).ceil() + 2)),
     ];
-    final scatters = _places.map((p) => p.scatters.length).reduce(math.max);
-    _scatters = [
-      for (var i = 0; i < scatters; i++)
-        _Row(
-          slots(
-            _places
-                    .where((p) => p.scatters.length > i)
-                    .map((p) => (reach / p.scatters[i].spacing).ceil())
-                    .reduce(math.max) +
-                2,
-          ),
-        ),
-    ];
+    _columns = rows(
+      _places.map((p) => p.columns.length).reduce(math.max),
+      Place.sectionMetres,
+    );
+    _scatters = [for (final metres in Place.spacings) ...rows(1, metres)];
   }
 
   /// How far down pieces are drawn. land in surface_color.glsl ends its haze
@@ -78,16 +69,22 @@ class OpenWorld implements Surroundings {
   @override
   WorldLook look(GameState state) => _placeOf(state.world).look;
 
-  /// Where piece [number] of [scatter] stands. Pieces go around the middle by
-  /// the golden angle, so neighbours are never on the same side.
+  static SeededRandom _random(int layer, int number) =>
+      SeededRandom(number, stream: 0x0e00 + layer);
+
+  /// How deep piece [number] of a layer stands. The same in every world, so
+  /// that a border between two worlds moves nothing.
+  static double depthOf(int layer, int number) =>
+      (number + 0.2 + 0.6 * _random(layer, number).nextDouble()) *
+      Place.spacings[layer];
+
+  /// Where it stands. Pieces go around the middle by the golden angle, so
+  /// neighbours are never on the same side.
   static Standing standing(Scatter scatter, int layer, int number) {
-    final random = SeededRandom(number, stream: 0x0e00 + layer);
-    double next() => random.nextUint32() / 0x100000000;
-    final piece = random.nextInt(scatter.pieces.length);
-    final depth = (number + 0.2 + 0.6 * next()) * scatter.spacing;
-    final angle = number * 2.399963 + layer * 1.3 + 0.7 * next();
-    // Every ring of the same width gets the same share of the screen's height.
-    final far = scatter.least + (scatter.most - scatter.least) * next();
+    final random = _random(layer, number)..nextDouble();
+    final angle = number * 2.399963 + layer * 1.3 + 0.7 * random.nextDouble();
+    final far =
+        scatter.least + (scatter.most - scatter.least) * random.nextDouble();
     // The screen is less than half as wide as it is high.
     var x = 0.6 * far * math.cos(angle);
     var z = far * math.sin(angle);
@@ -96,7 +93,12 @@ class OpenWorld implements Surroundings {
       x *= scatter.least / away;
       z *= scatter.least / away;
     }
-    return (piece: piece, depth: depth, x: x, z: z, turn: next() * 2 * math.pi);
+    return (
+      x: x,
+      z: z,
+      turn: random.nextDouble() * 2 * math.pi,
+      piece: random.nextInt(scatter.pieces.length),
+    );
   }
 
   @override
@@ -143,7 +145,7 @@ class OpenWorld implements Surroundings {
         ? here
         : after;
     for (final (i, row) in _columns.indexed) {
-      row.draw(camera, Place.sectionMetres, (slot, number) {
+      row.draw(camera, (slot, number) {
         final depth = (number + 0.5) * Place.sectionMetres;
         final place = placeAt(depth);
         slot.visible = i < place.columns.length;
@@ -158,18 +160,17 @@ class OpenWorld implements Surroundings {
       });
     }
     for (final (i, row) in _scatters.indexed) {
-      // Both worlds may have other spacings, so each piece asks for its own.
-      final spacing = i < here.scatters.length ? here.scatters[i].spacing : 0.0;
-      row.draw(camera, spacing, (slot, number) {
-        final standing = OpenWorld.standing(here.scatters[i], i, number);
-        final place = placeAt(standing.depth);
+      row.draw(camera, (slot, number) {
+        final depth = depthOf(i, number);
+        final place = placeAt(depth);
         slot.visible = i < place.scatters.length;
         if (!slot.visible) return;
-        final pieces = place.scatters[i].pieces;
-        final piece = pieces[standing.piece % pieces.length];
+        final scatter = place.scatters[i];
+        final standing = OpenWorld.standing(scatter, i, number);
+        final piece = scatter.pieces[standing.piece];
         slot
           ..show(piece.model, piece.look)
-          ..moveTo(x: standing.x, depth: standing.depth, z: standing.z)
+          ..moveTo(x: standing.x, depth: depth, z: standing.z)
           ..turnTo(x: 0, y: standing.turn, z: 0);
       });
     }
@@ -195,25 +196,13 @@ class OpenWorld implements Surroundings {
 
 /// A pool of slots for pieces with a number. Only a new number costs any work.
 class _Row {
-  _Row(this.slots) : _numbers = List.filled(slots.length, -1);
+  _Row(this.spacing, this.slots) : _numbers = List.filled(slots.length, -1);
 
+  final double spacing;
   final List<SceneSlot> slots;
   final List<int> _numbers;
-  double _spacing = 0;
 
-  void draw(
-    double camera,
-    double spacing,
-    void Function(SceneSlot slot, int number) place,
-  ) {
-    if (spacing != _spacing) {
-      _spacing = spacing;
-      _numbers.fillRange(0, _numbers.length, -1);
-      for (final slot in slots) {
-        slot.visible = false;
-      }
-    }
-    if (spacing == 0) return;
+  void draw(double camera, void Function(SceneSlot slot, int number) place) {
     // The last one has just passed the camera. Its lower part is still ahead.
     final first = math.max(0, (camera / spacing).floor() - 1);
     final last = ((camera + OpenWorld.reach) / spacing).floor();

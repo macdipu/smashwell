@@ -17,17 +17,16 @@ class Column {
   final double z;
 }
 
-/// Pieces that stand alone, one about every [spacing] metres of depth.
+/// Pieces that stand alone, one about every few metres of depth: see
+/// [Place.spacings].
 class Scatter {
   const Scatter({
     required this.pieces,
-    required this.spacing,
     required this.least,
     required this.most,
   });
 
   final List<Piece> pieces;
-  final double spacing;
 
   /// How far the middle of a piece is from the middle of the shaft. The view
   /// is narrow, so sideways the pieces are closer than this.
@@ -38,7 +37,6 @@ class Scatter {
 /// The colours and stand-in models of one open world.
 class Place {
   Place({
-    required this.name,
     required this.haze,
     required this.look,
     required this.ground,
@@ -49,8 +47,6 @@ class Place {
     this.contour = const Color(0xFF000000),
     this.contourStrength = 0,
   });
-
-  final String name;
 
   /// What everything turns into with distance, and the middle of the view.
   final Color haze;
@@ -68,6 +64,12 @@ class Place {
   final double contourStrength;
 
   static const sectionMetres = 24.0;
+
+  /// Metres of depth for each piece of the layers of [scatters]: land, things
+  /// in the air, and small things close to the shaft.
+  static const List<double> spacings = [6, 13, 8];
+
+  static const names = ['forest', 'paper', 'ember', 'night'];
 
   static final List<Place Function(MeshRenderer)> all = [
     _forest,
@@ -104,10 +106,11 @@ MeshMaker _groundMesh(
   Paint bumpPaint = Paint.second,
   double bumpHigh = 1,
   int bumpSides = 5,
+  Paint onlyOn = Paint.second,
 }) {
   final mesh = MeshMaker(seed);
-  const rings = 15;
-  const sides = 44;
+  const rings = 20;
+  const sides = 38;
   const inner = 9.0;
   const outer = 335.0;
   final grow = math.pow(outer / inner, 1 / (rings - 1)).toDouble();
@@ -154,7 +157,7 @@ MeshMaker _groundMesh(
     final angle = mesh.next() * 2 * math.pi;
     final (x, z) = (far * math.cos(angle), far * math.sin(angle));
     final here = at(x, z);
-    if (here.paint == Paint.third) continue;
+    if (here.paint != onlyOn) continue;
     final wide = far * mesh.between(0.035, 0.07);
     mesh.lump(
       spot(x, here.high, z),
@@ -185,10 +188,11 @@ MeshMaker _ring({
   double wave = 0,
 }) {
   final mesh = MeshMaker(5);
-  const inner = 2.97;
+  // Just outside the glass and below its edge, so that its bright line shows.
+  const inner = 3.005;
   Spot at(double radius, double y, int i) {
     final angle = i * 2 * math.pi / sides;
-    return spot(radius * math.cos(angle), y, radius * math.sin(angle));
+    return spot(radius * math.cos(angle), y - 0.12, radius * math.sin(angle));
   }
 
   for (var i = 0; i < sides; i++) {
@@ -221,7 +225,7 @@ void _mushroom(MeshMaker mesh, Spot at, double wide, Paint cap, Paint stem) {
       spot(at.x, at.y + wide * 0.7, at.z),
       wide,
       high: wide * 0.7,
-      sides: 9,
+      sides: 12,
       rows: 3,
       from: 0,
       paint: cap,
@@ -243,7 +247,7 @@ MeshMaker _trunk(int seed) {
           open: 0.85,
         ),
     ],
-    sides: 12,
+    sides: 14,
     top: false,
   );
   for (var i = 0; i < 3; i++) {
@@ -287,13 +291,23 @@ MeshMaker _island(int seed, {required bool smooth, required int bumps}) {
       Hoop(0.35, wide * 0.82, rough: 0.1),
       const Hoop(0.5, 0),
     ],
-    sides: 11,
+    sides: smooth ? 16 : 9,
     smooth: smooth,
     top: false,
   );
   for (var i = 0; i < bumps; i++) {
     final angle = i * 2.4 + mesh.next();
     final far = wide * mesh.between(0.2, 0.62);
+    if (smooth && i.isEven) {
+      _mushroom(
+        mesh,
+        spot(math.cos(angle) * far, 0.3, math.sin(angle) * far),
+        wide * mesh.between(0.2, 0.32),
+        Paint.third,
+        Paint.second,
+      );
+      continue;
+    }
     mesh.lump(
       spot(math.cos(angle) * far, 0.35, math.sin(angle) * far),
       wide * mesh.between(0.17, 0.3),
@@ -302,7 +316,7 @@ MeshMaker _island(int seed, {required bool smooth, required int bumps}) {
       rows: smooth ? 3 : 2,
       from: 0,
       smooth: smooth,
-      paint: Paint.third,
+      paint: smooth ? Paint.main : Paint.third,
     );
   }
   return mesh;
@@ -321,7 +335,7 @@ MeshMaker _cloud(int seed) {
       spot(x + mesh.between(-0.2, 0.2), 0, z + mesh.between(-0.3, 0.3)),
       wide,
       high: wide * 0.75,
-      sides: 10,
+      sides: 12,
       low: 0.55,
       from: -0.6,
     );
@@ -450,7 +464,6 @@ WorldLook _things(int main, int dark, int accent, [GemKind? rim]) =>
 
 Place _forest(MeshRenderer renderer) => _grove(
   renderer,
-  name: 'forest',
   haze: const Color(0xFF3F8A62),
   look: _things(0xFF5FB07A, 0xFF1E4A35, 0xFFF2E8B6, GemKind.jade),
   ground: _ground(0xFF5DB562, 0xFF2F7F55, 0xFF6FD0E6, 0.8),
@@ -463,7 +476,6 @@ Place _forest(MeshRenderer renderer) => _grove(
 
 Place _night(MeshRenderer renderer) => _grove(
   renderer,
-  name: 'night',
   haze: const Color(0xFF26346E),
   look: _things(0xFF5A62C8, 0xFF141C4A, 0xFF66F2D5),
   ground: _ground(0xFF34479A, 0xFF22307A, 0xFF35B9C9, 0.8),
@@ -474,7 +486,6 @@ Place _night(MeshRenderer renderer) => _grove(
 
 Place _grove(
   MeshRenderer renderer, {
-  required String name,
   required Color haze,
   required WorldLook look,
   required SceneLook ground,
@@ -486,7 +497,6 @@ Place _grove(
 }) {
   const columns = [Column(2.6, -7.4), Column(-5.6, -1.8), Column(3.4, 7.2)];
   return Place(
-    name: name,
     haze: haze,
     look: look,
     contour: contour,
@@ -510,8 +520,8 @@ Place _grove(
               high: river ? -3 : 5 * _waves(x, z, 46, 0.4),
             );
           },
-          bumps: 110,
-          bumpHigh: 1.3,
+          bumps: 420,
+          bumpHigh: 1.5,
         ),
       ),
       look: ground,
@@ -519,7 +529,7 @@ Place _grove(
     ring: (
       model: renderer.mesh(
         _ring(
-          sides: 28,
+          sides: 48,
           wide: 0.36,
           high: 0.2,
           arms: (mesh) {
@@ -569,13 +579,11 @@ Place _grove(
               look: island,
             ),
         ],
-        spacing: 8,
         least: 9,
         most: 24,
       ),
       Scatter(
         pieces: [(model: renderer.mesh(_cloud(31)), look: cloud)],
-        spacing: 17,
         least: 9,
         most: 20,
       ),
@@ -588,7 +596,6 @@ Place _paper(MeshRenderer renderer) {
   final sand = _land(0xFFF7B45C, 0xFFE58E74, 0xFF1F9FB0);
   final white = _land(0xFFF7F1EA, 0xFF9CC4E8, 0xFFF7B45C);
   return Place(
-    name: 'paper',
     haze: const Color(0xFF3F9BCB),
     look: _things(0xFF5FB4E0, 0xFF1F5F8E, 0xFFFFC1CE),
     contour: const Color(0xFF0F5288),
@@ -612,11 +619,11 @@ Place _paper(MeshRenderer renderer) {
     ring: (
       model: renderer.mesh(
         _ring(
-          sides: 36,
+          sides: 48,
           wide: 0.42,
           high: 0.2,
           wave: 0.3,
-          paint: (side) => side % 6 < 3 ? Paint.main : Paint.third,
+          paint: (side) => side % 8 < 4 ? Paint.main : Paint.third,
           arms: (mesh) {
             // Paper wings hold it up.
             for (var i = 0; i < 4; i++) {
@@ -653,7 +660,6 @@ Place _paper(MeshRenderer renderer) {
               look: i.isEven ? pink : sand,
             ),
         ],
-        spacing: 5,
         least: 6.8,
         most: 24,
       ),
@@ -663,7 +669,6 @@ Place _paper(MeshRenderer renderer) {
           (model: renderer.mesh(_balloon(1)), look: pink),
           (model: renderer.mesh(_cloud(33)), look: white),
         ],
-        spacing: 9,
         least: 7,
         most: 20,
       ),
@@ -672,7 +677,6 @@ Place _paper(MeshRenderer renderer) {
           (model: renderer.mesh(_bird(1)), look: white),
           (model: renderer.mesh(_bird(2)), look: sand),
         ],
-        spacing: 7,
         least: 5.6,
         most: 9,
       ),
@@ -684,7 +688,6 @@ Place _ember(MeshRenderer renderer) {
   const columns = [Column(-4.2, -8.2), Column(6.2, -1.5), Column(-3, 8.4)];
   final rock = _land(0xFFA8452F, 0xFFC65F3C, 0xFFFFB52E);
   return Place(
-    name: 'ember',
     haze: const Color(0xFF85392F),
     look: _things(0xFFD0563A, 0xFF4A1714, 0xFFFFC14D),
     ground: (
@@ -704,7 +707,7 @@ Place _ember(MeshRenderer renderer) {
               high: flow < wide ? -4 : 5 + 2 * _waves(x, z, 23, 3),
             );
           },
-          bumps: 70,
+          bumps: 150,
           bumpHigh: 1.8,
           bumpSides: 6,
         ),
@@ -714,7 +717,7 @@ Place _ember(MeshRenderer renderer) {
     ring: (
       model: renderer.mesh(
         _ring(
-          sides: 24,
+          sides: 36,
           wide: 0.36,
           high: 0.22,
           arms: (mesh) {
@@ -757,7 +760,6 @@ Place _ember(MeshRenderer renderer) {
           for (final seed in [61, 62, 63])
             (model: renderer.mesh(_basalt(seed, endless: false)), look: rock),
         ],
-        spacing: 7,
         least: 9,
         most: 24,
       ),
@@ -768,7 +770,6 @@ Place _ember(MeshRenderer renderer) {
             look: _land(0xFFD98A66, 0xFFFFFFFF, 0xFFFFFFFF),
           ),
         ],
-        spacing: 19,
         least: 10,
         most: 20,
       ),

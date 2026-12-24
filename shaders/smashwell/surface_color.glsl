@@ -81,7 +81,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     vec3 own = paint < 0.5 ? look.color.rgb
       : paint < 1.5 ? look.detail.rgb : look.edge_color.rgb;
     float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
-    vec3 shade = own * mix(vec3(0.42), look.fog_color.rgb, 0.4);
+    vec3 shade = own * mix(vec3(0.5), look.fog_color.rgb, 0.4);
     vec3 rgb = mix(shade, own, wrap * wrap * open);
     float haze;
     if (look.edge_color.a > 0.0) {

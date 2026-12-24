@@ -105,7 +105,14 @@ class Stage {
   }
 
   Future<void> show(FakeState state) async {
-    scene.draw(state, 1);
+    // Things of another state may have the same ID.
+    scene
+      ..restart()
+      ..draw(state, 1);
+    await redraw();
+  }
+
+  Future<void> redraw() async {
     await tester.pump(const Duration(milliseconds: 16));
     await tester.pump(const Duration(milliseconds: 16));
   }

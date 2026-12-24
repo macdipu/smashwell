@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/place.dart';
+import 'package:smashwell/render/scene_renderer.dart';
 
 import 'harness.dart';
 import 'open_world_stage.dart';
@@ -17,7 +18,8 @@ const _worlds = String.fromEnvironment('WORLDS', defaultValue: '1,2,3,4');
 /// Metres into the world.
 const _depths = String.fromEnvironment('DEPTHS', defaultValue: '45,380,660');
 
-const _names = ['forest', 'paper', 'ember', 'night'];
+/// Whether to draw every place with cheaper grounds too.
+const _grounds = bool.fromEnvironment('GROUNDS');
 
 void main() {
   if (_pictures == '' || !setUpGpuTests('open world pictures')) {
@@ -27,18 +29,47 @@ void main() {
 
   testWidgets('pictures', (tester) async {
     final stage = await Stage.open(tester);
+    Future<void> save(String name) async =>
+        File('$_pictures/$name.png')
+            .writeAsBytesSync(await stage.bytes(png: true));
     for (final world in _worlds.split(',').map(int.parse)) {
       for (final depth in _depths.split(',').map(double.parse)) {
         await stage.show(fullState(world, depth));
-        final name = '${_names[world - 1]}_${depth.round()}';
-        File('$_pictures/$name.png').writeAsBytesSync(
-          await stage.bytes(png: true),
-        );
+        final name = '${Place.names[world - 1]}_${depth.round()}';
+        await save(name);
         final stats = stage.renderer.stats;
         debugPrint(
           '$name: ${stats.drawCalls} draw calls, ${stats.triangles} triangles',
         );
       }
+    }
+    if (!_grounds) return;
+    // Cheaper ways to draw what is far away: nothing, or one smooth change.
+    for (var world = 1; world <= Place.all.length; world++) {
+      final name = Place.names[world - 1];
+      await stage.show(fullState(world, 45));
+      final ground = stage.renderer.slots.firstWhere(
+        (slot) =>
+            slot.visible &&
+            slot.look.edgeStrength > 0 &&
+            slot.fade == 1 &&
+            slot.look.finish == SceneFinish.land,
+      );
+      final look = ground.look;
+      ground.look = SceneLook(
+        color: look.color,
+        finish: look.finish,
+        shadeColor: look.color,
+        edgeColor: look.color,
+        edgeStrength: look.edgeStrength,
+      );
+      await stage.redraw();
+      await save('ground_${name}_plain');
+      ground
+        ..look = look
+        ..visible = false;
+      await stage.redraw();
+      await save('ground_${name}_none');
     }
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
