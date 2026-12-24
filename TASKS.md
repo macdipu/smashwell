@@ -139,11 +139,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
+  - On the branch `t022-segments`: 56 segments and 13 safe rooms. 10,000 rooms per world pass. Not met: the simulated player ends about 4 to 5 balls a room above the budget, and the owner has to choose what to change. Not reviewed.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
 - [~] **T024a Open kits, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the open kits of w02, then w01, in `docs/assets.md` (ground, landmarks, frame, props, picture of Home) are approved or replaced by a listed fallback, with their rules in `check.py`. The planned walls and props of w02 to w24 leave `manifest.json`.
+  - w02 is built on the branch `t024a-open-kit-w02` and passes `check.py`, not reviewed. w01 is not started.
   - w02 comes first: it is the first complete world shown to the owner. The old stone kit on the branch `t024a-world2-kit` is not used.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
