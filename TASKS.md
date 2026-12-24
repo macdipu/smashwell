@@ -18,7 +18,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 | Stage | Runs together first | Then |
 | --- | --- | --- |
 | 1 | T003a, T003b, T004a | T003c, T003d, T004b, T005 |
-| 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T018c, T017b |
+| 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T018c beside T019a, T019b, T017b |
 | 3 | T020, T024a to c, T025, T026a, T027a, T028a | T021. Then T022 beside T023. Then T026b, T027b, T028b |
 | 4 | T030, T033a to c, T034a to c, T039a to c, T041a | T031, T032, T034d, T035a. Then T035b, T036, T037, T038, T040, T041b, T042, T043 |
 | 5 | T050, T051, T052a | T052b, T053 |
@@ -97,7 +97,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: start, counters, game over and the replay counts share one cut-glass style. Every tap guard and count rule is unchanged, and nothing overflows full screen from 320x480 up, at 100%, 130% and 200% font size. Reviewed. In split screen under about 330 dp high, the depth can go behind Play again. Not run on a phone.
 - [~] **T018c Glints and clearer stacked glass** · renderer · needs T016b, T018a · style, architecture
   - Accept: breaking glass throws small glints at the hit point, for at most 2 more draw calls, from a pool. Gems behind three panes in w01 are easier to see than before, shown in pictures, and a single pane is still clear to see in all 12 worlds. Owns `lib/render/well/`, `lib/render/flame3d/` and `shaders/`.
-- [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018 · testing, ui
+- [~] **T019a World 1 walls, props and texture** · modeller · needs T018a · assets, style
+  - Accept: the 4 walls, 3 props and 1 texture of w01 are approved by `asset-checker` or replaced by a listed fallback. Moved here from T024a by the owner.
+- [ ] **T019b Draw the world 1 set** · renderer · needs T018c, T019a · architecture, style
+  - Accept: the room shows the w01 walls and props instead of the stand-ins, stays inside the limits in `docs/architecture.md`, and glass and gems stand out at least as well as before, shown in pictures.
+- [ ] **T017b Test build** · app-ui · needs T016b, T017a, T018, T019 · testing, ui
   - Accept: a build with one room, game over, Play again and the saved replay counter.
 - [ ] **GATE 2** · owner · needs T017 · testing
 
@@ -113,7 +117,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
 - [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
-  - Accept: 8 walls, 6 props and 2 textures approved or replaced by a listed fallback. Settle the light-wall question in `docs/decisions.md` first.
+  - Accept: the 4 walls, 3 props and 1 texture of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
 - [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
