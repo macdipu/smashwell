@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flame_3d/core.dart' show Vector3;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -161,6 +162,29 @@ void _expectNear(_Change change, _Spot place, double slack) {
 
 bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 
+/// How much of [main] and [dark] together come closest to the pixel [p], and by
+/// how much the worst channel still misses it, in steps of 255.
+({double main, double dark, double miss}) _mixOf(
+  List<int> p,
+  Color main,
+  Color dark,
+) {
+  final a = Vector3(main.r, main.g, main.b);
+  final b = Vector3(dark.r, dark.g, dark.b);
+  final seen = Vector3(p[0] / 255, p[1] / 255, p[2] / 255);
+  final (aa, ab, bb) = (a.dot(a), a.dot(b), b.dot(b));
+  final (sa, sb) = (seen.dot(a), seen.dot(b));
+  final size = aa * bb - ab * ab;
+  final (ofMain, ofDark) = (
+    (sa * bb - sb * ab) / size,
+    (sb * aa - sa * ab) / size,
+  );
+  final rest = seen - a * ofMain - b * ofDark;
+  final miss =
+      [rest.x.abs(), rest.y.abs(), rest.z.abs()].reduce(math.max) * 255;
+  return (main: ofMain, dark: ofDark, miss: miss);
+}
+
 typedef _Corner = ({double x, double z});
 
 /// The outline of each shard in the file of a flat pattern.
@@ -275,20 +299,20 @@ void main() {
     stage.playTo(60);
     final image = await stage.draw('start');
     final look = WorldLook.of(world: 1, room: 1);
-    final (main, dark) = (look.wall.color, look.wall.shadeColor);
     for (final (x, y) in [(180, 40), (180, 740), (8, 390), (351, 390)]) {
       final p = pixel(image, x, y, _width);
-      // Between the two colours of the world, by the same share in each part.
-      // That share is the light, times how near the wall is. The sides of the
-      // screen show it 10 m down, where that is 0.71. The light on the edges
-      // has its own colour, and near walls are richer, so the parts differ a
-      // little. In a baked shadow a wall is darker than the dark colour.
-      double share(int part, double from, double to) =>
-          (p[part] / 255 - from) / (to - from);
-      final red = share(0, dark.r, main.r);
-      expect(red, inInclusiveRange(-0.4, 1), reason: '$p');
-      expect(share(1, dark.g, main.g), closeTo(red, 0.15), reason: '$p');
-      expect(share(2, dark.b, main.b), closeTo(red, 0.15), reason: '$p');
+      // Light, baked shadow and fog only change how much of the two colours of
+      // the world is there. The light on the edges adds a little of its own.
+      final fit = _mixOf(p, look.wall.color, look.wall.shadeColor);
+      expect(fit.miss, lessThan(3), reason: '$p $fit');
+      expect(fit.main, inInclusiveRange(-0.06, 1), reason: '$p $fit');
+      expect(fit.dark, inInclusiveRange(-0.06, 1.1), reason: '$p $fit');
+      expect(fit.main + fit.dark, inInclusiveRange(0.5, 1.15), reason: '$p');
+
+      // The check can tell worlds apart: brown is not a mix of these blues.
+      final brown = WorldLook.of(world: 3, room: 1).wall;
+      final wrong = _mixOf(p, brown.color, brown.shadeColor);
+      expect(wrong.miss, greaterThan(10), reason: '$p $wrong');
     }
   });
 
