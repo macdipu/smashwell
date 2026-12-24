@@ -1,4 +1,4 @@
-"""Makes the glass panes. Only the flat and gap panes are written so far.
+"""Makes the glass panes: flat, gap, rotating, thick and frosted ones so far.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_pane.py -- --type flat --state whole --out build/assets
@@ -18,7 +18,7 @@ import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
 import shards  # noqa: E402
 
-READY = ("flat", "gap")
+READY = ("flat", "gap", "rotating", "thick", "frosted")
 
 
 def whole(job, pane):
@@ -58,7 +58,7 @@ def main():
         sys.exit(f"ERROR: {job.name}: make_pane.py cannot make {job.args.type} panes yet, "
                  f"only {', '.join(READY)}")
     try:
-        pane = shards.pane_settings(job.style, gap=job.args.type == "gap")
+        pane = shards.pane_settings(job.style, job.args.type)
         objects = (whole if job.args.state == "whole" else broken)(job, pane)
     except shards.ShardError as error:
         sys.exit(f"ERROR: {job.name}: {error}")

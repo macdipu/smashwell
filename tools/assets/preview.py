@@ -53,7 +53,7 @@ STRIPE_ALONG = (-0.6, -0.8, 0.0)
 STRIPES = ((0.24, 14.0, 1.0), (0.36, 50.0, 0.6))  # Where, how sharp, how strong.
 STRIPE_STRENGTH = 0.2
 EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
-EDGE_HIGH_M = 0.025  # Of a bevel, and of a side below it.
+EDGE_HIGH_M = 0.025  # Of a bevel, and of a side below it, in all but thick glass.
 EDGE_INSIDE = (0.3, 0.62, 0.72)
 
 
@@ -163,7 +163,7 @@ def node_maths(nodes, links):
     return calculate, vector, dot
 
 
-def game_glass(name, colour, opacity, edge_colour):
+def game_glass(name, colour, opacity, edge_colour, high=EDGE_HIGH_M, deep=EDGE_HIGH_M):
     """The game's own glass, only for looking at. Needs the Raw view, which blends as games do.
 
         light = 0.55 + 0.45 * max(normal . light, 0), with the normal turned to the camera
@@ -180,7 +180,9 @@ def game_glass(name, colour, opacity, edge_colour):
         colour = mix(colour, edge colour, shine), opacity = mix(opacity, 1, shine)
 
         edge = 1 if |model normal . up| < 0.99, otherwise 0
-        band = min(|model height| / 0.025, 1), from the outer side of an edge to the flat glass
+        band = min(|model height| / 0.025, 1) at each corner, and even between corners. So it runs
+               from 0 at the foot of the bevel, at height 0, to 1 at the flat glass on both sides.
+               `high` and `deep` say how far that is, up and down.
         line = max(smoothstep(0.5, 0.75, band), 0.6 * max(1 - 4 * band, 0)),
                then mix(line, 1, (distance - 4) / 8)
         On an edge, colour = mix(own colour * (0.3, 0.62, 0.72) * light, edge colour, line)
@@ -246,8 +248,9 @@ def game_glass(name, colour, opacity, edge_colour):
 
     edge = calculate("LESS_THAN", calculate("ABSOLUTE", dot(model.outputs["Normal"],
                                                             (0.0, 0.0, 1.0))), EDGE_BELOW)
-    height = calculate("ABSOLUTE", dot(model.outputs["Object"], (0.0, 0.0, 1.0)))
-    band = calculate("MINIMUM", calculate("DIVIDE", height, EDGE_HIGH_M), 1.0)
+    height = dot(model.outputs["Object"], (0.0, 0.0, 1.0))
+    band = calculate("MINIMUM", calculate("MAXIMUM", calculate("DIVIDE", height, high),
+                                          calculate("DIVIDE", height, -deep)), 1.0)
     inner = nodes.new("ShaderNodeMapRange")
     inner.interpolation_type = "SMOOTHSTEP"
     links.new(band, inner.inputs["Value"])
@@ -319,8 +322,10 @@ def add_asset(path):
 
 def draw_as_game(objects, style, values):
     if values["opacity"] < 1:
+        heights = [v.co.z for o in objects for v in o.data.vertices]
         glass = game_glass("game glass", values["colour"], values["opacity"],
-                           style["glass"]["glass"]["edgeColour"])
+                           style["glass"]["glass"]["edgeColour"],
+                           max(EDGE_HIGH_M, *heights), max(EDGE_HIGH_M, -min(heights)))
         for obj in objects:
             tools.set_material(obj, glass)
 
