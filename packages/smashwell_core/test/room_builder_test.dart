@@ -1017,33 +1017,14 @@ void main() {
       ],
     );
 
-    test('a Feather keeps its place', () {
-      final plan = roomWith(PowerUpKind.feather).toPlan();
-      expect(
-        [for (final p in plan.powerUps) (p.kind, p.x, p.depth, p.z)],
-        [(PowerUpKind.feather, 1.2, 6, -0.5), (PowerUpKind.feather, -1, 15, 0)],
-      );
-      expect([...plan.panes, ...plan.gems], isEmpty);
-    });
-
-    // They come with T031.
-    for (final kind in [PowerUpKind.burst, PowerUpKind.rain]) {
-      test('${kind.name} is refused with its place', () {
+    for (final kind in PowerUpKind.values) {
+      test('a ${kind.name} keeps its kind and place', () {
+        final plan = roomWith(kind).toPlan();
         expect(
-          roomWith(kind).toPlan,
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              allOf(
-                contains('world 2'),
-                contains(kind.name),
-                contains('6.0 m'),
-                contains('no rules for it yet'),
-              ),
-            ),
-          ),
+          [for (final p in plan.powerUps) (p.kind, p.x, p.depth, p.z)],
+          [(kind, 1.2, 6, -0.5), (kind, -1, 15, 0)],
         );
+        expect([...plan.panes, ...plan.gems], isEmpty);
       });
     }
   });

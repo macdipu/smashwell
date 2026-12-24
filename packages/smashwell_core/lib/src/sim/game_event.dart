@@ -67,6 +67,22 @@ final class BallThrown extends GameEvent {
   List<Object?> get _data => [ballsInThrow, cost, ballsLeft];
 }
 
+/// A ball hit glass while Burst was active. It is gone, and right after this
+/// comes a [PaneBroken] for everything that it cleared: first what the ball
+/// hit, then other panes and then buttons of doors, each in the order in which
+/// the state lists them.
+final class BallExploded extends GameEvent {
+  const BallExploded({required this.x, required this.depth, required this.z});
+
+  /// Where the ball touched the glass.
+  final double x;
+  final double depth;
+  final double z;
+
+  @override
+  List<Object?> get _data => [x, depth, z];
+}
+
 /// Something was hit but holds: thick glass cracks, or rods swing aside. No
 /// shard is released.
 final class PaneCracked extends GameEvent {
@@ -161,7 +177,9 @@ final class PaneBroken extends GameEvent {
   /// door or rods.
   final List<int> releasedShards;
 
-  /// The hit point.
+  /// The hit point. For what an explosion cleared at a distance, a pane has the
+  /// [x] and [z] of the explosion and its own [depth], also if it has no glass
+  /// there. The button of a door always has its own middle.
   final double x;
   final double depth;
   final double z;

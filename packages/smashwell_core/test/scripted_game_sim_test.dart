@@ -52,9 +52,11 @@ void main() {
 
   test('every event type happens at least once', () {
     // A new event type stops this switch from compiling.
-    // The script has one room, which it does not pass, so no RoomEnded.
+    // The script has one room, which it does not pass, so no RoomEnded,
+    // and no Burst, so no BallExploded.
     String nameOf(GameEvent event) => switch (event) {
       BallThrown() => 'BallThrown',
+      BallExploded() => 'BallExploded',
       PaneCracked() => 'PaneCracked',
       PaneBroken() => 'PaneBroken',
       GemBroken() => 'GemBroken',
@@ -470,6 +472,7 @@ void main() {
               );
               now.add(event.powerUpId);
             case BallThrown() ||
+                BallExploded() ||
                 StreakLevelChanged() ||
                 PowerUpUsed() ||
                 PowerUpEnded() ||

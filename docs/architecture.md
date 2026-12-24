@@ -28,7 +28,7 @@ abstract interface class GameSim {
 }
 ```
 
-Events: `BallThrown`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state. A door and rods have no events of their own: they come as `PaneCracked`, `PaneBroken` and `Crashed` with `type` null and `obstacle` set. The state lists them in `doors` and `rods`, beside `panes`.
+Events: `BallThrown`, `BallExploded`, `PaneCracked`, `PaneBroken` (with released shard IDs and hit point), `GemBroken`, `GemMissed`, `StreakLevelChanged`, `Crashed`, `PowerUpCollected`, `PowerUpUsed`, `PowerUpEnded`, `RoomEntered`, `RoomEnded`, `WorldEntered`, `RunEnded`. Why a run ended is `endReason` in the state. A door and rods have no events of their own: they come as `PaneCracked`, `PaneBroken` and `Crashed` with `type` null and `obstacle` set. The state lists them in `doors` and `rods`, beside `panes`. A ball that explodes during Burst sends one `BallExploded` with the point, then a `PaneBroken` for each thing it cleared, and has left the state by then. The `x` and `z` of these are those of the explosion, also for a pane that has no glass there, but for a button its own middle.
 
 ## Game loop
 

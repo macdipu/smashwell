@@ -205,6 +205,7 @@ class FeedbackService {
           // The files are in the order of the enum.
           sounds[Sfx.power] = kind.index + 1;
           feel(Vibration.medium);
+        case BallExploded():
         case GemMissed():
         case PowerUpCollected():
         case PowerUpEnded():
