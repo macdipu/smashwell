@@ -24,9 +24,13 @@ class Scatter {
     required this.pieces,
     required this.least,
     required this.most,
+    this.halos = const [],
   });
 
   final List<Piece> pieces;
+
+  /// The light around each of [pieces], or empty.
+  final List<Piece> halos;
 
   /// How far the middle of a piece is from the middle of the shaft. The view
   /// is narrow, so sideways the pieces are closer than this.
@@ -44,6 +48,7 @@ class Place {
     required this.scatters,
     this.columns = const [],
     this.sections = const [],
+    this.motes = const [],
     this.contour = const Color(0xFF000000),
     this.contourStrength = 0,
   });
@@ -60,22 +65,27 @@ class Place {
   /// Pieces of a column, [sectionMetres] high.
   final List<Piece> sections;
   final List<Scatter> scatters;
+
+  /// Small lights around the shaft, [motesMetres] high.
+  final List<Piece> motes;
   final Color contour;
   final double contourStrength;
 
   static const sectionMetres = 24.0;
+  static const motesMetres = 8.0;
 
   /// Metres of depth for each piece of the layers of [scatters]: land, things
   /// in the air, and small things close to the shaft.
   static const List<double> spacings = [6, 13, 8];
 
-  static const names = ['forest', 'paper', 'ember', 'night'];
+  static const names = ['forest', 'paper', 'ember', 'night', 'glow'];
 
   static final List<Place Function(MeshRenderer)> all = [
     _forest,
     _paper,
     _ember,
     _night,
+    _glow,
   ];
 }
 
@@ -605,12 +615,12 @@ Place _paper(MeshRenderer renderer) {
         _groundMesh(2, (x, z) {
           final land = _waves(x, z, 44, 2.1);
           return (
-            paint: land > 0.95
+            paint: land > 0.8
                 ? Paint.third
-                : land > 0.75
+                : land > 0.55
                 ? Paint.second
                 : Paint.main,
-            high: land > 0.75 ? 6 : 1.6 * _waves(x, z, 9, 0.3),
+            high: land > 0.55 ? 6 : 1.6 * _waves(x, z, 9, 0.3),
           );
         }),
       ),
@@ -634,10 +644,10 @@ Place _paper(MeshRenderer renderer) {
               for (final side in [1.0, -1.0]) {
                 final (a, b, d) = (
                   at(3.2, 0, 0.1),
-                  at(3.5, 1.2 * side, 0.5),
-                  at(5, 0.5 * side, 0.9),
+                  at(3.45, 0.75 * side, 0.3),
+                  at(4.4, 0.4 * side, 0.5),
                 );
-                final end = at(4.6, 0, 0.35);
+                final end = at(4.1, 0, 0.2);
                 final paint = side > 0 ? Paint.main : Paint.second;
                 void up(Spot a, Spot b, Spot c) => side > 0
                     ? mesh.face(a, b, c, paint: paint)
@@ -773,6 +783,219 @@ Place _ember(MeshRenderer renderer) {
         least: 10,
         most: 20,
       ),
+    ],
+  );
+}
+
+// --- Light in the dark -------------------------------------------------------
+
+/// Its third colour glows.
+SceneLook _glowing(int main, int second, int third) => SceneLook(
+  color: Color(main),
+  finish: SceneFinish.land,
+  shadeColor: Color(second),
+  edgeColor: Color(third),
+  edgeStrength: -1,
+);
+
+/// [strength] is what it adds in the middle, as a share of [color].
+SceneLook _light(int color, double strength) => SceneLook(
+  color: Color(color).withValues(alpha: strength),
+  finish: SceneFinish.halo,
+);
+
+/// A flat disc that is brightest in the middle.
+MeshMaker _halo(double wide) => MeshMaker()
+  ..loft([Hoop(0, wide, open: 0), const Hoop(0.01, 0)], sides: 20, top: false);
+
+/// A giant mushroom. Its cap glows at the rim and in its spots, and its stem
+/// close to the cap.
+MeshMaker _glowingMushroom(int seed) {
+  final mesh = MeshMaker(seed);
+  final wide = mesh.between(1.9, 2.9);
+  final high = wide * 0.62;
+  mesh.loft(
+    const [
+      Hoop(-13, 0.42, open: 0, paint: Paint.second),
+      Hoop(-5, 0.36, open: 0, paint: Paint.third),
+      Hoop(-0.1, 0.5, open: 0.8, paint: Paint.third),
+    ],
+    sides: 8,
+    top: false,
+  );
+  Hoop level(double part, double open) => Hoop(
+    high * math.sin(part * math.pi / 2),
+    part == 1 ? 0 : wide * math.cos(part * math.pi / 2),
+    open: open,
+    paint: Paint.third,
+  );
+  mesh.loft(
+    [
+      Hoop(-0.25, wide * 0.93, open: 1, paint: Paint.third),
+      level(0, 0.75),
+      level(0.18, 0.3),
+      level(0.42, 0.08),
+      level(0.7, 0.03),
+      level(1, 0),
+    ],
+    sides: 22,
+    top: false,
+  );
+  for (var i = 0; i < 9; i++) {
+    final part = i == 0 ? 0.93 : 0.28 + 0.3 * (i % 2) + mesh.between(0, 0.1);
+    final angle = i * math.pi / 4 + mesh.between(-0.2, 0.2);
+    final far = wide * math.cos(part * math.pi / 2);
+    final spotWide = wide * mesh.between(0.09, 0.17);
+    // Flat on the cap: lower on its outer side.
+    final middle = spot(
+      far * math.cos(angle),
+      high * math.sin(part * math.pi / 2) + 0.05,
+      far * math.sin(angle),
+    );
+    Spot at(int k) {
+      final around = k * math.pi / 4;
+      final x = middle.x + spotWide * math.cos(around);
+      final z = middle.z + spotWide * math.sin(around);
+      final away = math.min(math.sqrt(x * x + z * z) / wide, 1);
+      return spot(x, high * math.sqrt(1 - away * away) + 0.03, z);
+    }
+
+    for (var k = 0; k < 8; k++) {
+      mesh.face(middle, at(k + 1), at(k), paint: Paint.third, open: 0.85);
+    }
+  }
+  return mesh;
+}
+
+/// Small lights in a wide ring around the shaft.
+MeshMaker _motesMesh(int seed) {
+  final mesh = MeshMaker(seed);
+  for (var i = 0; i < 26; i++) {
+    final angle = i * 2.4 + mesh.next();
+    final far = 3.6 + 7 * mesh.next();
+    mesh.lump(
+      spot(
+        far * math.cos(angle),
+        mesh.between(-0.5, 0.5) * Place.motesMetres,
+        far * math.sin(angle),
+      ),
+      mesh.between(0.035, 0.085),
+      sides: 5,
+      rows: 2,
+      paint: Paint.third,
+      low: 1,
+    );
+  }
+  return mesh;
+}
+
+Place _glow(MeshRenderer renderer) {
+  const teal = 0xFF5CF2D0;
+  const amber = 0xFFFFB25E;
+  final caps = [
+    _glowing(0xFF0E4A63, 0xFF1C4F55, teal),
+    _glowing(0xFF0E4A63, 0xFF1C4F55, teal),
+    _glowing(0xFF7A2A2C, 0xFF5A4632, amber),
+  ];
+  final small = renderer.mesh(_halo(5.2));
+  final bank = renderer.mesh(_halo(7));
+  final motes = [
+    for (final seed in [81, 82]) renderer.mesh(_motesMesh(seed)),
+  ];
+  return Place(
+    haze: const Color(0xFF0F3841),
+    look: _things(0xFF3E9C95, 0xFF0C2A33, teal),
+    ground: (
+      model: renderer.mesh(
+        _groundMesh(
+          4,
+          (x, z) {
+            final bed = 50 + 40 * math.sin(x / 60) + 14 * math.sin(x / 23);
+            final river = (z - bed).abs() < 8 + 0.06 * (x.abs() + z.abs());
+            return (
+              paint: river
+                  ? Paint.third
+                  : _waves(x, z, 38, 1.2) > 0.3
+                  ? Paint.second
+                  : Paint.main,
+              high: river ? -3 : 5 * _waves(x, z, 46, 0.4),
+            );
+          },
+          bumps: 260,
+          bumpHigh: 1.2,
+        ),
+      ),
+      look: _ground(0xFF12444C, 0xFF0B2F3A, 0xFF2C93A0, 0.85),
+    ),
+    ring: (
+      model: renderer.mesh(
+        _ring(
+          sides: 48,
+          wide: 0.2,
+          high: 0.12,
+          paint: (_) => Paint.third,
+          arms: (mesh) {
+            // Thin shoots with a light at their end.
+            for (var i = 0; i < 9; i++) {
+              final angle = i * 2 * math.pi / 9 + mesh.between(-0.2, 0.2);
+              final far = mesh.between(3.7, 4.3);
+              final (c, s) = (math.cos(angle), math.sin(angle));
+              final end = spot(c * far, 0.25, s * far);
+              mesh
+                ..bar(
+                  spot(c * 3.15, -0.1, s * 3.15),
+                  end,
+                  0.03,
+                  sides: 3,
+                  paint: Paint.second,
+                )
+                ..lump(
+                  end,
+                  0.09,
+                  sides: 6,
+                  rows: 2,
+                  paint: Paint.third,
+                  low: 1,
+                );
+            }
+          },
+        ),
+      ),
+      look: _glowing(0xFF0E4A4A, 0xFF1F6F62, teal),
+    ),
+    scatters: [
+      Scatter(
+        pieces: [
+          for (final (i, look) in caps.indexed)
+            (model: renderer.mesh(_glowingMushroom(71 + i)), look: look),
+        ],
+        halos: [
+          (model: small, look: _light(teal, 0.42)),
+          (model: small, look: _light(teal, 0.42)),
+          (model: small, look: _light(amber, 0.4)),
+        ],
+        least: 7,
+        most: 20,
+      ),
+      // Banks of lit fog, further out.
+      Scatter(
+        pieces: [
+          (
+            model: renderer.mesh(_island(24, smooth: true, bumps: 3)),
+            look: _glowing(0xFF15524F, 0xFF10303C, teal),
+          ),
+        ],
+        halos: [(model: bank, look: _light(0xFF2FA79B, 0.3))],
+        least: 11,
+        most: 20,
+      ),
+    ],
+    motes: [
+      for (final (i, model) in motes.indexed)
+        (
+          model: model,
+          look: _glowing(0xFF0E4A4A, 0xFF1F6F62, i == 0 ? teal : amber),
+        ),
     ],
   );
 }

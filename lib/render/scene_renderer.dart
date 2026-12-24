@@ -135,8 +135,15 @@ enum SceneFinish {
   /// Prototype: something in an open world, in up to three colours that its
   /// model chooses. It turns into the haze with distance. With
   /// [SceneLook.edgeStrength] over 0 it is the far ground instead: gone in the
-  /// haze in the middle of the view, and this clear at its edges.
+  /// haze in the middle of the view, and this clear at its edges. Under 0, its
+  /// third colour glows instead: the baked shadow says how much of it covers
+  /// the first colour, and the light and most of the haze leave it alone.
   land,
+
+  /// Prototype: soft light around something that glows, on a flat disc. It is
+  /// only added to the picture and hides nothing. The baked shadow says how
+  /// strong it is. Needs a colour with an alpha under 1, or it counts as solid.
+  halo,
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because

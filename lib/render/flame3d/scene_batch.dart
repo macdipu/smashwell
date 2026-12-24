@@ -178,7 +178,8 @@ class SceneBatch extends Object3D {
 
   final Vector4 fogColor = Vector4.zero();
 
-  /// Colour and strength of the dark line beside the edges of glass.
+  /// Colour and strength of the dark line beside the edges of glass. The
+  /// strength also counts for the outline of metal.
   final Vector4 glassContour = Vector4.zero();
   double fogStart = double.maxFinite;
   double fogEnd = double.maxFinite;
@@ -248,7 +249,8 @@ class SceneBatch extends Object3D {
       finish == SceneFinish.glass ||
       finish == SceneFinish.metal ||
       finish == SceneFinish.spark ||
-      finish == SceneFinish.land;
+      finish == SceneFinish.land ||
+      finish == SceneFinish.halo;
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
     // Reading `resource` loads the shader, which must come before uniforms.
@@ -316,7 +318,7 @@ class SceneBatch extends Object3D {
       ..cullMode = cull;
     switch (unit.look.finish) {
       case SceneFinish.metal:
-        material.detail.setColor(unit.look.mirrorColor, 0);
+        material.detail.setColor(unit.look.mirrorColor, glassContour.w);
       case SceneFinish.gem:
         final heart = unit.center;
         material.detail.setValues(
@@ -329,7 +331,7 @@ class SceneBatch extends Object3D {
         material.detail.setColor(unit.look.shadeColor, 0);
       case SceneFinish.glass:
         material.detail.setFrom(glassContour);
-      case SceneFinish.matte || SceneFinish.spark:
+      case SceneFinish.matte || SceneFinish.spark || SceneFinish.halo:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

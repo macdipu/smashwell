@@ -27,13 +27,15 @@ class OpenWorld implements Surroundings {
     _rings = slots(16);
     List<_Row> rows(int count, double spacing) => [
       for (var i = 0; i < count; i++)
-        _Row(spacing, slots((reach / spacing).ceil() + 2)),
+        _Row(spacing, slots(_Row.slotsFor(spacing))),
     ];
     _columns = rows(
       _places.map((p) => p.columns.length).reduce(math.max),
       Place.sectionMetres,
     );
     _scatters = [for (final metres in Place.spacings) ...rows(1, metres)];
+    _halos = [for (final row in _scatters) slots(row.slots.length)];
+    _motes = rows(1, Place.motesMetres).single;
   }
 
   /// How far down pieces are drawn. land in surface_color.glsl ends its haze
@@ -63,6 +65,10 @@ class OpenWorld implements Surroundings {
   late final List<SceneSlot> _rings;
   late final List<_Row> _columns;
   late final List<_Row> _scatters;
+
+  /// One for each slot of [_scatters].
+  late final List<List<SceneSlot>> _halos;
+  late final _Row _motes;
 
   Place _placeOf(int world) => _places[(world - 1) % _places.length];
 
@@ -164,6 +170,7 @@ class OpenWorld implements Surroundings {
         final depth = depthOf(i, number);
         final place = placeAt(depth);
         slot.visible = i < place.scatters.length;
+        final halo = _halos[i][number % row.slots.length]..visible = false;
         if (!slot.visible) return;
         final scatter = place.scatters[i];
         final standing = OpenWorld.standing(scatter, i, number);
@@ -172,7 +179,30 @@ class OpenWorld implements Surroundings {
           ..show(piece.model, piece.look)
           ..moveTo(x: standing.x, depth: depth, z: standing.z)
           ..turnTo(x: 0, y: standing.turn, z: 0);
+        if (scatter.halos.isEmpty) return;
+        final light = scatter.halos[standing.piece];
+        halo
+          ..show(light.model, light.look)
+          ..visible = true
+          // Under the thing that glows, which hides its middle.
+          ..moveTo(x: standing.x, depth: depth + 0.4, z: standing.z);
       });
+    }
+
+    _motes.draw(camera, (slot, number) {
+      final depth = (number + 0.5) * Place.motesMetres;
+      final motes = placeAt(depth).motes;
+      slot.visible = motes.isNotEmpty;
+      if (motes.isEmpty) return;
+      final piece = motes[number % motes.length];
+      slot
+        ..show(piece.model, piece.look)
+        ..moveTo(x: 0, depth: depth, z: 0);
+    });
+    // They drift around the shaft, never into it.
+    final seconds = state.step / stepsPerSecond;
+    for (final (i, slot) in _motes.slots.indexed) {
+      slot.turnTo(x: 0, y: i * 2.4 + (i.isEven ? 0.04 : -0.03) * seconds, z: 0);
     }
 
     var used = 0;
@@ -198,13 +228,21 @@ class OpenWorld implements Surroundings {
 class _Row {
   _Row(this.spacing, this.slots) : _numbers = List.filled(slots.length, -1);
 
+  /// Metres that a piece may reach further down than its own depth. Until then
+  /// it stays, because its lower end is still in the view.
+  static const _tail = 14.0;
+
+  static int _behind(double spacing) => (_tail / spacing).ceil();
+
+  static int slotsFor(double spacing) =>
+      (OpenWorld.reach / spacing).ceil() + _behind(spacing) + 1;
+
   final double spacing;
   final List<SceneSlot> slots;
   final List<int> _numbers;
 
   void draw(double camera, void Function(SceneSlot slot, int number) place) {
-    // The last one has just passed the camera. Its lower part is still ahead.
-    final first = math.max(0, (camera / spacing).floor() - 1);
+    final first = math.max(0, (camera / spacing).floor() - _behind(spacing));
     final last = ((camera + OpenWorld.reach) / spacing).floor();
     assert(last - first < slots.length, 'too few slots');
     for (var number = first; number <= last; number++) {

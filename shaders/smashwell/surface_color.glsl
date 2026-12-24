@@ -13,11 +13,13 @@ uniform SurfaceLook {
   vec4 fog_color;   // rgb, which surface it is: one of the numbers below
   vec4 camera;      // xyz, fog start in metres
   vec4 light;       // xyz direction towards the light, fog end in metres
-  // Walls: rgb in the shade. Metal: rgb of the walls it mirrors.
+  // Walls: rgb in the shade. Metal: rgb of the walls it mirrors, strength of
+  // its dark outline.
   // Gem: xyz of its heart, then 1 / radius squared.
   // Glass: rgb of the dark line beside its edges, strength. Land: rgb of its
   // second colour. The third is edge_color, whose strength is over 0 for the
-  // far ground: how clear it is at the edge of the view.
+  // far ground: how clear it is at the edge of the view. Under 0, the third
+  // colour glows.
   vec4 detail;
 } look;
 
@@ -30,7 +32,8 @@ uniform SurfaceLook {
 #define GEM 4.0
 #define SPARK 5.0
 #define LAND 6.0
-#define RIM 7.0
+#define HALO 7.0
+#define RIM 8.0
 
 // Whether this draw is of one kind of surface. It is the same for every pixel
 // of a draw call, so a phone runs only the branch it needs.
@@ -84,16 +87,34 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     vec3 shade = own * mix(vec3(0.5), look.fog_color.rgb, 0.4);
     vec3 rgb = mix(shade, own, wrap * wrap * open);
     float haze;
+    // 1 where it glows, which neither the light nor the shade changes.
+    float glow = 0.0;
+    if (look.edge_color.a < 0.0 && paint > 1.5) {
+      glow = open;
+      shade = look.color.rgb * mix(vec3(0.5), look.fog_color.rgb, 0.4);
+      rgb = mix(mix(shade, look.color.rgb, wrap * wrap), own, glow);
+    }
     if (look.edge_color.a > 0.0) {
       // The middle of the view stays calm, and hides where things appear.
       float aside = length(to_camera.xz) / max(to_camera.y, 0.001);
       haze = 1.0 - look.edge_color.a
-        * (0.12 + 0.88 * smoothstep(0.08, 0.6, aside));
+        * (0.08 + 0.92 * smoothstep(0.15, 0.6, aside));
     } else {
       float away = min(distance_m / (1.5 * look.light.w), 1.0);
       haze = away * (0.35 + 0.65 * away * (2.0 - away));
+      // Glowing things are seen from further away, like gems.
+      haze *= mix(1.0, haze, glow);
     }
     return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
+  }
+
+  // Added light only, so nothing behind it is hidden. It is gone where new
+  // things appear, and close to the camera, where it would fill the screen.
+  if (isSurface(HALO)) {
+    float away = min(distance_m / (1.5 * look.light.w), 1.0);
+    float glow = detail.w * detail.w * look.color.a * fade
+      * (1.0 - away * away) * clamp(distance_m * 0.15 - 0.6, 0.0, 1.0);
+    return vec4(look.color.rgb * glow, 0.0);
   }
 
   float fog = clamp(
@@ -145,10 +166,11 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     vec3 inside = look.color.rgb * vec3(0.3, 0.62, 0.72) * light;
     rgb = mix(rgb, mix(inside, look.edge_color.rgb, line), edge);
     alpha = mix(alpha, 0.65 + 0.35 * line, edge);
-    // In front of something bright, a dark line on the outer half of the band
+    // In front of something bright, a dark line on the outer third of the band
     // shows where the white one is. Only the open worlds use it.
-    float dark = look.detail.a * edge * (1.0 - smoothstep(0.4, 0.55, band));
-    rgb = mix(rgb, look.detail.rgb, dark);
+    float white = smoothstep(0.3, 0.45, band);
+    float dark = look.detail.a * edge;
+    rgb = mix(rgb, mix(look.detail.rgb, look.edge_color.rgb, white), dark);
     alpha = mix(alpha, 1.0, dark);
     gleam = 0.2 * stripe * (1.0 - edge) * (1.0 - fog);
   } else if (isSurface(METAL)) {
@@ -164,6 +186,9 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     float rim = 1.0 - facing;
     rgb = mix(walls, sky, smoothstep(-0.2, 0.15, up))
       + look.color.rgb * (0.35 * rim * rim) + lamp;
+    // A dark outline in front of something bright. Only the open worlds use it.
+    rgb = mix(rgb, look.detail.rgb * 0.15,
+      look.detail.a * smoothstep(0.5, 0.65, rim));
   } else if (isSurface(GEM)) {
     // Every facet bends the line of sight its own way, so each shows the light
     // at the heart in another place, and none hides the facets.
