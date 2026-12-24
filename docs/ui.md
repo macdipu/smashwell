@@ -81,6 +81,7 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 - Touches in the first 0.4 s after a run appears do nothing, so the second tap of a double tap on Play, Play again or Restart throws no ball. Later taps throw, however fast they come.
 - Touches in the countdown do nothing. A touch up to 8 dp beside the pause button or 16 dp beside the power-up button does nothing either.
 - A press that began less than 0.4 s after a power-up was collected does not use it, because the player may be tapping where the button appears.
+- A pause drops every touch that is down on the run. Such a finger uses no power-up and throws no ball when it lifts, also after the countdown.
 - A tap throws when the finger goes down. In Android's gesture areas at the screen edges it throws when the finger lifts, and not at all after 0.5 s or a swipe, so a back swipe costs no ball.
 - A new ball is hidden for its first 0.75 m and fully visible at 2.5 m, about 0.08 s after the tap, so it does not flash in front of the camera. The ball count changes at once.
 - When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing, and the run cannot be paused.
