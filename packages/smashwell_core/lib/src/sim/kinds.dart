@@ -1,4 +1,7 @@
-/// Numbered worlds, 1 to 12. World 0 is Endless.
+/// The worlds that the app has looks for so far. World 0 is Endless.
+///
+/// How many worlds the game has is `Balance.worldCount`, from the balance file.
+/// The rules here use only that.
 const worldCount = 12;
 
 enum GemKind { amber, jade, star }
@@ -24,8 +27,10 @@ enum ObstacleType {
   heartPane,
 }
 
-/// What the four rooms of a world are for, in their order.
-enum RoomPurpose { meet, practise, calm, test }
+/// What the rooms of a world are for. This is also their number and order.
+enum RoomPurpose { meet, practise, calm, mix, push, test }
+
+final int roomsPerWorld = RoomPurpose.values.length;
 
 /// What broke a pane.
 enum BreakCause { ball, crash }

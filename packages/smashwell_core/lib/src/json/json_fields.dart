@@ -78,8 +78,9 @@ class JsonFields {
   ]);
 
   /// Text that is not empty.
-  String text(String key) {
-    final value = _value(key);
+  String text(String key) => _checkText(key, _value(key));
+
+  String _checkText(String key, Object? value) {
     if (value is! String || value.isEmpty) {
       fail(key, 'must be text, not ${value == '' ? 'empty' : value}');
     }
@@ -164,6 +165,11 @@ class JsonFields {
     return value;
   }
 
+  /// A list of texts that are not empty.
+  List<String> texts(String key) => List.unmodifiable([
+    for (final (i, value) in _list(key).indexed) _checkText('$key[$i]', value),
+  ]);
+
   List<int> risingCounts(String key) {
     final values = _list(key);
     if (values.isEmpty) fail(key, 'must not be empty');
@@ -178,8 +184,9 @@ class JsonFields {
     return List.unmodifiable(counts);
   }
 
-  List<double> positives(String key, int length) {
-    final values = _list(key, length);
+  List<double> positives(String key) {
+    final values = _list(key);
+    if (values.isEmpty) fail(key, 'must not be empty');
     return List.unmodifiable([
       for (final (i, value) in values.indexed)
         _checkNumber('$key[$i]', value, above: 0),

@@ -130,12 +130,14 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: a bad file fails with its name and field, and R1 to R7 each have a passing and a failing test.
   - Result: segment files load with exact errors for the file and field, and `checkRoom` applies R1 to R7. The fairness numbers and ball budgets are in `balance.json`. The gate 2 room passes all seven. Reviewed. There are no segment files yet, so only made-up rooms were checked.
   - `assets/levels/w01_room.json` is the gate 2 room, not a segment file. See `docs/levels.md`.
-- [~] **T021 Room builder** · game-core · needs T020 · levels
+- [x] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact. A world has 6 rooms: Meet, Practise, Calm, Mix, Push, Test.
-  - `checkRoom` judges one room. The builder must also keep doors 4 s apart across two rooms, put the new obstacle of a world in its room 1, and respect `minWorld`. `RoomPlan` and `PaneType` know only flat and thick panes so far, and the format of safe rooms is open.
-- [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021 · levels
+  - Result: rooms are built from segments for any number of worlds up to 63. In 250,000 rooms every one had its exact depth and kept R1 to R7, and 8 needed a safe room. The reviewer found no fault in 63,599 more with a checker of their own. Reviewed. There are no real segments or safe rooms yet, and the app does not use the builder.
+- [ ] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
+  - Accept: a gap pane lets balls and the camera through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. Settle first whether `gapSize` is a radius or a width. World 2 cannot be played without it.
+- [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
-  - Settle first whether `gapSize` is a radius or a width.
+  - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
 - [~] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
@@ -175,6 +177,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
 - [ ] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
   - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
+  - Set Endless to start at 12 m/s, or it is slower than world 24.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content

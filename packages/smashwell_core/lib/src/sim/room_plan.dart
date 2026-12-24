@@ -40,7 +40,7 @@ class RoomPlan {
     this.gems = const [],
   });
 
-  /// 1 to 12, or 0 for Endless.
+  /// From 1 to the number of worlds in the balance, or 0 for Endless.
   final int world;
 
   /// Metres from the top of the room to the top of the next one, from 1 to
@@ -60,8 +60,8 @@ class RoomPlan {
   /// Refuses a room that cannot be played in any well. The run also checks what
   /// depends on its balance and its glass.
   void check() {
-    if (world < 0 || world > worldCount) {
-      throw ArgumentError('room: world must be 0 to $worldCount, not $world');
+    if (world < 0) {
+      throw ArgumentError('room: world must be 0 or more, not $world');
     }
     // Written so that a value that is not a number fails too.
     if (!(depth >= _minDepth && depth <= _maxDepth)) {

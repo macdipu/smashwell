@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:smashwell_core/src/balance/level_balance.dart';
 import 'package:smashwell_core/src/json/json_fields.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
@@ -52,7 +54,7 @@ class Balance {
       continueWaitSeconds = root.seconds('continueWaitSeconds', orNone: true),
       continueClearSeconds = root.seconds('continueClearSeconds', orNone: true),
       roomSeconds = root.seconds('roomSeconds'),
-      _worldRoomDepths = root.positives('worldRoomDepths', worldCount),
+      _worldRoomDepths = root.positives('worldRoomDepths'),
       endlessStartSpeed = root.number('endlessStartSpeed', above: 0),
       endlessSpeedStep = root.number('endlessSpeedStep'),
       endlessMaxSpeed = root.number(
@@ -80,7 +82,11 @@ class Balance {
           (burst) => burst.number('radius', above: 0),
         ),
       ),
-      levels = root.group('levels', LevelBalance.read),
+      levels = root.group(
+        'levels',
+        (levels) =>
+            LevelBalance.read(levels, root.positives('worldRoomDepths').length),
+      ),
       physics = root.group('physics', PhysicsBalance._);
 
   final int startBalls;
@@ -127,7 +133,11 @@ class Balance {
     return level;
   }
 
-  /// Metres in each room of a [world] from 1 to 12.
+  /// How many worlds were designed. They are numbered from 1, and world 0 is
+  /// Endless, which comes after them.
+  int get worldCount => _worldRoomDepths.length;
+
+  /// Metres in each room of a [world] from 1 to [worldCount].
   double roomDepth(int world) =>
       _worldRoomDepths[RangeError.checkValueInInterval(
             world,
@@ -137,8 +147,17 @@ class Balance {
           ) -
           1];
 
-  /// Metres per second in a [world] from 1 to 12.
+  /// Metres per second in a [world] from 1 to [worldCount].
   double worldSpeed(int world) => roomDepth(world) / roomSeconds;
+
+  /// Metres per second in a [room] of Endless, counted from 1.
+  double endlessSpeed(int room) {
+    if (room < 1) throw RangeError.range(room, 1, null, 'room');
+    return math.min(
+      endlessStartSpeed + (room - 1) * endlessSpeedStep,
+      endlessMaxSpeed,
+    );
+  }
 }
 
 /// Sizes in metres and speeds in metres per second.

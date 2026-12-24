@@ -22,6 +22,13 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Each room has its own stream of random numbers, from the run seed, the world and the room. At most 63 worlds | A room does not depend on which rooms were built before |
+| 2026-12-24 | No door stands in the first 4 s of a room | Doors are then 4 s apart across rooms, and neither room has to know the other |
+| 2026-12-24 | R4 counts within one room. The same segment may end one room and begin the next | Otherwise rooms would depend on each other. At least 3 s of empty shaft lie between |
+| 2026-12-24 | Room 1 has the new obstacle 4 or 5 times. With a featured mix, each of its obstacles comes first alone, then the mix at least 3 more times | `docs/levels.md` asks for once alone and 3 or 4 more |
+| 2026-12-24 | Room 5 has at least 60% of its panes in the lower half. Room 6 has one pane more than the budget, and its star gem comes in the last 4 s | The spec gave no numbers. Judge them when real rooms can be played |
+| 2026-12-24 | A room has no more gems of a kind than its budget, plus one amber, and panes and gems stay near an even spread | Without the spread most tries failed |
+| 2026-12-24 | A safe room is a file with a world, a room and a list of segment ids, checked by the same rules. One file serves all of Endless | The segment loader can read it |
 | 2026-12-24 | The look of the worlds and screens from T029a is rejected. Three new directions are made as pictures, and no more kits or world screens are started before the owner chooses one | Owner's decision. A look is cheap to change before the models are made |
 | 2026-12-24 | `standOut` in `style.json` sets the least OKLab distance from the walls: glass 0.33, gems 0.14, ball 0.22. The loader refuses a world below it. From w13 on, no wall shape or prop comes twice, and main colours are at least 0.085 apart | Glass must stay the clearest thing in every world, and no two worlds may look alike |
 | 2026-12-24 | The colours of the screens follow by rule from the main, dark and accent colour of the world, and each world has one ornament | Endless worlds then get their screens the same way |
