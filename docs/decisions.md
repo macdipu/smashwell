@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-24 | Design direction B, "Light in the dark", replaces A for all 24 worlds: open places in the dark, lit by things that glow, and thin glowing buttons | The owner preferred B after seeing both at full size |
 | 2026-12-24 | Design direction A, "Living places": bright, warm miniature worlds in the open, and buttons made of what the world is made of. It holds for all 24 worlds | The owner chose it from three directions shown as pictures |
 | 2026-12-24 | The worlds become open places with a far view instead of a closed round shaft. The play zone and the round panes stay. The rules for walls in `docs/assets.md` hold only until the new design is chosen, and the wall kit of world 2 is stopped | Owner's decision: no pipe or cylinder as the background |
 | 2026-12-24 | T023 starts before gate 2 too, after the owner said to move on. Gate 2 is still not passed | It does not depend on the look, which is being redone |
