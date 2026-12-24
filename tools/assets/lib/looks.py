@@ -4,7 +4,8 @@ endless worlds that a seed makes. Plain Python, a prototype for the same rules i
     python3 tools/assets/lib/looks.py --seeds 10000
 
 tests that many seeds against the limits in style.json. The rules and ranges are in style.json
-under `standOut`, `screens` and `endless`, and in words in docs/style.md.
+under `openWorlds`, and in words in docs/style.md. Those under `standOut`, `screens` and
+`endless` belong to the walled well, until the open kits replace it.
 """
 
 import argparse
@@ -13,8 +14,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from colours import (between, contrast, distance, from_oklch, hue_gap, oklch,  # noqa: E402
-                     wall_seen)
+from colours import (between, contrast, distance, from_oklch, hexed, hue_gap,  # noqa: E402
+                     oklch, rgb, wall_seen)
 
 SCREEN_COLOURS = ("deep", "panel", "quiet", "button", "buttonText", "text", "light", "edge")
 STONE_AWAY_M = 10.0
@@ -173,6 +174,143 @@ def endless_world(style, seed, number):
     return look
 
 
+# --- Open worlds -----------------------------------------------------------------
+
+OPEN_SCREEN = ("fill", "line", "quietLine", "secondLine", "text", "number")
+
+
+def glow_seen(style, colour):
+    """A light as things that glow show it in play: never lighter than the rule allows, so that
+    gems, balls and glass stay the brightest things. Yellow turns towards orange as it gets darker,
+    because dark yellow looks like dirty olive."""
+    most = style["openWorlds"]["glow"]
+    light, strength, hue = oklch(colour)
+    turn = most["yellowTurn"] * max(0, 1 - hue_gap(hue, 95) / 30)
+    return from_oklch(min(light, most["light"]), min(strength, most["strength"]), hue - turn)
+
+
+def _added(under, light, share):
+    return hexed(a + share * b for a, b in zip(rgb(under), rgb(light)))
+
+
+def behind(style, world, room=None):
+    """Every colour that can be behind a gem, a ball or glass in play."""
+    glow = style["openWorlds"]["glow"]
+    grounds = [world["groundColour"], world["groundColour2"]]
+    lights = [glow_seen(style, world[name]) for name in ("light", "second")]
+    if room:
+        lights = [between(world["haze"], light, room[share])
+                  for light, share in zip(lights, ("glow", "second"))]
+    halos = [_added(ground, light, glow["haloPeak"] * count) for ground in grounds
+             for light in lights for count in range(1, glow["haloOverlap"] + 1)]
+    return [*grounds, world["haze"], *lights, *halos]
+
+
+def open_stand_out(style, world, room=None):
+    """The smallest distance of glass, each gem, each power-up and the ball from all of that."""
+    things = {"glass": ("glass", style["glass"]["glass"]["edgeColour"]),
+              **{name: ("gems", gem["colour"]) for name, gem in style["gems"].items()},
+              **{name: ("ball" if name == "ball" else "powerUps", item["colour"])
+                 for name, item in style["items"].items()}}
+    seen = behind(style, world, room)
+    return {name: (group, min(distance(colour, other) for other in seen))
+            for name, (group, colour) in things.items()}
+
+
+def open_too_faint(style, world, room=None):
+    limits = style["openWorlds"]["standOut"]
+    return [(name, value, limits[group])
+            for name, (group, value) in open_stand_out(style, world, room).items()
+            if value < limits[group]]
+
+
+def open_rim(style, world):
+    """The one gem that gets the white rim in this world, or None."""
+    found = open_stand_out(style, world)
+    name = min(style["gems"], key=lambda gem: found[gem][1])
+    return name if found[name][1] < style["openWorlds"]["rimBelow"] else None
+
+
+def open_screen(style, world):
+    """The colours of the buttons and texts in an open world."""
+    rules, made = style["openWorlds"]["screens"], {}
+    for name in OPEN_SCREEN:
+        rule = rules[name]
+        _, strength, hue = oklch(world[rule["from"]])
+        made[name] = from_oklch(rule["light"], min(strength * rule["strength"], rule["most"]), hue)
+    return {**made, "low": rules["low"]}
+
+
+def open_contrasts(style, screen):
+    """(text, contrast) for each text on its fill, with white behind the fill, which is the worst
+    that the game can put there."""
+    rules = style["openWorlds"]["screens"]
+    places = [(name, rules["fillOpacity"]) for name in ("text", "number")]
+    places += [(name, rules["playOpacity"]) for name in ("text", "number", "low")]
+    return [(name, contrast(screen[name], between("#FFFFFF", screen["fill"], opacity)))
+            for name, opacity in places]
+
+
+def endless_open(style, seed, number):
+    """The open place `number`, counted from 0, in a run with this seed. The first kit gives the
+    ground, its glowing thing, the frame and the buttons, a second one a landmark."""
+    old, rules, worlds = style["endless"], style["openWorlds"]["endless"], list(style["worlds"])
+    kits = endless_world(style, seed, number)
+    run = Pcg32(seed, old["runStream"] + 2)
+    gap = old["hueFromLastWorld"]
+    first = oklch(style["openWorlds"]["worlds"][worlds[-1]]["light"])[2] + run.real(gap, 360 - gap)
+    luck = Pcg32(seed, old["worldStream"] + 100000 + number)
+    for tries in range(1, old["tries"] + 1):
+        hue = (first + old["hueStep"] * number
+               + luck.real(-old["hueJitter"], old["hueJitter"])) % 360
+        light = from_oklch(luck.real(*rules["light"]), luck.real(*rules["strength"]), hue)
+        second = from_oklch(luck.real(*rules["secondLight"]), luck.real(*rules["secondStrength"]),
+                            hue + luck.pick(rules["secondTurns"]))
+        level, turn = luck.real(*rules["groundLight"]), luck.pick(rules["groundTurns"])
+        tint = luck.real(*rules["groundStrength"])
+        look = {"light": light, "second": second,
+                "groundColour": from_oklch(level, tint, hue + turn),
+                "groundColour2": from_oklch(level + rules["groundStep"], tint, hue + turn + 25),
+                "haze": from_oklch(luck.real(*rules["hazeLight"]),
+                                   luck.real(*rules["hazeStrength"]), hue + turn)}
+        if not open_too_faint(style, look):
+            break
+    else:
+        own = style["openWorlds"]["worlds"][kits["wallKit"]]
+        look = {key: own[key] for key in look}
+    words = rules["names"]
+    word = words[int((oklch(look["light"])[2] - old["nameHueStart"]) % 360 * len(words) / 360)]
+    kit = kits["wallKit"]
+    return {**look, "kit": kit, "landmarkKit": kits["guestKit"], "propKits": [
+        name[:3] for name in kits["props"]], "tries": tries,
+        "name": f"{word} {style['openWorlds']['worlds'][kit]['endlessName']}"}
+
+
+def test_open(style, seeds, count):
+    """Tries many seeds and returns the faults."""
+    least, faults, near, texts, most = {}, [], [], [], 0
+    for seed in range(seeds):
+        before = {**style["openWorlds"]["worlds"]["w24"], "kit": "w24"}
+        for number in range(count):
+            look = endless_open(style, seed, number)
+            most = max(most, look["tries"])
+            for name, (_, value) in open_stand_out(style, look).items():
+                least[name] = min(least.get(name, 9), value)
+            faults += [(seed, number, bad) for bad in open_too_faint(style, look)]
+            near.append(distance(before["light"], look["light"]))
+            if (near[-1] < style["endless"]["neighbourDistance"]
+                    or before["kit"] == look["kit"]):
+                faults.append((seed, number, "like the world before it", round(near[-1], 3)))
+            texts.append(min(c for _, c in open_contrasts(style, open_screen(style, look))))
+            if texts[-1] < style["openWorlds"]["screens"]["leastContrast"]:
+                faults.append((seed, number, "text", round(texts[-1], 2)))
+            before = look
+    print("open: least distance " + ", ".join(f"{k} {v:.3f}" for k, v in least.items()))
+    print(f"open: {most} tries at most, {min(near):.3f} from the world before, "
+          f"text {min(texts):.2f} at least, faults {len(faults)}", *faults[:20], sep="\n  ")
+    return faults
+
+
 def difference(first, second):
     """How different the colours of two worlds look: the largest of the three distances counts
     whole for the walls and a third for the dark colour and the accent."""
@@ -225,6 +363,7 @@ def main():
     print(f"text contrast: {min(texts):.2f} at least")
     print(f"clearly different palettes: {len(palettes)}, wall mixes: {len(shapes)}")
     print(f"faults: {len(faults)}", *faults[:20], sep="\n  ")
+    faults += test_open(style, args.seeds, args.worlds)
     sys.exit(bool(faults))
 
 

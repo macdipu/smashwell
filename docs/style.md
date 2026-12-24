@@ -1,21 +1,23 @@
 # Style
 
-This is the art director's file. Every asset script reads its colours and shapes from `tools/assets/style.json`, which is made from the tables below. `preview_worlds.py` draws all worlds side by side.
+This is the art director's file. Every asset script reads its colours and shapes from `tools/assets/style.json`, which is made from the tables below. The look is "Light in the dark", chosen by the owner on 2026-12-24.
 
 ## Look
 
+- Every world is an open place in the dark, seen from high above. No tube, no shaft and no closed wall.
+- What glows gives the light: one main light and one second light in each world. Everything else is dark and quiet.
 - Simple solid shapes with small bevels. No detailed textures, faces, logos or writing.
-- One main colour, one dark colour and one accent per world.
 - Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
-- Walls are darker and duller than glass and gems.
-- Fog has the dark colour at 40% of its brightness, so the middle of the well is the darkest place. It starts beyond 30 m for glass, gems and balls. Walls turn towards it from the camera on, so that things stand out in front of them.
-- Light falls softly around a wall, from the main colour in the light to the dark colour in the shade. Even the side away from the light has shape. Edges that face the light and the camera shine in white mixed with the accent. Joints and niches show the shadow baked into the model.
+- Gems, balls and glass are the brightest things in play. What glows in the world stays darker than they are.
+- The middle of the view is calm: the haze is strongest there, and large shapes stand at the sides.
+
+The play zone stays as it was: a free column of 3 m radius with round panes, and a camera that falls straight down. Nothing of the world comes closer to its middle than 3.3 m, except the frames of panes.
 
 ## Quality bar
 
 The owner wants the game to look rich and finished (2026-12-24). These are qualities to reach with our own shapes, colours and layouts:
 
-- **Depth:** the well fades through a smooth colour change with distance, from the world's main colour to its dark colour, never to one flat colour.
+- **Depth:** three layers move at different speeds: landmarks close by, single pieces further down, and the far ground. All of them fade into the haze.
 - **Metal:** balls look like polished metal, with a bright highlight, a dark band and a hint of the world's colours.
 - **Glass:** panes catch the light at flat angles and have crisp bright edges. Breaking glass throws small glints as well as shards.
 - **Glow:** gems have a soft light at their heart that is visible from far away.
@@ -24,22 +26,289 @@ The owner wants the game to look rich and finished (2026-12-24). These are quali
 The owner saw the build of `33f720d` and found it cheap (2026-12-24). A new look must fix these causes:
 
 - **Smooth edges:** no stair steps on edges, and nothing round shows its corners at game distance.
-- **Solid walls:** joints, niches and the places under ledges are darker than open surfaces. Blocks have a lit edge and a hint of polish, and near walls are clearly richer than far ones. No large area is one flat tone.
+- **Solid shapes:** corners and the places under things are darker than open surfaces, and near things are clearly richer than far ones. No large area is one flat tone.
 - **Thick glass:** an edge is a band of glass with a bright line, a darker inside and a tint, not a solid white bar. It stays easy to see.
 - **Cut gems:** facets differ in brightness and flash as the gem turns. The glow sits inside the crystal and does not hide the facets.
-- **Deep well:** the middle of the well is the darkest place, so gems and glass stand out against it.
-- **Name:** the name on Home is our own drawn lettering in cut glass, not a font with a shadow. The app icon shows the same glass and ball.
+- **Calm middle:** the haze is strongest in the middle of the view, so gems and glass stand out against it.
+- **Name:** the name on Home is our own drawn lettering in thin glowing strokes, not a font with a shadow. The app icon shows the same glass and ball as the game.
 
-Reflections and glows are cheap formulas in our own shader. Edge smoothing may use multisampling. No other extra render passes, and the limits in `docs/architecture.md` still hold.
+Reflections and glows are cheap formulas in our own shader. Edge smoothing may use multisampling. There are no other extra render passes, so no blur and no bloom, and the limits in `docs/architecture.md` still hold.
 
 ## Worlds
+
+| Key | Name | Hour | Place | Far ground from above | Near landmarks | Silhouette |
+| --- | --- | --- | --- | --- | --- | --- |
+| w01 | Dawn Well | First light | A sea of clouds before sunrise | Long cloud banks with dark gaps | Cloud tower, Round stone arch | Round heaps |
+| w02 | Moss Valley | Deep forest night | A valley of giant mushrooms | A winding stream between moss cushions | Giant mushroom, Fallen trunk, Fern crown | Broad caps on tall stems |
+| w03 | Lantern Deep | Late evening, warm air | A village on stilts over a black lake | Boardwalks that cross over water | Stilt house, Rope bridge, Lamp mast | Steep roofs on thin legs |
+| w04 | Tide Lights | Full moon over the shore | Tidal flats with the sea far out | Curved lines of foam on wet sand | Leaning sea stack, Giant shell, Wreck ribs | Leaning blocks with flat tops |
+| w05 | Ember Core | Night lit by embers | A cracked lava plain | Cracks between black plates, and one lava river | Black spire, Small volcano, Core on chains | Sharp black spikes |
+| w06 | Star Floor | No air, only stars | Open space above a star spiral | One great spiral of stars | Planet with a ring, Broken moon, Crystal rock | Large balls and thin rings |
+| w07 | Frost Vault | Moonlight on ice | A frozen lake between ice needles | Straight cracks between large plates of ice | Ice needle, Ice arch, Frozen wave | Needles |
+| w08 | Clockwork Drop | Night shift | A yard of great machines | Wheels with teeth that lie side by side | Wheel tower, Pendulum mast, Coiled spring | Toothed discs |
+| w09 | Mirror Hall | Moon in still water | A lake that mirrors standing glass slabs | Rings that spread on still water | Tall mirror slab, Glass prism, Round gate | Tall flat slabs |
+| w10 | Storm Throat | Thunderstorm | Above a turning storm | Spiral arms of cloud around a dark eye | Flat-topped cloud, Bent mast, Twisted rock | Flat anvils and bent poles |
+| w11 | Coral Night | Deep sea | An open sea over a reef | Rings of coral on a dark floor | Giant jellyfish, Branching coral, Rock with tubes | Domes with long threads |
+| w12 | Glass Heart | Eclipse | A plain around a giant glass heart | Straight rays that meet below | Curved glass rib, Crystal flower, Half-open shell of ribs | Curved ribs |
+| w13 | Tile Bath | Blue hour after sunset | Open baths on terraces | Square pools with paths of round tiles | Dome on columns, Water stair, Tall jug | Domes on columns |
+| w14 | Paper Fold | Festival night | Paper roofs under floating lanterns | Rows of folded roofs and a paper river | Great lantern, Paper crane, Folded tower | Folded lanterns |
+| w15 | Willow Weave | Misty summer night | A willow marsh | Woven mats of reed on black water | Willow, Basket tower, Reed bundles | Hanging curtains of twigs |
+| w16 | Velvet Drop | Candlelight | An open theatre of cloth | Folds of cloth that fall to the middle | Tent of cloth, Tall candlestick, Giant tassel | Swags and points of cloth |
+| w17 | Honey Hollow | Dusk in late summer | A meadow of honeycomb | Six-sided cells, some lit | Hive tower, Leaning honey spoon, Closed flower | Stacked rings, small at the top |
+| w18 | Fossil Bed | Starlight | A desert of stone with old bones | Coils in the rock | Arch of ribs, Giant coil, Leaning bone slab | Rib arches |
+| w19 | Dune Drift | Last light of the day | High dunes | Wavy crests with dark sides | Rock arch, Tall cactus, Sundial | Long curves |
+| w20 | Northern Veil | Northern lights | Snow hills under moving light | A frozen river in many braids | Snow-covered fir, Bell frame, Standing stone | Snowy cones |
+| w21 | Signal Tower | City night without a moon | A field of masts and wires | Straight lines with right angles and dots | Lattice mast, Dish aerial, Glass valve | Lattice masts |
+| w22 | Lilac Arbour | Soft evening | A garden seen from the air | Crossed hedges with flower beds | Arbour, Tall bellflower, Fountain bowl | Bells on bent stems |
+| w23 | Quiet Library | Past midnight | A town of books | Open pages like fields, with lines | Tower of books, Reading lamp, Shelf with a ladder | Crooked stacks |
+| w24 | Sun Crown | Dawn behind a dark sun | Palace gardens in the sky | Rays and rings around a dark sun | Sun gate, Star globe, Crown tower | Rays and spires |
+
+Endless worlds get their look from a seed. See "Endless worlds" below.
+
+- Far ground, silhouette, glowing thing, hour, frame and button shape are each there only once in the 24 worlds. The lights of two neighbours are at least 0.14 apart in OKLab, and any two at least 0.045. The loader checks this.
+- Warm lights are the most alike, because there are few warm hues: w03, w08, w14, w17 and w24. Their ground, hour and silhouette tell them apart, so never judge one by colour alone.
+- w02 was "Moss Shaft" and w04 "Tide Pipe". The new names fit open places.
+
+### Light of each world
+
+`Light` and its second light are the full colours, for screens and Home. In play they are darker, and yellow turns a little towards orange: see "How things glow".
+
+| Key | What glows | Light | Second light | Its colour | Ground | Ground 2 | Haze |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| w01 | Edges of clouds lit from below | #FAC092 | Morning star points | #AED7F5 | #23344A | #172137 | #1F243F |
+| w02 | Gills and stems of mushrooms | #63E9C4 | Fireflies | #FCC270 | #002826 | #003839 | #001B1C |
+| w03 | Lit windows | #FFC75A | Their mirror in the water | #E08256 | #1F1A29 | #3E2815 | #140E1D |
+| w04 | Glowing foam | #7ADFF7 | Moonlit pools | #C6DFCA | #132C3A | #223C45 | #072232 |
+| w05 | Lava in the cracks | #FF824F | Sparks | #FED25F | #150A09 | #291412 | #1F0606 |
+| w06 | Bands of star dust | #B89EFF | Rim light on planets | #8CE9F4 | #0A081B | #20133C | #08061B |
+| w07 | Light inside the ice | #C2F2F8 | Blue depth under the cracks | #5AA3EC | #263B48 | #112B40 | #18313F |
+| w08 | Hot metal and dials | #E8B36A | Signal glass | #69D3C6 | #231B13 | #372C1D | #180F09 |
+| w09 | Edges of the mirrors | #FAB0D9 | The moon on the water | #D3E8F7 | #1A1220 | #322235 | #1F1725 |
+| w10 | Lightning inside the clouds | #F5F372 | Cold cloud rims | #92B3CB | #1F2730 | #2D3A44 | #0E141D |
+| w11 | Jellyfish | #DB8EF2 | Coral dots | #70F1DA | #0A143A | #162152 | #091235 |
+| w12 | The heart under the glass floor | #FFC2C3 | Light in the ribs | #F1E4BF | #240A0D | #39131B | #1B050B |
+| w13 | Pools lit from inside | #68A5FF | Lamps under arches | #FFC299 | #222741 | #4C3522 | #1F203E |
+| w14 | Paper lanterns | #FFA153 | Pink and teal lanterns | #FC93AC | #1F183B | #302853 | #20133C |
+| w15 | Fireflies and willow catkins | #CDEE77 | Mist lit by the moon | #99C9C5 | #162110 | #2D2D11 | #11241C |
+| w16 | Cloth lit from behind | #FA7090 | Candle flames | #FDD990 | #2B0A1C | #440F28 | #1E0514 |
+| w17 | Honey in the cells | #ECCD20 | Closed flowers | #D09ADD | #331F0A | #462D0B | #35190C |
+| w18 | Glowing coils in the stone | #64D1D7 | Warm crystal veins | #F2AB83 | #142A31 | #3C3423 | #021922 |
+| w19 | The last sun on the crests | #FF9B90 | First stars and cool shade | #72D0D0 | #4D1B1E | #360E24 | #501C2B |
+| w20 | Veils of light | #7CF5A2 | Pink hem of the veils | #E484D0 | #19273A | #1D373F | #0A182F |
+| w21 | Red signal lamps | #FF645F | Lit wires | #88D9A5 | #18130E | #25211A | #130B08 |
+| w22 | Bellflowers | #DBB4FF | Lamps in the grass | #D6EA83 | #102A1A | #3D2742 | #301E37 |
+| w23 | Green reading lamps | #68D7A1 | Gold on the spines | #DEB870 | #2C160C | #3C3423 | #051609 |
+| w24 | The ring of light around the dark sun | #F9E596 | Sky at the horizon | #6BCBF7 | #241E4B | #26365C | #242454 |
+
+### Frames and props
+
+A pane is held by its frame, which is what a player sees of the world up close. Each frame has an open side of at least a third of the rim, so that rims behind each other never look like a tube. A frame may carry small lights on its outer side, under the limit for glowing things. It has no halo.
+
+| Key | Frame | How it hangs there | Props |
+| --- | --- | --- | --- |
+| w01 | Smooth pale stones, side by side | Rests on three small clouds | Small cloud, Stone ring, Pebble string |
+| w02 | A bent vine with leaves | Tied to two stems with vines | Small mushrooms, Curled fern, Moss stone, Seed pod |
+| w03 | Wooden planks with iron nails | On ropes from the masts | Oil lamp, Coil of rope, Barrel, Small boat |
+| w04 | Driftwood, bound with weed | On poles that stand in the sand | Shell, Starfish without a glow, Net, Buoy |
+| w05 | A ring of black iron | On four chains from the spires | Chain, Coal heap, Steam vent |
+| w06 | A thin metal hoop | Floats, turned by two small thrusters | Star rock, Small moon, Satellite with sails |
+| w07 | Clear ice with sharp corners | Frozen to two needles | Icicle, Snow heap, Frozen bubble |
+| w08 | Bolted steel plates | In three claws of a crane | Small wheel, Spring, Pressure clock, Oil can |
+| w09 | A thin silver band | Clamped between two slabs | Silver ball, Empty frame, Step stone |
+| w10 | Riveted strips, one torn loose | On cables that pull tight | Torn flag, Weather cock, Rain cloud |
+| w11 | A ring of coral | On threads of a jellyfish | Coral fan, Sea star without a glow, Tube sponge, Fish shoal |
+| w12 | Three glass ribs, grown together | Grows from two ribs | Glass petal, Ring of splinters, Small rib |
+| w13 | Glazed round tiles | On four slim columns | Jug, Basin, Lily flower, Stack of tiles |
+| w14 | Folded paper strip | Carried by three lanterns | Small lantern, Paper boat, Folded fan, Paper bird |
+| w15 | Woven willow | On braided cords from a branch | Basket, Ball of yarn, Reed boat, Spindle |
+| w16 | A cord wound with gold thread | On four tasselled cords | Cushion, Candle group, Tassel |
+| w17 | Six bars of wax | Hangs in drops of honey | Honey pot, Straw hive, Honey spoon |
+| w18 | A curved bone in two halves | Held between two ribs | Coil, Stone egg, Old bone |
+| w19 | Red clay with a cut pattern | On two poles in the sand | Clay jar, Cactus, Tent flag, Flat stone |
+| w20 | A wooden sled runner with fur | On a frame of birch poles | Hand bell, Snow lamp, unlit, Half moon sign, Fir branch |
+| w21 | Cable in a metal ring | On wires between masts | Small dish, Horn speaker, Fuse box, Insulator |
+| w22 | White garden wood | On two garden posts | Flower pot, Bird house, Watering can, Hedge ball |
+| w23 | A leather strap with a buckle | On two silk ribbons | Pile of books, Ink pot, Hourglass, Rolled map |
+| w24 | A gold band with rays | On four rays of the sun gate | Globe, Spyglass, Small crown, Flag |
+
+Notes for the modeller:
+
+- Landmarks are numbered in the order of the table. The first one is the one on Home.
+- Seen from above a landmark must still be known by its outline. Lean it by 5 to 15 degrees, or give it side pieces at different heights.
+- **w06:** there is no ground. The spiral is flat, and dust between its arms is the second ground colour.
+- **w10:** lightning is a slow glow inside a cloud, over at least 1 s, at most once in 4 s and never over the whole picture. No flashes. Reduced motion keeps it at half brightness.
+- **w11:** jellyfish have a bright rim and a dark top, so that they do not look like a gem from above.
+- **w14:** lanterns are at least 2.4 m wide and have a dark lid. From above a player sees a dark disc with a lit rim, not an orange crystal.
+- **w18:** warm crystals are thin veins in the stone, never loose crystals.
+- **w20:** the veils of light are wide flat strips far below, solid and soft in colour, not see-through layers.
+
+### Buttons and letters
+
+| Key | Letters of the name | Button |
+| --- | --- | --- |
+| w01 | Soft, thick | Pill with a rising half sun |
+| w02 | Round | Circle of spores |
+| w03 | Square | Window with a round top |
+| w04 | Round | Pill with a wave below |
+| w05 | Square, broken | Broken stone plate |
+| w06 | Round, wide | Orbit |
+| w07 | Square, thin | Ice splinter |
+| w08 | Square, wide | Plate with teeth |
+| w09 | Thin, tall | Two frames, one shifted |
+| w10 | Slanted | Bolt |
+| w11 | Round | Jellyfish bell |
+| w12 | Pointed | Petal |
+| w13 | Round, wide | Tile with bowed ends |
+| w14 | Folded | Folded lantern |
+| w15 | Round, uneven | Woven band |
+| w16 | Thin with thick feet | Curtain |
+| w17 | Six-sided | Two cells |
+| w18 | Carved | Shell coil |
+| w19 | Wide, slanted ends | Dune |
+| w20 | Round, slanted | Veil |
+| w21 | Square with dots | Signal plate |
+| w22 | Round, curled | Blossom |
+| w23 | Thin with small feet | Open book |
+| w24 | Tall with rays | Sun |
+
+- `button` in `style.json` has the outline as points from -1 to 1, its width for a height of 1 (`aspect`), and thin extra strokes. The app draws them. No image is needed.
+- The main button has a line 2.5 dp thick in `line`, a soft painted glow outside it and the strokes in `secondLine`. Other buttons are a plain pill with a line of 1.5 dp in `quietLine` and no glow.
+- Inside every outline is a box for the text, 62% of its width and 34% of its height. The loader checks that it does not stick out.
+- Only the name SMASHWELL is drawn as thin glowing strokes. All other words are real text.
+
+### Six rooms of one world
+
+The rooms use the same models. Light, landmarks and small things change, and the far ground comes closer from 330 m to 150 m over the whole world.
+
+| Room | Light | Second light | Landmarks | Halos | Points | Places with a prop |
+| --- | --- | --- | --- | --- | --- | --- |
+| Meet | 85% | 40% | 1 | 6 | 32 | 75% |
+| Practise | 85% | 70% | 1, 2 | 6 | 32 | 75% |
+| Calm | 100% | 100% | 2 | 8 | 64 | 100% |
+| Mix | 90% | 90% | 1, 3 | 6 | 32 | 75% |
+| Push | 70% | 50% | 1, 2 | 4 | 24 | 50% |
+| Test | 50% | 100% | 1, 2, 3 | 4 | 16 | 25% |
+
+- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once.
+- `Landmarks` are the numbers of the landmarks that appear. A world with two of them leaves out the third.
+- Change all of it slowly over the first 3 s of a room.
+- Glass, gems, power-ups and the ball stand out in every room. The loader checks it.
+
+## How things glow
+
+No blur, no bloom and no second picture. Each kind of glow has its own cheap way:
+
+| Kind | How it is done | Limit |
+| --- | --- | --- |
+| Glowing surface | Its own colour in the material, without shade and with half of the haze of other things. Solid | OKLCH light 0.50 and strength 0.17 at most in play |
+| Light on things nearby | Baked into the vertex colours as a second value beside the shadow, times the colour of the light. A light in a model does not move | The same |
+| Halo | A soft round patch that only adds light. A flat fan of 12 triangles, bright in the middle and 0 at its edge, no texture. It lies 0.1 m below the glowing thing, never above it | 8 in view, 12% of the picture each, 40% together, at most 2 on each other. Adds at most 0.3 of the light |
+| Points: fireflies, sparks, stars | Solid flat shapes of 4 triangles, not see-through | 64, at most 1% of the picture's width |
+| Air | The colour of the haze | One colour for the whole picture |
+| Glow on Home | Painted into the picture of Home by its script | None |
+| Glow of buttons and the name | Painted once into a picture by the app, then only shown | None while it does not change |
+
+- A halo grows as the camera comes near. It fades out before it would pass 12% of the picture, and it is gone at 6 m.
+- On a phone that is too slow, halos go first, then points. The world still works, because surfaces and baked light carry it.
+- The limits for see-through layers are first guesses. They must be measured on the lowest-spec phone.
+
+**Never like a gem.** In play, a glowing thing of the world:
+
+- is never lighter than 0.50 in OKLCH. Gems are at 0.68 to 0.82, the ball at 0.90, glass edges at 1.
+- is not a single closed shape between 0.3 and 1.2 m wide. It is larger, or a line, or a point.
+- has no facets that flash, no white rim and no turning. Only gems and power-ups have those.
+- is not inside the play zone.
+
+### What the renderer has and what is missing
+
+Checked against `lib/render` and the prototype of T026c (commit `a6402cc`, branch `t026c-open-world`). Nothing of it is in the game yet.
+
+| Need | In the prototype |
+| --- | --- |
+| Far ground, landmarks that go on, single pieces, frames | Yes, with stand-in models made in code: at most 27,357 triangles and 52 draw calls with 10 frames, measured before halos |
+| Three colours in one model, one haze colour | Yes, `land` |
+| Glowing surfaces | Yes: the third colour of `land` can glow. The baked shadow says how much |
+| Halos that only add light and end with the fog | Yes, `halo`, one draw call each |
+| Points that drift | Yes, 26 to a piece. In one world with halos, points and lit frames, up to 90 draw calls are allowed until they are batched |
+| The limit for the light of glowing things | **Missing.** The prototype shows lights in full colour, up to 0.85 light in OKLCH, and halos at up to 0.85 of it. Use the colours of `glow_seen` and halos of 0.3 instead |
+| Limits for halos: number, area, fade | **Missing.** The band of light around a frame alone covers about half of the picture when its pane is 7 m away. Leave it out |
+| Baked coloured light on things nearby | **Missing.** The vertex colours hold only the shadow and which colour a corner has |
+| Halos in batches | **Missing.** Eight halos in two colours could then cost two draw calls |
+| Two lights that change from room to room | **Missing.** Both are colours of a material, so it needs no new shader |
+
+Fine texture on lava and see-through jellyfish bells, as in the pictures that the owner saw, are not planned. Both are plain glowing shapes.
+
+## Standing out
+
+`openWorlds.standOut` in `style.json` holds the smallest OKLab distance from everything that can be behind a thing: both ground colours, the haze, both lights as shown in play, and ground under one or two halos.
+
+| Thing | At least | Smallest found in the 24 worlds and their rooms |
+| --- | --- | --- |
+| Edges of glass | 0.4 | 0.442 (w13) |
+| Amber gem | 0.15 | 0.261 (w13) |
+| Jade gem | 0.15 | 0.156 (w20) |
+| Star gem | 0.15 | 0.212 (w19) |
+| Ball | 0.3 | 0.341 (w10) |
+| Power-ups | 0.15 | 0.166 (w22), Rain |
+
+- The loader refuses a world, a room or a rule that breaks a limit. This compares the plain colours of the plan.
+- **In pixels** a thing has shade and tint, so its numbers are lower. The renderer's test measures it on the real picture at 7, 15 and 30 m, in front of the brightest glow and through one pane: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass.
+- **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. The lava river and the cracks must therefore keep the limit of 0.50, also where a crack is hottest.
+- **Jade on green (w02, w20, w23):** it differs by brightness, and by its white rim.
+
+## Endless worlds
+
+After w24 a seed makes each world. `openWorlds.endless` in `style.json` holds the numbers and `endless_open` in `tools/assets/lib/looks.py` the steps. Colours are in OKLCH.
+
+- **Same seed, same world:** the look depends only on the seed of the run and the number of the endless world, not on the world before it.
+- **Place:** one kit gives the ground, what glows, the frame and the buttons. In half of the worlds the third landmark comes from a second kit. Props come from three kits. The kits come in a mixed order that uses all 24 before one returns.
+- **Why it still looks like one place:** borrowed things take the colours of this world. Only the first kit's things glow. The borrowed landmark is a dark shape.
+- **Light:** the hue moves on by 137.5 degrees each world, give or take 12. The second light has a hue 120 to 240 degrees away.
+- **Ground and haze:** dark, with the hue of the light, one beside it, or the opposite one.
+- **Limits:** the same as in the designed worlds. If a colour breaks one, the seed tries again, up to 40 times. After that the world takes the colours of its first kit.
+- **Name:** a word for the light and one for the kit, such as "Azure Dunes". When the app shows them, the words belong in the translation file.
+
+**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 8 tries at most. The smallest distances were 0.423 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.319 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together.
+
+The shapes are the weak point: after 24 endless worlds each ground has been seen, and only colours, landmarks and props change.
+
+## Glass and gems, same in every world
+
+| Item | Colour | Shape |
+| --- | --- | --- |
+| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
+| Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
+| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
+| Amber gem | #FFB000 | Square crystal with cropped corners |
+| Jade gem | #00B37A | Eight-sided diamond |
+| Star gem | #FF5FA2 | Five-pointed 3D star |
+| Ball | #D9DDE2, metal | Sphere |
+| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
+
+The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
+
+Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the world.
+
+Where glass breaks, up to 24 thin sparks (white in the middle, #FFF0C8 towards the tips, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
+
+Gems glow softly from a small place inside, each facet has its own brightness, and a facet flashes when it mirrors one of three lamps around the play zone. Fog hides them later than other things. The ball mirrors the haze of its world, so its dark band stays dark.
+
+In an open world the gem nearest to what can be behind it gets a white rim, if its OKLab distance is under 0.2. In the 24 worlds that is only ever jade. Which gem it is follows from the colours: `open_rim` in `looks.py`.
+
+## App icon
+
+A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft, with warm light behind the ball. No text. It must read clearly at 48 px.
+
+## Walled well, until the open kits replace it
+
+The game still draws the old closed well of world 1, in the colours below. `fog`, `worlds.*.main`, `dark`, `accent`, `wallShape`, `props`, `mood`, `family`, `gemsNeedingRim` and `screen`, and `worldsApart`, `standOut`, `screens`, `endless` and `gemRim` outside `openWorlds` belong to it. `lib/`, the asset scripts and their tests read them. Remove them in the task that draws the last open kit. `ornaments` stay.
 
 | Key | Name | Main | Dark | Accent | Wall shape | Props | Mood |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | w01 | Dawn Well | #A9D3EE | #35566E | #FFD9A0 | Smooth rounded blocks | Small clouds, rings, pebbles | Calm morning |
-| w02 | Moss Shaft | #7FB069 | #23402B | #F2E8B6 | Uneven stone blocks | Leaves, vines, mushrooms | Quiet garden |
+| w02 | Moss Valley | #7FB069 | #23402B | #F2E8B6 | Uneven stone blocks | Leaves, vines, mushrooms | Quiet garden |
 | w03 | Lantern Deep | #8A5A3C | #1F1626 | #FFB347 | Wooden beams | Lanterns, ropes, brackets | Warm dark |
-| w04 | Tide Pipe | #3FA7A3 | #0F3D4C | #F6F1D1 | Round pipes | Bubbles, valves, shells | Under water |
+| w04 | Tide Lights | #3FA7A3 | #0F3D4C | #F6F1D1 | Round pipes | Bubbles, valves, shells | Under water |
 | w05 | Ember Core | #C8402F | #1C0F12 | #FFC14D | Cracked rock | Coals, chains, vents | Heat |
 | w06 | Star Floor | #7C5CD6 | #170F35 | #F7E27C | Thin floating frames | Stars, rings, crystals | Open space |
 | w07 | Frost Vault | #DCEFF8 | #46718A | #7FE3FF | Sharp ice blocks | Icicles, snowflakes, frozen bubbles | Cold and still |
@@ -61,128 +330,9 @@ Reflections and glows are cheap formulas in our own shader. Edge smoothing may u
 | w23 | Quiet Library | #007950 | #072018 | #F6C668 | Shelves of book spines | Stacks of books, inkwells, hourglasses | Hushed and old |
 | w24 | Sun Crown | #31CEF7 | #211D50 | #FDDB72 | Sunbursts of rays | Crowns, spyglasses, globes | Royal and open |
 
-Endless worlds get their look from a seed. See "Endless worlds" below.
-
-From w13 on, no world shares a wall shape or a prop with another, and its main colour is at least 0.085 in OKLab from every other one. The loader checks this. w01 to w12 are older and not that far apart: w01 and w09 have main colours only 0.045 apart, w01 and w07 0.10. Their walls, dark colours and accents differ. Rings are in w01, w06 and w12, and clouds in w01 and w10: the notes below keep them apart.
-
-`standOut` in `style.json` holds the smallest distance that glass, gems and the ball must keep from the walls. It is worked out with the game's wall formula at 6, 20 and 40 m, in the light and away from it, without the shine on edges and the baked shadow. Every world must pass.
-
-### Notes for the modeller
-
-All walls follow the rules in `docs/assets.md`. For every world:
-
-- A joint that runs all the way around the shaft at one height is at most 0.145 m deep. Deeper ones only run upright or in steps.
-- Shapes that repeat 6, 12, 18 or 24 times around fit the turn of 60 degrees between sections.
-- A flat face 1 m wide is 0.04 m further back at its sides than in its middle. Start from the middle.
-- Each section has 1 or 2 niches for props, in a frame that suits the wall. A niche hides part of the pattern, never the ends.
-- The ends are at most 0.17 m deep, so that where two kits meet, only a dark joint shows.
-- Sketches of all walls are in `tools/assets/lib/wall_sketches.py`. They show the idea and pass the rim rule. The triangles are estimates without niches; nothing but w01 is built.
-
-| Key | Wall | Triangles, about | Props |
-| --- | --- | --- | --- |
-| w01 | Built. Blocks with raised panels, and arched niches | 2,762 at most | Built |
-| w02 | About 90 loose stones of 4 to 6 corners, no two alike. Bed joints step, so none runs around the shaft | 2,300 | Hanging vines hang from a small ledge inside the box |
-| w03 | Level beams 0.6 m high, 12 upright posts in front of them. Joints between beams 0.15 m deep at most | 1,700 | A rope is a coil on a peg |
-| w04 | Upright pipes, 12 wide and 24 thin, with collars. The gaps between pipes are deep but narrow | 2,000 | A bubble is a closed ball: props are not see-through |
-| w05 | About 48 flat slabs, each tilted a little, with sharp cracks. Cracks over 0.2 m deep only where they run upright | 1,900 | A vent is a low cone with a hole |
-| w06 | Frames cannot float, or holes would show. Read it as thin frames, one inside another, standing 0.1 m out from a plain back wall | 2,400 | The ring is one planet with a ring, not the loose rings of w01 |
-| w07 | Tall ice points with flat facets and hard edges, in rows that step | 1,200 | Snowflakes lean on the wall and are 0.06 m thick |
-| w08 | About 36 plates, each lapping over the one below by 0.03 m, with 6 rivets of 6 triangles | 2,000 | Pendulums stand still |
-| w09 | A mirror cannot reflect. Read it as 12 tall flat faces with thin deep seams, cut at different heights. A flat face 1.57 m wide is 0.1 m deeper at its sides, which the rim rule allows | 700 | Frames are empty |
-| w10 | 24 tall panels, each twisted: one upper corner and the lower one across from it stand out | 1,500 | The cloud has a flat base and a high top, unlike the round ones of w01 |
-| w11 | Coral as flat relief on a back wall 0.14 m deep, never free branches. 24 stems of at most 8 twigs | 2,600 | A fan is a plate with slits. Dots are small balls on stalks |
-| w12 | The core is the open shaft itself. 18 upright ribs that sway, sharp in front, hollow between | 1,700 | Rings are three, linked, to tell them from w01 |
-| w13 | 144 round scales in 8 rows. Each hangs over the row below and stands out 0.08 m more at its tip | 2,300 | Lily petals are 8 bent blades |
-| w14 | 24 upright folds that change direction every 0.75 m. Flat faces and hard edges, no round ones | 1,500 | Flat sheets 0.02 m thick, closed on both sides |
-| w15 | 24 bands around and 8 up, over and under by turns. Each patch is an arch of 3 faces. Gaps at most 0.15 m deep | 2,300 | Yarn is a ball with 3 raised bands, not threads |
-| w16 | 96 soft diamonds with a round button where 4 meet | 2,300 | A tassel is a bell shape with 8 grooves |
-| w17 | 48 six-sided cells 1.57 m wide. The rims stand out, the floors are flat and 0.14 m deep | 1,900 | A hive is 5 stacked rings that get smaller |
-| w18 | 4 rows of flat slabs with 24 raised coils, 2 turns each. Joints at most 0.15 m deep | 2,100 | A coil has the turn of the wall, but stands free |
-| w19 | 11 wavy level layers of different depth, each hollow under its upper edge. The waves keep one deep layer from going all the way around | 1,600 | Cacti without spines |
-| w20 | 36 swags of cloth, 3 folds each, gathered at the sides | 2,200 | Chimes are 5 rods under a bar |
-| w21 | 48 round dishes with 3 steps and a small cone in the middle, on a flat wall | 2,400 | A valve is a glass shape drawn solid, on a foot |
-| w22 | Two layers of slats that cross, the front one 0.04 m further out, on a back wall 0.145 m deep | 1,900 | Pots with 5 leaves of 4 triangles |
-| w23 | 4 shelves with about 40 books each. The space above the books is only 0.15 m deep, or too much of the rim would be free. The niche is a gap between books | 2,200 | Glass of the hourglass is solid |
-| w24 | 12 suns with a round middle and 16 sharp rays that run into those of the next sun | 1,900 | A globe hangs in a half ring |
-
-### Six rooms of one world
-
-Optional, T029c decides. The rooms of a world may differ a little without new models. For every world, glass, gems and the ball still stand out within these numbers. A test checks it.
-
-| Room | Fog brightness | Accent in the light on edges | Places with a prop |
-| --- | --- | --- | --- |
-| Meet | 0.40 | 0.85 | 3 of 4 |
-| Practise | 0.40 | 0.85 | 3 of 4 |
-| Calm | 0.40 | 1.00 | All |
-| Mix | 0.38 | 0.85 | 3 of 4 |
-| Push | 0.34 | 0.75 | 2 of 4 |
-| Test | 0.30 | 0.65 | 1 of 4 |
-
-Change them slowly over the first 3 s of a room.
-
-## Screens
-
-Each world has its own colours and one ornament on Home, the counters, Settings and game over. Layout, sizes, tap areas and the shape of the glass stay the same everywhere.
-
-| Colour in `worlds.<key>.screen` | Used for |
-| --- | --- |
-| `stone` | The painted well in full light. It fades to `deep` |
-| `panel`, `quiet`, `button` | Slabs under text, other buttons, the main button: top, middle and bottom |
-| `text`, `buttonText` | Text on `panel` and `quiet`, and on `button` |
-| `edge` | The slanted edges and the side of slabs |
-| `light` | The glow from below, a lit switch, the best depth |
-
-- They all follow from the world's three colours by the rules in `screens` of `style.json`, so endless worlds get theirs the same way. The loader fails if they differ from the rules.
-- Text has a contrast of at least 4.5 to 1, measured with white behind the slab, which is worse than any world. The least is 5.6 in the 24 worlds.
-- The red of a warning and of a low ball count stays the same in every world.
-- `ornaments.<key>` is one small drawing: a list of `[tone, points]`, drawn in this order, x to the right and y down, from -1 to 1. Tones: `light` is the screen's `light`, `middle` its `edge`, `shade` its `deep` mixed 30% towards `edge`. It stands above the title or on a panel, 40 to 72 dp wide, takes no taps and is not read aloud.
-
-**In the app:** list `tools/assets/style.json` under `assets:` in `pubspec.yaml` and read it once at the start, like `balance.json`. Then no colour is copied by hand. `screen_colours` and `ornament_tones` in `tools/assets/lib/looks.py` are the rules to write again in Dart for endless worlds, and the 24 worlds in the file test them.
-
-## Endless worlds
-
-After w24 a seed makes each world. `endless` in `style.json` holds the numbers and `tools/assets/lib/looks.py` the steps. Colours are in OKLCH: light from 0 to 1, strength, and hue in degrees.
-
-- **Same seed, same world:** the look depends only on the seed of the run and the number of the endless world, not on the world before it.
-- **Main colour:** the hue moves on by 137.5 degrees each world, give or take 12, and starts at least 90 from the hue of w24. Brightness goes through three bands in turn: light (0.80 to 0.88), middle (0.64 to 0.73), deep (0.46 to 0.54). So neighbours always differ in both.
-- **Zones to avoid:** yellow and olive are never darker than 0.56, or they look dirty. Green is never lighter than 0.70, or it hides the jade gem.
-- **Dark colour:** the hue of the main colour, or turned 35% or 70% of the way to blue-violet (280).
-- **Accent:** light (0.82 to 0.93), with a hue 120 to 240 degrees from the main colour.
-- **Limits:** glass, gems and ball must stand out as in the designed worlds (`standOut`), and at most one gem may need a white rim. If not, the seed tries again, up to 40 times. After that the world takes the colours of its wall's own world.
-- **Walls:** the kits come in a mixed order that uses all 24 before one returns. In half of the worlds every fourth section is one variant of a second kit from the same family: soft, stone, built or sharp.
-- **Props:** one from the wall's kit, one from its family, one from any other. All have the wall's colour.
-- **Light:** fog brightness 0.32 to 0.42. The direction of the light never changes, because the shapes depend on it.
-- **Screens and ornament:** the same rules as above, and the ornament of the wall's kit.
-- **Name:** a word for the colour and one for the wall, such as "Teal Haven". When the app shows them, the words belong in the translation file.
-
-**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 9 tries at most. The smallest distance from the walls was 0.385 for glass, 0.140 for a gem (jade) and 0.285 for the ball. Main colours of neighbours were at least 0.144 apart, and text had a contrast of at least 5.49.
-
-**How many worlds.** There are 2^32 seeds, so in numbers there is no end. But only about 23 sets of colours differ clearly (0.1 in OKLab), and there are 146 wall mixes, which makes about 3,000 clearly different worlds. This is our measure, not a test with players. The shapes are the weak point: after 24 endless worlds each wall has been seen, and only colours, second kits and props change.
-
-## Glass and gems, same in every world
-
-| Item | Colour | Shape |
-| --- | --- | --- |
-| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
-| Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
-| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
-| Amber gem | #FFB000 | Square crystal with cropped corners |
-| Jade gem | #00B37A | Eight-sided diamond |
-| Star gem | #FF5FA2 | Five-pointed 3D star |
-| Ball | #D9DDE2, metal | Sphere |
-| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Leaf / spiked ball / drop |
-
-The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle of the well, so that panes behind each other do not turn it milky. Near the wall it stays as strong as before.
-
-Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the well.
-
-Where glass breaks, up to 24 thin sparks (white in the middle, #FFF0C8 towards the tips, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
-
-Gems glow softly from a small place inside, each facet has its own brightness, and a facet flashes when it mirrors one of three lamps around the well. Fog hides them later than other things. The ball mirrors the main colour of its world. If a gem is close to the world's main colour, give it a white rim. Close means an OKLab distance under 0.15. That is amber in w12, w17 and w19; jade in w02, w04 and w15; star in w11 and w20. At most one gem of a world may need it. The loader recalculates this list and fails if `style.json` differs.
-
-## App icon
-
-A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft, with warm light behind the ball. No text. It must read clearly at 48 px.
+- Fog has the dark colour at 40% of its brightness. It starts beyond 30 m for glass, gems and balls, and walls turn towards it from the camera on.
+- Close to the main colour means an OKLab distance under 0.15. Such a gem has a white rim, at most one in a world.
+- No more walls are made. The sketches in `tools/assets/lib/wall_sketches.py` and `preview_worlds.py` show the old plan only.
 
 ## Not allowed
 
