@@ -12,9 +12,14 @@ Check both files from the command line (add "-- --contrast" for the colour table
 """
 
 import json
+import math
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import colours  # noqa: E402
+import looks  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1]
 REPO = ASSETS_DIR.parents[1]
@@ -23,8 +28,10 @@ MANIFEST = ASSETS_DIR / "manifest.json"
 BALANCE = REPO / "assets" / "config" / "balance.json"
 GAMEPLAY_DOC = REPO / "docs" / "gameplay.md"
 
-WORLDS = [f"w{n:02d}" for n in range(1, 13)]
-ENDLESS = "w00"  # Key from docs/levels.md. It has music but no look of its own.
+WORLDS = [f"w{n:02d}" for n in range(1, 25)]
+LATER = WORLDS[12:]  # Made after the rule that all worlds differ. See worldsApart in style.json.
+TEXTURED = WORLDS[:12]  # The game does not use the wall textures, so later worlds have none.
+ENDLESS = "w00"  # Key from docs/levels.md. It has music, and its look comes from looks.py.
 PANES = ["flat", "gap", "rotating", "thick", "frosted", "iris", "linked", "heart"]
 GEMS = ["amber", "jade", "star"]
 ITEMS = ["ball", "feather", "burst", "rain"]
@@ -33,6 +40,11 @@ SOUNDS = {"throw": 2, "break": 6, "crack": 2, "gem": 8, "streak": 3,
           "crash": 2, "power": 3, "low": 1, "menu": 3}
 STATUSES = ["planned", "built", "rejected", "approved", "fallback"]
 UI_ICON_COUNT = 20
+FAMILIES = ["soft", "stone", "built", "sharp"]
+BANDS = ["light", "middle", "deep"]
+SLABS = ["panel", "quiet", "button"]  # Colours of screens with one entry each for top to bottom.
+TONES = ["light", "middle", "shade"]
+ORNAMENT_CORNERS = 130
 
 # style.json gives a roughness only for the ball. Every other material uses this.
 DEFAULT_ROUGHNESS = 0.5
@@ -54,7 +66,7 @@ def _numbered(prefix, count):
 GROUPS = {
     "wall": ([n for w in WORLDS for n in _numbered(f"{w}_wall", 4)], [".glb", ".json"]),
     "prop": ([n for w in WORLDS for n in _numbered(f"{w}_prop", 3)], [".glb"]),
-    "texture": ([f"{w}_tex_01" for w in WORLDS], [".png"]),
+    "texture": ([f"{w}_tex_01" for w in TEXTURED], [".png"]),
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
     "broken pane": ([n for p in PANES for n in _numbered(f"glass_{p}_break", 4)],
                     [".glb", ".json"]),
@@ -154,39 +166,19 @@ class _Fields:
             self.fail(path, f"expected {count} entries, found {len(values)}")
 
 
-# --- Colour distance -------------------------------------------------------
-
-def _rgb(colour):
-    return [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-
-
-def _oklab(rgb):
-    """sRGB (0 to 1) to OKLab, using Bjorn Ottosson's published matrices."""
-    r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb)
-    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
-    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
-    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
-    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
-            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
-            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
-
+# --- Colours ----------------------------------------------------------------
 
 def colour_distance(colour, background, opacity=1.0):
     """OKLab distance. A see-through colour is first blended over the background in sRGB."""
-    back = _rgb(background)
-    seen = [c * opacity + b * (1 - opacity) for c, b in zip(_rgb(colour), back)]
-    return sum((a - b) ** 2 for a, b in zip(_oklab(seen), _oklab(back))) ** 0.5
+    return colours.distance(colours.between(background, colour, opacity), background)
 
 
 def lightness(colour):
     """How light a colour looks, from 0 for black to 1 for white."""
-    return _oklab(_rgb(colour))[0]
+    return colours.oklch(colour)[0]
 
 
-def linear(colour):
-    """#RRGGBB to linear red, green and blue from 0 to 1, as Blender and GLB store colours."""
-    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
-                 for v in _rgb(colour))
+linear = colours.linear
 
 
 def material_values(style, name):
@@ -217,12 +209,6 @@ def material_values(style, name):
     return values
 
 
-def gems_close_to_main(style, world):
-    limit = style["gemRim"]["closeBelowDistance"]
-    main = style["worlds"][world]["main"]
-    return [g for g in GEMS if colour_distance(style["gems"][g]["colour"], main) < limit]
-
-
 # --- Checks ----------------------------------------------------------------
 
 def check_style(style, file="style.json"):
@@ -239,8 +225,10 @@ def check_style(style, file="style.json"):
     for world in WORLDS:
         for key in ("main", "dark", "accent"):
             f.colour(f"worlds.{world}.{key}")
-        f.text(f"worlds.{world}.wallShape")
-        f.text(f"worlds.{world}.mood")
+        for key in ("name", "wallShape", "mood", "endlessName"):
+            f.text(f"worlds.{world}.{key}")
+        if f.text(f"worlds.{world}.family") not in FAMILIES:
+            f.fail(f"worlds.{world}.family", f"must be one of {FAMILIES}")
         f.texts(f"worlds.{world}.props", 3)
         f.get(f"worlds.{world}.gemsNeedingRim", list)
 
@@ -267,9 +255,18 @@ def check_style(style, file="style.json"):
     f.positive("gemRim.closeBelowDistance")
     f.text("gemRim.measure")
     for world in WORLDS:
-        listed, needed = style["worlds"][world]["gemsNeedingRim"], gems_close_to_main(style, world)
+        path = f"worlds.{world}.gemsNeedingRim"
+        listed, needed = f.get(path, list), looks.rim_gems(style, style["worlds"][world]["main"])
         if listed != needed:
-            f.fail(f"worlds.{world}.gemsNeedingRim", f"is {listed}, but the measure gives {needed}")
+            f.fail(path, f"is {listed}, but the measure gives {needed}")
+        if len(needed) > 1:
+            f.fail(path, "the game draws a rim on one gem at most")
+
+    _check_worlds_differ(f)
+    _check_visibility(f)
+    _check_screens(f)
+    _check_endless(f)
+    _check_ornaments(f)
 
     f.text("appIcon.description")
     f.positive("appIcon.readableAtPx")
@@ -302,6 +299,140 @@ def check_style(style, file="style.json"):
         f.positive(path)
     f.colour("choices.uiIconColour")
     f.colour("choices.appIconShaftColour")
+
+
+def _check_worlds_differ(f):
+    worlds, apart = f.data["worlds"], f.positive("worldsApart.leastDistance")
+    f.text("worldsApart.about")
+    for number, world in enumerate(WORLDS):
+        own = worlds[world]
+        for other in WORLDS[:number]:
+            for key in ("name", "wallShape", "endlessName"):
+                if own[key].lower() == worlds[other][key].lower():
+                    f.fail(f"worlds.{world}.{key}", f"the same as in {other}")
+            shared = {p.lower() for p in own["props"]} & {p.lower() for p in worlds[other]["props"]}
+            if len(shared) > (0 if world in LATER else 1):
+                f.fail(f"worlds.{world}.props", f"{other} has {sorted(shared)} too")
+            gap = colour_distance(own["main"], worlds[other]["main"])
+            if world in LATER and gap < apart:
+                f.fail(f"worlds.{world}.main", f"only {gap:.3f} from {other}, at least {apart}")
+
+
+def _check_visibility(f):
+    f.keys("standOut", ["about", "glass", "gems", "ball"])
+    f.text("standOut.about")
+    for key in ("glass", "gems", "ball"):
+        f.positive(f"standOut.{key}")
+    for world in WORLDS:
+        look = f.data["worlds"][world]
+        for name, value, limit in looks.too_faint(f.data, look["main"], look["dark"],
+                                                  f.data["fog"]["brightness"]):
+            f.fail(f"worlds.{world}.main", f"{name} is only {value:.3f} from the walls, "
+                                           f"at least {limit}")
+
+
+def _check_screens(f):
+    f.keys("screens", ["about", "leastContrast", "slabOpacity", *looks.SCREEN_COLOURS])
+    f.text("screens.about")
+    least = f.positive("screens.leastContrast")
+    if f.positive("screens.slabOpacity") > 1:
+        f.fail("screens.slabOpacity", "must be 1 or less")
+    for name in looks.SCREEN_COLOURS:
+        rule = f.get(f"screens.{name}", list if name in SLABS else dict)
+        if name in SLABS and len(rule) != 3:
+            f.fail(f"screens.{name}", f"expected 3 entries, found {len(rule)}")
+        for number, step in enumerate(rule if name in SLABS else [rule]):
+            one = _Fields(step, f"{f.file}: screens.{name}[{number}]")
+            if one.text("from") not in ("main", "dark", "accent"):
+                one.fail("from", "must be main, dark or accent")
+            for key in ("light", "strength", "most"):
+                one.positive(key)
+            if step["light"] > 1:
+                one.fail("light", "must be 1 or less")
+    for world in WORLDS:
+        look, path = f.data["worlds"][world], f"worlds.{world}.screen"
+        f.keys(path, ["stone", *looks.SCREEN_COLOURS])
+        needed = looks.screen_colours(f.data, look["main"], look["dark"], look["accent"])
+        for name, wanted in needed.items():
+            if look["screen"][name] != wanted:
+                f.fail(f"{path}.{name}", f"is {look['screen'][name]}, but the rule gives {wanted}")
+        for text, slab, found in looks.text_contrasts(f.data, look["screen"]):
+            if found < least:
+                f.fail(f"{path}.{text}", f"contrast {found:.2f} on {slab}, at least {least}")
+
+
+def _check_endless(f):
+    ranges = ["darkStrength", "accentLight", "accentStrength", "fogBrightness"]
+    numbers = ["hueFromLastWorld", "hueStep", "hueJitter", "darkHue", "nameHueStart",
+               "accentFromMain", "neighbourDistance"]
+    counts = ["runStream", "worldStream", "tries", "guestPercent"]
+    f.keys("endless", ["about", "bands", "zones", "darkTurns", "accentTurns", "kitSteps", "names",
+                       *ranges, *numbers, *counts])
+    f.text("endless.about")
+    for key in numbers:
+        f.positive(f"endless.{key}")
+    for key in counts:
+        f.positive(f"endless.{key}")
+        f.get(f"endless.{key}", int)
+
+    def two(path, most=1):
+        pair = f.get(path, list)
+        if (len(pair) != 2 or not all(isinstance(v, NUMBER) and not isinstance(v, bool)
+                                      for v in pair) or not 0 <= pair[0] <= pair[1] <= most):
+            f.fail(path, f"must be two rising numbers from 0 to {most}")
+
+    for key in ranges:
+        two(f"endless.{key}")
+    f.keys("endless.bands", BANDS)
+    f.keys("endless.names", BANDS)
+    for band in BANDS:
+        f.keys(f"endless.bands.{band}", ["light", "strength", "darkLight"])
+        for key in ("light", "strength", "darkLight"):
+            two(f"endless.bands.{band}.{key}")
+        f.texts(f"endless.names.{band}", 8)
+    for number, zone in enumerate(f.get("endless.zones", list)):
+        one = _Fields(zone, f"{f.file}: endless.zones[{number}]")
+        one.text("about")
+        for key in ("hue", "within", "most"):
+            one.positive(key)
+        if not 0 <= one.get("least", NUMBER) <= zone["most"] <= 1:
+            one.fail("least", "must be from 0 to most")
+    for key, most in (("darkTurns", 1), ("accentTurns", 360), ("kitSteps", len(WORLDS) - 1)):
+        values = f.get(f"endless.{key}", list)
+        if not values or not all(isinstance(v, NUMBER) and not isinstance(v, bool)
+                                 and 0 <= v <= most for v in values):
+            f.fail(f"endless.{key}", f"must be a list of numbers from 0 to {most}")
+    for step in f.data["endless"]["kitSteps"]:
+        if not isinstance(step, int) or math.gcd(step, len(WORLDS)) != 1:
+            f.fail("endless.kitSteps", f"{step} would leave out kits, it shares a factor with "
+                                       f"{len(WORLDS)}")
+
+
+def _check_ornaments(f):
+    f.keys("ornaments", ["about", *WORLDS])
+    f.text("ornaments.about")
+    for world in WORLDS:
+        f.keys(f"ornaments.{world}", ["name", "polygons"])
+        f.text(f"ornaments.{world}.name")
+        path, corners = f"ornaments.{world}.polygons", 0
+        for number, polygon in enumerate(f.get(path, list)):
+            here = f"{path}[{number}]"
+            if not isinstance(polygon, list) or len(polygon) != 2:
+                f.fail(here, "must be a tone and a list of points")
+            tone, points = polygon
+            if tone not in TONES:
+                f.fail(here, f"tone {tone!r} is not one of {TONES}")
+            if not isinstance(points, list) or len(points) < 3 or not all(
+                    isinstance(p, list) and len(p) == 2 and all(
+                        isinstance(v, NUMBER) and not isinstance(v, bool) and -1 <= v <= 1
+                        for v in p) for p in points):
+                f.fail(here, "needs 3 or more points [x, y] from -1 to 1")
+            area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))
+            if abs(area) / 2 < 0.001:
+                f.fail(here, "has no area")
+            corners += len(points)
+        if not 3 <= corners <= ORNAMENT_CORNERS:
+            f.fail(path, f"has {corners} corners, at most {ORNAMENT_CORNERS}")
 
 
 def load_balance():

@@ -6,9 +6,9 @@ Agents make every asset by writing and running Blender Python scripts. No person
 
 | Asset | Count | Name | Output |
 | --- | --- | --- | --- |
-| Shaft wall sections | 48 (4 per world) | `w07_wall_03.glb` + `.json` | GLB, JSON |
-| Background props | 36 (3 per world) | `w07_prop_02.glb` | GLB |
-| Wall textures | 12 (1 per world) | `w07_tex_01.png` | PNG, 512 px |
+| Shaft wall sections | 96 (4 per world) | `w07_wall_03.glb` + `.json` | GLB, JSON |
+| Background props | 72 (3 per world) | `w07_prop_02.glb` | GLB |
+| Wall textures | 12 (worlds 1 to 12, not used by the game) | `w07_tex_01.png` | PNG, 512 px |
 | Whole panes | 8 types | `glass_gap_whole.glb` | GLB |
 | Broken panes | 32 (4 per type) | `glass_gap_break_02.glb` + `.json` | GLB, JSON |
 | Door, button, rods | 3 | `mech_door_01.glb` | GLB |
@@ -17,7 +17,7 @@ Agents make every asset by writing and running Blender Python scripts. No person
 | Menu and button icons | 20 | `ui_pause_01.png` | PNG, clear background |
 | App icon, feature graphic | 2 | `store_icon.png` | PNG, 512 x 512 and 1024 x 500, and two icon layers of 432 x 432 |
 | Sound effects | 30 | `sfx_break_04.ogg` | OGG |
-| Music loops | 13 | `music_w07.ogg` | OGG |
+| Music loops | 25 (24 worlds and Endless) | `music_w07.ogg` | OGG |
 
 Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart.
 
@@ -74,7 +74,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/lib/asset_config.py
 ```
 
-Run `tools/assets/lib/test_asset_config.py` the same way after changing the loader, `style.json` or `docs/style.md`.
+Run `tools/assets/lib/test_asset_config.py` and `test_looks.py` the same way after changing the loader, `looks.py`, `style.json` or `docs/style.md`. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs.
 
 ## Steps for one asset
 
@@ -107,6 +107,8 @@ The shaft view of `preview.py` hides a wall behind its own plain tube. Judge wal
 blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_well.py -- --world w01 --mix 2 --panes 10 20 30
 ```
+
+`preview_worlds.py` draws all 24 worlds and 24 endless ones side by side, from sketches of the walls: colours, glass, gems, ball and a screen. It shows the plan, not models. `--seed` picks other endless worlds.
 
 For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together.
 
@@ -160,6 +162,22 @@ The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5
 A broken pane has 620 to 928 triangles instead of 214. It counts in full while any shard is in place, because the renderer sends the whole pane and only shrinks the missing shards to nothing. So each adds up to 714: 8 of the largest fit, with 59,654, and 9 do not, with 60,368. If all 16 panes were broken it would be 65,366. Every pool full at once is unlikely: a run on the emulator reached 36,908.
 
 **Power-up models must stay under 320 triangles.** With that the total is 52,150, which leaves room for 10 broken panes.
+
+**Size of all assets.** The files of world 1, times the number of worlds. Kits, thick panes and music are not made yet, so those rows are estimates.
+
+| Part | Files | MB |
+| --- | --- | --- |
+| Walls, 112 KB each | 96 | 10.7 |
+| Props, 17 KB each, at most 19 | 72 | 1.2 |
+| Broken panes, 61 KB each with JSON | 32 | 2.0 |
+| Whole panes, gems, ball, power-ups, mechanical | 21 | 0.4 |
+| Music, 60 s at 96 kbit/s | 25 | 18.0 |
+| Sound effects | 30 | 0.3 |
+| Menu icons, about 8 KB each | 20 | 0.2 |
+| Shaders and settings | | 0.2 |
+| Together | | 33.0 |
+
+The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 39 MB. The 12 wall textures would add 0.2 MB.
 
 ## Rules
 

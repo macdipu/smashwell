@@ -14,18 +14,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import asset_config as config  # noqa: E402
+import looks  # noqa: E402
 
 STYLE = json.loads(config.STYLE.read_text(encoding="utf-8"))
 MANIFEST = json.loads(config.MANIFEST.read_text(encoding="utf-8"))
 STYLE_DOC = (config.REPO / "docs" / "style.md").read_text(encoding="utf-8")
 
 
-def section(title):
-    return re.search(rf"^## {title}.*?\n(.*?)(?=^## |\Z)", STYLE_DOC, re.S | re.M)[1]
+def section(title, level="##"):
+    return re.search(rf"^{level} {title}.*?\n(.*?)(?=^##+ |\Z)", STYLE_DOC, re.S | re.M)[1]
 
 
-def rows(title):
-    lines = [l for l in section(title).splitlines() if l.startswith("|")][2:]
+def rows(title, level="##"):
+    lines = [l for l in section(title, level).splitlines() if l.startswith("|")][2:]
     return [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
 
 
@@ -33,15 +34,30 @@ class RealFiles(unittest.TestCase):
     def test_load(self):
         _, manifest = config.load()
         config.require_blender(manifest)
-        self.assertEqual(len(manifest["assets"]), 214)
+        self.assertEqual(len(manifest["assets"]), 310)
 
     def test_worlds_match_doc(self):
-        doc = {key: [main, dark, accent, shape, props.split(", "), mood]
-               for key, main, dark, accent, shape, props, mood in rows("Worlds")}
-        ours = {key: [w[f] for f in ("main", "dark", "accent", "wallShape", "props", "mood")]
-                for key, w in STYLE["worlds"].items()}
-        self.assertEqual(len(doc), 12)
+        doc = {key: [name, main, dark, accent, shape, props.split(", "), mood]
+               for key, name, main, dark, accent, shape, props, mood in rows("Worlds")}
+        fields = ("name", "main", "dark", "accent", "wallShape", "props", "mood")
+        ours = {key: [w[f] for f in fields] for key, w in STYLE["worlds"].items()}
+        self.assertEqual(len(doc), 24)
         self.assertEqual(doc, ours)
+        self.assertEqual([row[0] for row in rows("Notes for the modeller", "###")], config.WORLDS)
+
+    def test_names_match_the_levels(self):
+        levels = (config.REPO / "docs" / "levels.md").read_text(encoding="utf-8")
+        names = re.findall(r"^\| (w\d\d) \| ([^|]+) \|", levels, re.M)
+        ours = [(key, w["name"]) for key, w in STYLE["worlds"].items()]
+        self.assertEqual([row for row in names if row[0] != config.ENDLESS], ours)
+
+    def test_things_stand_out_in_all_six_rooms(self):
+        rooms = rows("Six rooms of one world", "###")
+        self.assertEqual(len(rooms), 6)
+        for room, fog, *_ in rooms:
+            for world, look in STYLE["worlds"].items():
+                faint = looks.too_faint(STYLE, look["main"], look["dark"], float(fog))
+                self.assertEqual(faint, [], f"{world}, {room}")
 
     def test_glass_gems_and_items_match_doc(self):
         glass, gems, items = STYLE["glass"], STYLE["gems"], STYLE["items"]
@@ -113,7 +129,7 @@ class BrokenCopies(unittest.TestCase):
     def test_style(self):
         self.style("worlds.w07.main", "#DCEFF", "style.json: worlds.w07.main")
         self.style("worlds.w07.mood", None, "style.json: worlds.w07.mood: missing")
-        self.style("worlds.w13", {}, "style.json: worlds.w13: unknown key")
+        self.style("worlds.w25", {}, "style.json: worlds.w25: unknown key")
         self.style("worlds.w03", None, "style.json: worlds.w03: missing")
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
         self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
@@ -123,6 +139,50 @@ class BrokenCopies(unittest.TestCase):
     def test_stale_rim_list(self):
         self.style("worlds.w02.gemsNeedingRim", [], "style.json: worlds.w02.gemsNeedingRim")
 
+    def test_worlds_that_are_alike(self):
+        worlds = STYLE["worlds"]
+        for key in ("name", "wallShape", "endlessName"):
+            self.style(f"worlds.w20.{key}", worlds["w03"][key].upper(),
+                       f"worlds.w20.{key}: the same as in w03")
+        self.style("worlds.w20.props", ["Stars", "a", "b"], "worlds.w20.props: w06 has ['stars']")
+        self.style("worlds.w02.props", ["Rings", "pebbles", "b"], "worlds.w02.props: w01 has")
+        self.style("worlds.w18.main", worlds["w10"]["main"], "worlds.w18.main: only 0.000 from w10")
+        self.style("worlds.w20.family", "loud", "worlds.w20.family: must be one of")
+
+    def test_things_that_do_not_stand_out(self):
+        # A light green, far from every other world, that hides the jade gem.
+        data = copy.deepcopy(STYLE)
+        data["worlds"]["w20"]["main"] = config.colours.from_oklch(0.88, 0.165, 142)
+        data["worlds"]["w20"]["gemsNeedingRim"] = []
+        self.fails("worlds.w20.main: jade is only", style=data)
+        self.style("standOut.gems", 0.2, "worlds.w01.main: jade is only")
+        self.style("standOut.ball", None, "standOut.ball: missing")
+
+    def test_screens(self):
+        self.style("worlds.w07.screen.text", "#808080", "worlds.w07.screen.text: is #808080")
+        self.style("worlds.w07.screen.edge", None, "worlds.w07.screen.edge: missing")
+        self.style("worlds.w07.screen.glow", "#FFFFFF", "worlds.w07.screen.glow: unknown key")
+        self.style("worlds.w07.accent", "#FF0000", "worlds.w07.screen.button: is")
+        self.style("screens.leastContrast", 9, "screen.text: contrast")
+        self.style("screens.panel", [], "screens.panel: expected 3 entries")
+        self.style("screens.text.from", "wall", "screens.text[0]: from: must be")
+
+    def test_endless(self):
+        self.style("endless.accentLight", [0.9, 0.8], "endless.accentLight: must be two rising")
+        self.style("endless.kitSteps", [5, 6], "endless.kitSteps: 6 would leave out kits")
+        self.style("endless.names.deep", ["Rust"], "endless.names.deep: expected 8 entries")
+        self.style("endless.bands.deep", None, "endless.bands.deep: missing")
+        self.style("endless.tries", 1.5, "endless.tries: wrong type")
+        self.style("endless.zones", [{"about": "x"}], "endless.zones[0]: hue: missing")
+
+    def test_ornaments(self):
+        path, square = "ornaments.w05.polygons", [[0, 0], [1, 0], [1, 1]]
+        self.style("ornaments.w05", None, "ornaments.w05: missing")
+        self.style(path, [["red", square]], "ornaments.w05.polygons[0]: tone 'red'")
+        self.style(path, [["light", [[0, 0], [2, 0], [1, 1]]]], "[0]: needs 3 or more points")
+        self.style(path, [["light", [[0, 0], [1, 0], [0.5, 0]]]], "[0]: has no area")
+        self.style(path, [["light", square]] * 60, "polygons: has 180 corners")
+
     def test_shared_size_drift(self):
         self.style("sharedSizes.shaftRadiusM.value", 3.5, "sharedSizes.shaftRadiusM.value")
 
@@ -131,7 +191,7 @@ class BrokenCopies(unittest.TestCase):
         self.asset("name", first["name"], "name: duplicate of assets[0]")
         self.asset("seed", first["seed"], "seed: duplicate of assets[0]")
         self.asset("args", first["args"], "script and args: duplicate of assets[0]")
-        self.asset("name", "w13_wall_01", "name: unknown world key 'w13'")
+        self.asset("name", "w25_wall_01", "name: unknown world key 'w25'")
         self.asset("args", ["--world", "w00"], "args: unknown world key 'w00'")
         self.asset("args", ["--world", "w02", "--variant", "9"], "args: --variant must be '2'")
         self.asset("args", ["--world", "w05", "--variant", "2", "x"], "args: --world must be 'w02'")
@@ -142,7 +202,7 @@ class BrokenCopies(unittest.TestCase):
         self.asset("script", "wall.py", "script: 'wall.py'")
 
     def test_wrong_counts(self):
-        for name in ("w07_wall_03", "ui_pause_01", "sfx_break_04"):
+        for name in ("w07_wall_03", "w24_prop_02", "music_w13", "ui_pause_01", "sfx_break_04"):
             data = copy.deepcopy(MANIFEST)
             data["assets"] = [a for a in data["assets"] if a["name"] != name]
             self.fails("manifest.json: assets: expected", manifest=data)

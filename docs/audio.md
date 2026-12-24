@@ -58,7 +58,7 @@ All times start at the beginning of the simulation step. Sound and vibration end
 
 To see whether loading sounds slows the game, compare "lowest in the first 10 s" of the first run, while the copies at other pitches load, with the same number after Play again, when nothing loads.
 
-## Music (13 loops)
+## Music (25 loops)
 
 Music must use Android's game audio type, not media. Otherwise the game takes its own music for another app's.
 
@@ -66,7 +66,9 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - 96 BPM, 4 beats per bar, 24 bars, exactly 60 seconds. A 30-second room is 48 beats.
 - Soft pads, plucks and light percussion, which suit generated tones.
 - All worlds use C major pentatonic or A minor pentatonic, so chimes always fit.
-- Worlds 1 to 4 are sparse, 5 to 8 add rhythm, and 9 to 12 are full.
+- Worlds 1 to 4 are sparse, 5 to 8 add rhythm, and 9 to 12 are full. Worlds 13 to 24 do the same again in groups of four, with one lead tone of their own each: soft bell, paper-like pluck, wooden tap, low string, buzz, stone chime, dry flute-like tone, glassy pad, pulse, music box, slow organ, bright brass-like tone.
+- Endless plays its own loop, `music_w00`, in its first world. After that it plays the loop of the world whose walls it shows.
+- Write loops at about 96 kbit/s, 0.72 MB each, so that 25 take 18 MB.
 - Cross-fade over 2 s between worlds.
 - Calm rooms lower the percussion by lowering the volume of the whole track by 4 dB.
 
