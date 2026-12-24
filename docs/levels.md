@@ -20,6 +20,23 @@ A room is 30 seconds long at normal speed, so speed = room depth / 30. Each worl
 | w12 | Glass Heart | Everything, then the Heart pane | 282 | 9.4 | 8,880 |
 | w00 | Endless | Random world look per room | 288 and up | 9.6, +0.2 per room, max 12 | 10,008 |
 
+Worlds 13 to 24 come before Endless, in this order. They bring no new obstacle. T029e adds their numbers.
+
+| Key | World |
+| --- | --- |
+| w13 | Tile Bath |
+| w14 | Paper Fold |
+| w15 | Willow Weave |
+| w16 | Velvet Drop |
+| w17 | Honey Hollow |
+| w18 | Fossil Bed |
+| w19 | Dune Drift |
+| w20 | Northern Veil |
+| w21 | Signal Tower |
+| w22 | Lilac Arbour |
+| w23 | Quiet Library |
+| w24 | Sun Crown |
+
 ## The four rooms
 
 | Room | Purpose | Content |

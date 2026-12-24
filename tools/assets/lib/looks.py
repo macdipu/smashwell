@@ -1,0 +1,232 @@
+"""The look of a world: how well things stand out in it, the colours of its screens, and the
+endless worlds that a seed makes. Plain Python, a prototype for the same rules in Dart (T029d).
+
+    python3 tools/assets/lib/looks.py --seeds 10000
+
+tests that many seeds against the limits in style.json. The rules and ranges are in style.json
+under `standOut`, `screens` and `endless`, and in words in docs/style.md.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from colours import (between, contrast, distance, from_oklch, hue_gap, oklch,  # noqa: E402
+                     wall_seen)
+
+SCREEN_COLOURS = ("deep", "panel", "quiet", "button", "buttonText", "text", "light", "edge")
+STONE_AWAY_M = 10.0
+CLEARLY = 0.1  # The least difference() of two palettes that count as different.
+
+
+# --- Standing out ----------------------------------------------------------------
+
+def stand_out(style, main, dark, fog_brightness):
+    """For glass, each gem and the ball: the smallest distance from the walls as the game shows
+    them, near and far, in the light and away from it."""
+    walls = [wall_seen(main, dark, fog_brightness, away, wrap)
+             for away in (6, 20, 40) for wrap in (1.0, 0.7, 0.4)]
+    things = {"glass": style["glass"]["glass"]["edgeColour"],
+              **{name: gem["colour"] for name, gem in style["gems"].items()},
+              "ball": style["items"]["ball"]["colour"]}
+    return {name: min(distance(colour, wall) for wall in walls)
+            for name, colour in things.items()}
+
+
+def too_faint(style, main, dark, fog_brightness):
+    """The things that do not stand out enough, each with its distance and the limit."""
+    limits = style["standOut"]
+    found = stand_out(style, main, dark, fog_brightness)
+    return [(name, value, limits.get(name, limits["gems"])) for name, value in found.items()
+            if value < limits.get(name, limits["gems"])]
+
+
+def rim_gems(style, main):
+    return [name for name, gem in style["gems"].items()
+            if distance(gem["colour"], main) < style["gemRim"]["closeBelowDistance"]]
+
+
+# --- Screens ---------------------------------------------------------------------
+
+def screen_colours(style, main, dark, accent):
+    """The colours of the screens in a world with these three colours.
+
+    `stone` is the wall in full light, as the game shows it 10 m away. `panel`, `quiet` and
+    `button` are lists from the top of the slab to its bottom."""
+    rules = style["screens"]
+    hues = {"main": oklch(main), "dark": oklch(dark), "accent": oklch(accent)}
+
+    def made(rule):
+        _, strength, hue = hues[rule["from"]]
+        return from_oklch(rule["light"], min(strength * rule["strength"], rule["most"]), hue)
+
+    stone = wall_seen(main, dark, style["fog"]["brightness"], STONE_AWAY_M)
+    return {"stone": stone,
+            **{name: [made(step) for step in rules[name]] if isinstance(rules[name], list)
+               else made(rules[name]) for name in SCREEN_COLOURS}}
+
+
+def ornament_tones(screen):
+    """The colours of the three tones of an ornament."""
+    return {"light": screen["light"], "middle": screen["edge"],
+            "shade": between(screen["deep"], screen["edge"], 0.3)}
+
+
+def text_contrasts(style, screen):
+    """(text, slab, contrast) for every text on its slab. The see-through slabs lie on white,
+    which is worse than anything the well can show behind them."""
+    opacity = style["screens"]["slabOpacity"]
+    pairs = [("text", "panel", opacity), ("text", "quiet", opacity), ("buttonText", "button", 1)]
+    return [(text, slab, min(contrast(screen[text], between("#FFFFFF", colour, share))
+                             for colour in screen[slab])) for text, slab, share in pairs]
+
+
+# --- Endless ---------------------------------------------------------------------
+
+class Pcg32:
+    """The same numbers as SeededRandom in packages/smashwell_core."""
+
+    def __init__(self, seed, stream=0):
+        self.state, self.step = 0, (stream << 1 | 1) & 0xffffffffffffffff
+        self.next()
+        self.state = (self.state + seed) & 0xffffffffffffffff
+        self.next()
+
+    def next(self):
+        old = self.state
+        self.state = (old * 6364136223846793005 + self.step) & 0xffffffffffffffff
+        word, turn = ((old >> 18 ^ old) >> 27) & 0xffffffff, old >> 59
+        return (word >> turn | word << (-turn & 31)) & 0xffffffff
+
+    def below(self, limit):
+        reject = 0x100000000 % limit
+        while True:
+            value = self.next()
+            if value >= reject:
+                return value % limit
+
+    def real(self, low, high):
+        return low + (high - low) * (self.next() / 0x100000000)
+
+    def pick(self, values):
+        return values[self.below(len(values))]
+
+
+def endless_world(style, seed, number):
+    """The look of endless world `number`, counted from 0, in a run with this seed.
+
+    It depends on nothing else, so it can be made in any order. The seed fixes where hues, kits
+    and brightness start. The number moves each of them on, so that worlds that follow each other
+    always differ. Only small changes are left to luck."""
+    rules, worlds = style["endless"], list(style["worlds"])
+    last = oklch(style["worlds"][worlds[-1]]["main"])[2]
+    run = Pcg32(seed, rules["runStream"])
+    first_hue = last + run.real(rules["hueFromLastWorld"], 360 - rules["hueFromLastWorld"])
+    first_band = run.below(len(rules["bands"]))
+    # Never the last designed world's kit first: the first one is 1 to 23 steps on from it.
+    step, first_kit = run.pick(rules["kitSteps"]), run.below(len(worlds) - 1)
+
+    luck = Pcg32(seed, rules["worldStream"] + number)
+    band_name = list(rules["bands"])[(first_band + number) % len(rules["bands"])]
+    band = rules["bands"][band_name]
+    kit = worlds[(first_kit + step * number) % len(worlds)]
+    same = [w for w in worlds if w != kit
+            and style["worlds"][w]["family"] == style["worlds"][kit]["family"]]
+    guest = luck.pick(same)
+    others = [w for w in worlds if w not in (kit, guest)]
+    look = {
+        "wallKit": kit,
+        "guestKit": guest if luck.below(100) < rules["guestPercent"] else None,
+        "guestWall": 1 + luck.below(4),
+        "props": [f"{w}_prop_{1 + luck.below(3):02d}" for w in (kit, guest, luck.pick(others))],
+        "ornament": kit,
+    }
+    for tries in range(1, rules["tries"] + 1):
+        hue = (first_hue + rules["hueStep"] * number
+               + luck.real(-rules["hueJitter"], rules["hueJitter"])) % 360
+        light = luck.real(*band["light"])
+        for zone in rules["zones"]:
+            if hue_gap(hue, zone["hue"]) < zone["within"]:
+                light = min(max(light, zone["least"]), zone["most"])
+        main = from_oklch(light, luck.real(*band["strength"]), hue)
+        towards = (rules["darkHue"] - hue + 180) % 360 - 180
+        dark = from_oklch(luck.real(*band["darkLight"]), luck.real(*rules["darkStrength"]),
+                          hue + towards * luck.pick(rules["darkTurns"]))
+        accent = from_oklch(luck.real(*rules["accentLight"]), luck.real(*rules["accentStrength"]),
+                            hue + luck.pick(rules["accentTurns"]))
+        fog = round(luck.real(*rules["fogBrightness"]), 2)
+        rims = rim_gems(style, main)
+        if (len(rims) <= 1 and distance(main, accent) >= rules["accentFromMain"]
+                and not too_faint(style, main, dark, fog)):
+            break
+    else:
+        # So unlikely that the test has to find one: the colours of the kit, which are checked.
+        own = style["worlds"][kit]
+        main, dark, accent = own["main"], own["dark"], own["accent"]
+        fog, rims = style["fog"]["brightness"], own["gemsNeedingRim"]
+    words = rules["names"][band_name]
+    sector = int((oklch(main)[2] - rules["nameHueStart"]) % 360 * len(words) / 360)
+    look.update(main=main, dark=dark, accent=accent, fogBrightness=fog, gemsNeedingRim=rims,
+                tries=tries, name=f"{words[sector]} {style['worlds'][kit]['endlessName']}")
+    return look
+
+
+def difference(first, second):
+    """How different the colours of two worlds look: the largest of the three distances counts
+    whole for the walls and a third for the dark colour and the accent."""
+    return max(distance(first["main"], second["main"]), distance(first["dark"], second["dark"]) / 3,
+               distance(first["accent"], second["accent"]) / 3)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="looks.py")
+    parser.add_argument("--seeds", type=int, default=10000)
+    parser.add_argument("--worlds", type=int, default=4, help="in a row, for each seed")
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
+    style = json.loads((Path(__file__).resolve().parents[1] / "style.json").read_text("utf-8"))
+    rules = style["endless"]
+    least, faults, tries, neighbours, texts = {}, [], [], [], []
+    palettes, shapes = [], set()
+    for seed in range(args.seeds):
+        before = {**style["worlds"]["w24"], "wallKit": "w24"}
+        for number in range(args.worlds):
+            look = endless_world(style, seed, number)
+            tries.append(look["tries"])
+            if look["tries"] == rules["tries"]:
+                faults.append((seed, number, "used the last try"))
+            for name, value in stand_out(style, look["main"], look["dark"],
+                                         look["fogBrightness"]).items():
+                least[name] = min(least.get(name, 9), value)
+            for bad in too_faint(style, look["main"], look["dark"], look["fogBrightness"]):
+                faults.append((seed, number, bad))
+            gap = distance(before["main"], look["main"])
+            neighbours.append(gap)
+            if gap < rules["neighbourDistance"] or before["wallKit"] == look["wallKit"]:
+                faults.append((seed, number, "like the world before it", round(gap, 3)))
+            if len(look["gemsNeedingRim"]) > 1:
+                faults.append((seed, number, "two gems need a rim"))
+            worst = min(c for *_, c in text_contrasts(style, screen_colours(
+                style, look["main"], look["dark"], look["accent"])))
+            texts.append(worst)
+            if worst < style["screens"]["leastContrast"]:
+                faults.append((seed, number, "text", round(worst, 2)))
+            shapes.add((look["wallKit"], look["guestKit"]))
+            # A palette is new if it differs from all found so far this clearly.
+            if all(difference(look, p) >= CLEARLY for p in palettes):
+                palettes.append(look)
+            before = look
+    print(f"{args.seeds} seeds, {len(tries)} worlds")
+    print("least distance from the walls: "
+          + ", ".join(f"{k} {v:.3f}" for k, v in least.items()))
+    print(f"tries: {sum(tries) / len(tries):.2f} on average, {max(tries)} at most")
+    print(f"distance from the world before: {min(neighbours):.3f} at least")
+    print(f"text contrast: {min(texts):.2f} at least")
+    print(f"clearly different palettes: {len(palettes)}, wall mixes: {len(shapes)}")
+    print(f"faults: {len(faults)}", *faults[:20], sep="\n  ")
+    sys.exit(bool(faults))
+
+
+if __name__ == "__main__":
+    main()
