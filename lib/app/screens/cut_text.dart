@@ -69,6 +69,7 @@ class CutText extends StatelessWidget {
     this.ink = CutInk.ice,
     super.key,
   }) : capitals = true,
+       prepared = false,
        semanticsLabel = null;
 
   /// As it is written, because a unit such as m is not a capital.
@@ -77,6 +78,7 @@ class CutText extends StatelessWidget {
     required this.size,
     this.ink = CutInk.ice,
     this.semanticsLabel,
+    this.prepared = false,
     super.key,
   }) : capitals = false;
 
@@ -87,6 +89,10 @@ class CutText extends StatelessWidget {
   final CutInk ink;
   final bool capitals;
   final String? semanticsLabel;
+
+  /// Whether it is painted once into a picture, for text above the running
+  /// game. The picture is made again only when it has to look different.
+  final bool prepared;
 
   /// How high the capitals of the font are.
   static const _capitalHeight = 0.72;
@@ -120,7 +126,12 @@ class CutText extends StatelessWidget {
     );
     return Semantics(
       label: semanticsLabel ?? text,
-      child: CustomPaint(size: painter.size, painter: painter),
+      child: prepared
+          ? SizedBox.fromSize(
+              size: painter.size,
+              child: PreparedPicture(painter: painter, detail: 2),
+            )
+          : CustomPaint(size: painter.size, painter: painter),
     );
   }
 }
@@ -146,7 +157,7 @@ class _CutTextPainter extends CustomPainter {
   double get _contour => math.max(9, 2 / _unit);
 
   static double _widthOf(String letter) =>
-      letter == ' ' ? _space : cutLetterWidth(cutLetters[letter]!);
+      letter == ' ' ? _space : cutLetterWidth(letter);
 
   Size get size {
     var width = -_between;

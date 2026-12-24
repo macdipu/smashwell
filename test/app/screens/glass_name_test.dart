@@ -48,6 +48,21 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('is shown as one picture, not painted part by part', (
+    tester,
+  ) async {
+    await show(tester);
+    final canvas = TestRecordingCanvas();
+    tester
+        .renderObject(find.byType(GlassName))
+        .paint(TestRecordingPaintingContext(canvas), Offset.zero);
+    expect(
+      [for (final call in canvas.invocations) call.invocation.memberName]
+          .where((name) => '$name'.contains('draw')),
+      [#drawImageRect],
+    );
+  });
+
   testWidgets('the light on it stops with reduced motion', (tester) async {
     await show(tester);
     expect(tester.binding.hasScheduledFrame, isTrue);

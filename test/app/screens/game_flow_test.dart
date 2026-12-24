@@ -652,6 +652,22 @@ void main() {
     );
   });
 
+  testWidgets('Play again reacts 0.8 s after the run ended, not before', (
+    tester,
+  ) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    await app.endRun();
+    bool ready() =>
+        tester.widget<FilledButton>(find.byType(FilledButton)).enabled;
+    // The number of docs/decisions.md, not the constant.
+    await tester.pump(const Duration(milliseconds: 790));
+    expect(ready(), isFalse);
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(ready(), isTrue);
+  });
+
   testWidgets('tapping on and on after the end is never a replay', (
     tester,
   ) async {

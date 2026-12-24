@@ -136,21 +136,26 @@ class _RunCountersState extends State<RunCounters>
                           ),
                         ),
                         const SizedBox(width: 6),
-                        ValueListenableBuilder(
-                          valueListenable: _motion,
-                          builder: (context, motion, child) =>
-                              Transform.translate(
-                                offset: Offset(0, motion.shift),
-                                child: Transform.scale(
-                                  scale: motion.scale,
-                                  child: child,
+                        // Of its own, so that its pulse does not paint the
+                        // ball and the depth again.
+                        RepaintBoundary(
+                          child: ValueListenableBuilder(
+                            valueListenable: _motion,
+                            builder: (context, motion, child) =>
+                                Transform.translate(
+                                  offset: Offset(0, motion.shift),
+                                  child: Transform.scale(
+                                    scale: motion.scale,
+                                    child: child,
+                                  ),
                                 ),
-                              ),
-                          child: CutText.number(
-                            l10n.ballCount(_balls),
-                            semanticsLabel: l10n.ballsLeft(_balls),
-                            size: 56,
-                            ink: _low ? CutInk.red : CutInk.ice,
+                            child: CutText.number(
+                              l10n.ballCount(_balls),
+                              semanticsLabel: l10n.ballsLeft(_balls),
+                              size: 56,
+                              ink: _low ? CutInk.red : CutInk.ice,
+                              prepared: true,
+                            ),
                           ),
                         ),
                       ],
@@ -160,6 +165,7 @@ class _RunCountersState extends State<RunCounters>
                       l10n.depthMetres(_metres),
                       size: 24,
                       ink: CutInk.amber,
+                      prepared: true,
                     ),
                   ],
                 ),

@@ -160,12 +160,21 @@ List<Offset> cutCorners(Rect rect, double cut) => [
 /// Draws what [painter] paints once into a picture, and then only shows that
 /// picture. For drawings with many parts above a well that moves.
 class PreparedPicture extends StatefulWidget {
-  const PreparedPicture({required this.painter, this.bleed = 0, super.key});
+  const PreparedPicture({
+    required this.painter,
+    this.bleed = 0,
+    this.detail = 1,
+    super.key,
+  });
 
   final CustomPainter painter;
 
   /// How far [painter] may paint outside its size.
   final double bleed;
+
+  /// Pixels of the picture for each pixel of the screen, along each side. More
+  /// than 1 keeps small shapes sharp while the picture moves or grows.
+  final double detail;
 
   @override
   State<PreparedPicture> createState() => _PreparedPictureState();
@@ -197,7 +206,7 @@ class _PreparedPictureState extends State<PreparedPicture> {
       _prepared,
       widget.painter,
       widget.bleed,
-      MediaQuery.devicePixelRatioOf(context),
+      MediaQuery.devicePixelRatioOf(context) * widget.detail,
     ),
   );
 }

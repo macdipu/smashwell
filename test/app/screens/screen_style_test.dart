@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderParagraph, RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
@@ -78,17 +79,52 @@ void main() {
     expect(hex(ScreenColors.accent), world['accent']);
   });
 
-  test('text on buttons and dialogs has a contrast of 4.5:1', () {
-    for (final (text, behind) in [
-      // The darkest part of the main button.
-      (ScreenColors.textOnAccent, const Color(0xFFF3AA52)),
-      (ScreenColors.text, ScreenColors.dialog),
-    ]) {
+  test('text on dialogs has a contrast of 4.5:1', () {
+    for (final (text, behind) in [(ScreenColors.text, ScreenColors.dialog)]) {
       expect(
         contrast(text, behind.computeLuminance()),
         greaterThanOrEqualTo(4.5),
       );
     }
+  });
+
+  testWidgets('the label of the main button can be read on its glass', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: MainButton(label: 'Go', onPressed: () {}),
+        ),
+      ),
+    );
+    void check() {
+      final label = tester.renderObject<RenderParagraph>(find.text('Go'));
+      final slab = tester
+          .widgetList<CustomPaint>(
+            find.descendant(
+              of: find.byType(MainButton),
+              matching: find.byType(CustomPaint),
+            ),
+          )
+          .map((paint) => paint.painter)
+          .whereType<GlassSlab>()
+          .single;
+      for (final behind in slab.colors) {
+        expect(behind.a, 1);
+        expect(
+          contrast(label.text.style!.color!, behind.computeLuminance()),
+          greaterThanOrEqualTo(4.5),
+          reason: '$behind',
+        );
+      }
+    }
+
+    check();
+    final finger = await tester.press(find.byType(MainButton));
+    await tester.pump();
+    check();
+    await finger.up();
   });
 
   test('drawn text has a contrast of 4.5:1 with its own contour', () {
