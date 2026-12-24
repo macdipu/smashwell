@@ -267,6 +267,7 @@ def check_style(style, file="style.json"):
     _check_screens(f)
     _check_endless(f)
     _check_ornaments(f)
+    _check_open_worlds(f)
 
     f.text("appIcon.description")
     f.positive("appIcon.readableAtPx")
@@ -433,6 +434,132 @@ def _check_ornaments(f):
             corners += len(points)
         if not 3 <= corners <= ORNAMENT_CORNERS:
             f.fail(path, f"has {corners} corners, at most {ORNAMENT_CORNERS}")
+
+
+def _check_open_worlds(f):
+    top = "openWorlds"
+    f.keys(top, ["about", "apart", "glow", "standOut", "rimBelow", "limits", "rooms", "screens",
+                 "endless", "worlds"])
+    f.text(f"{top}.about")
+    f.positive(f"{top}.rimBelow")
+    for group, names in (("apart", ["any", "neighbours"]),
+                         ("glow", ["light", "strength", "yellowTurn", "haloPeak",
+                                   "haloOverlap"]),
+                         ("standOut", ["glass", "gems", "powerUps", "ball"]),
+                         ("limits", ["triangles", "drawCalls", "halos", "haloShare",
+                                     "haloShareTogether", "points", "pointShareOfWidth"])):
+        f.keys(f"{top}.{group}", ["about", *names])
+        f.text(f"{top}.{group}.about")
+        for name in names:
+            f.positive(f"{top}.{group}.{name}")
+
+    rules = f.get(f"{top}.screens", dict)
+    f.keys(f"{top}.screens", ["about", "leastContrast", "fillOpacity", "playOpacity", "low",
+                              "textBox", *looks.OPEN_SCREEN])
+    f.colour(f"{top}.screens.low")
+    for name in ("leastContrast", "fillOpacity", "playOpacity"):
+        f.positive(f"{top}.screens.{name}")
+    for name in looks.OPEN_SCREEN:
+        if f.text(f"{top}.screens.{name}.from") not in ("light", "second", "haze"):
+            f.fail(f"{top}.screens.{name}.from", "must be light, second or haze")
+        for key in ("light", "strength", "most"):
+            f.positive(f"{top}.screens.{name}.{key}")
+
+    limits = f.data[top]["limits"]
+    rooms = f.get(f"{top}.rooms", list)
+    if len(rooms) != 6:
+        f.fail(f"{top}.rooms", f"expected 6 entries, found {len(rooms)}")
+    for number, room in enumerate(rooms):
+        one = _Fields(room, f"{f.file}: {top}.rooms[{number}]")
+        one.text("name")
+        for key in ("glow", "second", "props"):
+            if one.positive(key) > 1:
+                one.fail(key, "must be 1 or less")
+        for key in ("halos", "points"):
+            if one.positive(key) > limits[key]:
+                one.fail(key, f"at most {limits[key]}, see limits")
+        if not one.get("landmarks", list) or not set(room["landmarks"]) <= {1, 2, 3}:
+            one.fail("landmarks", "must list some of 1, 2 and 3")
+
+    f.keys(f"{top}.worlds", WORLDS)
+    apart, seen = f.data[top]["apart"], {}
+    for number, world in enumerate(WORLDS):
+        path, own = f"{top}.worlds.{world}", f.data[top]["worlds"][world]
+        if f.text(f"{path}.name") != f.data["worlds"][world]["name"]:
+            f.fail(f"{path}.name", f"is not the name in worlds.{world}")
+        for key in ("place", "hangs", "secondGlows"):
+            f.text(f"{path}.{key}")
+        for key in ("light", "second", "groundColour", "groundColour2", "haze"):
+            f.colour(f"{path}.{key}")
+        for key, least, most in (("landmarks", 2, 3), ("props", 3, 5)):
+            f.texts(f"{path}.{key}")
+            if not least <= len(own[key]) <= most:
+                f.fail(f"{path}.{key}", f"needs {least} to {most} entries")
+        # Everything that a player tells a world by is there only once.
+        for key in ("name", "endlessName", "hour", "ground", "silhouette", "glows", "frame"):
+            text = f.text(f"{path}.{key}").lower()
+            if (key, text) in seen:
+                f.fail(f"{path}.{key}", f"the same as in {seen[key, text]}")
+            seen[key, text] = world
+        text = f.text(f"{path}.button.shape").lower()
+        if ("button", text) in seen:
+            f.fail(f"{path}.button.shape", f"the same as in {seen['button', text]}")
+        seen["button", text] = world
+        _check_button(f, f"{path}.button", rules["textBox"])
+        before = f.data[top]["worlds"][WORLDS[number - 1]]
+        if f.text(f"{path}.letters") == before["letters"]:
+            f.fail(f"{path}.letters", f"the same as in {WORLDS[number - 1]}")
+        for other in WORLDS[:number]:
+            gap = colours.distance(own["light"], f.data[top]["worlds"][other]["light"])
+            least = apart["neighbours" if other == WORLDS[number - 1] else "any"]
+            if gap < least:
+                f.fail(f"{path}.light", f"only {gap:.3f} from {other}, at least {least}")
+        for room in [None, *rooms]:
+            for name, value, limit in looks.open_too_faint(f.data, own, room):
+                f.fail(path, f"{name} is only {value:.3f} from what is behind it"
+                             f"{' in ' + room['name'] if room else ''}, at least {limit}")
+        for name, found in looks.open_contrasts(f.data, looks.open_screen(f.data, own)):
+            if found < rules["leastContrast"]:
+                f.fail(path, f"contrast of {name} is {found:.2f}, at least "
+                             f"{rules['leastContrast']}")
+
+    path = f"{top}.endless"
+    f.text(f"{path}.about")
+    f.texts(f"{path}.names", 8)
+    for key in ("light", "strength", "secondLight", "secondStrength", "groundLight",
+                "groundStrength", "hazeLight", "hazeStrength"):
+        pair = f.get(f"{path}.{key}", list)
+        if len(pair) != 2 or not 0 <= pair[0] <= pair[1] <= 1:
+            f.fail(f"{path}.{key}", "must be two rising numbers from 0 to 1")
+    for key in ("secondTurns", "groundTurns"):
+        if not f.get(f"{path}.{key}", list):
+            f.fail(f"{path}.{key}", "must be a list of degrees")
+    f.positive(f"{path}.groundStep")
+
+
+def _inside(point, outline):
+    x, y = point
+    within = False
+    for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+        if (y0 > y) != (y1 > y) and x < (x1 - x0) * (y - y0) / (y1 - y0) + x0:
+            within = not within
+    return within
+
+
+def _check_button(f, path, box):
+    """The outline goes from -1 to 1 both ways, and the box for the text lies inside it."""
+    outline = f.get(f"{path}.outline", list)
+    f.positive(f"{path}.aspect")
+    if len(outline) < 3 or not all(-1 <= v <= 1 for point in outline for v in point):
+        f.fail(f"{path}.outline", "needs 3 or more points [x, y] from -1 to 1")
+    for n in range(-10, 11):
+        for point in ((box[0] * n / 10, box[1]), (box[0] * n / 10, -box[1]),
+                      (box[0], box[1] * n / 10), (-box[0], box[1] * n / 10)):
+            if not _inside(point, outline):
+                f.fail(f"{path}.outline", f"the text box sticks out at {point}")
+    for stroke in f.get(f"{path}.strokes", list):
+        if len(stroke) < 2 or not all(abs(v) <= 1.8 for point in stroke for v in point):
+            f.fail(f"{path}.strokes", "needs lines of 2 or more points from -1.8 to 1.8")
 
 
 def load_balance():

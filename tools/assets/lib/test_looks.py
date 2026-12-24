@@ -75,6 +75,39 @@ class Endless(unittest.TestCase):
                 before = look
 
 
+class Open(unittest.TestCase):
+    OPEN = STYLE["openWorlds"]
+
+    def test_glow_is_never_brighter_than_its_limit(self):
+        most = self.OPEN["glow"]["light"]
+        for world in self.OPEN["worlds"].values():
+            for key in ("light", "second"):
+                shown = colours.oklch(looks.glow_seen(STYLE, world[key]))[0]
+                self.assertLessEqual(shown, most + 0.005)
+
+    def test_lava_without_the_limit_would_hide_amber(self):
+        ember = self.OPEN["worlds"]["w05"]
+        amber = STYLE["gems"]["amber"]["colour"]
+        self.assertLess(colours.distance(amber, ember["light"]), 0.15)
+        self.assertGreater(colours.distance(amber, looks.glow_seen(STYLE, ember["light"])), 0.25)
+
+    def test_endless(self):
+        order = [looks.endless_open(STYLE, 7, n) for n in range(30)]
+        self.assertEqual([looks.endless_open(STYLE, 7, n) for n in reversed(range(30))],
+                         order[::-1])
+        for seed in range(100):
+            before = self.OPEN["worlds"]["w24"]["light"]
+            for number in range(6):
+                look = looks.endless_open(STYLE, seed, number)
+                for room in [None, *self.OPEN["rooms"]]:
+                    self.assertEqual(looks.open_too_faint(STYLE, look, room), [])
+                self.assertGreaterEqual(colours.distance(before, look["light"]),
+                                        STYLE["endless"]["neighbourDistance"])
+                for _, found in looks.open_contrasts(STYLE, looks.open_screen(STYLE, look)):
+                    self.assertGreaterEqual(found, self.OPEN["screens"]["leastContrast"])
+                before = look["light"]
+
+
 class Sketches(unittest.TestCase):
     def test_rim_rule(self):
         self.assertEqual(list(wall_sketches.SKETCHES), WORLDS)
