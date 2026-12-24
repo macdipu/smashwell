@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
-import 'package:smashwell/app/screens/well_screen.dart';
+import 'package:smashwell/app/screens/shaft.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
 
 /// The layout of a screen to read or choose on: an arrow back and a title at
@@ -82,7 +82,7 @@ void openPage(BuildContext context, Widget page) {
   );
 }
 
-/// Rows in one glass panel, with a thin line between them.
+/// Rows in one glass panel, with a groove between them.
 class GlassRows extends StatelessWidget {
   const GlassRows({required this.children, super.key});
 
@@ -96,17 +96,34 @@ class GlassRows extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (index, row) in children.indexed) ...[
-            if (index > 0)
-              const Divider(
-                height: 1,
-                thickness: 1,
-                indent: 16,
-                endIndent: 16,
-                color: Color(0x40A9D3EE),
-              ),
+            if (index > 0) const _Groove(),
             row,
           ],
         ],
+      ),
+    ),
+  );
+}
+
+/// A line cut into a panel: shade, and light on its lower side.
+class _Groove extends StatelessWidget {
+  const _Groove();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(horizontal: 5),
+    child: SizedBox(
+      height: 3,
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF040A10), Color(0xFF040A10), Color(0x8C6FA5C6)],
+            stops: [0, 0.6, 0.67],
+          ),
+        ),
       ),
     ),
   );

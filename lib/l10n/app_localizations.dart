@@ -112,6 +112,18 @@ abstract class AppLocalizations {
   /// **'Best depth'**
   String get bestDepth;
 
+  /// Under the title of the game over screen, when an earlier run was as deep or deeper.
+  ///
+  /// In en, this message translates to:
+  /// **'Best depth {depth} m'**
+  String bestDepthIs(int depth);
+
+  /// Under the title of the game over screen, when this run was the deepest so far.
+  ///
+  /// In en, this message translates to:
+  /// **'New best depth'**
+  String get newBestDepth;
+
   /// Button on the Home screen, and the title of the screen it opens.
   ///
   /// In en, this message translates to:

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 
+import '../../render/well/fake_sim.dart';
 import 'harness.dart';
 
 void main() {
@@ -26,7 +27,7 @@ void main() {
         final app = TestApp(tester);
         await app.launchGame();
         await app.startGame(l10n.play);
-        final panel = tester.getRect(find.byType(GlassPanel));
+        final panel = tester.getRect(find.byType(SoftShade));
         expect(panel.center.dx, closeTo(160, 0.5));
         final count = tester.getRect(
           find.text(l10n.ballCount(loadBalance().startBalls)),
@@ -46,6 +47,7 @@ void main() {
         await app.reachGameOver(1234567);
         expectFits(tester, [
           l10n.gameOver,
+          l10n.newBestDepth,
           l10n.depthMetres(1234567),
           l10n.playAgain,
         ]);
@@ -110,6 +112,54 @@ void main() {
       expect(find.text(l10n.depthMetres(shown)), findsOneWidget);
     });
   }
+
+  testWidgets('game over says if the depth is a new best, in whole metres', (
+    tester,
+  ) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await app.play();
+    for (final (depth, isNew, best) in [
+      (0.6, false, null),
+      (110.2, true, null),
+      // Deeper, but the player would see the same number.
+      (110.8, false, 110),
+      (90.0, false, 110),
+      (212.0, true, null),
+    ]) {
+      await app.reachGameOver(depth);
+      final reason = 'after $depth m';
+      expect(
+        find.text(l10n.newBestDepth),
+        isNew ? findsOneWidget : findsNothing,
+        reason: reason,
+      );
+      expect(
+        find.textContaining(l10n.bestDepth),
+        best == null ? findsNothing : findsOneWidget,
+        reason: reason,
+      );
+      if (best != null) {
+        expect(find.text(l10n.bestDepthIs(best)), findsOneWidget);
+      }
+      await app.playAgain();
+    }
+  });
+
+  testWidgets('a run that broke down is never a new best', (tester) async {
+    final app = TestApp(tester)
+      ..makeSim = () => FakeSim()..state.cameraDepth = 500;
+    await app.launch();
+    await app.play();
+    await app.reachGameOver(110);
+    await app.playAgain();
+    app.sendFailure();
+    await tester.settle();
+    expect(find.text(l10n.depthMetres(500)), findsOneWidget);
+    expect(find.text(l10n.newBestDepth), findsNothing);
+    expect(find.text(l10n.bestDepthIs(110)), findsOneWidget);
+    await tester.pump(GameOverScreen.tapGuard);
+  });
 
   testWidgets('the next player starts from 0 with an uncounted first run', (
     tester,

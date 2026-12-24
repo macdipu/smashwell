@@ -8,10 +8,11 @@ import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
+import 'package:smashwell/app/screens/glass_name.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/playing_screen.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
-import 'package:smashwell/app/screens/well_screen.dart';
+import 'package:smashwell/app/screens/shaft.dart';
 import 'package:smashwell/l10n/app_localizations_en.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/scripted.dart';
@@ -27,6 +28,10 @@ Balance loadBalance() =>
 
 RunEnded runEnded([double depth = 110]) =>
     RunEnded(depth: depth, world: 1, room: 1, steps: 1800);
+
+/// The text [label], or the drawn name of the game.
+Finder findLabel(String label) =>
+    label == l10n.appTitle ? find.byType(GlassName) : find.text(label);
 
 extension Settle on WidgetTester {
   /// Waits for short animations. Not `pumpAndSettle`, which never comes back
@@ -208,7 +213,7 @@ class TestApp {
 
   Future<void> hold(String label, Duration time) async {
     final finger = await tester.startGesture(
-      tester.getCenter(find.text(label)),
+      tester.getCenter(findLabel(label)),
     );
     await tester.pump(time);
     await finger.up();
@@ -241,7 +246,7 @@ void useSmallPhone(WidgetTester tester, double fontScale) {
 void expectFits(WidgetTester tester, Iterable<String> labels) {
   expect(tester.takeException(), isNull);
   for (final label in labels) {
-    final rect = tester.getRect(find.text(label));
+    final rect = tester.getRect(findLabel(label));
     expect(phoneSafeArea.expandToInclude(rect), phoneSafeArea, reason: label);
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
@@ -13,6 +16,7 @@ void main() {
     FakeState state, {
     bool still = false,
     VoidCallback? onTap,
+    Color? behind,
   }) => tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: const [
@@ -24,15 +28,19 @@ void main() {
         data: MediaQuery.of(context).copyWith(disableAnimations: still),
         child: child!,
       ),
-      home: Stack(
-        fit: StackFit.expand,
-        children: [
-          Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (_) => onTap?.call(),
-          ),
-          RunCounters(state: state, lowBalls: 5),
-        ],
+      home: RepaintBoundary(
+        key: const ValueKey('picture'),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (behind != null) ColoredBox(color: behind),
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => onTap?.call(),
+            ),
+            RunCounters(state: state, lowBalls: 5),
+          ],
+        ),
       ),
     ),
   );
@@ -96,16 +104,16 @@ void main() {
   testWidgets('are built again only when a number changes', (tester) async {
     final state = FakeState()..ballCount = 4;
     await show(tester, state);
-    final before = tester.widget(find.byType(GlassPanel));
+    final before = tester.widget(find.byType(SoftShade));
     state.cameraDepth = 0.9;
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
-    expect(tester.widget(find.byType(GlassPanel)), same(before));
+    expect(tester.widget(find.byType(SoftShade)), same(before));
     state.cameraDepth = 1;
     await tester.pump();
     await tester.pump();
-    expect(tester.widget(find.byType(GlassPanel)), isNot(same(before)));
+    expect(tester.widget(find.byType(SoftShade)), isNot(same(before)));
   });
 
   for (final still in [false, true]) {
@@ -146,16 +154,64 @@ void main() {
     expect(taps, 1);
   });
 
-  test('the text has a contrast of 4.5:1, even on white glass', () {
-    final behind = Color.alphaBlend(
-      ScreenColors.shade,
-      const Color(0xFFFFFFFF),
-    ).computeLuminance();
-    for (final color in [ScreenColors.text, ScreenColors.low]) {
+  test('the text has a contrast of 4.5:1 with its contour', () {
+    final behind = ScreenColors.contour.computeLuminance();
+    for (final color in [
+      ScreenColors.text,
+      ScreenColors.low,
+      ScreenColors.accent,
+    ]) {
       expect(
         (color.computeLuminance() + 0.05) / (behind + 0.05),
         greaterThanOrEqualTo(4.5),
       );
     }
   });
+
+  for (final count in [28, 3]) {
+    testWidgets('the contour of $count parts the text from any background', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 480);
+      addTearDown(tester.view.reset);
+      final state = FakeState()
+        ..ballCount = count
+        ..cameraDepth = 127;
+      Future<ByteData> pixels(Color behind) async {
+        await show(tester, state, still: true, behind: behind);
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(const ValueKey('picture')),
+        );
+        return (await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          final data = await image.toByteData();
+          image.dispose();
+          return data!;
+        }))!;
+      }
+
+      final onWhite = await pixels(const Color(0xFFFFFFFF));
+      final onBlack = await pixels(const Color(0xFF000000));
+      int red(ByteData data, int x, int y) => data.getUint8((y * 320 + x) * 4);
+      // What is behind shows through where the two pictures differ.
+      bool seeThrough(int x, int y) =>
+          (red(onWhite, x, y) - red(onBlack, x, y)).abs() > 40;
+      var checked = 0;
+      for (final text in ['$count', l10n.depthMetres(127)]) {
+        final rect = tester.getRect(find.text(text)).inflate(2);
+        for (var y = rect.top.floor(); y < rect.bottom; y++) {
+          for (var x = rect.left.floor(); x < rect.right; x++) {
+            if (seeThrough(x, y) || red(onBlack, x, y) < 200) continue;
+            checked++;
+            for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+              expect(seeThrough(x + dx, y + dy), isFalse, reason: '$x, $y');
+            }
+          }
+        }
+      }
+      expect(checked, greaterThan(200));
+    });
+  }
 }

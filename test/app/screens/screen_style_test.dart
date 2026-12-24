@@ -35,7 +35,8 @@ void main() {
 
   test('text on buttons and dialogs has a contrast of 4.5:1', () {
     for (final (text, behind) in [
-      (ScreenColors.textOnAccent, ScreenColors.accent),
+      // The darkest part of the main button.
+      (ScreenColors.textOnAccent, const Color(0xFFF3AA52)),
       (ScreenColors.text, ScreenColors.dialog),
     ]) {
       expect(
@@ -45,7 +46,11 @@ void main() {
     }
   });
 
-  for (final size in [const Size(360, 800), const Size(320, 568)]) {
+  for (final size in [
+    const Size(360, 800),
+    const Size(320, 568),
+    const Size(320, 480),
+  ]) {
     for (final (broken, frames) in [(false, 0), (true, 0), (false, 60)]) {
       testWidgets('white text can be read on the well at $size, '
           'broken: $broken, after $frames moving frames', (tester) async {
@@ -61,6 +66,14 @@ void main() {
                 broken: broken,
                 moving: frames > 0,
                 title: const SizedBox(),
+                // As long as a depth of four digits.
+                middle: broken
+                    ? const SizedBox(
+                        key: ValueKey('depth'),
+                        width: 270,
+                        height: 95,
+                      )
+                    : null,
                 // Looks off, so its white text stands on see-through glass.
                 button: const MainButton(
                   label: '',
@@ -93,14 +106,7 @@ void main() {
           ('title', Rect.fromLTRB(24, 30, size.width - 24, 140)),
           ('button', button.deflate(20)),
           if (broken)
-            (
-              'depth',
-              Rect.fromCenter(
-                center: size.center(Offset.zero),
-                width: size.width * 0.54,
-                height: 60,
-              ),
-            ),
+            ('depth', tester.getRect(find.byKey(const ValueKey('depth')))),
         ]) {
           var brightest = 0.0;
           for (var y = area.top.ceil(); y < area.bottom; y++) {

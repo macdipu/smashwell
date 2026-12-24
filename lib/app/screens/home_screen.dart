@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/glass_name.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -41,16 +42,11 @@ class HomeScreen extends StatelessWidget {
                 flex: 3,
                 child: OwnerHold(
                   onHeld: onShowReplayCounts,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _Logo(l10n.appTitle),
-                  ),
+                  child: GlassName(name: l10n.appTitle, shining: true),
                 ),
               ),
               if (best > 0) ...[
-                const SizedBox(height: 12),
                 Flexible(
-                  flex: 2,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: _BestDepth(
@@ -69,15 +65,15 @@ class HomeScreen extends StatelessWidget {
               MainButton(
                 label: l10n.play,
                 onPressed: onPlay,
-                height: 72,
-                fontSize: 28,
+                height: 80,
+                fontSize: 32,
               ),
               const SizedBox(height: 12),
               QuietButton(
                 label: l10n.settings,
                 onPressed: onOpenSettings,
-                height: 52,
-                fontSize: 18,
+                height: 56,
+                fontSize: 20,
               ),
             ],
           ),
@@ -85,50 +81,6 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The name of the game in cut glass: light falls on it in slanted bands.
-class _Logo extends StatelessWidget {
-  const _Logo(this.name);
-
-  final String name;
-
-  static const Color _shaded = Color(0xFFC4E3F6);
-
-  @override
-  Widget build(BuildContext context) => ShaderMask(
-    // The default blend, modulate, keeps the shadow dark.
-    shaderCallback: (bounds) => const LinearGradient(
-      begin: Alignment(-1, -0.4),
-      end: Alignment(1, 0.4),
-      colors: [
-        ScreenColors.text,
-        ScreenColors.text,
-        _shaded,
-        ScreenColors.glass,
-        ScreenColors.text,
-        ScreenColors.text,
-        _shaded,
-        ScreenColors.glass,
-      ],
-      // Two bands with a sharp edge, as on a cut stone.
-      stops: [0, 0.3, 0.3, 0.46, 0.46, 0.72, 0.72, 1],
-    ).createShader(bounds),
-    child: Padding(
-      // Room for the shadow.
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        name,
-        maxLines: 1,
-        style: boldText(context, 64).copyWith(
-          shadows: const [
-            Shadow(color: ScreenColors.deep, offset: Offset(0, 3)),
-            Shadow(color: ScreenColors.deep, blurRadius: 16),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _BestDepth extends StatelessWidget {
@@ -139,15 +91,22 @@ class _BestDepth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: GlassPanel(
+    child: SoftShade(
+      fade: 10,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, style: boldText(context, 16, color: ScreenColors.main)),
-            const SizedBox(width: 12),
-            Text(depth, style: boldText(context, 26)),
+            Text(
+              label,
+              style: boldText(context, 18, color: ScreenColors.glass),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              depth,
+              style: boldText(context, 28, color: ScreenColors.accent),
+            ),
           ],
         ),
       ),

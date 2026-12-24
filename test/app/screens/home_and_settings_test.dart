@@ -13,7 +13,7 @@ import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/settings_screen.dart';
-import 'package:smashwell/app/screens/well_screen.dart';
+import 'package:smashwell/app/screens/shaft.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
@@ -583,7 +583,7 @@ void main() {
             l10n.play,
             l10n.settings,
           ])
-            find.text(label),
+            findLabel(label),
         ];
         for (var i = 0; i < onHome.length; i++) {
           expectInside(onHome[i]);

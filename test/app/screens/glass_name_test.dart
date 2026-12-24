@@ -1,0 +1,107 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_glass.dart';
+import 'package:smashwell/app/screens/glass_name.dart';
+
+import 'harness.dart';
+
+class _CountingPainter extends CustomPainter {
+  _CountingPainter(this.onPaint, {this.look = 0});
+
+  final VoidCallback onPaint;
+  final int look;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    onPaint();
+    canvas.drawRect(Offset.zero & size, Paint());
+  }
+
+  @override
+  bool shouldRepaint(_CountingPainter oldDelegate) => oldDelegate.look != look;
+}
+
+void main() {
+  Future<void> show(
+    WidgetTester tester, {
+    bool shining = true,
+    bool still = false,
+  }) => tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(disableAnimations: still),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: GlassName(name: l10n.appTitle, shining: shining),
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('is read aloud once, as the name of the game', (tester) async {
+    final handle = tester.ensureSemantics();
+    await show(tester);
+    expect(find.bySemanticsLabel(l10n.appTitle), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    handle.dispose();
+  });
+
+  testWidgets('the light on it stops with reduced motion', (tester) async {
+    await show(tester);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await show(tester, still: true);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await show(tester);
+    await tester.pump(GlassName.shineEvery * 0.95);
+    expect(tester.takeException(), isNull);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await show(tester, shining: false);
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('fills the width of a small phone at any font size', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 2.0]) {
+      useSmallPhone(tester, scale);
+      final app = TestApp(tester);
+      await app.launch();
+      expect(tester.getSize(find.byType(GlassName)).width, 304);
+      expectFits(tester, [l10n.appTitle]);
+    }
+  });
+
+  testWidgets('a prepared picture is painted once, until it changes', (
+    tester,
+  ) async {
+    var paints = 0;
+    Future<void> frame(double left, {int look = 0, double size = 50}) =>
+        tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Align(
+                alignment: Alignment(left, 0),
+                child: SizedBox.square(
+                  dimension: size,
+                  child: PreparedPicture(
+                    painter: _CountingPainter(() => paints++, look: look),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    await frame(0);
+    await frame(0.5);
+    await frame(1);
+    expect(paints, 1);
+    await frame(1, look: 1);
+    expect(paints, 2);
+    await frame(1, look: 1, size: 60);
+    expect(paints, 3);
+  });
+}
