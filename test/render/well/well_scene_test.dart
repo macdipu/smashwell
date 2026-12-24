@@ -14,6 +14,7 @@ import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/shaft.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -989,7 +990,7 @@ void main() {
           (p) =>
               !p.isWhole &&
               p.depth >= renderer.cameraDepth &&
-              p.depth - renderer.cameraDepth < WellScene.fogEnd,
+              p.depth - renderer.cameraDepth < Surroundings.fogEnd,
         );
         final inPlace = [
           for (final pane in ahead)

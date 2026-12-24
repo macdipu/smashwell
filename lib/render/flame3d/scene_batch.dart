@@ -5,6 +5,7 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/flame3d/mesh_surface.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -32,6 +33,8 @@ sealed class DrawUnit {
   /// see-through for as long as it fades.
   bool draws(PlacedPart part, {required bool seeThrough}) {
     if (!part.visible) return false;
+    // Land fades into the haze and stays solid.
+    if (look.finish == SceneFinish.land) return !seeThrough && part.fade > 0;
     final opacity = look.color.a * part.fade;
     return opacity > 0 && (opacity < 1) == seeThrough;
   }
@@ -118,6 +121,11 @@ class MergedUnit extends DrawUnit {
   }
 
   static Surface merge(List<PlacedPart> parts) {
+    if (parts.first.shape.surface is MeshSurface) {
+      return MeshSurface.merge([
+        for (final part in parts) part.shape.surface as MeshSurface,
+      ]);
+    }
     final vertices = <Vertex>[];
     final indices = <int>[];
     for (final (number, part) in parts.indexed) {
@@ -178,9 +186,14 @@ class SceneBatch extends Object3D {
 
   final Vector4 fogColor = Vector4.zero();
 
-  /// Colour and strength of the dark line beside the edges of glass. The
-  /// strength also counts for the outline of metal.
-  final Vector4 glassContour = Vector4.zero();
+  /// How much clearer flat glass is, from 0 to 1.
+  double glassClearness = 0;
+
+  /// By the index of the [SceneLight].
+  final List<({Vector4 bright, Vector4 wide})> lights = [
+    for (final _ in SceneLight.values)
+      (bright: Vector4.zero(), wide: Vector4.zero()),
+  ];
   double fogStart = double.maxFinite;
   double fogEnd = double.maxFinite;
   final Vector3 lightDirection = Vector3(0.3, 0.9, 0.3)..normalize();
@@ -188,6 +201,11 @@ class SceneBatch extends Object3D {
   void addUnit(DrawUnit unit) {
     if (!unit.alwaysSeeThrough) _solid.add(_Entry(unit));
     _seeThrough.add(_Entry(unit));
+  }
+
+  void removeUnits(bool Function(DrawUnit unit) test) {
+    _solid.removeWhere((entry) => test(entry.unit));
+    _seeThrough.removeWhere((entry) => test(entry.unit));
   }
 
   /// Every unit once.
@@ -318,7 +336,7 @@ class SceneBatch extends Object3D {
       ..cullMode = cull;
     switch (unit.look.finish) {
       case SceneFinish.metal:
-        material.detail.setColor(unit.look.mirrorColor, glassContour.w);
+        material.detail.setColor(unit.look.mirrorColor, 0);
       case SceneFinish.gem:
         final heart = unit.center;
         material.detail.setValues(
@@ -327,11 +345,19 @@ class SceneBatch extends Object3D {
           heart.z,
           1 / (unit.radius * unit.radius),
         );
-      case SceneFinish.wall || SceneFinish.land:
+      case SceneFinish.wall:
         material.detail.setColor(unit.look.shadeColor, 0);
+      case SceneFinish.land:
+        final light = lights[unit.look.light.index];
+        material
+          ..detail.setColor(unit.look.shadeColor, 0)
+          ..bright.setFrom(light.bright)
+          ..wide.setFrom(light.wide);
       case SceneFinish.glass:
-        material.detail.setFrom(glassContour);
-      case SceneFinish.matte || SceneFinish.spark || SceneFinish.halo:
+        material.detail.setValues(0, 0, 0, glassClearness);
+      case SceneFinish.halo:
+        material.bright.setFrom(lights[unit.look.light.index].bright);
+      case SceneFinish.matte || SceneFinish.spark:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

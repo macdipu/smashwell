@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:smashwell/render/scene_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
@@ -105,6 +106,22 @@ class FakeRenderer implements SceneRenderer {
     return added;
   }
 
+  @override
+  SceneModel mesh(SceneMesh mesh) => FakeModel();
+  @override
+  void remove(Iterable<ScenePart> parts) {
+    final gone = parts.toSet();
+    slots.removeWhere(gone.contains);
+  }
+
+  @override
+  void setLight(
+    SceneLight light, {
+    required Color bright,
+    required Color wide,
+  }) {}
+  @override
+  void setGlassClearness(double clearness) {}
   @override
   void clear() => cleared++;
   @override

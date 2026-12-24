@@ -2,7 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smashwell/render/well/well_scene.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 void main() {
@@ -10,6 +10,6 @@ void main() {
     final balance = Balance.parse(
       File('assets/config/balance.json').readAsStringSync(),
     );
-    expect(balance.levels.clearView, WellScene.fogStart);
+    expect(balance.levels.clearView, Surroundings.fogStart);
   });
 }

@@ -97,6 +97,8 @@ class _PlayingViewState extends State<PlayingView> {
     fit: StackFit.expand,
     children: [
       WellView(
+        // Until the rooms of all worlds are built, a run stays in one.
+        worldsRepeat: true,
         sim: widget.sim,
         onEvents: _onEvents,
         onFailed: _onFailed,

@@ -5,10 +5,11 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/open_colors.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/run_log.dart';
-import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/throw_area.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -30,7 +31,7 @@ class WellView extends StatefulWidget {
     required this.onEvents,
     this.onFailed,
     this.renderer,
-    this.surroundings,
+    this.worldsRepeat = false,
     this.onFrame,
     this.log,
     super.key,
@@ -71,8 +72,8 @@ class WellView extends StatefulWidget {
   /// Only read once. The view makes its own if this is null.
   final SceneRenderer? renderer;
 
-  /// Prototype: drawn instead of the walls, if given. Only read once.
-  final Surroundings Function(SceneRenderer renderer)? surroundings;
+  /// Whether a run stays in one world for good. Only read once.
+  final bool worldsRepeat;
 
   /// Called after each frame is placed, with the number of flying shards.
   final void Function(int liveShards)? onFrame;
@@ -88,6 +89,7 @@ class _WellViewState extends State<WellView>
   late final SceneRenderer _renderer =
       widget.renderer ?? Flame3dSceneRenderer();
   final FrameClock _clock = FrameClock();
+  late final KitLibrary _kits = KitLibrary(_renderer);
 
   WellScene? _scene;
   Duration? _lastTick;
@@ -129,16 +131,15 @@ class _WellViewState extends State<WellView>
       );
       final models = await WellView.prepare(_renderer)
           .timeout(WellView.loadLimit);
+      await _kits.load(widget.sim.state.world).timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
-        final surroundings = widget.surroundings;
         _scene = WellScene(
           _renderer,
           models,
           balance,
-          surroundings: surroundings == null
-              ? null
-              : () => surroundings(_renderer),
+          kits: _kits,
+          worldsRepeat: widget.worldsRepeat,
         )..reducedMotion = MediaQuery.disableAnimationsOf(context);
       });
       _begin();
@@ -286,7 +287,9 @@ class _WellViewState extends State<WellView>
     if (_scene == null) {
       final state = widget.sim.state;
       return ColoredBox(
-        color: WorldLook.of(world: state.world, room: state.room).fog,
+        color: _kits.worlds.contains(state.world)
+            ? OpenColors.of(state.world).haze
+            : WorldLook.of(world: state.world, room: state.room).fog,
         child: const SizedBox.expand(),
       );
     }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/render/engine_test/engine_test_run.dart';
 import 'package:smashwell/render/engine_test/engine_test_screen.dart';
 import 'package:smashwell/render/engine_test/test_device.dart';
+import 'package:smashwell/render/scene_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class _Part implements ScenePart {
@@ -83,6 +84,18 @@ class _Renderer implements SceneRenderer {
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
       throw UnimplementedError();
+  @override
+  SceneModel mesh(SceneMesh mesh) => throw UnimplementedError();
+  @override
+  void remove(Iterable<ScenePart> parts) => throw UnimplementedError();
+  @override
+  void setLight(
+    SceneLight light, {
+    required Color bright,
+    required Color wide,
+  }) {}
+  @override
+  void setGlassClearness(double clearness) {}
   @override
   void clear() {}
   @override

@@ -24,14 +24,20 @@ float usedVertexAlpha() {
 //    tumbles. Panes lie flat in their files, with y up.
 // z: where on such an edge, from 0 at its outer side to 1 at the flat glass.
 //    The bevel and the side of a pane are both 0.025 m high and meet at y 0.
-// w: the baked shadow, from 0 in the shade to 1 in the open. LAND adds 2 for
-//    its second colour and 4 for its third. Green is 1 in all other models.
+// w: the baked shadow, from 0 in the shade to 1 in the open.
 vec4 surfaceDetail(float fade) {
   return vec4(
     fade * usedVertexAlpha(),
     abs(vertexNormal.y) < 0.99 ? 1.0 : 0.0,
     min(abs(vertexPosition.y) / 0.025, 1.0),
-    vertexColor.r + 4.0 * (1.0 - vertexColor.g));
+    vertexColor.r);
+}
+
+// What the model of an open kit says as well (docs/assets.md): how much light of
+// glowing things falls on the vertex, and which of its colours it has, 0 to 2
+// for its own and 3 for the one that glows.
+vec2 kitDetail() {
+  return vec2(vertexColor.g, vertexColor.b * 3.0);
 }
 
 #endif

@@ -1,6 +1,7 @@
 import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/widgets.dart' show Widget;
+import 'package:smashwell/render/scene_mesh.dart';
 
 /// Draws the well. Nothing outside `lib/render/` may know which engine is
 /// behind it, and no engine type appears in this file.
@@ -35,6 +36,11 @@ abstract interface class SceneRenderer {
   /// place at its origin. Give them [SceneFinish.spark].
   SceneModel sparks(List<double> lengths);
 
+  /// A model of our own shape, such as one from an open kit. Give it
+  /// [SceneFinish.land] or [SceneFinish.halo]. It is freed with the last thing
+  /// that holds it.
+  SceneModel mesh(SceneMesh mesh);
+
   /// Adds one copy of every part of [model], each with its own draw call.
   List<ScenePart> add(SceneModel model, SceneLook look);
 
@@ -47,6 +53,9 @@ abstract interface class SceneRenderer {
   /// so one pool serves every kind of thing. They start out as [model] and
   /// [look]. Each has its own draw call.
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look);
+
+  /// Takes away [parts] for good. Give all parts of a call to [addBatched].
+  void remove(Iterable<ScenePart> parts);
 
   void clear();
 
@@ -70,6 +79,13 @@ abstract interface class SceneRenderer {
     required double start,
     required double end,
   });
+
+  /// The colour of [light] on small things that glow, and on large areas.
+  void setLight(SceneLight light, {required Color bright, required Color wide});
+
+  /// How much clearer flat glass is than its look says, from 0 to 1. The dark
+  /// of an open world needs it, or glass fills it with grey.
+  void setGlassClearness(double clearness);
 
   SceneStats get stats;
 }
@@ -132,18 +148,28 @@ enum SceneFinish {
   /// [SceneRenderer.sparks].
   spark,
 
-  /// Prototype: something in an open world, in up to three colours that its
-  /// model chooses. It turns into the haze with distance. With
+  /// Something in an open world, from a [SceneMesh] that chooses between three
+  /// colours and [SceneLook.light]. It turns into the haze with distance. With
   /// [SceneLook.edgeStrength] over 0 it is the far ground instead: gone in the
-  /// haze in the middle of the view, and this clear at its edges. Under 0, its
-  /// third colour glows instead: the baked shadow says how much of it covers
-  /// the first colour, and the light and most of the haze leave it alone.
+  /// haze in the middle of the view, and this clear at its edges. Never
+  /// see-through: [ScenePart.fade] turns it into haze.
   land,
 
-  /// Prototype: soft light around something that glows, on a flat disc. It is
-  /// only added to the picture and hides nothing. The baked shadow says how
-  /// strong it is. Needs a colour with an alpha under 1, or it counts as solid.
+  /// Soft light around something that glows, on a flat disc in the colour of
+  /// [SceneLook.light]. It is only added to the picture and hides nothing. The
+  /// shade of its mesh and the alpha of its look, which must be under 1, say
+  /// how strong it is.
   halo,
+}
+
+/// The lights of an open world. Their colours are set for the whole picture, see
+/// [SceneRenderer.setLight].
+enum SceneLight {
+  first,
+  second,
+
+  /// Around the opening of a gap pane.
+  opening,
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because
@@ -157,6 +183,7 @@ class SceneLook {
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
     this.rimWidth = 0,
+    this.light = SceneLight.first,
   }) : finish =
            finish ?? (edgeStrength > 0 ? SceneFinish.glass : SceneFinish.matte);
 
@@ -186,6 +213,9 @@ class SceneLook {
   /// gems that are close to the colour of the wall. It costs one more draw
   /// call. Only for solid parts that are not batched.
   final double rimWidth;
+
+  /// Which light an open world's thing glows in.
+  final SceneLight light;
 
   bool get isSeeThrough => color.a < 1;
 }

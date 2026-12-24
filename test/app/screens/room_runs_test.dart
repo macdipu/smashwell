@@ -5,8 +5,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/screens/room_runs.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_models.dart';
-import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import 'harness.dart';
@@ -63,7 +63,7 @@ void main() {
       // All glass is see-through, so only fog could hide it.
       expect(room.panes.map((pane) => pane.type).toSet(), {PaneType.flat});
       for (final speed in speeds) {
-        expect(WellScene.fogStart / speed, greaterThanOrEqualTo(2.5));
+        expect(Surroundings.fogStart / speed, greaterThanOrEqualTo(2.5));
       }
     });
 
@@ -75,7 +75,7 @@ void main() {
         final leaves = math.sqrt(gem.x * gem.x + gem.z * gem.z) / sideways;
         for (final speed in speeds) {
           expect(
-            (WellScene.fogStart - leaves) / speed,
+            (Surroundings.fogStart - leaves) / speed,
             greaterThanOrEqualTo(2.5),
           );
         }

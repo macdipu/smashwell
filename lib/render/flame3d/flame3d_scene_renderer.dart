@@ -15,12 +15,12 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/shaded_model.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
-import 'package:smashwell/render/open_world/mesh_maker.dart';
+import 'package:smashwell/render/scene_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
 /// [SceneRenderer] on top of flame_3d 0.3.2.
-class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
+class Flame3dSceneRenderer implements SceneRenderer {
   Flame3dSceneRenderer({this.renderScale = 1});
 
   /// Under 1, the scene is drawn with fewer pixels and stretched.
@@ -131,11 +131,7 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
       LoadedModel([for (final length in lengths) ModelShape.spark(length)]);
 
   @override
-  SceneModel mesh(MeshMaker shape) => LoadedModel([ModelShape.made(shape)]);
-
-  @override
-  void setGlassContour(Color color, double strength) =>
-      _batch.glassContour.setColor(color, strength);
+  SceneModel mesh(SceneMesh mesh) => LoadedModel([ModelShape.of(mesh)]);
 
   @override
   void abandonLoading() {
@@ -150,7 +146,7 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
   /// OpenGL ES builds a shader program at its first draw, once for each way of
   /// culling. A solid with a rim, and glass in one batch, use all of them. Some
   /// drivers may build another for each finish, so every finish is drawn too:
-  /// all of them alone, and glass, the only one that is batched, in a batch.
+  /// all of them alone, and those that are batched, glass and land, in a batch.
   @override
   void warmUp() {
     final cold = _models.values.where((model) => !model.warm).toList();
@@ -178,8 +174,18 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
     }
     for (final finish in SceneFinish.values) {
       // Side by side and in front, so that none of them is hidden.
-      final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 1.2 * finish.index - 4, depth: metresAway / 2, z: 0);
+      PlacedPart sampleAt(double z) =>
+          PlacedPart(cold.first.shapes.first, space)
+            ..moveTo(x: 1.2 * finish.index - 4, depth: metresAway / 2, z: z);
+      final sample = sampleAt(0);
+      if (finish == SceneFinish.land) {
+        batch.addUnit(
+          MergedUnit(
+            [sampleAt(2)],
+            const SceneLook(color: Color(0xFFFFFFFF), finish: SceneFinish.land),
+          ),
+        );
+      }
       batch
         ..addUnit(
           SingleUnit(
@@ -274,6 +280,17 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
   Iterable<DrawUnit> get units => _batch.units;
 
   @override
+  void remove(Iterable<ScenePart> parts) {
+    final gone = Set<ScenePart>.identity()..addAll(parts);
+    _batch.removeUnits(
+      (unit) => switch (unit) {
+        SingleUnit(:final part) => gone.contains(part),
+        MergedUnit(:final parts) => gone.contains(parts.first),
+      },
+    );
+  }
+
+  @override
   void clear() => _batch.clearUnits();
 
   @override
@@ -308,6 +325,20 @@ class Flame3dSceneRenderer implements SceneRenderer, MeshRenderer {
       ..fogStart = start
       ..fogEnd = end;
   }
+
+  @override
+  void setLight(
+    SceneLight light, {
+    required Color bright,
+    required Color wide,
+  }) {
+    final (bright: small, wide: large) = _batch.lights[light.index];
+    small.setColor(bright, 1);
+    large.setColor(wide, 1);
+  }
+
+  @override
+  void setGlassClearness(double clearness) => _batch.glassClearness = clearness;
 
   @override
   SceneStats get stats => _batch.stats;

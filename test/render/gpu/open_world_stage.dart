@@ -1,12 +1,13 @@
-// Shows the prototype of the open worlds on a view as large as a phone's.
+// Shows the real scene of an open world on a view as large as a phone's.
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smashwell/render/open_world/open_world.dart';
-import 'package:smashwell/render/open_world/place.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/world_span.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -15,12 +16,28 @@ import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 
 const roomMetres = 120.0;
-const double worldMetres = roomMetres * OpenWorld.roomsInWorld;
+const double worldMetres = roomMetres * WorldSpans.roomsInWorld;
+
+/// A folder with the files of a kit that is not in `assets/models/` yet.
+const _kitFolder = String.fromEnvironment('KIT');
+
+/// The worlds that can be drawn open.
+const Set<int> openWorlds = _kitFolder == '' ? KitLibrary.made : const {2};
+
+/// Reads kits from [_kitFolder], if it is given.
+class _KitBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async => _kitFolder == ''
+      ? rootBundle.load(key)
+      : ByteData.sublistView(
+          await File('$_kitFolder/${key.split('/').last}').readAsBytes(),
+        );
+}
 
 /// A camera [depth] metres into world [world], with nothing else.
 FakeState emptyState(int world, double depth) {
   final start = (world - 1) * worldMetres;
-  final room = (depth ~/ roomMetres).clamp(0, OpenWorld.roomsInWorld - 1);
+  final room = (depth ~/ roomMetres).clamp(0, WorldSpans.roomsInWorld - 1);
   return FakeState()
     ..world = world
     ..room = room + 1
@@ -70,7 +87,7 @@ class Stage {
   final WellScene scene;
   final GlobalKey _key;
 
-  static Future<Stage> open(WidgetTester tester, {bool well = false}) async {
+  static Future<Stage> open(WidgetTester tester) async {
     tester.view
       ..physicalSize = const Size(1080, 2340)
       ..devicePixelRatio = 3;
@@ -84,12 +101,15 @@ class Stage {
     await tester.runAsync(() async {
       await renderer.initialize();
       final models = await WellModels.load(renderer);
-      scene = WellScene(
+      final kits = KitLibrary(
         renderer,
-        models,
-        balance,
-        surroundings: well ? null : () => OpenWorld(renderer, Place.all),
-      )..draw(emptyState(1, 0), 1);
+        bundle: _KitBundle(),
+        worlds: openWorlds,
+      );
+      await kits.load(openWorlds.first);
+      expect(kits[openWorlds.first], isNotNull);
+      scene = WellScene(renderer, models, balance, kits: kits)
+        ..draw(emptyState(openWorlds.first, 0), 1);
     });
     await tester.pumpWidget(
       RepaintBoundary(key: key, child: renderer.buildView()),
@@ -128,27 +148,5 @@ class Stage {
       return data!.buffer.asUint8List();
     });
     return data!;
-  }
-
-  /// Milliseconds for one picture, from the median of 5 times [frames].
-  Future<double> cost(FakeState state, {int frames = 6}) async {
-    final times = <double>[];
-    for (var round = 0; round < 4; round++) {
-      final clock = Stopwatch()..start();
-      for (var i = 0; i < frames; i++) {
-        state.previousCameraDepth = state.cameraDepth - 0.01 * (i % 2);
-        scene.draw(state, i % 2 * 1);
-        await tester.pump(const Duration(milliseconds: 16));
-        await tester.runAsync(() async {
-          final image = await _image(1);
-          // So that the GPU has finished them all.
-          if (i == frames - 1) await image.toByteData();
-          image.dispose();
-        });
-      }
-      if (round > 0) times.add(clock.elapsedMicroseconds / 1000 / frames);
-    }
-    times.sort();
-    return times[times.length ~/ 2];
   }
 }

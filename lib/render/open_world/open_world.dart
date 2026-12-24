@@ -1,276 +1,435 @@
 import 'dart:math' as math;
-import 'dart:ui' show Color;
 
-import 'package:smashwell/render/open_world/mesh_maker.dart';
-import 'package:smashwell/render/open_world/place.dart';
+import 'package:smashwell/render/open_world/halo_pool.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/light_shapes.dart';
+import 'package:smashwell/render/open_world/open_colors.dart';
+import 'package:smashwell/render/open_world/room_light.dart';
+import 'package:smashwell/render/open_world/world_span.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/well/surroundings.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Where one piece stands. Follows from its number alone.
-typedef Standing = ({int piece, double x, double z, double turn});
-
-/// Prototype: an open place around the shaft instead of its walls.
+/// Everything around the shaft in one world that has a kit.
 ///
-/// Four layers, from far to near: one ground that comes closer slowly, pieces
-/// that stand alone, columns that go on, and the ring of each pane. All of them
-/// are solid. They appear at [reach] in the plain colour of the haze, in front
-/// of the middle of the ground, which has nearly the same colour.
-class OpenWorld implements Surroundings {
-  OpenWorld(this._renderer, List<Place Function(MeshRenderer)> places)
-    : _places = [for (final place in places) place(_renderer)] {
-    final any = _places.first;
-    List<SceneSlot> slots(int count) =>
-        _renderer.addSlots(count, any.ground.model, any.ground.look);
-    _ground = slots(1).single;
-    _rings = slots(16);
-    _ringHalos = slots(16);
-    List<_Row> rows(int count, double spacing) => [
-      for (var i = 0; i < count; i++)
-        _Row(spacing, slots(_Row.slotsFor(spacing))),
+/// From far to near: one ground that comes closer slowly, two rows of
+/// landmarks, props all around, points of light, and a frame around each pane.
+/// All of it is solid, except for halos. Things appear [reach] metres below the
+/// camera in the plain colour of the haze. What stands where follows from its
+/// number alone, and only what is new in the view costs any work.
+class OpenWorld {
+  OpenWorld(this._renderer, this._kit, this.span) {
+    final colors = OpenColors.of(span.world);
+    _looks = [colors.firstLook, colors.secondLook];
+    SceneSlot slot(KitPiece piece, SceneLook look) =>
+        _keep(_renderer.addSlots(1, piece.model, look)).single;
+    _ground = slot(_kit.ground, colors.groundLook);
+
+    final tallest = _highest(_kit.landmarks);
+    _landmarks = [
+      for (final _ in _rows)
+        _Row(
+          sectionMetres,
+          // Its base is at the lower end of its place.
+          tallest - sectionMetres,
+          () => _Standing(slot(_kit.landmarks.first, _looks.first)),
+        ),
     ];
-    _columns = rows(
-      _places.map((p) => p.columns.length).reduce(math.max),
-      Place.sectionMetres,
+    // Exactly as many as fit, wherever the camera is.
+    final height = _highest(_kit.props);
+    _props = _Row(
+      (reach + height) / (mostProps - 1),
+      height,
+      () => _Standing(slot(_kit.props.first, _looks.first)),
     );
-    _scatters = [for (final metres in Place.spacings) ...rows(1, metres)];
-    _halos = [for (final row in _scatters) slots(row.slots.length)];
-    _motes = rows(1, Place.motesMetres).single;
+    for (final piece in [..._kit.landmarks, ..._kit.props]) {
+      for (final halo in piece.halos) {
+        _discs[halo.radius] ??= _renderer.mesh(LightShapes.disc(halo.radius));
+      }
+    }
+
+    final point = _renderer.mesh(LightShapes.point(pointWidth / 2));
+    _points = [
+      for (final look in _looks)
+        _keep(_renderer.addBatched(point, look, copies: mostPoints ~/ 2)),
+    ];
+    _pointNumbers = [
+      for (final batch in _points) List.filled(batch.length, -1),
+    ];
+    _frames = [
+      for (var i = 0; i < mostFrames; i += _framesInBatch)
+        ..._keep(
+          _renderer.addBatched(
+            _kit.frame.model,
+            _looks.first,
+            copies: _framesInBatch,
+          ),
+        ),
+    ];
+    _hide(_frames, 0);
   }
 
-  /// How far down pieces are drawn. land in surface_color.glsl ends its haze
+  /// How far down things are drawn. LAND in surface_color.glsl ends its haze
   /// here: at 1.5 times the end of the fog.
   static const reach = 96.0;
 
-  /// How far below the camera the ground is, at the start and the end of a
+  /// How far below the camera the ground is at the start and the end of a
   /// world. It comes closer by the same share for every metre.
   static const farGround = 330.0;
   static const nearGround = 150.0;
 
-  static const roomsInWorld = 6;
-
-  /// Metres on each side of the border between two worlds in which the ground
-  /// is gone in the haze, and the haze changes its colour.
-  static const crossing = 40.0;
-
   /// No part of the surroundings comes closer to the middle than this.
   static const free = 3.3;
 
-  /// Rings come into view over this many metres.
-  static const _ringFade = 12.0;
+  /// The height of a landmark that goes on.
+  static const sectionMetres = 24.0;
 
-  final MeshRenderer _renderer;
-  final List<Place> _places;
-  late final SceneSlot _ground;
-  late final List<SceneSlot> _rings;
-  late final List<SceneSlot> _ringHalos;
-  late final List<_Row> _columns;
-  late final List<_Row> _scatters;
+  /// The most of each in view. See the table in docs/assets.md.
+  static const mostProps = 26;
+  static const mostPoints = 64;
+  static const mostFrames = 18;
+  static const _framesInBatch = 6;
 
-  /// One for each slot of [_scatters].
-  late final List<List<SceneSlot>> _halos;
-  late final List<List<double>> _haloDepths = [
-    for (final halos in _halos) List.filled(halos.length, double.infinity),
+  static const pointWidth = 0.1;
+  static const _pointsReach = 60.0;
+
+  /// Frames and points come into view over this many metres.
+  static const _fadeMetres = 12.0;
+
+  /// The two rows of landmarks: above and below the shaft in the picture, which
+  /// is where a narrow one has space. The second is half a piece lower.
+  static const List<({double angle, double far, double shift})> _rows = [
+    (angle: -112 * math.pi / 180, far: 7.4, shift: 0.0),
+    (angle: 68 * math.pi / 180, far: 7.9, shift: sectionMetres / 2),
   ];
-  late final _Row _motes;
 
-  Place _placeOf(int world) => _places[(world - 1) % _places.length];
+  /// How far from the middle a landmark stands that does not go on.
+  static const _loneFar = 7.4;
 
-  @override
-  WorldLook look(GameState state) => _placeOf(state.world).look;
+  // Metres to a prop, chosen by eye with the modeller's preview.
+  static const _nearProp = 5.2;
+  static const _farProp = 13.0;
 
-  static SeededRandom _random(int layer, int number) =>
-      SeededRandom(number, stream: 0x0e00 + layer);
+  /// The screen is less than half as wide as it is high.
+  static const _narrow = 0.62;
+  static const _propJitter = 0.6;
+  static const _secondProps = 0.3;
 
-  /// How deep piece [number] of a layer stands. The same in every world, so
-  /// that a border between two worlds moves nothing.
-  static double depthOf(int layer, int number) =>
-      (number + 0.2 + 0.6 * _random(layer, number).nextDouble()) *
-      Place.spacings[layer];
+  final SceneRenderer _renderer;
+  final OpenKit _kit;
+  final WorldSpan span;
 
-  /// Where it stands. Pieces go around the middle by the golden angle, so
-  /// neighbours are never on the same side.
-  static Standing standing(Scatter scatter, int layer, int number) {
-    final random = _random(layer, number)..nextDouble();
-    final angle = number * 2.399963 + layer * 1.3 + 0.7 * random.nextDouble();
-    final far =
-        scatter.least + (scatter.most - scatter.least) * random.nextDouble();
-    // The screen is less than half as wide as it is high.
-    var x = 0.6 * far * math.cos(angle);
-    var z = far * math.sin(angle);
-    final away = math.sqrt(x * x + z * z);
-    if (away < scatter.least) {
-      x *= scatter.least / away;
-      z *= scatter.least / away;
-    }
-    return (
-      x: x,
-      z: z,
-      turn: random.nextDouble() * 2 * math.pi,
-      piece: random.nextInt(scatter.pieces.length),
-    );
+  final List<ScenePart> _parts = [];
+  final Map<double, SceneModel> _discs = {};
+  late final List<SceneLook> _looks;
+  late final SceneSlot _ground;
+  late final List<_Row> _landmarks;
+  late final _Row _props;
+  late final List<List<ScenePart>> _points;
+  late final List<List<int>> _pointNumbers;
+  late final List<ScenePart> _frames;
+  int _usedFrames = 0;
+
+  List<T> _keep<T extends ScenePart>(List<T> parts) {
+    _parts.addAll(parts);
+    return parts;
   }
 
-  @override
-  void draw(GameState state, double camera) {
-    final room = state.roomEndDepth - state.roomStartDepth;
-    final start = state.roomStartDepth - (state.room - 1) * room;
-    final end = start + roomsInWorld * room;
-    final here = _placeOf(state.world);
-    final after = _placeOf(state.world + 1);
-    final before = _placeOf(math.max(1, state.world - 1));
+  static double _highest(List<KitPiece> pieces) =>
+      pieces.map((piece) => piece.mesh.high).reduce(math.max);
 
-    // At the border both worlds have half of their colour in the haze.
-    final toEnd = end - camera;
-    final toStart = state.world == 1 ? double.infinity : camera - start;
-    var haze = here.haze;
-    if (toEnd < crossing) {
-      haze = Color.lerp(after.haze, haze, 0.5 + toEnd / crossing / 2)!;
-    } else if (toStart < crossing) {
-      haze = Color.lerp(before.haze, haze, 0.5 + toStart / crossing / 2)!;
-    }
-    _renderer
-      ..setFog(
-        color: haze,
-        start: Surroundings.fogStart,
-        end: Surroundings.fogEnd,
-      )
-      ..setGlassContour(here.contour, here.contourStrength);
+  /// Takes all of it out of the scene.
+  void remove() => _renderer.remove(_parts);
 
-    final clear = (math.min(toEnd, toStart) / crossing).clamp(0.0, 1.0);
-    final done = ((camera - start) / (end - start)).clamp(0.0, 1.0);
+  double get _roomMetres => (span.end - span.start) / WorldSpans.roomsInWorld;
+
+  RoomLight roomAt(double depth) =>
+      RoomLight.rooms[((depth - span.start) / _roomMetres).floor().clamp(
+        0,
+        WorldSpans.roomsInWorld - 1,
+      )];
+
+  SeededRandom _random(int layer, int number) =>
+      SeededRandom(number, stream: 0x0e0000 + span.world * 0x100 + layer);
+
+  /// Places everything for a camera at depth [camera]. [clear] is 0 at a border
+  /// to another world and 1 away from it.
+  void draw(double camera, {required double clear, required double seconds}) {
+    final done = ((camera - span.start) / (span.end - span.start)).clamp(
+      0.0,
+      1.0,
+    );
     _ground
-      ..show(here.ground.model, here.ground.look)
-      ..visible = clear > 0
+      // Before its world begins, the ground of the one above is there.
+      ..visible = clear > 0 && camera >= span.start && camera < span.end
       ..fade = clear
       ..moveTo(
         x: 0,
         depth: camera + farGround * math.pow(nearGround / farGround, done),
         z: 0,
       );
-
-    Place placeAt(double depth) => depth < start
-        ? before
-        : depth < end
-        ? here
-        : after;
-    for (final (i, row) in _columns.indexed) {
-      row.draw(camera, (slot, number) {
-        final depth = (number + 0.5) * Place.sectionMetres;
-        final place = placeAt(depth);
-        slot.visible = i < place.columns.length;
-        if (!slot.visible) return;
-        final column = place.columns[i];
-        final piece = place.sections[(number + i * 2) % place.sections.length];
-        slot
-          ..show(piece.model, piece.look)
-          ..moveTo(x: column.x, depth: depth, z: column.z)
-          // Its better side looks at the shaft.
-          ..turnTo(x: 0, y: -math.atan2(column.z, column.x), z: 0);
-      });
+    // Counted from the start of the world, so that every run looks alike.
+    final here = camera - span.start;
+    for (final (i, row) in _landmarks.indexed) {
+      row.draw(
+        here - _rows[i].shift,
+        (piece, n) => _placeLandmark(piece, i, n),
+      );
     }
-    for (final (i, row) in _scatters.indexed) {
-      row.draw(camera, (slot, number) {
-        final depth = depthOf(i, number);
-        final place = placeAt(depth);
-        slot.visible = i < place.scatters.length;
-        final at = number % row.slots.length;
-        final halo = _halos[i][at]..visible = false;
-        _haloDepths[i][at] = double.infinity;
-        if (!slot.visible) return;
-        final scatter = place.scatters[i];
-        final standing = OpenWorld.standing(scatter, i, number);
-        final piece = scatter.pieces[standing.piece];
-        slot
-          ..show(piece.model, piece.look)
-          ..moveTo(x: standing.x, depth: depth, z: standing.z)
-          ..turnTo(x: 0, y: standing.turn, z: 0);
-        if (scatter.halos.isEmpty) return;
-        final light = scatter.halos[standing.piece];
-        halo
-          ..show(light.model, light.look)
-          // Under the thing that glows, which hides its middle.
-          ..moveTo(x: standing.x, depth: depth + 0.4, z: standing.z);
-        _haloDepths[i][at] = depth;
-      });
-      // Further away its light is gone, and it would only cost a draw call.
-      for (var at = 0; at < _halos[i].length; at++) {
-        _halos[i][at].visible =
-            _haloDepths[i][at] - camera < Surroundings.fogEnd;
+    _props.draw(here, _placeProp);
+    _drawPoints(here, seconds);
+    _usedFrames = 0;
+  }
+
+  /// Draws a frame around a pane. Call it for the nearest first, after [draw].
+  void drawFrame(PaneState pane, double camera, double viewMetres) {
+    if (_usedFrames == _frames.length) return;
+    _frames[_usedFrames++]
+      ..visible = true
+      ..fade = math.min(1, (viewMetres - (pane.depth - camera)) / _fadeMetres)
+      ..moveTo(x: 0, depth: pane.depth, z: 0)
+      // Neighbours never look the same.
+      ..turnTo(x: 0, y: pane.id * _goldenAngle, z: 0);
+  }
+
+  /// Call it after the last [drawFrame].
+  void endFrames() => _hide(_frames, _usedFrames);
+
+  static const _goldenAngle = 2.399963;
+
+  static void _hide(List<ScenePart> parts, int first) {
+    for (var i = first; i < parts.length; i++) {
+      parts[i].visible = false;
+    }
+  }
+
+  void offerHalos(HaloPool pool, List<double> strengths) {
+    void offer(_Standing standing, int layer, int number) {
+      final piece = standing.piece;
+      if (piece == null) return;
+      for (var i = 0; i < piece.halos.length; i++) {
+        final halo = piece.halos[i];
+        pool.offer(
+          key: ((span.world * 8 + layer) * 100000 + number) * 8 + i,
+          model: _discs[halo.radius]!,
+          light: standing.light,
+          x: standing.x + halo.x * standing.cos + halo.z * standing.sin,
+          depth: standing.depth - halo.y,
+          z: standing.z + halo.z * standing.cos - halo.x * standing.sin,
+          radius: halo.radius,
+          strength: strengths[standing.light.index],
+        );
       }
     }
 
-    _motes.draw(camera, (slot, number) {
-      final depth = (number + 0.5) * Place.motesMetres;
-      final motes = placeAt(depth).motes;
-      slot.visible = motes.isNotEmpty;
-      if (motes.isEmpty) return;
-      final piece = motes[number % motes.length];
-      slot
-        ..show(piece.model, piece.look)
-        ..moveTo(x: 0, depth: depth, z: 0);
-    });
-    // They drift around the shaft, never into it.
-    final seconds = state.step / stepsPerSecond;
-    for (final (i, slot) in _motes.slots.indexed) {
-      slot.turnTo(x: 0, y: i * 2.4 + (i.isEven ? 0.04 : -0.03) * seconds, z: 0);
+    for (final (i, row) in _landmarks.indexed) {
+      row.forEach((piece, number) => offer(piece, i, number));
     }
+    _props.forEach((piece, number) => offer(piece, _rows.length, number));
+  }
 
-    var used = 0;
-    for (final pane in state.panes) {
-      final ahead = pane.depth - camera;
-      if (ahead < 0 || ahead > Surroundings.fogEnd || used == _rings.length) {
-        continue;
-      }
-      final place = placeAt(pane.depth);
-      final light = place.ringHalo;
-      for (final (slot, piece) in [
-        (_rings[used], place.ring),
-        if (light != null) (_ringHalos[used], light),
-      ]) {
-        slot
-          ..show(piece.model, piece.look)
-          ..visible = true
-          ..fade = math.min(1, (Surroundings.fogEnd - ahead) / _ringFade)
-          ..moveTo(x: 0, depth: pane.depth, z: 0);
-      }
-      if (light == null) _ringHalos[used].visible = false;
-      used++;
+  void _placeLandmark(_Standing standing, int row, int number) {
+    final base = _rows[row].shift + (number + 1) * sectionMetres;
+    if (number < 0 || span.start + base > span.end) return standing.hide();
+    final room = roomAt(span.start + base - sectionMetres / 2);
+    // One that goes on keeps its row through the whole world, or its ends would
+    // show. The second row is for the others of the room.
+    KitPiece? through;
+    for (final piece in _kit.landmarks) {
+      if (piece.goesOn) through ??= piece;
     }
-    for (; used < _rings.length; used++) {
-      _rings[used].visible = false;
-      _ringHalos[used].visible = false;
+    var count = 0;
+    KitPiece? lone;
+    for (final mark in room.landmarks) {
+      if (mark <= _kit.landmarks.length && !_kit.landmarks[mark - 1].goesOn) {
+        count++;
+      }
     }
+    if (count > 0 && (row > 0 || through == null)) {
+      var skip = number % count;
+      for (final mark in room.landmarks) {
+        final piece = _kit.landmarks[mark - 1];
+        if (!piece.goesOn && skip-- == 0) lone = piece;
+      }
+    }
+    final piece = lone ?? through;
+    if (piece == null) return standing.hide();
+    final angle = lone == null
+        ? _rows[row].angle
+        // They change sides.
+        : _rows[row].angle + (number.isOdd ? -0.5 : 0.35);
+    final far = math.max(
+      lone == null ? _rows[row].far : _loneFar,
+      free + piece.mesh.inwards + 0.1,
+    );
+    standing.stand(
+      piece,
+      look: _looks,
+      light: lone == null && row > 0 && room.hasSecond
+          ? SceneLight.second
+          : SceneLight.first,
+      x: far * math.cos(angle),
+      depth: span.start + base,
+      z: far * math.sin(angle),
+      // Its side towards -x looks at the shaft.
+      turn: -angle,
+    );
+  }
+
+  void _placeProp(_Standing standing, int number) {
+    final random = _random(0, number);
+    final depth =
+        span.start +
+        (number + _propJitter * random.nextDouble()) * _props.spacing;
+    final room = roomAt(depth);
+    if (number < 0 || depth > span.end || random.nextDouble() >= room.props) {
+      return standing.hide();
+    }
+    final piece = _kit.props[random.nextInt(_kit.props.length)];
+    // By the golden angle, so that neighbours are never on the same side.
+    final angle = number * _goldenAngle + 0.6 * random.nextDouble();
+    final far = _nearProp + (_farProp - _nearProp) * random.nextDouble();
+    final x = _narrow * far * math.cos(angle);
+    final z = far * math.sin(angle);
+    final push = math.max(
+      1,
+      (free + piece.mesh.around + 0.1) / math.sqrt(x * x + z * z),
+    );
+    standing.stand(
+      piece,
+      look: _looks,
+      x: x * push,
+      depth: depth,
+      z: z * push,
+      turn: 2 * math.pi * random.nextDouble(),
+      light: room.hasSecond && random.nextDouble() < _secondProps
+          ? SceneLight.second
+          : SceneLight.first,
+    );
+  }
+
+  void _drawPoints(double here, double seconds) {
+    for (final (layer, batch) in _points.indexed) {
+      final spacing = _pointsReach / batch.length;
+      final first = (here / spacing).ceil();
+      for (var number = first; number < first + batch.length; number++) {
+        final i = number % batch.length;
+        final depth = (number + (layer == 0 ? 0 : 0.5)) * spacing;
+        final part = batch[i];
+        if (_pointNumbers[layer][i] != number) {
+          _pointNumbers[layer][i] = number;
+          part.visible =
+              number >= 0 &&
+              span.start + depth < span.end &&
+              _random(1 + layer, number).nextDouble() <
+                  roomAt(span.start + depth).points / mostPoints;
+        }
+        if (!part.visible) continue;
+        part.fade = ((_pointsReach - (depth - here)) / _fadeMetres).clamp(
+          0.0,
+          1.0,
+        );
+        _driftPoint(part, layer, number, span.start + depth, seconds);
+      }
+    }
+  }
+
+  /// They drift around the shaft, never into it.
+  void _driftPoint(
+    ScenePart part,
+    int layer,
+    int number,
+    double depth,
+    double seconds,
+  ) {
+    final angle =
+        number * _goldenAngle +
+        1.3 * layer +
+        (number.isEven ? 0.04 : -0.03) * seconds;
+    final far = 3.6 + 5.4 * (number * 0.618034 % 1);
+    final x = 0.7 * far * math.cos(angle);
+    final z = far * math.sin(angle);
+    final push = math.max(1, (free + pointWidth) / math.sqrt(x * x + z * z));
+    part.moveTo(x: x * push, depth: depth, z: z * push);
   }
 }
 
-/// A pool of slots for pieces with a number. Only a new number costs any work.
+/// A place in a pool, and what stands there now.
+class _Standing {
+  _Standing(this._slot);
+
+  final SceneSlot _slot;
+  KitPiece? piece;
+  SceneLight light = SceneLight.first;
+  double x = 0;
+  double depth = 0;
+  double z = 0;
+  double sin = 0;
+  double cos = 1;
+
+  void hide() {
+    piece = null;
+    _slot.visible = false;
+  }
+
+  void stand(
+    KitPiece piece, {
+    required List<SceneLook> look,
+    required SceneLight light,
+    required double x,
+    required double depth,
+    required double z,
+    required double turn,
+  }) {
+    this
+      ..piece = piece
+      ..light = light
+      ..x = x
+      ..depth = depth
+      ..z = z
+      ..sin = math.sin(turn)
+      ..cos = math.cos(turn);
+    _slot
+      ..show(piece.model, look[light.index])
+      ..visible = true
+      ..moveTo(x: x, depth: depth, z: z)
+      ..turnTo(x: 0, y: turn, z: 0);
+  }
+}
+
+/// A pool for things with a number, [spacing] metres apart. The base of thing
+/// n is at least n and at most n + 1 spacings down. From n spacings, it reaches
+/// [height] metres up.
 class _Row {
-  _Row(this.spacing, this.slots) : _numbers = List.filled(slots.length, -1);
+  _Row(this.spacing, this.height, _Standing Function() make)
+    : _pool = List.generate(
+        ((OpenWorld.reach + height) / spacing).ceil() + 1,
+        (_) => make(),
+      ) {
+    _numbers = List.filled(_pool.length, _none);
+  }
 
-  /// Metres that a piece may reach further down than its own depth. Until then
-  /// it stays, because its lower end is still in the view.
-  static const _tail = 14.0;
-
-  static int _behind(double spacing) => (_tail / spacing).ceil();
-
-  static int slotsFor(double spacing) =>
-      (OpenWorld.reach / spacing).ceil() + _behind(spacing) + 1;
+  static const int _none = -1 << 40;
 
   final double spacing;
-  final List<SceneSlot> slots;
-  final List<int> _numbers;
+  final double height;
+  final List<_Standing> _pool;
+  late final List<int> _numbers;
 
-  void draw(double camera, void Function(SceneSlot slot, int number) place) {
-    final first = math.max(0, (camera / spacing).floor() - _behind(spacing));
-    final last = ((camera + OpenWorld.reach) / spacing).floor();
-    assert(last - first < slots.length, 'too few slots');
-    for (var number = first; number <= last; number++) {
-      final slot = number % slots.length;
-      if (_numbers[slot] == number) continue;
-      _numbers[slot] = number;
-      place(slots[slot], number);
+  /// Things are placed when their top comes into reach, and stay until their
+  /// base has passed.
+  void draw(double camera, void Function(_Standing piece, int number) place) {
+    final first = (camera / spacing).floor();
+    for (var number = first; number < first + _pool.length; number++) {
+      final i = number % _pool.length;
+      if (_numbers[i] == number) continue;
+      _numbers[i] = number;
+      place(_pool[i], number);
+    }
+  }
+
+  void forEach(void Function(_Standing piece, int number) visit) {
+    for (var i = 0; i < _pool.length; i++) {
+      if (_numbers[i] >= 0) visit(_pool[i], _numbers[i]);
     }
   }
 }

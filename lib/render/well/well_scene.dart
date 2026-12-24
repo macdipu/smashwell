@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
-import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -16,21 +16,26 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// What is in the state is drawn from the state alone. Events only start what
 /// the state does not hold: flying shards, glints and the shake of a crash.
 class WellScene {
-  ///
-  /// With [surroundings], they are drawn instead of the walls and their props.
+  /// The worlds that [kits] has are drawn open. [worldsRepeat] says that a run
+  /// stays in one world for good.
   WellScene(
     this._renderer,
     this._models,
     this._balance, {
-    Surroundings Function()? surroundings,
+    KitLibrary? kits,
+    bool worldsRepeat = false,
   }) {
     _renderer.clear();
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
         _renderer.addSlots(count, _models.ball, hidden);
-    // Made here, because the renderer was just cleared.
-    _surroundings = surroundings?.call();
-    _shaft = _surroundings == null ? Shaft(_renderer, _models, hidden) : null;
+    _surroundings = Surroundings(
+      _renderer,
+      _models,
+      _balance,
+      kits: kits ?? KitLibrary(_renderer),
+      worldsRepeat: worldsRepeat,
+    );
     _panes = slots(16);
     _gems = slots(20);
     _powerUps = slots(4);
@@ -47,12 +52,6 @@ class WellScene {
     );
   }
 
-  /// Rule R1 needs a clear view of 30 m, so fog starts after that.
-  static const fogStart = 34.0;
-
-  /// Nothing further away than this is drawn, because fog hides it.
-  static const fogEnd = 64.0;
-
   // How it looks, chosen by eye.
   static const _gemTurnsPerSecond = 0.25;
   static const _shakeSeconds = 0.4;
@@ -67,8 +66,7 @@ class WellScene {
   final WellModels _models;
   final Balance _balance;
 
-  late final Shaft? _shaft;
-  late final Surroundings? _surroundings;
+  late final Surroundings _surroundings;
   late final List<SceneSlot> _panes;
   late final List<SceneSlot> _gems;
   late final List<SceneSlot> _powerUps;
@@ -77,7 +75,7 @@ class WellScene {
   late final FlyingShards _shards;
   late final Glints _glints;
 
-  WorldLook? _look;
+  late PlayLook _look;
 
   /// Steps since [restart]. The run's own count stops when the run ends, but
   /// shards still fall then.
@@ -123,6 +121,7 @@ class WellScene {
     _shards.clear();
     _glints.clear();
     _remains.clear();
+    _surroundings.restart();
     _tooMany.clear();
   }
 
@@ -195,7 +194,7 @@ class WellScene {
       fieldOfView: _balance.physics.verticalFovDegrees,
     );
     _shake(now);
-    _drawWalls(state, camera);
+    _look = _surroundings.draw(state, camera);
     _drawPanes(state, camera);
     _drawGems(state, camera, now);
     _drawPowerUps(state, camera, now);
@@ -221,20 +220,6 @@ class WellScene {
       // Starts at its strongest, so that the first picture shows it.
       z: tilt * math.cos(age * 55),
     );
-  }
-
-  void _drawWalls(GameState state, double camera) {
-    if (_surroundings case final surroundings?) {
-      _look = surroundings.look(state);
-      surroundings.draw(state, camera);
-      return;
-    }
-    final look = WorldLook.of(world: state.world, room: state.room);
-    if (!identical(look, _look)) {
-      _look = look;
-      _renderer.setFog(color: look.fog, start: fogStart, end: fogEnd);
-    }
-    _shaft!.draw(camera, look.wall);
   }
 
   void _drawPanes(GameState state, double camera) {
@@ -280,7 +265,7 @@ class WellScene {
         break;
       }
       _gems[used++]
-        ..show(_models.gem(gem.kind), _look!.gems[gem.kind.index])
+        ..show(_models.gem(gem.kind), _look.gems[gem.kind.index])
         ..visible = true
         ..moveTo(x: gem.x, depth: gem.depth, z: gem.z)
         ..turnTo(
@@ -323,7 +308,7 @@ class WellScene {
       slot.visible = ball.active && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
-        ..show(_models.ball, _look!.ball)
+        ..show(_models.ball, _look.ball)
         ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),
@@ -347,7 +332,7 @@ class WellScene {
   }
 
   static bool _inView(double depth, double camera) =>
-      depth >= camera && depth - camera < fogEnd;
+      depth >= camera && depth - camera < Surroundings.fogEnd;
 
   static void _hideFrom(List<SceneSlot> slots, int first) {
     for (var i = first; i < slots.length; i++) {

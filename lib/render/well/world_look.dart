@@ -34,9 +34,39 @@ abstract final class ItemLooks {
   };
 }
 
+/// The colours of the ball and the gems in one world.
+class PlayLook {
+  PlayLook({required Color mirrored, this.gemNeedingRim})
+    : ball = SceneLook(
+        color: ItemLooks.ball.color,
+        finish: SceneFinish.metal,
+        mirrorColor: mirrored,
+      ),
+      gems = [
+        for (final kind in GemKind.values)
+          SceneLook(
+            color: ItemLooks.gemColors[kind.index],
+            finish: SceneFinish.gem,
+            rimWidth: kind == gemNeedingRim ? _rimWidth : 0,
+          ),
+      ];
+
+  /// Chosen by eye. The specs give no width.
+  static const _rimWidth = 0.06;
+
+  /// [ItemLooks.ball], mirroring what is around it.
+  final SceneLook ball;
+
+  /// The gem whose colour is too close to what is behind it.
+  final GemKind? gemNeedingRim;
+
+  /// By the index of the [GemKind].
+  final List<SceneLook> gems;
+}
+
 /// The colours of one world.
-class WorldLook {
-  WorldLook._(int main, int dark, int accent, [this.gemNeedingRim])
+class WorldLook extends PlayLook {
+  WorldLook._(int main, int dark, int accent, [GemKind? gemNeedingRim])
     : wall = SceneLook(
         color: Color(main),
         finish: SceneFinish.wall,
@@ -48,28 +78,8 @@ class WorldLook {
           _accentInLight,
         )!,
       ),
-      ball = SceneLook(
-        color: ItemLooks.ball.color,
-        finish: SceneFinish.metal,
-        mirrorColor: Color(main),
-      ),
       fog = Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
-      gems = [
-        for (final kind in GemKind.values)
-          SceneLook(
-            color: ItemLooks.gemColors[kind.index],
-            finish: SceneFinish.gem,
-            rimWidth: kind == gemNeedingRim ? _rimWidth : 0,
-          ),
-      ];
-
-  /// Prototype: for a place that is not in the list.
-  WorldLook.custom({
-    required int main,
-    required int dark,
-    required int accent,
-    GemKind? gemNeedingRim,
-  }) : this._(main, dark, accent, gemNeedingRim);
+      super(mirrored: Color(main), gemNeedingRim: gemNeedingRim);
 
   /// How bright [fog] is, as a share of the dark colour.
   static const fogBrightness = 0.4;
@@ -77,23 +87,11 @@ class WorldLook {
   /// Chosen by eye.
   static const _accentInLight = 0.85;
 
-  /// Chosen by eye. The specs give no width.
-  static const _rimWidth = 0.06;
-
   final SceneLook wall;
-
-  /// [ItemLooks.ball], mirroring this world's walls.
-  final SceneLook ball;
 
   /// The world's dark colour, but darker still. The middle of the well has this
   /// colour, so that glass and gems stand out in front of it.
   final Color fog;
-
-  /// The gem whose colour is too close to the wall's.
-  final GemKind? gemNeedingRim;
-
-  /// By the index of the [GemKind].
-  final List<SceneLook> gems;
 
   /// The look of a [world] from 1 to 12, or of a room of Endless, world 0.
   static WorldLook of({required int world, required int room}) {

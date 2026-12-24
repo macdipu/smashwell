@@ -17,6 +17,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
+import 'package:smashwell/render/well/in_world.dart';
 import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -27,7 +28,6 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 import 'harness.dart';
-import 'in_world.dart';
 
 const _pictures = String.fromEnvironment('PICTURES');
 const _width = 360;

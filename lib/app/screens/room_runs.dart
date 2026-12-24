@@ -12,11 +12,26 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// is turned around the shaft and sometimes mirrored, so that it does not feel
 /// copied. The seed decides how.
 class RoomRuns {
-  RoomRuns(Balance balance, List<ShardLayout> glass, String roomFile)
-    : this._(balance, glass, jsonDecode(roomFile) as Map<String, Object?>);
+  /// [shownWorld] only changes which world the state names, so how it looks.
+  /// Speed and gems stay those of the file.
+  RoomRuns(
+    Balance balance,
+    List<ShardLayout> glass,
+    String roomFile, {
+    int? shownWorld,
+  }) : this._(
+         balance,
+         glass,
+         jsonDecode(roomFile) as Map<String, Object?>,
+         shownWorld,
+       );
 
-  RoomRuns._(this._balance, this._glass, Map<String, Object?> file)
-    : _room = _readRoom(file, _balance) {
+  RoomRuns._(
+    this._balance,
+    this._glass,
+    Map<String, Object?> file,
+    this._shownWorld,
+  ) : _room = _readRoom(file, _balance) {
     final repeat = file['repeat']! as Map<String, Object?>;
     final fewer = repeat['fewerGems']! as int;
     final least = repeat['leastGems']! as int;
@@ -36,8 +51,14 @@ class RoomRuns {
   static Future<RoomRuns> load(
     AssetBundle bundle,
     Balance balance,
-    List<ShardLayout> glass,
-  ) async => RoomRuns(balance, glass, await bundle.loadString(roomPath));
+    List<ShardLayout> glass, {
+    int? shownWorld,
+  }) async => RoomRuns(
+    balance,
+    glass,
+    await bundle.loadString(roomPath),
+    shownWorld: shownWorld,
+  );
 
   static const roomPath = 'assets/levels/w01_room.json';
 
@@ -47,6 +68,7 @@ class RoomRuns {
   final Balance _balance;
   final List<ShardLayout> _glass;
   final RoomPlan _room;
+  final int? _shownWorld;
 
   /// The gems of the first room, of the first repeat, and so on. The last one
   /// serves every repeat after it.
@@ -78,7 +100,7 @@ class RoomRuns {
       final cos = math.cos(angle);
       final sin = math.sin(angle);
       return RoomPlan(
-        world: _room.world,
+        world: _shownWorld ?? _room.world,
         depth: _room.depth,
         speed: _balance.worldSpeed(math.min(_room.world + index, worldCount)),
         panes: _room.panes,

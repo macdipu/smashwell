@@ -13,14 +13,14 @@ uniform SurfaceLook {
   vec4 fog_color;   // rgb, which surface it is: one of the numbers below
   vec4 camera;      // xyz, fog start in metres
   vec4 light;       // xyz direction towards the light, fog end in metres
-  // Walls: rgb in the shade. Metal: rgb of the walls it mirrors, strength of
-  // its dark outline.
+  // Walls: rgb in the shade. Metal: rgb of the walls it mirrors.
   // Gem: xyz of its heart, then 1 / radius squared.
-  // Glass: rgb of the dark line beside its edges, strength. Land: rgb of its
-  // second colour. The third is edge_color, whose strength is over 0 for the
-  // far ground: how clear it is at the edge of the view. Under 0, the third
-  // colour glows.
+  // Glass: how much clearer its flat part is, in the fourth value.
+  // Land: rgb of its second colour. The third is edge_color, whose strength is
+  // over 0 for the far ground: how clear it is at the edge of the view.
   vec4 detail;
+  vec4 bright;      // rgb of the light of an open world on small things
+  vec4 wide;        // rgb of the same light on large areas
 } look;
 
 // The same numbers as SceneFinish in lib/render/scene_renderer.dart, in its
@@ -43,9 +43,10 @@ bool isSurface(float kind) {
 
 // Returns premultiplied colour, because flame_3d blends
 // `src * 1 + dst * (1 - src alpha)`. `detail` is surfaceDetail() from
-// vertex_inputs.glsl, with the fade in front. tools/assets/preview.py copies
-// the glass and preview_well.py the walls and gems, so change them together.
-vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
+// vertex_inputs.glsl, with the fade in front, and `kit` is kitDetail() from
+// there. tools/assets/preview.py copies the glass, preview_well.py the walls
+// and gems, and preview_kit.py LAND and HALO, so change them together.
+vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 kit) {
   float fade = detail.x;
   vec3 to_camera = look.camera.xyz - position;
   float distance_m = length(to_camera);
@@ -77,23 +78,18 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
   }
 
   // An open world covers most of the screen too. Things lose their colour to
-  // the haze with distance, and are gone at 1.5 times the end of the fog.
+  // the haze with distance, and are gone at 1.5 times the end of the fog. They
+  // are always solid: a fade turns them into haze.
   if (isSurface(LAND)) {
-    float paint = floor(detail.w * 0.5 + 0.25);
-    float open = clamp(detail.w - 2.0 * paint, 0.0, 1.0);
-    vec3 own = paint < 0.5 ? look.color.rgb
-      : paint < 1.5 ? look.detail.rgb : look.edge_color.rgb;
+    vec3 own = kit.y < 0.5 ? look.color.rgb
+      : kit.y < 1.5 ? look.detail.rgb : look.edge_color.rgb;
     float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
     vec3 shade = own * mix(vec3(0.5), look.fog_color.rgb, 0.4);
-    vec3 rgb = mix(shade, own, wrap * wrap * open);
+    vec3 rgb = mix(shade, own, wrap * wrap * detail.w);
+    rgb = mix(rgb, look.wide.rgb, kit.x);
+    float glows = kit.y > 2.5 ? 1.0 : 0.0;
+    rgb = mix(rgb, look.bright.rgb, glows);
     float haze;
-    // 1 where it glows, which neither the light nor the shade changes.
-    float glow = 0.0;
-    if (look.edge_color.a < 0.0 && paint > 1.5) {
-      glow = open;
-      shade = look.color.rgb * mix(vec3(0.5), look.fog_color.rgb, 0.4);
-      rgb = mix(mix(shade, look.color.rgb, wrap * wrap), own, glow);
-    }
     if (look.edge_color.a > 0.0) {
       // The middle of the view stays calm, and hides where things appear.
       float aside = length(to_camera.xz) / max(to_camera.y, 0.001);
@@ -103,9 +99,10 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
       float away = min(distance_m / (1.5 * look.light.w), 1.0);
       haze = away * (0.35 + 0.65 * away * (2.0 - away));
       // Glowing things are seen from further away, like gems.
-      haze *= mix(1.0, haze, glow);
+      haze *= mix(1.0, haze, glows);
     }
-    return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
+    haze = 1.0 - (1.0 - haze) * fade * look.color.a;
+    return vec4(mix(rgb, look.fog_color.rgb, haze), 1.0);
   }
 
   // Added light only, so nothing behind it is hidden. It is gone at the end of
@@ -114,7 +111,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     float away = min(distance_m / look.light.w, 1.0);
     float glow = detail.w * detail.w * look.color.a * fade
       * (1.0 - away * away) * clamp(distance_m * 0.15 - 0.6, 0.0, 1.0);
-    return vec4(look.color.rgb * glow, 0.0);
+    return vec4(look.bright.rgb * glow, 0.0);
   }
 
   float fog = clamp(
@@ -141,9 +138,8 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     alpha *= mix(1.05, 0.1 + 1.02 * outer * outer, far);
     rgb *= mix(vec3(1.0), vec3(0.75, 0.9, 1.0), far);
 
-    // Under 0 the strength of the dark line makes the flat glass clearer, for
-    // dark places, which it would fill with grey.
-    alpha *= 1.0 + min(look.detail.a, 0.0);
+    // Clearer in dark places, which it would fill with grey.
+    alpha *= 1.0 - look.detail.a;
 
     // More of the light above shows at flat angles. Two soft stripes, like the
     // reflection of a window, add light and leave the opacity alone. They end
@@ -170,12 +166,6 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     vec3 inside = look.color.rgb * vec3(0.3, 0.62, 0.72) * light;
     rgb = mix(rgb, mix(inside, look.edge_color.rgb, line), edge);
     alpha = mix(alpha, 0.65 + 0.35 * line, edge);
-    // In front of something bright, a dark line on the outer third of the band
-    // shows where the white one is. Only the open worlds use it.
-    float white = smoothstep(0.3, 0.45, band);
-    float dark = max(look.detail.a, 0.0) * edge;
-    rgb = mix(rgb, mix(look.detail.rgb, look.edge_color.rgb, white), dark);
-    alpha = mix(alpha, 1.0, dark);
     gleam = 0.2 * stripe * (1.0 - edge) * (1.0 - fog);
   } else if (isSurface(METAL)) {
     // What a polished ball mirrors: a sky that is brightest at the horizon, a
@@ -190,9 +180,6 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     float rim = 1.0 - facing;
     rgb = mix(walls, sky, smoothstep(-0.2, 0.15, up))
       + look.color.rgb * (0.35 * rim * rim) + lamp;
-    // A dark outline in front of something bright. Only the open worlds use it.
-    rgb = mix(rgb, look.detail.rgb * 0.15,
-      max(look.detail.a, 0.0) * smoothstep(0.5, 0.65, rim));
   } else if (isSurface(GEM)) {
     // Every facet bends the line of sight its own way, so each shows the light
     // at the heart in another place, and none hides the facets.

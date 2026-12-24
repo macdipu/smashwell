@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/well/in_world.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/scripted.dart';
@@ -14,7 +15,6 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 import 'harness.dart';
-import 'in_world.dart';
 
 const _pictures = String.fromEnvironment('PICTURES');
 

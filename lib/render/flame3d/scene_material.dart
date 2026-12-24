@@ -51,6 +51,10 @@ class SceneMaterial extends Material {
   /// and its size.
   final Vector4 detail = Vector4.zero();
 
+  /// The light of an open world, on small things and on large areas.
+  final Vector4 bright = Vector4.zero();
+  final Vector4 wide = Vector4.zero();
+
   @override
   void apply(RenderContext context) {
     fragmentShader
@@ -59,7 +63,9 @@ class SceneMaterial extends Material {
       ..setVector4('SurfaceLook.fog_color', fogColor)
       ..setVector4('SurfaceLook.camera', camera)
       ..setVector4('SurfaceLook.light', light)
-      ..setVector4('SurfaceLook.detail', detail);
+      ..setVector4('SurfaceLook.detail', detail)
+      ..setVector4('SurfaceLook.bright', bright)
+      ..setVector4('SurfaceLook.wide', wide);
   }
 }
 

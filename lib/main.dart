@@ -21,6 +21,12 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///     flutter build apk --release --dart-define=SEED=123
 const _fixedSeed = int.fromEnvironment('SEED', defaultValue: -1);
 
+/// Shows the rooms of world 1 as those of another world, to look at it.
+/// The rules stay those of world 1:
+///
+///     flutter build apk --release --dart-define=WORLD=2
+const _shownWorld = int.fromEnvironment('WORLD', defaultValue: 1);
+
 /// Says in the log which build is on the phone:
 ///
 ///     flutter build apk --release
@@ -52,6 +58,7 @@ Future<void> main() async {
     rootBundle,
     balance,
     await WellModels.loadShards(rootBundle),
+    shownWorld: _shownWorld,
   );
   final folder = await PathProviderAndroid().getApplicationSupportPath();
   await sounds;

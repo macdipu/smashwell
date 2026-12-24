@@ -40,6 +40,8 @@ class Shaft {
   final List<int> _wallNumbers = List.filled(sections, -1);
   final List<int> _propNumbers = List.filled(propSections, -1);
   SceneLook? _look;
+  double _from = double.negativeInfinity;
+  double _to = double.infinity;
 
   static SeededRandom _random(int number) =>
       SeededRandom(number, stream: _stream);
@@ -80,10 +82,18 @@ class Shaft {
     return (prop: random.nextInt(props), spot: random.nextInt(spots));
   }
 
-  /// Shows what is ahead of a camera at depth [camera].
-  void draw(double camera, SceneLook look) {
-    if (!identical(look, _look)) {
+  /// Shows what is ahead of a camera at depth [camera], but only whole sections
+  /// between [from] and [to], because an open world has no walls.
+  void draw(
+    double camera,
+    SceneLook look, {
+    double from = double.negativeInfinity,
+    double to = double.infinity,
+  }) {
+    if (!identical(look, _look) || from != _from || to != _to) {
       _look = look;
+      _from = from;
+      _to = to;
       _wallNumbers.fillRange(0, sections, -1);
       _propNumbers.fillRange(0, propSections, -1);
     }
@@ -102,12 +112,27 @@ class Shaft {
     }
   }
 
+  /// Hides all of it.
+  void hide() {
+    if (_look == null) return;
+    _look = null;
+    for (final slot in _walls) {
+      slot.visible = false;
+    }
+    for (final slot in _props) {
+      slot.visible = false;
+    }
+  }
+
+  bool _hasSection(int number) =>
+      number * sectionMetres >= _from && (number + 1) * sectionMetres <= _to;
+
   static double _middleOf(int number) => (number + 0.5) * sectionMetres;
 
   void _placeWall(SceneSlot slot, int number, SceneLook look) {
     slot
       ..show(_models.walls[variantOf(number, _models.walls.length)].model, look)
-      ..visible = true
+      ..visible = _hasSection(number)
       ..moveTo(x: 0, depth: _middleOf(number), z: 0)
       ..turnTo(x: 0, y: turnOf(number), z: 0);
   }
@@ -119,7 +144,7 @@ class Shaft {
       props: _models.props.length,
       spots: wall.propSpots.length,
     );
-    slot.visible = choice != null;
+    slot.visible = choice != null && _hasSection(number);
     if (choice == null) return;
     final spot = wall.propSpots[choice.spot];
     // The place turns with its section.

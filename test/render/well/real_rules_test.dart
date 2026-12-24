@@ -11,6 +11,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
+import 'package:smashwell/render/well/surroundings.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -308,7 +309,7 @@ void main() {
           var whole = 0;
           for (final pane in state.panes) {
             final ahead = pane.depth - renderer.cameraDepth;
-            if (ahead < 0 || ahead >= WellScene.fogEnd) continue;
+            if (ahead < 0 || ahead >= Surroundings.fogEnd) continue;
             if (pane.isWhole) {
               whole++;
             } else {
@@ -332,7 +333,7 @@ void main() {
             for (final gem in state.gems)
               if (!gem.isBroken &&
                   gem.depth >= renderer.cameraDepth &&
-                  gem.depth - renderer.cameraDepth < WellScene.fogEnd)
+                  gem.depth - renderer.cameraDepth < Surroundings.fogEnd)
                 gem,
           ];
           final shown = renderer.showing(models.gem(GemKind.amber));
