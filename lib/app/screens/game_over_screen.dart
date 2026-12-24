@@ -98,6 +98,7 @@ class _GameOverScreenState extends State<GameOverScreen> {
     final best = wholeMetres(widget.bestDepth);
     final ready = _guardOver && _quiet;
     final look = LookScope.of(context);
+    final worldName = l10n.worldName('w${widget.world}');
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -152,16 +153,13 @@ class _GameOverScreenState extends State<GameOverScreen> {
                         ],
                         const SizedBox(height: 16),
                         _OneLine(
-                          Text(
-                            l10n.worldName('w${widget.world}'),
-                            style: boldText(
-                              context,
-                              22,
-                              color: widget.newBest
-                                  ? look.secondLine
-                                  : look.text,
-                            ),
-                          ),
+                          widget.newBest
+                              ? GlowingText(
+                                  worldName,
+                                  size: 22,
+                                  color: look.secondLine,
+                                )
+                              : Text(worldName, style: boldText(context, 22)),
                         ),
                       ],
                     ),

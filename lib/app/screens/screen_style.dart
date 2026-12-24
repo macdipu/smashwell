@@ -202,6 +202,8 @@ class DarkPanel extends StatelessWidget {
     );
     if (!glowing) return CustomPaint(painter: painter, child: child);
     return Stack(
+      // As without the glow: the child has the constraints of the panel.
+      fit: StackFit.passthrough,
       children: [
         Positioned.fill(
           child: PreparedPicture(
@@ -213,6 +215,89 @@ class DarkPanel extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Bold text with a glow around it. The glow is painted once into a picture.
+class GlowingText extends StatelessWidget {
+  const GlowingText(
+    this.text, {
+    required this.size,
+    required this.color,
+    super.key,
+  });
+
+  final String text;
+  final double size;
+  final Color color;
+
+  /// How far the glow reaches.
+  static const _reach = 20.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = boldText(context, size, color: color);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: PreparedPicture(
+            painter: _GlowPainter(
+              text,
+              style,
+              MediaQuery.textScalerOf(context),
+              Directionality.of(context),
+            ),
+            bleed: _reach,
+          ),
+        ),
+        Text(text, style: style),
+      ],
+    );
+  }
+}
+
+class _GlowPainter extends CustomPainter {
+  const _GlowPainter(this.text, this.style, this.scaler, this.direction);
+
+  final String text;
+  final TextStyle style;
+  final TextScaler scaler;
+  final TextDirection direction;
+
+  /// The most that the glow covers. More would leave the text less than 4.5
+  /// to 1 of contrast.
+  static const _opacity = 0.27;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: style.copyWith(
+          shadows: [
+            for (final blur in const [3.0, 6.0, 14.0])
+              Shadow(color: style.color!, blurRadius: blur),
+          ],
+        ),
+      ),
+      textScaler: scaler,
+      textDirection: direction,
+    )..layout(maxWidth: size.width + 1);
+    canvas.saveLayer(
+      (Offset.zero & size).inflate(GlowingText._reach),
+      Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: _opacity),
+    );
+    painter
+      ..paint(canvas, Offset.zero)
+      ..dispose();
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter oldDelegate) =>
+      oldDelegate.text != text ||
+      oldDelegate.style != style ||
+      oldDelegate.scaler != scaler ||
+      oldDelegate.direction != direction;
 }
 
 /// How large a main button and its text are.

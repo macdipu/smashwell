@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/clouds.dart';
 import 'package:smashwell/app/screens/landmarks.dart';
 import 'package:smashwell/app/screens/prepared_picture.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
@@ -427,6 +428,8 @@ class SketchPainter extends CustomPainter {
       for (var i = 1; i <= count; i++) math.pow(i / count, 1.8).toDouble(),
     ];
     switch (kind) {
+      case Ground.clouds:
+        paintCloudBanks(canvas, look, area);
       case Ground.river:
         final left = <Offset>[];
         final right = <Offset>[];
@@ -542,6 +545,15 @@ class SketchPainter extends CustomPainter {
     double unit,
     double far,
   ) {
+    if (landmark.ground == Ground.clouds) {
+      canvas
+        ..save()
+        ..translate(base.dx, base.dy)
+        ..scale(unit);
+      paintCloudTower(canvas, look, far);
+      canvas.restore();
+      return;
+    }
     const box = Rect.fromLTRB(-50, -100, 50, 0);
     final air = Color.lerp(look.haze, look.light, 0.16)!;
     Color seen(Color color) => Color.lerp(color, air, far)!;

@@ -10,37 +10,14 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 
+import '../fonts.dart';
 import '../screens/world_screens.dart';
 
 const _on = bool.fromEnvironment('PICTURES');
-
-/// Tests have a font of plain blocks. This is the one of the phone.
-Future<void> _loadFont() async {
-  final fonts = Directory(
-    '${Platform.environment['FLUTTER_ROOT']}'
-    '/bin/cache/artifacts/material_fonts',
-  );
-  final loader = FontLoader('Roboto');
-  for (final file in fonts.listSync().whereType<File>()) {
-    final name = file.uri.pathSegments.last.toLowerCase();
-    if (const {
-      'roboto-regular.ttf',
-      'roboto-medium.ttf',
-      'roboto-bold.ttf',
-      'roboto-black.ttf',
-    }.contains(name)) {
-      loader.addFont(
-        Future.syncValue(ByteData.sublistView(file.readAsBytesSync())),
-      );
-    }
-  }
-  await loader.load();
-}
 
 void main() {
   const size = Size(360, 780);
@@ -50,7 +27,7 @@ void main() {
     for (final scale in [1.0, 1.3]) {
       final name = '${screen.name}${scale == 1 ? '' : '_130'}';
       testWidgets('pictures of $name', (tester) async {
-        await tester.runAsync(_loadFont);
+        await tester.runAsync(loadRoboto);
         tester.view
           ..devicePixelRatio = 2
           ..physicalSize = size * 2

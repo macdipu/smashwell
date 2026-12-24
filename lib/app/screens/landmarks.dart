@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 /// What covers the ground of a world, seen from the side.
-enum Ground { river, waves, cracks, rings, rays, boards, dots }
+enum Ground { clouds, river, waves, cracks, rings, rays, boards, dots }
 
 /// The first landmark of a world as a flat drawing, for a world without a
 /// picture of Home. After the tables in `docs/style.md`.
@@ -114,22 +114,8 @@ class Landmark {
   }
 
   static final List<Landmark> _landmarks = [
-    // Cloud tower.
-    Landmark._(
-      Ground.waves,
-      body:
-          'E 0 -16 48 16 E -22 -36 26 18 E 20 -40 28 20 E -6 -60 28 19 '
-          'E 14 -76 18 15 E 2 -88 13 11',
-      glow:
-          'E 0 -5 38 4 E -24 -23 18 4 E 24 -25 18 4 E -14 -47 17 4 '
-          'E 18 -65 12 3',
-      isSoft: true,
-      lines:
-          'M -46 -12 Q -30 1 0 0 Q 30 1 46 -12 M -46 -30 Q -34 -19 -14 -20 '
-          'M 0 -24 Q 26 -17 46 -32 M -32 -52 Q -20 -42 2 -43 '
-          'M 6 -64 Q 20 -58 31 -70',
-      second: 'E -38 -92 1 1 E 44 -84 1.2 1.2 E 34 -98 0.8 0.8',
-    ),
+    // Its clouds have a painter of their own, see `clouds.dart`.
+    Landmark._(Ground.clouds, body: ''),
     // Giant mushroom.
     Landmark._(
       Ground.river,
