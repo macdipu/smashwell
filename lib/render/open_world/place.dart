@@ -689,7 +689,7 @@ Place _paper(MeshRenderer renderer) {
           (model: renderer.mesh(_balloon(1)), look: pink),
           (model: renderer.mesh(_cloud(33)), look: white),
         ],
-        least: 7,
+        least: 7.2,
         most: 20,
       ),
       Scatter(
