@@ -22,6 +22,13 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T032 starts before gate 3, like T031 and T033a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the models of worlds 7 to 12 (T033b) need the shapes from these rules |
+| 2026-12-25 | During Burst a ball explodes at the first glass it hits, a pane or a door button, and is gone. Whether Burst is active at the hit decides, not at the throw | It needs no state for each ball |
+| 2026-12-25 | An explosion clears all glass within 1.5 m of the touch point, also through other panes. Thick glass breaks at once, and door buttons break from a distance. Gems, power-ups, doors and rods are not affected | The spec says "clear glass" |
+| 2026-12-25 | `BallExploded` is a new event, sent before the events of what it cleared | Drawing and sound need the point, and two can come in one step |
+| 2026-12-25 | When Rain ends with 0 balls, balls still in the air are waited for. A free throw never decides `endReason` | It is the rule for the last ball |
+| 2026-12-25 | Open, judge in play: using Feather or Burst during Rain with 0 balls and none in the air ends the run | It follows the rules as written, but the player may not expect it |
+| 2026-12-25 | Rooms must be fair and match their budget without power-ups | The checker does not know power-ups |
 | 2026-12-25 | T033c starts before gate 3, like T031 and T033a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the rules of door, button, rods, Burst and Rain fix the shapes |
 | 2026-12-25 | In every pane file the bevel starts at height 0. Thick glass runs from -0.12 to +0.03 m, with a bevel of 0.03 m. This settles the entry for T033a | The shader takes the edge band from the height of the corners. Shards spin 0.045 m above their middle, which is not seen |
 | 2026-12-25 | Patterns 2 to 4 of rotating panes have their own makers, and the daggers of the burst point outwards from the opening. "Smaller near the middle" there compares shards nearer to the opening with those nearer to the rim | The middle of the pane has no glass |

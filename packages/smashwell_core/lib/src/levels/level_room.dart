@@ -89,17 +89,8 @@ class LevelRoom {
           refuse(type.name);
         case GemItem(:final kind, :final x, :final z):
           gems.add(GemPlacement(kind: kind, x: x, depth: depth, z: z));
-        case PowerUpItem(kind: PowerUpKind.feather, :final x, :final z):
-          powerUps.add(
-            PowerUpPlacement(
-              kind: PowerUpKind.feather,
-              x: x,
-              depth: depth,
-              z: z,
-            ),
-          );
-        case PowerUpItem(:final kind):
-          refuse(kind.name);
+        case PowerUpItem(:final kind, :final x, :final z):
+          powerUps.add(PowerUpPlacement(kind: kind, x: x, depth: depth, z: z));
       }
     }
     return RoomPlan(

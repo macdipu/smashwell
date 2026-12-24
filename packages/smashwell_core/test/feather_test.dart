@@ -546,15 +546,6 @@ void main() {
     refused('x not a number', _at(5, x: double.nan), ['x', 'NaN']);
     refused('z not a number', _at(5, z: double.nan), ['z', 'NaN']);
     refused('partly outside', _at(5, x: 2.56), ['x', '2.56', 'shaft']);
-    // They come with T031.
-    for (final kind in [PowerUpKind.burst, PowerUpKind.rain]) {
-      refused(
-        '${kind.name}, which has no rules yet',
-        PowerUpPlacement(kind: kind, x: 0, depth: 5, z: 0),
-        [kind.name, 'no rules'],
-      );
-    }
-
     test('one that only touches the wall is inside', () {
       runWith(powerUps: [_at(5, x: 2.55)]);
     });

@@ -39,7 +39,7 @@ import 'package:smashwell_core/src/sim/throw_limit.dart';
 /// final events = sim.step(); // 60 times a second
 /// ```
 ///
-/// Not there yet: Burst, Rain and going on after an ad.
+/// Not there yet: going on after an ad.
 class WellGameSim implements GameSim {
   /// The same seed, [rooms] and input always give the same run. [glass] has
   /// the break patterns of every type of pane used.
@@ -330,6 +330,12 @@ class WellGameSim implements GameSim {
       ? _balance.featherSpeedFactor
       : 1;
 
+  /// Whether balls explode in this step, whenever they were thrown.
+  bool get _isBursting => _state.activePowerUp == PowerUpKind.burst;
+
+  /// Whether throws in this step are free.
+  bool get _isRaining => _state.activePowerUp == PowerUpKind.rain;
+
   void _setFallSpeed() => _state.fallSpeed =
       _room.depth * stepsPerSecond / _room.steps * _fallShare;
 
@@ -433,9 +439,8 @@ class WellGameSim implements GameSim {
   }
 
   /// Refuses a room of an unknown world, with glass that has no shard file,
-  /// with an opening that its glass does not have, with a power-up that has no
-  /// rules yet, or with a gem, power-up or button that is not wholly inside the
-  /// shaft.
+  /// with an opening that its glass does not have, or with a gem, power-up or
+  /// button that is not wholly inside the shaft.
   void _checkFits(RoomPlan room, int index) {
     if (room.world > _balance.worldCount) {
       throw ArgumentError(
@@ -480,13 +485,12 @@ class WellGameSim implements GameSim {
       _checkInside('room $index, gem $i', gem.x, gem.z, _physics.gemRadius);
     }
     for (final (i, item) in room.powerUps.indexed) {
-      final name = 'room $index, power-up $i';
-      if (item.kind != PowerUpKind.feather) {
-        throw ArgumentError(
-          '$name: kind is ${item.kind.name}, which has no rules yet',
-        );
-      }
-      _checkInside(name, item.x, item.z, _physics.powerUpRadius);
+      _checkInside(
+        'room $index, power-up $i',
+        item.x,
+        item.z,
+        _physics.powerUpRadius,
+      );
     }
   }
 
@@ -704,9 +708,9 @@ class WellGameSim implements GameSim {
   }
 
   /// The run is over with no balls left and none in the air, because a flying
-  /// ball could still hit a gem.
+  /// ball could still hit a gem. During Rain the player can still throw.
   void _endIfOver() {
-    if (_state.ballCount > 0) return;
+    if (_state.ballCount > 0 || _isRaining) return;
     for (var i = 0; i < maxLiveBalls; i++) {
       if (_state.balls[i].active) return;
     }
@@ -729,7 +733,7 @@ class WellGameSim implements GameSim {
     for (var i = 0; i < _tapCount; i++) {
       final aim = _taps[i]!;
       _taps[i] = null;
-      if (_state.ballCount >= _balance.throwCost &&
+      if ((_isRaining || _state.ballCount >= _balance.throwCost) &&
           _limit.allows(_state.step)) {
         _limit.add(_state.step);
         _throw(aim);
@@ -758,14 +762,13 @@ class WellGameSim implements GameSim {
         ..velocityZ = aim.z * speed
         ..lastStep = _state.step + stepsIn(_physics.ballLifeSeconds);
     }
-    _state.ballCount -= _balance.throwCost;
-    _lastLoss = RunEndReason.outOfBalls;
+    final cost = _isRaining ? 0 : _balance.throwCost;
+    if (cost > 0) {
+      _state.ballCount -= cost;
+      _lastLoss = RunEndReason.outOfBalls;
+    }
     _events.add(
-      BallThrown(
-        ballsInThrow: count,
-        cost: _balance.throwCost,
-        ballsLeft: _state.ballCount,
-      ),
+      BallThrown(ballsInThrow: count, cost: cost, ballsLeft: _state.ballCount),
     );
   }
 
@@ -791,6 +794,7 @@ class WellGameSim implements GameSim {
     for (var i = 0; i < _maxContacts; i++) {
       final used = _moveToContact(ball, left);
       left -= used;
+      if (!ball.active) return;
       if (left <= 0) break;
     }
     ball.velocityDepth += halfGravity;
@@ -1063,11 +1067,11 @@ class WellGameSim implements GameSim {
 
   void _hitWall(MutableBall ball) => _bounce(ball, -ball.x, 0, -ball.z);
 
-  /// Cracks or breaks a pane. [shard] is the one that was met, or -1 if the
-  /// pane filled the shaft.
+  /// Cracks or breaks a pane, or lets the ball explode there. [shard] is the
+  /// one that was met, or -1 if the pane filled the shaft.
   void _hitPane(MutableBall ball, MutablePane pane, int shard) {
     if (pane.hitsLeft > 0) pane.hitsLeft--;
-    if (pane.hitsLeft > 0) {
+    if (pane.hitsLeft > 0 && !_isBursting) {
       _events.add(
         PaneCracked(
           paneId: pane.id,
@@ -1094,6 +1098,16 @@ class WellGameSim implements GameSim {
         (x, z) = (outline.nearestX(edge, x, z), outline.nearestZ(edge, x, z));
       }
     }
+    if (_isBursting) {
+      _explode(
+        ball,
+        x: pane.shaftX(x, z),
+        depth: pane.depth,
+        z: pane.shaftZ(x, z),
+        pane: pane,
+      );
+      return;
+    }
     final fallen = glass.releasedBy(
       pane.released,
       x: x,
@@ -1102,6 +1116,58 @@ class WellGameSim implements GameSim {
     );
     _release(pane, fallen, BreakCause.ball, x, z);
     _slowAfterBreak(ball);
+  }
+
+  /// Ends a ball that touched glass at ([x], [depth], [z]) during Burst, and
+  /// clears all glass in reach, whatever is in between. What the ball hit, the
+  /// [pane] or the button of the [door], goes first. The others follow in the
+  /// order of the lists: panes, then doors.
+  void _explode(
+    MutableBall ball, {
+    required double x,
+    required double depth,
+    required double z,
+    MutablePane? pane,
+    MutableDoor? door,
+  }) {
+    ball.active = false;
+    _events.add(BallExploded(x: x, depth: depth, z: z));
+    if (pane != null) _clearPane(pane, x, depth, z);
+    if (door != null) _breakButton(door);
+    final panes = _state.livePanes;
+    for (var i = 0; i < panes.length; i++) {
+      if (panes[i] != pane) _clearPane(panes[i], x, depth, z);
+    }
+    final reach = _balance.burstRadius + _balance.buttonRadius + _rounding;
+    final doors = _state.liveDoors;
+    for (var i = 0; i < doors.length; i++) {
+      final other = doors[i];
+      if (other.isButtonBroken || other.isButtonPassed) continue;
+      final dx = other.buttonX - x;
+      final dDepth = other.buttonDepth - depth;
+      final dz = other.buttonZ - z;
+      if (dx * dx + dDepth * dDepth + dz * dz <= reach * reach) {
+        _breakButton(other);
+      }
+    }
+  }
+
+  /// Drops the shards of a pane that an explosion at ([x], [depth], [z])
+  /// reaches, however many hits the pane could still take. Glass counts as
+  /// flat, halfway through its thickness.
+  void _clearPane(MutablePane pane, double x, double depth, double z) {
+    final away = pane.depth - depth;
+    final radius = _balance.burstRadius;
+    if (away.abs() > radius + _rounding) return;
+    final glassX = pane.glassX(x, z);
+    final glassZ = pane.glassZ(x, z);
+    final fallen = pane.glass!.releasedBy(
+      pane.released,
+      x: glassX,
+      z: glassZ,
+      radius: math.sqrt(math.max(0, radius * radius - away * away)),
+    );
+    if (fallen != 0) _release(pane, fallen, BreakCause.ball, glassX, glassZ);
   }
 
   /// Drops the shards of a bit mask. ([x], [z]) is the hit point on the glass,
@@ -1170,9 +1236,31 @@ class WellGameSim implements GameSim {
     _slowAfterBreak(ball);
   }
 
-  /// Breaks the glass button of a door, which begins to open. The ball flies
-  /// on, as through a pane.
+  /// Breaks the glass button of a door. The ball flies on, as through a pane,
+  /// or explodes where it touches the button.
   void _hitButton(MutableBall ball, MutableDoor door) {
+    if (_isBursting) {
+      final dx = ball.x - door.buttonX;
+      final dDepth = ball.depth - door.buttonDepth;
+      final dz = ball.z - door.buttonZ;
+      final distance = math.sqrt(dx * dx + dDepth * dDepth + dz * dz);
+      final radius = _balance.buttonRadius;
+      final part = distance > radius ? radius / distance : 1.0;
+      _explode(
+        ball,
+        x: door.buttonX + dx * part,
+        depth: door.buttonDepth + dDepth * part,
+        z: door.buttonZ + dz * part,
+        door: door,
+      );
+      return;
+    }
+    _breakButton(door);
+    _slowAfterBreak(ball);
+  }
+
+  /// The door begins to open.
+  void _breakButton(MutableDoor door) {
     door
       ..isButtonBroken = true
       ..openedStep = _state.step;
@@ -1185,7 +1273,6 @@ class WellGameSim implements GameSim {
         z: door.buttonZ,
       ),
     );
-    _slowAfterBreak(ball);
   }
 
   /// Throws a ball back from the half of a door that is on this [side].
