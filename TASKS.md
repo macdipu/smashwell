@@ -112,13 +112,16 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 3: first two worlds
 
-- [~] **T020 Level loader and checker** · game-core · needs GATE 2 · levels
+- [x] **T020 Level loader and checker** · game-core · needs GATE 2 · levels
   - Accept: a bad file fails with its name and field, and R1 to R7 each have a passing and a failing test.
+  - Result: segment files load with exact errors for the file and field, and `checkRoom` applies R1 to R7. The fairness numbers and ball budgets are in `balance.json`. The gate 2 room passes all seven. Reviewed. There are no segment files yet, so only made-up rooms were checked.
   - `assets/levels/w01_room.json` is the gate 2 room, not a segment file. See `docs/levels.md`.
 - [ ] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact.
+  - `checkRoom` judges one room. The builder must also keep doors 4 s apart across two rooms, put the new obstacle of a world in its room 1, and respect `minWorld`. `RoomPlan` and `PaneType` know only flat and thick panes so far, and the format of safe rooms is open.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021 · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
+  - Settle first whether `gapSize` is a radius or a width.
 - [ ] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
 - [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
@@ -137,10 +140,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
 - [ ] **T027b Playing, Paused and Game over** · app-ui · needs T023, T027a · ui
   - Accept: Home, Playing, Paused, Game over and Settings work together, and best depth survives a restart.
-- [~] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
+- [x] **T028a Analytics file writer** · app-ui · needs GATE 2 · release
   - Accept: `AnalyticsSink` writes every event type to a local file and keeps at most 1,000. Owns `lib/app/analytics/`.
+  - Result: all 7 event types go to `analytics.jsonl` in the background, at most 1,000. Failed writes wait and never reach the game. Reviewed with 2,700 injected faults, and none lost or doubled an event. Not connected to the game (T028b) and not run on Android.
 - [ ] **T028b Send the events** · app-ui · needs T027b, T028a · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
+  - Core has no event for the end of a room, no cause of the end of a run and no run number. Settle these first. Make one `AnalyticsFile` at app start, and update the privacy text.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
 ## Stage 4: full content

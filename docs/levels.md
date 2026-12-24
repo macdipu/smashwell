@@ -82,6 +82,16 @@ The room checker rejects a room that breaks any of these.
 
 At 12 m/s, R1 needs 30 m of clear view. Fog must start further away than that.
 
+How the checker reads the rules. Its numbers are in `levels` in `assets/config/balance.json`. `clearView` there must match where the fog starts in the game.
+
+- Times are metres divided by the room's speed. A time exactly at a limit is fair.
+- A room is judged on its own, and nothing counts as visible before it starts.
+- R1: clear glass hides nothing. A door hides everything below it until 1 s before arrival, and a frosted pane until arrival. Only what is at the next depth with an obstacle after a frosted pane is excepted, and only if it is at least 1.5 s further down. Obstacles at one depth do not hide each other, and their order in the file does not matter.
+- R3: counts only in the first room of the world that introduces the obstacle. Nothing at all, also no other obstacle or power-up, is within 1 s of its first one.
+- R4: spacers do not count, so the same segment before and after one breaks the rule.
+- R6: a button counts as visible while it is on the narrowest screen (21:9, with `x` across its width and `z` along its height) and a hit can still open the door in time. The throw must also land in time, within the life of a ball.
+- R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
+
 ## The gate 2 room
 
 `assets/levels/w01_room.json` is one whole hand-made room, not a segment file. It has `id`, `world`, `repeat` and a list of `segments` in the format above. `repeat` holds `fewerGems`, the gems taken away on each repeat, and `leastGems`, the fewest left. The segment loader (T020) must not read it as a segment. Repeats have fewer gems than the budget, so they break R7 on purpose.
@@ -112,5 +122,15 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
   ]
 }
 ```
+
+| Type | Fields besides `type` and `y` |
+| --- | --- |
+| `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
+| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z` |
+| `gapPane`, `rotatingPane` | `gapX`, `gapZ`, and `gapSize` above 0 and below 1 |
+| `door` | `buttonX`, `buttonY`, `buttonZ`. `buttonY` is from the top of the segment, and less than `y` |
+| Other obstacles | None yet. The task that builds one adds what it needs |
+
+`y` is above 0 and below the segment's depth. Ids are unique. `minWorld` is not before the first world of any obstacle in the segment.
 
 The build fails on an unknown type, a missing field or a position outside the shaft. Make at least 6 segments that introduce each world's new element, and at least 20 general ones.

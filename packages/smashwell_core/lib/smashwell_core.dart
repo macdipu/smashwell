@@ -5,6 +5,10 @@
 library;
 
 export 'src/balance/balance.dart';
+export 'src/balance/level_balance.dart' show BallBudget, LevelBalance;
+export 'src/levels/level_room.dart';
+export 'src/levels/room_check.dart';
+export 'src/levels/segment.dart';
 export 'src/random/seeded_random.dart';
 export 'src/sim/aim.dart';
 export 'src/sim/fixed_step.dart';

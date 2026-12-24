@@ -5,21 +5,23 @@ import 'dart:convert';
 /// JSON.
 String? repeatedField(String text) {
   final open = <_Container>[];
-  for (final match in _jsonToken.allMatches(text)) {
-    final token = match[0]!;
-    switch (token) {
+  for (var i = 0; i < text.length; i++) {
+    final mark = text[i];
+    switch (mark) {
       case '{' || '[':
         open.add(
-          _Container(open.isEmpty ? '' : open.last.path, isList: token == '['),
+          _Container(open.isEmpty ? '' : open.last.path, isList: mark == '['),
         );
       case '}' || ']':
         open.removeLast();
       case ',':
         open.last.next();
-      default:
+      case '"':
+        final start = i;
+        i = _endOfText(text, start);
         final object = open.lastOrNull;
         if (object == null || object.isList || object.key != null) continue;
-        final key = jsonDecode(token) as String;
+        final key = jsonDecode(text.substring(start, i + 1)) as String;
         object.key = key;
         if (!object.seen.add(key)) return object.path;
     }
@@ -27,9 +29,15 @@ String? repeatedField(String text) {
   return null;
 }
 
-/// Text, or a mark that changes where we are. Text comes first, so that marks
-/// inside it do not count.
-final _jsonToken = RegExp(r'"(?:[^"\\]|\\.)*"|[{}\[\],]');
+/// Where the closing quote is of the text that opens at [start]. Not a regular
+/// expression, because that overflows the stack on very long text.
+int _endOfText(String text, int start) {
+  var i = start + 1;
+  while (text[i] != '"') {
+    i += text[i] == r'\' ? 2 : 1;
+  }
+  return i;
+}
 
 /// An object or list being read by [repeatedField].
 class _Container {
