@@ -133,20 +133,22 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T021 Room builder** · game-core · needs T020 · levels
   - Accept: same seed gives the same room, and depth is exact. A world has 6 rooms: Meet, Practise, Calm, Mix, Push, Test.
   - Result: rooms are built from segments for any number of worlds up to 63. In 250,000 rooms every one had its exact depth and kept R1 to R7, and 8 needed a safe room. The reviewer found no fault in 63,599 more with a checker of their own. Reviewed. There are no real segments or safe rooms yet, and the app does not use the builder.
-- [ ] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
-  - Accept: a gap pane lets balls and the camera through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. Settle first whether `gapSize` is a radius or a width. World 2 cannot be played without it.
+- [~] **T021b Rules for gap panes** · game-core · needs T021, T024c · gameplay, levels
+  - Accept: a gap pane lets balls through its opening, breaks like a flat pane elsewhere, and `toPlan` accepts it, with tests. The opening never reaches the camera's path, so the player still breaks the middle. The loader accepts only the one opening of `docs/levels.md`, with 0.55 and 0.3 from `balance.json`. World 2 cannot be played without it.
 - [ ] **T022 Segments for worlds 1 and 2** · level-designer · needs T021, T021b · levels
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
-- [~] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
+- [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
+  - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
 - [ ] **T024a Walls, props and textures, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the 4 walls and 3 props of w02 approved or replaced by a listed fallback. World 1 was made in T019a. Settle the light-wall question in `docs/decisions.md` first.
   - Stopped on 2026-12-24: the worlds become open places (T029f). A stone kit for a closed shaft, unfinished, is on the branch `t024a-world2-kit`.
 - [ ] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
-- [ ] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
+- [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
   - Accept: both pane types with 4 breaks each approved or replaced by a listed fallback.
+  - Result: the gap pane, whole and with 4 breaks, passed `asset-checker` with no fallback. The flat panes are unchanged since T018. Not seen in the game yet (T021b).
 - [ ] **T025 Music for worlds 1 and 2** · sound-maker · needs GATE 2 · audio
   - Accept: 60-second loops with no click, passing the audio checks.
 - [ ] **T026a World loader** · renderer · needs GATE 2 · architecture
