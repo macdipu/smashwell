@@ -6,6 +6,8 @@ Stack: Flutter 3.47 or newer, Flame, flame_3d 0.3.2 (pinned), Dart, Blender Pyth
 
 ## Start of every session
 
+If `docs/handoff/README.md` exists, read it first: it says where the last session stopped.
+
 1. Read this file.
 2. Read `TASKS.md` and take the first unchecked task whose dependencies are all checked.
 3. Read only the specs listed in that task.
