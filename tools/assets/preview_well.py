@@ -28,7 +28,7 @@ import blender_tools as tools  # noqa: E402
 import preview  # noqa: E402
 import walls  # noqa: E402
 
-SIZE = (540, 1200)
+SIZE = (540, 1200)  # The shape of a tall phone screen.
 FOG_END_M = 64.0
 SECTIONS = 10
 FILL_LIGHT = (-0.74, 0.66, 0.1)  # The second light, Z up.
@@ -47,12 +47,12 @@ def deep(dark):
     return tuple(FOG_BRIGHTNESS * v for v in screen(dark))
 
 
-def add_shade(obj):
+def add_shade(obj, shadow=True):
     """Copies the baked shadow of a model to where game_wall reads it. None counts as open."""
     mesh = obj.data
     if SHADE in mesh.attributes:
         return
-    baked = mesh.color_attributes[0] if mesh.color_attributes else None
+    baked = mesh.color_attributes[0] if shadow and mesh.color_attributes else None
     shade = mesh.attributes.new(SHADE, "FLOAT", baked.domain if baked else "POINT")
     for i, item in enumerate(shade.data):
         item.value = mesh.color_attributes[0].data[i].color[0] if baked else 1.0
@@ -123,12 +123,68 @@ def game_wall(main, dark, accent, texture=None):
     return material
 
 
-def load(path, material):
+def game_gem(colour, radius):
+    """light = 0.55 + 0.45 * max(normal . light, 0), as for glass,
+    glow = max(1 - 2.2 * (distance from its middle to the line of sight / radius)^2, 0)^2,
+    colour = colour * (0.1 + 0.9 * light + 0.3 * glow) + 0.4 * glow * glow, without fog.
+    The GEM part of surface_color.glsl. Only for looking at."""
+    material = bpy.data.materials.new("game gem")
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    nodes.clear()
+
+    def vector(operation, output, *values):
+        node = nodes.new("ShaderNodeVectorMath")
+        node.operation = operation
+        for value, socket in zip(values, node.inputs):
+            if isinstance(value, tuple):
+                socket.default_value = value
+            else:
+                links.new(value, socket)
+        return node.outputs[output]
+
+    def number(operation, *values):
+        node = nodes.new("ShaderNodeMath")
+        node.operation = operation
+        for value, socket in zip(values, node.inputs):
+            if isinstance(value, (int, float)):
+                socket.default_value = value
+            else:
+                links.new(value, socket)
+        return node.outputs[0]
+
+    geometry = nodes.new("ShaderNodeNewGeometry")
+    light = number("MULTIPLY_ADD", number("MAXIMUM", vector(
+        "DOT_PRODUCT", "Value", geometry.outputs["Normal"],
+        tuple(Vector(preview.GAME_LIGHT).normalized())), 0.0),
+        preview.LIGHT_SHARE, preview.LIGHT_LEAST)
+    heart = vector("SUBTRACT", "Vector", nodes.new("ShaderNodeObjectInfo").outputs["Location"],
+                   geometry.outputs["Position"])
+    beside = vector("LENGTH", "Value", vector("CROSS_PRODUCT", "Vector", heart,
+                                               geometry.outputs["Incoming"]))
+    glow = number("MAXIMUM", number("MULTIPLY_ADD", number("MULTIPLY", beside, beside),
+                                    -2.2 / radius ** 2, 1.0), 0.0)
+    glow = number("MULTIPLY", glow, glow)
+    strength = number("ADD", number("MULTIPLY_ADD", light, 0.9, 0.1), number("MULTIPLY", glow, 0.3))
+    scaled = nodes.new("ShaderNodeVectorMath")
+    scaled.operation = "SCALE"
+    scaled.inputs[0].default_value = preview.shown(asset_config.linear(colour))
+    links.new(strength, scaled.inputs["Scale"])
+    white = nodes.new("ShaderNodeCombineXYZ")
+    for socket in white.inputs:
+        links.new(number("MULTIPLY", number("MULTIPLY", glow, glow), 0.4), socket)
+    surface = nodes.new("ShaderNodeEmission")
+    links.new(vector("ADD", "Vector", scaled.outputs[0], white.outputs[0]), surface.inputs["Color"])
+    links.new(surface.outputs[0], nodes.new("ShaderNodeOutputMaterial").inputs[0])
+    return material
+
+
+def load(path, material, shadow=True):
     """The meshes of one file, taken out of the scene so that copies can be placed."""
     objects, _ = preview.add_asset(path)
     for obj in objects:
         tools.set_material(obj, material)
-        add_shade(obj)
+        add_shade(obj, shadow)
         bpy.context.scene.collection.objects.unlink(obj)
     return objects
 
@@ -150,10 +206,13 @@ def main():
     parser.add_argument("--panes", type=float, nargs="*", default=[10, 20, 30],
                         help="metres from the camera to each whole pane")
     parser.add_argument("--texture", action="store_true", help="also use the world's texture")
+    parser.add_argument("--no-shadow", action="store_true",
+                        help="leave out the shadow that is baked into the models")
     parser.add_argument("--no-props", action="store_true")
     parser.add_argument("--no-gems", action="store_true")
     parser.add_argument("--look", type=float, default=0.0,
                         help="degrees to look away from straight down, to see a wall better")
+    parser.add_argument("--width", type=int, default=SIZE[0], help="of the picture, in pixels")
     parser.add_argument("--name", default="well")
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--dir", type=tools.folder, default=asset_config.REPO / "build" / "assets")
@@ -189,7 +248,7 @@ def main():
                 number * walls.TWIST_DEGREES + rng.randrange(walls.TURNS) * walls.TURN_DEGREES)
         if name not in models:
             folder = args.dir if (args.dir / f"{name}.glb").is_file() else MODELS
-            models[name] = load(folder / f"{name}.glb", wall)
+            models[name] = load(folder / f"{name}.glb", wall, not args.no_shadow)
         place = (Matrix.Translation((0, 0, args.camera - (number + 0.5) * height))
                  @ Matrix.Rotation(math.radians(turn), 4, "Z"))
         put(models[name], place)
@@ -201,7 +260,7 @@ def main():
             if not (args.dir / f"{prop}.glb").is_file():
                 continue
             if prop not in models:
-                models[prop] = load(args.dir / f"{prop}.glb", plain)
+                models[prop] = load(args.dir / f"{prop}.glb", plain, not args.no_shadow)
             put(models[prop], place @ Matrix.Translation((spot["x"], -spot["z"], spot["y"]))
                 @ Matrix.Rotation(spot["turn"], 4, "Z"))
 
@@ -211,17 +270,21 @@ def main():
     for number, depth in enumerate(args.panes):
         put(pane, Matrix.Translation((0, 0, -depth)) @ Matrix.Rotation(number * 0.7, 4, "Z"))
     if not args.no_gems:
-        amber = preview.unlit("amber", asset_config.linear(style["gems"]["amber"]["colour"]))
-        gem = load(MODELS / "gem_amber_whole.glb", amber)
-        for x, y, depth in ((-1.4, 0.8, 8), (1.5, -0.9, 14), (-0.6, -1.7, 24), (1.2, 1.3, 33)):
-            put(gem, Matrix.Translation((x, y, -depth)))
+        amber = game_gem(style["gems"]["amber"]["colour"],
+                         style["sharedSizes"]["gemRadiusM"]["value"])
+        folder = args.dir if (args.dir / "gem_amber_whole.glb").is_file() else MODELS
+        gem = load(folder / "gem_amber_whole.glb", amber)
+        for x, y, depth, turn in ((-1.4, 0.8, 8, 0.4), (1.5, -0.9, 14, 1.1), (-0.6, -1.7, 24, 0.2),
+                                  (1.2, 1.3, 33, 0.8)):
+            put(gem, Matrix.Translation((x, y, -depth)) @ Matrix.Rotation(turn, 4, "Z"))
 
     camera = preview.add_camera()
     camera.rotation_euler.x = math.radians(args.look)
     camera.data.sensor_fit, camera.data.lens_unit = "VERTICAL", "FOV"
     camera.data.angle = math.radians(style["sharedSizes"]["verticalFovDegrees"]["value"])
     camera.data.clip_start, camera.data.clip_end = 0.05, 200
-    preview.render(args.out / f"{args.name}.png", SIZE)
+    preview.render(args.out / f"{args.name}.png",
+                   (args.width, round(args.width * SIZE[1] / SIZE[0])))
 
 
 if __name__ == "__main__":

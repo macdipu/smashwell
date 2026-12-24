@@ -61,7 +61,8 @@ GROUPS = {
     "mechanical": ([f"mech_{m}_01" for m in ("door", "button", "rods")], [".glb"]),
     "gem": ([f"gem_{g}_{state}" for g in GEMS for state in ("whole", "break")], [".glb"]),
     "item": ([f"item_{i}_01" for i in ITEMS], [".glb"]),
-    "store": (["store_icon", "store_feature"], [".png"]),
+    "store icon": (["store_icon"], [".png", "_foreground.png", "_background.png"]),
+    "store picture": (["store_feature"], [".png"]),
     "sound": ([n for e, count in SOUNDS.items() for n in _numbered(f"sfx_{e}", count)],
               [".ogg"]),
     "music": ([f"music_{w}" for w in [ENDLESS, *WORLDS]], [".ogg"]),
@@ -177,6 +178,11 @@ def colour_distance(colour, background, opacity=1.0):
     return sum((a - b) ** 2 for a, b in zip(_oklab(seen), _oklab(back))) ** 0.5
 
 
+def lightness(colour):
+    """How light a colour looks, from 0 for black to 1 for white."""
+    return _oklab(_rgb(colour))[0]
+
+
 def linear(colour):
     """#RRGGBB to linear red, green and blue from 0 to 1, as Blender and GLB store colours."""
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
@@ -286,7 +292,8 @@ def check_style(style, file="style.json"):
                  "sharedSizes.gemRadiusM", "sharedSizes.verticalFovDegrees"):
         f.get(path, dict)
     for path in ("imageSizes.wallTexturePx", "imageSizes.storeIconWidthPx",
-                 "imageSizes.storeIconHeightPx", "imageSizes.storeFeatureWidthPx",
+                 "imageSizes.storeIconHeightPx", "imageSizes.adaptiveIconPx",
+                 "imageSizes.adaptiveIconCirclePx", "imageSizes.storeFeatureWidthPx",
                  "imageSizes.storeFeatureHeightPx", "choices.wallSectionHeightM",
                  "choices.wallThicknessM", "choices.bevelWidthM", "choices.propMaxSizeM",
                  "choices.powerUpRadiusM", "choices.doorThicknessM",

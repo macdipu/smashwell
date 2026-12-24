@@ -37,26 +37,42 @@ TWIST_DEGREES = TWIST_COLUMNS * 360 / COLUMNS
 # How far behind the shaft radius things are, in metres.
 NEAREST_M = 0.022
 LEVELS_M = (NEAREST_M, 0.045, 0.085, 0.12)  # Fronts of blocks.
+PANEL_LEVELS_M = (0.062, 0.09, 0.12)  # Fronts of blocks with a raised panel on them.
 JOINT_M = 0.17  # The joints between blocks.
 NICHE_M = 0.44  # The backs of niches. The wall is 0.5 m thick.
 
-ROUNDING_M = 0.3  # Width of the soft edge at the sides of a block. At the top it is one row.
-# How far the upper corners of a block, and all corners of a niche, are cut at the joint. Under
-# half a row. The camera looks down, so it hardly sees the lower corners of blocks.
-JOINT_CORNER_M = 0.12
-EDGE_TILT = (42, 66)  # Degrees a normal leans at the joint, for the flattest and highest block.
+SOFT_M = 0.24  # Width of the round edge of a block, except at the bottom.
+UNDER_M = 0.15  # The same at the bottom, which the camera hardly sees.
+EDGE_SHARE = 0.3  # How far across the round edge its middle points are.
+CURVE_M = 0.14  # The corners of a front, seen from the middle of the shaft.
+# Degrees a normal leans at the joint and at the middle of the round edge, for the flattest and
+# the highest block.
+JOINT_TILT, EDGE_TILT = (46, 68), (20, 36)
 # How the normals of a front lean, in degrees, so that a large one is not a single flat colour.
 # Up is more than down: the light comes from above, and half the shaft would get none of it.
 SIDE_TILT = 9
-TOP_TILT, END_TILT, BOTTOM_TILT = 34, 12, -6  # END is where a block crosses into the next section.
+TOP_TILT, END_TILT, BOTTOM_TILT = 26, 10, -6  # END is where a block crosses into the next section.
+
+# Large blocks have a raised panel on them. It starts where the round edge ends, with a sharp foot.
+PANEL_COLUMNS, PANEL_ROWS = 4, 5  # The smallest block with one.
+PANEL_M = 0.04  # How far it stands out.
+PANEL_SLOPE_M = 0.035
+LIP_SHADES = 0.8, 1.0  # The least at the foot and the top of its slope, to keep a bright line.
+PANEL_END_M = 0.3  # From the end of the section, where the block goes on.
+PANEL_TILT, PANEL_SIDE_TILT, PANEL_TOP_TILT = 52, 12, 24
+
+# A niche is an arch in a block that stands out a little. FRAME is around the opening.
+NICHE_FRONT_M, NICHE_SOFT_M = 0.045, 0.14
+NICHE_SIDE_M, NICHE_FLOOR_M, NICHE_ROOF_M, ARCH_M = 0.25, 0.2, 0.2, 0.5
 
 # Along each third of an end: (columns wide, how far back the front is).
-SEAM = ((7, LEVELS_M[0]), (5, LEVELS_M[2]))
+SEAM = ((7, PANEL_LEVELS_M[0]), (5, PANEL_LEVELS_M[2]))
+END_SHADES = ((0.0, 1.0), (PANEL_LEVELS_M[2], 0.95), (JOINT_M, 0.3))  # (depth, shade), going back.
 SHELL_SIDES = 12
-TRIES = 6000  # Changes tried when the blocks are laid out.
+TRIES = 12000  # Changes tried when the blocks are laid out.
 
 LEAST_COLUMNS, LEAST_ROWS = 2, 3
-NICHE_COLUMNS, NICHE_ROWS = (3, 3), (4, 7)
+NICHE_COLUMNS, NICHE_ROWS = (4, 4), (6, 8)
 
 # Rule 2, for any height: how much of the rim may be further than NEAR from the wall, and how
 # wide one place that is DEEP may be.
@@ -67,9 +83,9 @@ RIM_DEEP_M, RIM_DEEP_SHARE, RIM_DEEP_WIDTH_M = 0.2, 0.2, 1.65
 UV_AROUND, UV_UP = 6, 2
 
 # The most room a prop takes: wide, high and deep. It stands in a niche, behind the shaft radius.
-PROP_BOX_M = (0.8, 0.62, 0.3)
+PROP_BOX_M = (1.2, 0.76, 0.32)
 SPOT_TOLERANCE_M = 0.03  # Props have round corners, so their box may touch the niche.
-PROP_FRONT_M = 0.09  # From the shaft radius to the front of that box, at its middle.
+PROP_FRONT_M = 0.055  # From the shaft radius to the front of that box, at its middle.
 
 
 @dataclass
@@ -84,10 +100,10 @@ class Recipe:
 
 
 RECIPES = {
-    1: Recipe((5, 6, 7, 8, 9), (8, 9, 10, 11, 12), 18, 2, 9, 11),  # Large and calm.
-    2: Recipe((2, 3, 4, 5), (9, 10, 11, 12, 14), 24, 2, 7, 14),  # Tall.
-    3: Recipe((6, 7, 8, 9, 10), (3, 4, 5, 6), 26, 2, 10, 7),  # Wide and low.
-    4: Recipe((2, 3, 8, 9), (3, 4, 10, 11), 23, 3, 9, 11),  # Large beside small.
+    1: Recipe((4, 6, 7, 8, 9, 10), (8, 9, 10, 11, 12), 14, 1, 9, 11),  # Large and calm.
+    2: Recipe((3, 4, 5, 6), (8, 10, 11, 12, 14), 16, 2, 8, 14),  # Tall.
+    3: Recipe((4, 7, 8, 9, 10), (4, 5, 6, 7, 8), 16, 2, 10, 8),  # Wide and low.
+    4: Recipe((3, 4, 8, 9), (3, 4, 7, 10, 11), 15, 2, 9, 11),  # Large beside small.
 }
 
 
@@ -101,6 +117,12 @@ class Block:
     niche: bool = False
 
     @property
+    def panel(self):
+        """Whether it is large enough for a raised panel."""
+        return (not self.niche and self.columns >= PANEL_COLUMNS
+                and self.high - self.low >= PANEL_ROWS)
+
+    @property
     def cells(self):
         return [c % COLUMNS for c in range(self.column, self.column + self.columns)]
 
@@ -112,6 +134,8 @@ class Section:
     triangles: list
     normals: list  # One for each corner of each triangle.
     uvs: list  # The same.
+    least: list  # The same: the darkest shade it may have.
+    shell: int = 0  # How many of the last triangles are the outside and the flat ends.
 
 
 # --- Where the blocks go ---------------------------------------------------------
@@ -241,6 +265,7 @@ def _score(blocks, recipe):
             score += 1.5 * (b.columns not in recipe.widths) \
                 + 1.5 * (b.high - b.low not in recipe.heights)
     score += 2 * sum(count == 4 for (_, r), count in corners.items() if 0 < r < ROWS)
+    score += 1.2 * sum(b.columns for b in blocks)  # Level joints cost the most triangles.
     score -= 0.5 * len({(b.columns, b.high - b.low) for b in blocks})
     return score + 8 * (recipe.niches - len(_niches(blocks, recipe)))
 
@@ -290,7 +315,7 @@ def layout(variant, seed):
                 continue
             trial = [b for n, b in enumerate(blocks) if n not in out] + new
             trial_score = _score(trial, recipe)
-            heat = 3.0 * (1 - step / TRIES) ** 2 + 0.01
+            heat = 1.5 * (1 - step / TRIES) ** 2 + 0.01
             if trial_score < score or rng.random() < math.exp((score - trial_score) / heat):
                 blocks, score = trial, trial_score
                 if score < best_score:
@@ -308,25 +333,32 @@ def layout(variant, seed):
         def nearest(level):
             return min((abs(level - best[o].back) for o in touching[n]
                         if best[o].back and not best[o].niche), default=1.0)
-        order = list(LEVELS_M)
+        order = list(PANEL_LEVELS_M if block.panel else LEVELS_M)
         rng.shuffle(order)
         block.back = max(order, key=nearest)
     return best
 
 
 # --- The mesh ----------------------------------------------------------------------
+#
+# A block is a set of rings, one inside the other, joined by strips. From outside to inside:
+# the joint, which it shares with the blocks around it, the round edge, the front, and on large
+# blocks the foot and the top of a raised panel. On a niche the front is a frame, with the arch
+# of the opening and the arch of the back inside it.
 
 def _place(radius, turn, z):
     return (radius * math.cos(turn), radius * math.sin(turn), z)
 
 
-def _normal(turn, tilt, around, up):
-    """Points to the middle of the shaft, leaning `tilt` degrees along (around, up)."""
-    length = math.hypot(around, up)
-    lean = math.sin(math.radians(tilt)) / length if length and tilt else 0.0
-    inward = math.cos(math.radians(tilt)) if lean else 1.0
-    return (-inward * math.cos(turn) - lean * around * math.sin(turn),
-            -inward * math.sin(turn) + lean * around * math.cos(turn), lean * up)
+def _normal(turn, around, up):
+    """Points to the middle of the shaft, leaning by the slopes `around` and `up`."""
+    length = math.sqrt(1 + around * around + up * up)
+    return ((-math.cos(turn) - around * math.sin(turn)) / length,
+            (-math.sin(turn) + around * math.cos(turn)) / length, up / length)
+
+
+def _slope(degrees):
+    return math.tan(math.radians(degrees))
 
 
 def _between(value, places, values):
@@ -341,9 +373,9 @@ class _Mesh:
     def __init__(self, height):
         self.height = height
         self.points, self.index = [], {}
-        self.triangles, self.normals, self.uvs = [], [], []
+        self.triangles, self.normals, self.uvs, self.least = [], [], [], []
 
-    def corner(self, radius, turn, z, normal):
+    def corner(self, radius, turn, z, normal, least=0.0):
         """A corner knows its angle, so the texture can run past a full turn."""
         point = _place(radius, turn % math.tau, z)
         key = tuple(round(v, 6) for v in point)
@@ -351,7 +383,7 @@ class _Mesh:
             self.index[key] = len(self.points)
             self.points.append(point)
         uv = (turn / math.tau * UV_AROUND, (z / self.height + 0.5) * UV_UP)
-        return self.index[key], normal, uv
+        return self.index[key], normal, uv, least
 
     def triangle(self, a, b, c, facing=None):
         """Adds it the way round that agrees with `facing`, or with its normals."""
@@ -364,6 +396,7 @@ class _Mesh:
         self.triangles.append(tuple(i[0] for i in corners))
         self.normals += [facing or i[1] for i in corners]
         self.uvs += [i[2] for i in corners]
+        self.least += [i[3] for i in corners]
 
     def between(self, first, second, facing=None):
         """Fills the strip between two rows of (position along, corner)."""
@@ -378,177 +411,232 @@ class _Mesh:
                 j += 1
 
 
-class _Edges:
-    """Where the outlines of blocks have points. Blocks that touch must use the same ones.
+@dataclass(frozen=True)
+class _Point:
+    key: float  # How far around the block: 0 to 1 is the bottom, then right, top and left.
+    turn: float
+    z: float
+    out: tuple  # The direction out of the ring, along (around, up).
 
-    Every corner of a block gives its edges points where the corner is cut, if it is, and where
-    the soft edge of the other side ends.
-    """
+    @property
+    def spot(self):
+        return self.turn, self.z
 
-    def __init__(self, blocks, radius, height):
+
+class _Outline:
+    """The rectangle of one block, and the rings inside it. A ring is a list of four sides."""
+
+    def __init__(self, block, radius, height, corners):
+        self.block, self.radius, self.corners = block, radius, corners
         self.step, self.row, self.half = math.tau / COLUMNS, height / ROWS, height / 2
-        self.radius = radius
-        self.across, self.along = {}, {}  # For each row and column: distances from its corners.
-        for block in blocks:
-            for sign, column in ((1, block.column), (-1, block.column + block.columns)):
-                for up, row in ((1, block.low), (-1, block.high)):
-                    if not 0 < row < ROWS:
-                        continue
-                    beside = self.across.setdefault((column % COLUMNS, row), {0.0})
-                    above = self.along.setdefault((column % COLUMNS, row), {0.0})
-                    if block.niche or up < 0:
-                        beside.add(sign * JOINT_CORNER_M / radius)
-                        above.add(up * JOINT_CORNER_M)
-                    if not block.niche:
-                        beside.add(sign * ROUNDING_M / radius)
-                        above.add(up * self.row)
+        self.left = block.column * self.step
+        self.right = (block.column + block.columns) * self.step
+        self.low, self.high = (r * self.row - self.half for r in (block.low, block.high))
+        self.at_low, self.at_high = block.low == 0, block.high == ROWS  # It crosses that end.
 
-    def level(self, column, columns, row, cut):
-        """Angles along the bottom or top of a block, between corners cut by `cut` metres."""
-        first = column * self.step + cut / self.radius
-        last = (column + columns) * self.step - cut / self.radius
-        turns = {round(c * self.step + off, 9) for c in range(column, column + columns + 1)
-                 for off in self.across.get((c % COLUMNS, row), {0.0})}
-        return [first, *sorted(t for t in turns if first + 1e-6 < t < last - 1e-6), last]
+    def point(self, side, turn, z, out):
+        across = (turn - self.left) / (self.right - self.left)
+        up = (z - self.low) / (self.high - self.low)
+        return _Point(side + (across, up, 1 - across, 1 - up)[side], turn, z, out)
 
-    def heights(self, column, low, high):
-        """Every height with a point on the side of a block, corners included."""
-        found = {round(r * self.row + off - self.half, 6) for r in range(ROWS + 1)
-                 for off in self.along.get((column % COLUMNS, r), ())}
-        low, high = (round(r * self.row - self.half, 6) for r in (low, high))
-        return sorted({low, high} | {z for z in found if low < z < high})
+    def joint(self):
+        """The rectangle itself, with points at every half column and at the corners of blocks."""
+        block = self.block
+        turns = [c * self.step / 2 for c in range(2 * block.column,
+                                                  2 * (block.column + block.columns) + 1)]
+
+        def heights(column):
+            return [r * self.row - self.half for r in range(block.low, block.high + 1)
+                    if r in (block.low, block.high) or (column % COLUMNS, r) in self.corners]
+        right, left = heights(block.column + block.columns), heights(block.column)
+        return [[self.point(0, t, self.low, (0, -1)) for t in turns],
+                [self.point(1, self.right, z, (1, 0)) for z in right],
+                [self.point(2, t, self.high, (0, 1)) for t in reversed(turns)],
+                [self.point(3, self.left, z, (-1, 0)) for z in reversed(left)]]
+
+    def ring(self, insets, curves, bends, fine=(2, 1), arch=1.0, whole=False):
+        """A rectangle inside this one, `insets` metres from the (sides, bottom, top).
+
+        curves and bends are the radius and the number of straight parts of the (lower, upper)
+        corners. fine is how many points each column has along the bottom and the top: the camera
+        looks down, so it sees the bottom of a front as a sharp outline. The upper corners are
+        `arch` times wider than high. Where the block crosses an end of the section, the ring
+        goes straight up to that end, unless `whole`.
+        """
+        left, right = self.left + insets[0] / self.radius, self.right - insets[0] / self.radius
+        open_low, open_high = (end and not whole for end in (self.at_low, self.at_high))
+        low = self.low if open_low else self.low + insets[1]
+        high = self.high if open_high else self.high - insets[2]
+        curves = (0 if open_low else curves[0], 0 if open_high else curves[1])
+        sides = [[], [], [], []]
+        for side, (turn, z) in enumerate(((right, low), (right, high), (left, high), (left, low))):
+            upper = side in (1, 2)
+            curve, count = curves[upper], bends[upper]
+            wide = curve * (arch if upper else 1) / self.radius
+            across, up = ((1, -1), (1, 1), (-1, 1), (-1, -1))[side]
+            after = (side + 1) % 4
+            if not curve:
+                sides[side].append(self.point(side, turn, z, OUTWARDS[side]))
+                sides[after].append(self.point(after, turn, z, OUTWARDS[after]))
+                continue
+            for n in range(count + 1):
+                angle = math.pi / 2 * (side - 1 + n / count)
+                out = (round(math.cos(angle), 9), round(math.sin(angle), 9))
+                place = (turn - (across - out[0]) * wide, z - (up - out[1]) * curve)
+                found = self.point(after if n else side, *place, out)
+                if 0 < n < count:  # Just after the corner of the ring around it.
+                    found = replace(found, key=after + n * 1e-6)
+                sides[after if n else side].append(found)
+        for side, z, count, curve in (
+                (0, low, 1 if open_low else fine[0], curves[0]),
+                (2, high, 1 if open_high else fine[1], curves[1] * arch)):
+            size = self.step / count
+            first, last = left + curve / self.radius, right - curve / self.radius
+            sides[side] += [self.point(side, n * size, z, OUTWARDS[side])
+                            for n in range(math.ceil(first / size), math.floor(last / size) + 1)
+                            if first + 0.2 * size < n * size < last - 0.2 * size]
+        return [sorted(points, key=lambda p: p.key) for points in sides]
+
+    def path(self, sides, whole=False):
+        """The points in order. Leaves out a side on an end of the section, unless `whole`."""
+        opening = None if whole else 0 if self.at_low else 2 if self.at_high else None
+        start = 0 if opening is None else opening + 1
+        path = []
+        for n in range(start, start + (4 if opening is None else 3)):
+            path += [replace(p, key=p.key + 4 * (n // 4)) for p in sides[n % 4]
+                     if not path or p.spot != path[-1].spot]
+        if opening is None:
+            end = replace(path[0], key=path[0].key + 4)
+            path = [*(path[:-1] if path[-1].spot == end.spot else path), end]
+        return path
 
 
-def _rounded(mesh, block, radius, edges):
-    """The lines of a block's front, and its normals.
+OUTWARDS = ((0, -1), (1, 0), (0, 1), (-1, 0))
 
-    The front starts at two upright and two level lines, and the soft edge around it is one
-    strip on each side. The normal of any point leans sideways by its angle alone and up or down
-    by its height alone, both along straight lines that bend only at those four lines. All
-    triangles end there, so they show that shape and no creases of their own.
+
+def _add_block(mesh, outline):
+    """One block or niche. See the start of this part.
+
+    The normals of a front follow one rule, so that the light shows a smooth cushion: a normal
+    leans sideways by its angle alone and up or down by its height alone, and both only ever open
+    outwards. The foot of a panel and the opening of a niche are sharp instead.
     """
-    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
-    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
-    side, soft = ROUNDING_M / radius, edges.row
-    bottom = low if block.low == 0 else low + soft
-    top = high if block.high == ROWS else high - soft
-    share = (JOINT_M - block.back) / (JOINT_M - NEAREST_M)
-    steep, gentle, rise, end, fall = (math.tan(math.radians(tilt)) for tilt in (
-        EDGE_TILT[0] + (EDGE_TILT[1] - EDGE_TILT[0]) * share, SIDE_TILT, TOP_TILT, END_TILT,
-        BOTTOM_TILT))
-    turns = [left + side, *(c * edges.step for c in range(block.column + 1,
-                                                          block.column + block.columns)),
-             right - side]
-    calm = [-gentle] + [0.0] * (len(turns) - 2) + [gentle]
-    heights, ups = [bottom, top], [end if bottom == low else fall, end if top == high else rise]
-    if bottom != low:
-        heights, ups = [low, *heights], [-steep, *ups]
-    if top != high:
-        heights, ups = [*heights, high], [*ups, steep]
+    block, radius = outline.block, outline.radius
+    soft, front = (NICHE_SOFT_M, NICHE_FRONT_M) if block.niche else (SOFT_M, block.back)
+    near = soft * EDGE_SHARE
+    share = (JOINT_M - front) / (JOINT_M - NEAREST_M)
+    edge = front + (JOINT_M - front) * (1 - math.sqrt(1 - (1 - EDGE_SHARE) ** 2))  # An ellipse.
+    steep, middling = (_slope(low + (high - low) * share) for low, high in (JOINT_TILT, EDGE_TILT))
 
-    def normal(turn, z):
-        around = _between(turn, [left, *turns, right], [-steep, *calm, steep])
-        up = _between(z, heights, ups)
-        return _normal(turn, math.degrees(math.atan(math.hypot(around, up))), around, up)
-    return turns, bottom, top, normal
+    def cushion(sides, low, high):
+        """Slopes along the angle and along the height, from (place, slope) pairs."""
+        def sideways(turn):
+            places, slopes = zip(*[(outline.left + m / radius, -s) for m, s in sides],
+                                 *[(outline.right - m / radius, s) for m, s in reversed(sides)])
+            return _between(turn, places, slopes)
+        places, slopes = zip(*low, *high)
+        return lambda p: _normal(p.turn, sideways(p.turn), _between(p.z, places, slopes))
+
+    calm = cushion(
+        [(0, steep), (near, middling), (soft, _slope(SIDE_TILT))],
+        [(outline.low, _slope(END_TILT))] if outline.at_low else
+        [(outline.low, -steep), (outline.low + UNDER_M, _slope(BOTTOM_TILT))],
+        [(outline.high, _slope(END_TILT))] if outline.at_high else
+        [(outline.high - soft, _slope(TOP_TILT)), (outline.high - near, middling),
+         (outline.high, steep)])
+
+    def leaning(degrees):
+        """Leans out of a ring, or into it if below 0."""
+        slope = _slope(degrees)
+        return lambda p: _normal(p.turn, slope * p.out[0], slope * p.out[1])
+
+    def corners(points, depth, normal=calm, least=0.0):
+        return [(p.key, mesh.corner(radius + (depth(p) if callable(depth) else depth),
+                                    p.turn, p.z, normal(p), least)) for p in points]
+
+    def fill(sides, depth, normal):
+        """Fills a ring, from its lower to its upper points."""
+        halves = {n: (sides[n][0].z + sides[n][-1].z) / 2 for n in (1, 3)}
+        lower = [p for p in sides[3] if p.z < halves[3]] + sides[0] \
+            + [p for p in sides[1] if p.z < halves[1]]
+        upper = [p for p in sides[1] if p.z >= halves[1]] + sides[2] \
+            + [p for p in sides[3] if p.z >= halves[3]]
+        mesh.between(*([(p.turn, mesh.corner(radius + depth, p.turn, p.z, normal(p)))
+                        for n, p in enumerate(row) if not n or p.spot != row[n - 1].spot]
+                       for row in (lower, upper[::-1])))
+
+    curve = min(CURVE_M, soft)
+    inner = outline.ring((soft, UNDER_M, soft), (curve, curve), (1, 2))
+    middle = outline.ring((near, UNDER_M, near), (curve, curve + soft - near), (1, 2))
+    if block.panel:
+        low, high = (PANEL_END_M if end else width for end, width in (
+            (outline.at_low, UNDER_M), (outline.at_high, soft)))
+
+        def panel(more, fine):
+            return outline.ring((soft + more, low + more, high + more), (curve - more,) * 2, (1, 2),
+                                fine, whole=True)
+        foot, top = panel(0.0, (1, 2)), panel(PANEL_SLOPE_M, (2, 2))
+        lip = leaning(PANEL_TILT)
+        mesh.between(corners(outline.path(foot, True), front, lip, LIP_SHADES[0]),
+                     corners(outline.path(top, True), front - PANEL_M, lip, LIP_SHADES[1]))
+        fill(top, front - PANEL_M, cushion(
+            [(soft + PANEL_SLOPE_M, _slope(PANEL_SIDE_TILT))],
+            [(top[0][0].z, _slope(BOTTOM_TILT))], [(top[2][0].z, _slope(PANEL_TOP_TILT))]))
+        inner = _to_the_end(outline, foot, inner)
+        if outline.at_low or outline.at_high:
+            side = 0 if outline.at_low else 2
+            beyond = [p for points in foot for p in points if (
+                p.z < outline.low + low + curve + 1e-6 if outline.at_low
+                else p.z > outline.high - high - curve - 1e-6)]
+            mesh.between(*([(p.turn, c) for p, (_, c) in zip(row, corners(row, front))]
+                           for row in (sorted(points, key=lambda p: p.turn)
+                                       for points in (inner[side], beyond))))
+    if not outline.at_low:
+        # The camera hardly sees the underside, so there is no round edge there: up to the end
+        # of the lower corners the middle ring is the inner one.
+        top_z = outline.low + UNDER_M + curve + 1e-6
+        rise = [outline.point(n, turn, top_z + 0.05, OUTWARDS[n]) for n, turn in (
+            (1, outline.right - near / radius), (3, outline.left + near / radius))]
+        under = [[p for p in inner[n] if p.z < top_z] for n in (1, 3)]
+        above = [[p for p in middle[n] if p.z > top_z + 0.07] for n in (1, 3)]
+        middle = [inner[0], [*under[0], rise[0], *above[0]], middle[2],
+                  [*above[1], rise[1], *(replace(p, key=4.0) for p in under[1])]]
+    shared = {p.spot for side in inner for p in side}
+    joint, middle_row, inner_row = (corners(outline.path(ring), depth) for ring, depth in (
+        (outline.joint(), JOINT_M), (middle, lambda p: front if p.spot in shared else edge),
+        (inner, front)))
+    mesh.between(joint, middle_row)
+    mesh.between(middle_row, inner_row)
+
+    if block.niche:
+        half = (outline.right - outline.left) * radius / 2
+        tall = min(ARCH_M, outline.high - outline.low - NICHE_FLOOR_M - NICHE_ROOF_M - 0.2)
+        rings = [outline.ring((NICHE_SIDE_M + more, NICHE_FLOOR_M, NICHE_ROOF_M + more),
+                              (0.06, tall), (1, 6), (2, 1),
+                              (half - NICHE_SIDE_M - more - 0.1) / tall)
+                 for more in (0.0, 0.04)]
+        opening, back = map(outline.path, rings)
+        mesh.between(inner_row, corners(opening, front))
+        mesh.between(corners(opening, front, leaning(-76)), corners(back, NICHE_M, leaning(-62)))
+        fill(rings[1], NICHE_M, leaning(-16))
+    elif not block.panel:
+        fill(inner, front, calm)
 
 
-def _add_block(mesh, block, radius, edges):
-    """One block: soft edges from the joints to its front, then the front."""
-    joint, front = radius + JOINT_M, radius + block.back
-    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
-    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
-    turns, bottom, top, normal = _rounded(mesh, block, radius, edges)
-
-    def corner(at, turn, z):
-        return mesh.corner(at, turn, z, normal(turn, z))
-
-    for z, inner, row, up in ((low, bottom, block.low, -1), (high, top, block.high, 1)):
-        if inner == z:  # The block runs on into the next section.
-            continue
-        cut = JOINT_CORNER_M if up > 0 else 0.0
-        across = edges.level(block.column, block.columns, row, cut)
-        outer = [(t, corner(joint, t, z)) for t in across
-                 if turns[0] - 1e-6 < t < turns[-1] + 1e-6]
-        mesh.between(outer, [(t, corner(front, t, inner)) for t in turns])
-        for sign, column, turn, line in ((-1, block.column, left, turns[0]),
-                                         (1, block.column + block.columns, right, turns[-1])):
-            # Round the corner from one line to the other, as a fan from the front's corner.
-            beside = [t for t in across if (t - line) * sign > -1e-6]
-            above = [h for h in edges.heights(column, block.low, block.high)
-                     if abs(h - z) < abs(inner - z) + 1e-6]
-            beside.sort(key=lambda t: abs(t - line))
-            above.sort(key=lambda h: abs(h - z))
-            around = ([corner(joint, t, z) for t in beside]
-                      + [corner(joint, turn, h) for h in above
-                         if abs(h - z) > max(cut, 1e-3) - 1e-6])
-            tip = corner(front, line, inner)
-            for a, b in zip(around, around[1:]):
-                mesh.triangle(tip, a, b)
-            if cut:
-                _fill_cut_corner(mesh, joint, turn, beside[-1], z, above)
-
-    for column, turn, line in ((block.column, left, turns[0]),
-                               (block.column + block.columns, right, turns[-1])):
-        outer = [(h, corner(joint, turn, h))
-                 for h in edges.heights(column, block.low, block.high)
-                 if bottom - 1e-6 < h < top + 1e-6]
-        mesh.between(outer, [(h, corner(front, line, h)) for h in (bottom, top)])
-    mesh.between(*([(t, corner(front, t, h)) for t in turns] for h in (bottom, top)))
+def _to_the_end(outline, foot, inner):
+    """The foot of a panel, with its sides going on to the end of the section if there is one."""
+    if outline.at_low:
+        return [inner[0], [inner[1][0], *(p for p in foot[1] if p.out == OUTWARDS[1])], foot[2],
+                [*foot[3], inner[3][-1]]]
+    if outline.at_high:
+        return [foot[0], [*foot[1], inner[1][-1]], inner[2],
+                [inner[3][0], *(p for p in foot[3] if p.out == OUTWARDS[3])]]
+    return foot
 
 
-def _fill_cut_corner(mesh, joint, turn, beside, z, heights):
-    """The flat patch at the bottom of the joint, where the corner of a block is cut."""
-    flat = _normal(turn, 0, 0, 0)
-    points = [mesh.corner(joint, turn, h, flat) for h in heights
-              if abs(h - z) < JOINT_CORNER_M + 1e-6]
-    for a, b in zip(points, points[1:]):
-        mesh.triangle(mesh.corner(joint, beside, z, flat), a, b, flat)
-
-
-def _add_niche(mesh, block, radius, edges):
-    """One niche: a floor, a roof and two sides that go back to a flat wall."""
-    left, right = block.column * edges.step, (block.column + block.columns) * edges.step
-    low, high = (r * edges.row - mesh.height / 2 for r in (block.low, block.high))
-    joint, back = radius + JOINT_M, radius + block.back
-    side, cut, floor, roof = 0.08 / radius, 0.16, 0.02, 0.12
-
-    def corner(at, turn, z, tilt, around, up):
-        return mesh.corner(at, turn, z, _normal(turn, tilt, -around, -up))
-
-    ends = {}
-    for z, row, up in ((low + floor, block.low, -1), (high - roof, block.high, 1)):
-        first, last = left + side + cut / radius, right - side - cut / radius
-        spots = [(left + side, z - up * cut, -1, up / 2), (first, z, -0.6, up),
-                 *((c * edges.step, z, 0, up)
-                   for c in range(block.column + 1, block.column + block.columns)
-                   if first + 0.025 < c * edges.step < last - 0.025),
-                 (last, z, 0.6, up), (right - side, z - up * cut, 1, up / 2)]
-        ends[up] = spots
-        edge = low if up < 0 else high
-        across = edges.level(block.column, block.columns, row, JOINT_CORNER_M)
-        outer = [(t, corner(joint, t, edge, 76, -1 if t == across[0] else
-                            1 if t == across[-1] else 0, up)) for t in across]
-        mesh.between(outer, [(s[0], corner(back, *s[:2], 62, *s[2:])) for s in spots[1:-1]])
-        for sign, column, turn, spot, inner, along in (
-                (-1, block.column, left, spots[0], spots[1], outer[0][1]),
-                (1, block.column + block.columns, right, spots[-1], spots[-2], outer[-1][1])):
-            heights = sorted(edges.heights(column, block.low, block.high),
-                             key=lambda h: abs(h - edge))
-            above = corner(joint, turn, edge - up * JOINT_CORNER_M, 76, sign, 0)
-            first_, second = (corner(back, *s[:2], 62, *s[2:]) for s in (inner, spot))
-            mesh.triangle(along, above, first_)
-            mesh.triangle(above, first_, second)
-            _fill_cut_corner(mesh, joint, turn, across[0 if sign < 0 else -1], edge, heights)
-    for sign, column, turn, spot in ((-1, block.column, left, 0),
-                                     (1, block.column + block.columns, right, -1)):
-        outer = [(h, corner(joint, turn, h, 76, sign, 0))
-                 for h in edges.heights(column, block.low, block.high)
-                 if low + JOINT_CORNER_M - 1e-6 < h < high - JOINT_CORNER_M + 1e-6]
-        mesh.between(outer, [(s[1], corner(back, *s[:2], 62, *s[2:]))
-                             for s in (ends[-1][spot], ends[1][spot])])
-    mesh.between(*([(s[0], corner(back, *s[:2], 14, *s[2:])) for s in ends[up]]
-                   for up in (-1, 1)))
+def _depths(back):
+    """How far back the joint, the round edge and the front of a block are."""
+    return JOINT_M, back + (JOINT_M - back) * (1 - math.sqrt(1 - (1 - EDGE_SHARE) ** 2)), back
 
 
 def seam_outline(radius, up):
@@ -556,12 +644,15 @@ def seam_outline(radius, up):
     step, outline = math.tau / COLUMNS, []
     twist = TWIST_COLUMNS * step if up < 0 else 0.0
     for column, columns, back in _seam_starts():
-        inset = ROUNDING_M / radius
-        turns = [column * step + inset,
-                 *(c * step for c in range(column + 1, column + columns)),
-                 (column + columns) * step - inset]
-        outline += [(column * step, radius + JOINT_M)] + [(t, radius + back) for t in turns]
-    return sorted(((turn + twist) % math.tau, distance) for turn, distance in outline)
+        first, last = column * step, (column + columns) * step
+        joint, edge, front = _depths(back)
+        near, inset = SOFT_M * EDGE_SHARE / radius, SOFT_M / radius
+        turns = [first + inset, *(c * step for c in range(column + 1, column + columns)
+                                  if first + inset + 0.2 * step < c * step
+                                  < last - inset - 0.2 * step), last - inset]
+        outline += [(first, joint), (first + near, edge), *((t, front) for t in turns),
+                    (last - near, edge)]
+    return sorted(((turn + twist) % math.tau, radius + depth) for turn, depth in outline)
 
 
 def shell_radius(radius, thickness):
@@ -569,13 +660,30 @@ def shell_radius(radius, thickness):
     return (radius + thickness) / math.cos(math.pi / SHELL_SIDES)
 
 
-def section(blocks, radius, height, thickness):
-    """The whole closed section."""
-    mesh = _Mesh(height)
-    edges = _Edges(blocks, radius, height)
-    for block in blocks:
-        (_add_niche if block.niche else _add_block)(mesh, block, radius, edges)
+def without_shell(made):
+    """What the game draws, and the rest: (Section, (points, triangles)).
 
+    Nobody sees the outside and the flat ends, so files leave them out. They are still made,
+    because only a closed shape can be tested for holes.
+    """
+    kept = len(made.triangles) - made.shell
+    triangles = made.triangles[:kept]
+    count = max(i for t in triangles for i in t) + 1
+    return (replace(made, points=made.points[:count], triangles=triangles,
+                    normals=made.normals[:3 * kept], uvs=made.uvs[:3 * kept],
+                    least=made.least[:3 * kept], shell=0),
+            (made.points, made.triangles[kept:]))
+
+
+def section(blocks, radius, height, thickness):
+    """The whole closed section. Its last `shell` triangles are the outside and the flat ends."""
+    mesh = _Mesh(height)
+    corners = {(c % COLUMNS, r) for b in blocks for c in (b.column, b.column + b.columns)
+               for r in (b.low, b.high)}
+    for block in blocks:
+        _add_block(mesh, _Outline(block, radius, height, corners))
+
+    seen = len(mesh.triangles)
     shell = shell_radius(radius, thickness)
     rims = {}
     for up in (-1, 1):
@@ -588,7 +696,28 @@ def section(blocks, radius, height, thickness):
     for i in range(SHELL_SIDES):
         middle = (i + 0.5) * math.tau / SHELL_SIDES
         mesh.between(rims[-1][i:i + 2], rims[1][i:i + 2], (math.cos(middle), math.sin(middle), 0.0))
-    return Section(blocks, mesh.points, mesh.triangles, mesh.normals, mesh.uvs)
+    return Section(blocks, mesh.points, mesh.triangles, mesh.normals, mesh.uvs, mesh.least,
+                   len(mesh.triangles) - seen)
+
+
+def end_shade(depth):
+    """The shade at the ends of a section, by how far a point is behind the shaft radius.
+
+    Every section has these, so that no line shows between two of them. They are close to what
+    shadow.py finds there.
+    """
+    places, shades = zip(*END_SHADES)
+    return round(_between(depth, places, shades), 3)
+
+
+def finish_shades(made, shades, radius, height):
+    """Keeps the slopes of panels light, and gives both ends the shades of every section."""
+    result = [max(pair) for pair in zip(shades, made.least, strict=True)]
+    for n, i in enumerate(i for t in made.triangles for i in t):
+        x, y, z = made.points[i]
+        if abs(abs(z) - height / 2) < 1e-6:
+            result[n] = end_shade(math.hypot(x, y) - radius)
+    return result
 
 
 # --- Places for props --------------------------------------------------------------
@@ -605,13 +734,15 @@ def prop_spots(blocks, radius, height):
         if not block.niche:
             continue
         turn = (block.column + block.columns / 2) * math.tau / COLUMNS % math.tau
+        low = block.low * height / ROWS - height / 2
         at = radius + PROP_FRONT_M + PROP_BOX_M[2] / 2
         x, z = at * math.cos(turn), -at * math.sin(turn)
         spots.append({
-            "x": round(x, 4), "y": round(block.low * height / ROWS - height / 2 + 0.01, 4),
+            "x": round(x, 4), "y": round(low + NICHE_FLOOR_M - 0.01, 4),
             "z": round(z, 4), "turn": round(math.atan2(-x, -z), 4),
-            "width": round(block.columns * math.tau / COLUMNS * radius, 3),
-            "height": round((block.high - block.low) * height / ROWS, 3)})
+            "width": round(block.columns * math.tau / COLUMNS * radius - 2 * NICHE_SIDE_M, 3),
+            "height": round((block.high - block.low) * height / ROWS - NICHE_FLOOR_M
+                            - NICHE_ROOF_M, 3)})
     return sorted(spots, key=lambda spot: -spot["y"])
 
 

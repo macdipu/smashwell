@@ -58,7 +58,7 @@ Endless rooms reuse a random world's look.
 | Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
 | Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
-| Amber gem | #FFB000 | Four-sided pyramid |
+| Amber gem | #FFB000 | Square crystal with cropped corners |
 | Jade gem | #00B37A | Eight-sided diamond |
 | Star gem | #FF5FA2 | Five-pointed 3D star |
 | Ball | #D9DDE2, metal | Sphere |
@@ -74,7 +74,7 @@ Gems glow softly from a small place inside, each facet has its own brightness, a
 
 ## App icon
 
-A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft. No text. It must read clearly at 48 px.
+A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft, with warm light behind the ball. No text. It must read clearly at 48 px.
 
 ## Not allowed
 

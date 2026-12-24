@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
+import shadow  # noqa: E402
 import walls  # noqa: E402
 
 ROUNDED_BLOCKS = ["w01"]
@@ -31,12 +32,21 @@ def main():
     radius = job.style["sharedSizes"]["shaftRadiusM"]["value"]
     height = job.style["choices"]["wallSectionHeightM"]
     blocks = walls.layout(job.args.variant, job.seed)
-    made = walls.section(blocks, radius, height, job.style["choices"]["wallThicknessM"])
+    thickness = job.style["choices"]["wallThicknessM"]
+    made = walls.section(blocks, radius, height, thickness)
+    # Whichever sections come above and below, they are the same near the ends.
+    plain = walls.section(walls.plain_layout(), radius, height, thickness)
+    shades = shadow.bake(made.points, made.triangles, made.normals, around=[
+        (shadow.turned(plain.points, -up * walls.TWIST_DEGREES, up * height), plain.triangles)
+        for up in (1, -1)])
+    shades = walls.finish_shades(made, shades, radius, height)
+    made, shell = walls.without_shell(made)
+    shades = shades[:len(made.normals)]
 
     obj = tools.mesh_object(job.name, made.points, made.triangles, smooth=True)
     # The centre point is the middle of the shaft, halfway up, and not the centre of volume.
-    tools.finish(obj, centre=(0, 0, 0))
-    tools.set_surface(obj, made.triangles, made.normals, made.uvs)
+    tools.finish(obj, centre=(0, 0, 0), shell=shell)
+    tools.set_surface(obj, made.triangles, made.normals, made.uvs, shades)
     tools.set_material(obj, tools.style_material(job))
     tools.export_glb([obj], job.output(".glb"))
 
