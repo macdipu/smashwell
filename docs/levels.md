@@ -185,7 +185,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | Type | Fields besides `type` and `y` |
 | --- | --- |
 | `gem` | `kind` (`amber`, `jade`, `star`), `x`, `z`. The whole gem must be inside the shaft |
-| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft. |
+| `powerUp` | `kind` (`feather`, `burst`, `rain`), `x`, `z`. The whole power-up must be inside the shaft |
 | `gapPane` | `gapX`, `gapZ`: the middle of the opening, 0.55 from the axis (within 0.01) in any direction. `gapSize`: its radius, always 0.3. Both are shares of the shaft radius |
 | `rotatingPane` | `gapX`, `gapZ`: the middle of the opening at the start of each turn, 0.3 from the axis (within 0.01) in any direction. `gapSize`: its radius, always 0.3. Both are shares of the shaft radius |
 | `door` | `buttonX`, `buttonY`, `buttonZ`: the middle of the button. `buttonY` is from the top of the segment, and less than `y`. The whole button, 0.6 m in radius, must be inside the shaft |

@@ -177,7 +177,9 @@ final class PaneBroken extends GameEvent {
   /// door or rods.
   final List<int> releasedShards;
 
-  /// The hit point.
+  /// The hit point. For what an explosion cleared at a distance, a pane has the
+  /// [x] and [z] of the explosion and its own [depth], also if it has no glass
+  /// there. The button of a door always has its own middle.
   final double x;
   final double depth;
   final double z;

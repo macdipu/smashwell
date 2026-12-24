@@ -361,6 +361,56 @@ void main() {
       }
     });
 
+    test('is in reach to the side as well as below', () {
+      for (final (away, isHit) in [(2.09, true), (2.11, false)]) {
+        for (final (x, z) in [(away, 0.0), (0.0, -away)]) {
+          final sim = burst(
+            wellOf(
+              panes: [_flat(20)],
+              doors: [
+                DoorPlacement(
+                  depth: 30,
+                  buttonX: x,
+                  buttonDepth: 20,
+                  buttonZ: z,
+                ),
+              ],
+            ),
+          );
+          hitAt20(sim);
+          expect(
+            sim.state.doors.single.isButtonBroken,
+            isHit,
+            reason: 'button at x $x, z $z',
+          );
+        }
+      }
+    });
+
+    test('two in reach break in the order of their doors', () {
+      // The button of the lower door is the higher one.
+      final sim = burst(
+        wellOf(
+          panes: [_flat(20)],
+          doors: const [
+            DoorPlacement(
+              depth: 35,
+              buttonX: -1,
+              buttonDepth: 20.3,
+              buttonZ: 0,
+            ),
+            DoorPlacement(depth: 30, buttonX: 1, buttonDepth: 21, buttonZ: 0),
+          ],
+        ),
+      );
+      final doors = sim.state.doors;
+      expect([for (final door in doors) door.depth], [30, 35]);
+      expect(
+        [for (final e in hitAt20(sim).whereType<PaneBroken>()) e.paneId],
+        [1, doors.first.id, doors.last.id],
+      );
+    });
+
     test('is out of reach once the camera has gone by, and breaks once', () {
       const late = DoorPlacement(
         depth: 22,
@@ -544,6 +594,21 @@ void main() {
     }
     // The first ball of the throw is towards +x, and the second beside it.
     expect(blasts, [(3, 0.25, 6.0), (2, 0.0, 12.0)]);
+  });
+
+  test('a ball that explodes hits nothing more in that step', () {
+    final sim = burst(
+      wellOf(
+        panes: [_flat(20)],
+        gems: const [GemPlacement(kind: GemKind.star, x: 0, depth: 20.7, z: 0)],
+      ),
+    );
+    ballAt(sim, 0, 19.8, 0);
+    expect(run(sim, 1).map((event) => event.runtimeType), [
+      BallExploded,
+      PaneBroken,
+    ]);
+    expect(sim.state.gems.single.isBroken, isFalse);
   });
 
   test('a last ball that explodes ends the run in that step', () {

@@ -49,7 +49,7 @@ Missing a power-up does not reset the streak.
 - Nothing else is touched: gems and power-ups must still be hit, and doors and rods are not glass. A ball that hits one of these, or the wall, does the same as without Burst, and can explode later.
 - It pays no balls and does not count for the streak, like all glass.
 - Balls move one after the other, also those of one throw. So one can fly through what another cleared in the same step, and explode further down.
-- A hit up to 0.9 m from the axis always clears the way for the camera.
+- A hit up to 0.9 m from the axis always clears the way for the camera through the pane that was hit. Other panes lose a smaller circle, so they can still be in the way.
 
 **Rain**
 
