@@ -242,7 +242,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.
-- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
+- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
