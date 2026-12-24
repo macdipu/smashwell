@@ -11,6 +11,7 @@ import copy
 import io
 import json
 import math
+import random
 import struct
 import sys
 import tempfile
@@ -27,6 +28,7 @@ import check  # noqa: E402
 import gems  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
+import items  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
@@ -172,6 +174,9 @@ def to_model(points, faces):
 
 PANE = shards.pane_settings(STYLE)
 GOOD_SHAPES = {"gem_amber_whole": crystal(), "item_ball_01": ball(),
+               "gem_jade_whole": to_model(*gems.cut(STYLE, "jade")),
+               "gem_star_whole": to_model(*gems.cut(STYLE, "star")),
+               "item_feather_01": to_model(*items.feather(GEM_RADIUS)),
                "glass_flat_whole": to_model(*shards.whole_pane(PANE))}
 
 
@@ -258,8 +263,9 @@ def rule_cases(name):
     wrong_colour["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
     cases = [
         ("has 2 objects", {"copies": 2}),
-        ("2048 triangles, the limit is " + {"glass_flat_whole": "220", "item_ball_01": "432"}.get(
-            name, "80"), {"shape": octahedron(rounds=4)}),
+        ("2048 triangles, the limit is " + {
+            "glass_flat_whole": "220", "item_ball_01": "432", "item_feather_01": "319"}.get(name, "80"),
+         {"shape": octahedron(rounds=4)}),
         ("not closed", {"shape": (points, triangles[:-1])}),
         ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
                                                       "scale": [2, 2, 2]}]}),
@@ -274,11 +280,16 @@ def rule_cases(name):
                                                                             z * 1.1))}))
     sideways = {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}
     cases.append(("y size is", {"shape": changed(name, lambda x, y, z: (x, y * 0.9, z))}))
-    if name == "gem_amber_whole":
-        cases += [("does not point up", {"shape": changed(name, lambda x, y, z: (x, -y, -z))}),
+    flipped = {"shape": changed(name, lambda x, y, z: (x, -y, -z))}
+    if name.startswith("gem_"):
+        cases += [("facets seen from above, needs", flipped) if name == "gem_star_whole" else
+                  ("does not point up", flipped),
                   ("facets seen from above, needs", {"shape": pyramid()}),
-                  ("in brightness, needs", {"shape": changed(name, lambda x, y, z: (x, y * 0.5, z))}),
+                  ("in brightness, needs", {"shape": changed(name, lambda x, y, z: (
+                      x, y * 0.2, z))}),
                   ("do not match their face", sideways)]
+    elif name == "item_feather_01":
+        cases += [("does not arch up", flipped), ("do not match their face", sideways)]
     elif name == "glass_flat_whole":
         turn = math.radians(2.5)  # Half a side.
         cases += [("do not match their face", sideways),
@@ -602,6 +613,110 @@ class EveryRule(CheckTest):
                     self.assertTrue(any(
                         not any(text in p for p in self.problems(name, **case))
                         for text, case in rule_cases(name)), "no test notices this rule is gone")
+
+
+class BrokenGems(CheckTest):
+    @classmethod
+    def setUpClass(cls):
+        cls.pieces = {}
+        for kind in asset_config.GEMS:
+            entry = next(a for a in MANIFEST["assets"] if a["name"] == f"gem_{kind}_break")
+            pieces = gems.break_up(*gems.cut(STYLE, kind), GEM_RADIUS,
+                                   random.Random(entry["seed"]))
+            cls.pieces[kind] = [to_model(*piece) for piece in pieces]
+
+    def found(self, kind="amber", pieces=None, move=None, **options):
+        """The problems of these pieces, each with its centre at the centre of its volume."""
+        meshes, nodes, name = [], [], f"gem_{kind}_break"
+        for number, (points, triangles) in enumerate(pieces or self.pieces[kind]):
+            middle = geometry.volume_and_centre(points, triangles)[1]
+            points = [geometry.subtract(p, middle) for p in points]
+            points, triangles, normals = split(points, triangles)
+            if options.get("normals"):
+                normals = options["normals"](normals)
+            meshes.append((points, triangles, normals, 0))
+            by = move[1] if move and move[0] == number else (0, 0, 0)
+            at = [a + b for a, b in zip(middle, by)]
+            nodes.append({"name": f"shard_{number:02d}", "mesh": number, "translation": at,
+                          **options.get("node", {})})
+        write_glb(self.folder / f"{name}.glb", meshes,
+                  options.get("materials", [material(name)]), nodes, edit=options.get("edit"))
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def cases(self, kind):
+        good = self.pieces[kind]
+        points, triangles = good[0]
+        wrong_colour = material(f"gem_{kind}_break")
+        wrong_colour["pbrMetallicRoughness"]["baseColorFactor"][:3] = [0, 0, 1]
+        larger = [([tuple(1.1 * v for v in p) for p in ps], ts) for ps, ts in good]
+        # A corner in the middle of a side, again and again, keeps the shape.
+        many = (list(points), list(triangles))
+        while len(many[1]) <= 32:
+            a, b, c = many[1].pop(0)
+            many[0].append(tuple(sum(many[0][i][n] for i in (a, b, c)) / 3 for n in range(3)))
+            new = len(many[0]) - 1
+            many[1].extend([(a, b, new), (b, c, new), (c, a, new)])
+        return [("has 7 pieces", {"pieces": good[1:]}),
+                ("the limit is 32", {"pieces": [many, *good[1:]]}),
+                ("not closed", {"pieces": [(points, triangles[1:]), *good[1:]]}),
+                ("transforms not applied: scale", {"node": {"scale": [2, 2, 2]}}),
+                ("uses 2 materials", {"materials": [material(f"gem_{kind}_break")] * 2,
+                                      "edit": add_second_material}),
+                ("material colour is", {"materials": [wrong_colour]}),
+                ("do not match their face", {"normals": lambda ns: [(0, 0.6, 0.8) for _ in ns]}),
+                ("x size is", {"pieces": larger}),
+                ("touch no other piece", {"move": (0, (0, 0.001, 0))})]
+
+    def test_good_pieces_pass(self):
+        for kind in asset_config.GEMS:
+            self.assertEqual(self.found(kind), [])
+
+    def test_each_rule_is_in_use(self):
+        for kind in asset_config.GEMS:
+            for text, case in self.cases(kind):
+                with self.subTest(kind, problem=text):
+                    found = self.found(kind, **case)
+                    self.assertTrue(any(text in p for p in found), f"{text!r} not in {found}")
+
+    def test_centre_of_a_piece(self):
+        """The game spins a piece around its centre point."""
+        def shift(data):
+            for node in data["nodes"]:
+                node["mesh"] = 0
+        self.assertIn("centre point is", " ".join(self.run_one(
+            check.centred, "gem_amber_break", [self.pieces["amber"][0]])))
+        self.assertIn("touch no other piece", " ".join(self.found(edit=shift)))
+
+    def test_a_huge_piece(self):
+        """Two pieces joined, and a tiny one more, still make 8."""
+        *others, a, b = sorted(  # The largest two, which are too much together.
+            self.pieces["amber"], key=lambda piece: geometry.volume_and_centre(*piece)[0])
+        joined = (a[0] + b[0], a[1] + [tuple(i + len(a[0]) for i in t) for t in b[1]])
+        tiny = ([tuple(v / 100 for v in p) for p in a[0]], a[1])
+        found = " ".join(self.found(pieces=[joined, *others, tiny]))
+        self.assertIn("shard_00: holds", found)
+        self.assertIn("shard_07: holds 0.0%", found)
+
+    def test_same_seed_same_pieces(self):
+        shape = gems.cut(STYLE, "star")
+        first, second, other = (gems.break_up(*shape, GEM_RADIUS, random.Random(seed))
+                                for seed in (1, 1, 2))
+        self.assertEqual(first, second)
+        self.assertNotEqual(first, other)
+
+    def test_many_seeds(self):
+        for kind in asset_config.GEMS:
+            whole = gems.cut(STYLE, kind)
+            volume = geometry.volume_and_centre(whole[0], gems.triangles_of(whole[1]))[0]
+            for seed in range(40):
+                pieces = gems.break_up(*whole, GEM_RADIUS, random.Random(seed))
+                together = 0
+                for points, faces in pieces:
+                    faces = gems.triangles_of(faces)
+                    self.assertEqual(geometry.surface_problems(points, faces), [])
+                    self.assertLessEqual(len(faces), 32)
+                    together += geometry.volume_and_centre(points, faces)[0]
+                self.assertAlmostEqual(together, volume, places=9)
 
 
 BAD_NUMBERS = (math.nan, math.inf, -math.inf)

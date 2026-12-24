@@ -34,6 +34,7 @@ import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
+import items  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
@@ -53,6 +54,7 @@ GAME_LIGHT = (0.3, 0.9, 0.3)  # lightDirection in lib/render/flame3d/scene_batch
 LIGHT_LEAST, LIGHT_SHARE = 0.55, 0.45  # The same in shaders/smashwell/surface_color.glsl.
 FACET_STEP = 0.1
 WEAK_STEP, WEAK_EDGES = 0.02, 0.12
+PIECE_POINTS_M = 0.0001  # Pieces of a gem hold the same points, rounded differently.
 SHADE_STEP = 0.3  # The most inside a triangle of a prop. A ragged one had 154 with over 0.4.
 SHADE_TOLERANCE = 0.01  # A shade is rounded to 0.01 when it is baked.
 OPEN_SHADE, CLOSED_SHADE = 0.9, 0.35  # The lightest is over the first, the darkest under the other.
@@ -320,11 +322,91 @@ def points_up(asset):
     return [] if top > 2 and bottom == 1 else ["the table does not point up (+Y)"]
 
 
-def amber_size(style):
-    points, _ = gems.cut_amber(style["gems"]["amber"]["sides"],
-                               style["sharedSizes"]["gemRadiusM"]["value"])
+def size_of(points):
     x, y, z = (b - a for a, b in zip(*geometry.bounds(points)))
-    return [x, z, y]  # That shape has z up.
+    return [x, z, y]  # Shapes in lib/ have z up.
+
+
+def gem_size(kind):
+    return lambda style: size_of(gems.cut(style, kind)[0])
+
+
+def gem_radius(style):
+    return style["sharedSizes"]["gemRadiusM"]["value"]
+
+
+def feather_size(style):
+    return size_of(items.feather(gem_radius(style))[0])
+
+
+def arches_up(asset):
+    """The quill of the Feather is highest near the middle, so that the camera sees it."""
+    top = max((p for part in asset.model.parts for p in part.points), key=lambda p: p[1])
+    return ([] if math.hypot(top[0], top[2]) < gem_radius(asset.style) / 2
+            else ["the quill does not arch up (+Y)"])
+
+
+def piece_sizes(asset):
+    """The number of pieces, and none of them tiny or huge."""
+    count = len(asset.model.parts)
+    if count != gems.PIECES:
+        return [f"has {count} pieces, expected {gems.PIECES}"]
+    volumes = [geometry.volume_and_centre(p.points, p.triangles)[0] for p in asset.model.parts]
+    low, high = gems.SMALLEST_PIECE - 0.001, gems.LARGEST_PIECE + 0.001  # Rounding.
+    return [f"{part.name}: holds {volume / sum(volumes):.1%} of the gem, "
+            f"expected {gems.SMALLEST_PIECE:.0%} to {gems.LARGEST_PIECE:.0%}"
+            for part, volume in zip(asset.model.parts, volumes)
+            if not low <= volume / sum(volumes) <= high]
+
+
+def whole_again(kind):
+    """In place, the pieces are the whole gem: every side is either a part of its surface or lies
+    exactly on the side of another piece."""
+    def check(asset):
+        points, faces = gems.cut(asset.style, kind)
+        points = [(x, z, -y) for x, y, z in points]
+        gem = gems.triangles_of(faces)
+        planes = []
+        for triangle in gem:
+            normal = geometry.face_normal(points, triangle)
+            length = math.hypot(*normal)
+            planes.append(([v / length for v in normal], points[triangle[0]]))
+        corners, sides = [], {}
+
+        def corner(place):
+            """The number of a point, the same for all that are in one place."""
+            for number, other in enumerate(corners):
+                if math.dist(place, other) < PIECE_POINTS_M:
+                    return number
+            corners.append(place)
+            return len(corners) - 1
+        for part in asset.model.parts:
+            for triangle in part.triangles:
+                place = [corner(tuple(v + at for v, at in zip(part.points[i], part.position)))
+                         for i in triangle]
+                start = place.index(min(place))
+                key = tuple(place[start:] + place[:start])
+                sides[key] = sides.get(key, 0) + 1
+
+        surface = lost = 0
+        for (a, b, c), count in sides.items():
+            open_sides = count - sides.get((a, c, b), 0)
+            if open_sides <= 0:
+                continue
+            normal = geometry.face_normal(corners, (a, b, c))
+            length = math.hypot(*normal)
+            if any(degrees_between(normal, up) < FLAT_NORMAL_DEGREES
+                   and all(abs(geometry.dot(up, geometry.subtract(corners[i], at)))
+                           < PIECE_POINTS_M for i in (a, b, c)) for up, at in planes):
+                surface += open_sides * length / 2
+            else:
+                lost += open_sides
+        want = sum(math.hypot(*geometry.face_normal(points, t)) for t in gem) / 2
+        problems = [f"{lost} sides of pieces touch no other piece"] if lost else []
+        if abs(surface - want) > want * 0.001:
+            problems.append(f"the pieces have {surface / want:.1%} of the gem's surface")
+        return problems
+    return check
 
 
 def cut_facets(asset):
@@ -1399,6 +1481,20 @@ WALL = [allow("COLOR_0"), one_object, triangles(2800), solid_inside, moved(),
         joins, no_dents, wall_texture_places, prop_places, baked_shadow, wall_shadow]
 PROP = [allow("COLOR_0"), one_object, triangles(768), solid, moved(), one_material, style_material,
         stands, fits_niche, baked_shadow, even_shadow]
+
+
+def gem_rules(kind):
+    """A star has no table. cut_facets notices one that is upside down."""
+    return [one_object, triangles(80), *COMMON, radius(gem_radius), box(gem_size(kind)),
+            flat_normals, *([] if kind == "star" else [points_up]), cut_facets, bright_steps]
+
+
+def piece_rules(kind):
+    """32 triangles are fewer than a flying shard of a pane has on average, 44."""
+    return [piece_sizes, triangles(32, each=True), solid, moved(allowed=True), centred,
+            one_material, style_material, flat_normals, box(gem_size(kind)), whole_again(kind)]
+
+
 ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
@@ -1411,10 +1507,10 @@ RULES = {
     **{f"glass_flat_break_{pattern:02d}": BROKEN_PANE for pattern in shards.PATTERNS},
     "glass_gap_whole": WHOLE_GAP_PANE,
     **{f"glass_gap_break_{pattern:02d}": BROKEN_GAP_PANE for pattern in shards.PATTERNS},
-    "gem_amber_whole": [one_object, triangles(80), *COMMON,
-                        radius(lambda style: style["sharedSizes"]["gemRadiusM"]["value"]),
-                        box(amber_size), flat_normals, points_up,
-                        cut_facets, bright_steps],
+    **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
+    **{f"gem_{kind}_break": piece_rules(kind) for kind in asset_config.GEMS},
+    "item_feather_01": [one_object, triangles(319), *COMMON, radius(gem_radius),
+                        box(feather_size), flat_normals, arches_up],
     "item_ball_01": [one_object, triangles(432), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
