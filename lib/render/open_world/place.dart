@@ -201,13 +201,18 @@ MeshMaker _ring({
   required void Function(MeshMaker mesh) arms,
   Paint Function(int side)? paint,
   double wave = 0,
+  // Just outside the glass and below its edge, so that its bright line shows.
+  double inner = 3.005,
+  double x = 0,
 }) {
   final mesh = MeshMaker(5);
-  // Just outside the glass and below its edge, so that its bright line shows.
-  const inner = 3.005;
   Spot at(double radius, double y, int i) {
     final angle = i * 2 * math.pi / sides;
-    return spot(radius * math.cos(angle), y - 0.12, radius * math.sin(angle));
+    return spot(
+      x + radius * math.cos(angle),
+      y - 0.12,
+      radius * math.sin(angle),
+    );
   }
 
   for (var i = 0; i < sides; i++) {
@@ -814,14 +819,19 @@ MeshMaker _halo(double wide) => MeshMaker()
   ..loft([Hoop(0, wide, open: 0), const Hoop(0.01, 0)], sides: 20, top: false);
 
 /// A flat band of light on both sides of a ring.
-MeshMaker _bandHalo() {
+MeshMaker _bandHalo({
+  double inner = 2.55,
+  double middle = 3.08,
+  double outer = 4,
+  double x = 0,
+}) {
   final mesh = MeshMaker();
-  for (final (inner, outer, from, to) in [
-    (2.55, 3.08, 0.0, 1.0),
-    (3.08, 4.0, 1.0, 0.0),
+  for (final (near, far, from, to) in [
+    (inner, middle, 0.0, 1.0),
+    (middle, outer, 1.0, 0.0),
   ]) {
     mesh.loft(
-      [Hoop(-0.3, outer, open: to), Hoop(-0.29, inner, open: from)],
+      [Hoop(-0.3, far, x: x, open: to), Hoop(-0.29, near, x: x, open: from)],
       sides: 32,
       top: false,
     );
@@ -909,6 +919,42 @@ MeshMaker _motesMesh(int seed) {
   }
   return mesh;
 }
+
+/// The middle of the opening of a gap pane is this far along +x in its file.
+/// See "Opening of a gap pane" in docs/assets.md of task T024c.
+const _openingX = 1.65;
+const _openingRadius = 0.9;
+
+/// A thin glowing ring just inside the opening of a gap pane, and its light.
+/// Give both the turn of the pane. Not drawn by OpenWorld yet, because the
+/// rules have no gap panes.
+List<Piece> gapRing(MeshRenderer renderer) => [
+  (
+    model: renderer.mesh(
+      _ring(
+        sides: 36,
+        wide: 0.05,
+        high: 0.05,
+        inner: _openingRadius - 0.055,
+        x: _openingX,
+        paint: (_) => Paint.third,
+        arms: (_) {},
+      ),
+    ),
+    look: _glowing(0xFF0E4A4A, 0xFF1F6F62, 0xFF5CF2D0),
+  ),
+  (
+    model: renderer.mesh(
+      _bandHalo(
+        inner: _openingRadius - 0.3,
+        middle: _openingRadius - 0.03,
+        outer: _openingRadius + 0.4,
+        x: _openingX,
+      ),
+    ),
+    look: _light(0xFF5CF2D0, 0.4),
+  ),
+];
 
 Place _glow(MeshRenderer renderer) {
   const teal = 0xFF5CF2D0;
