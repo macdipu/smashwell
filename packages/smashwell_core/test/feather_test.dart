@@ -267,7 +267,6 @@ void main() {
         eventsTo(sim, 99);
         useNow(sim);
         eventsTo(sim, 199);
-        // Collected while one is active, it waits in the hand.
         hold(sim);
         eventsTo(sim, 249);
         expect(sim.state.heldPowerUp, _feather);
@@ -278,6 +277,24 @@ void main() {
         expect(eventsTo(sim, 1000), [(550, _ended)]);
       },
     );
+
+    test('one hit by a ball while the first is active is held', () {
+      final sim = runWith(powerUps: [_at(6)])..step();
+      useNow(sim);
+      final started = sim.state.step;
+      throwNow(sim, straightDown);
+      PowerUpCollected? hit;
+      for (var n = 0; n < 60 && hit == null; n++) {
+        hit = sim.step().whereType<PowerUpCollected>().firstOrNull;
+      }
+      expect(hit, isNotNull);
+      final state = sim.state;
+      expect((state.heldPowerUp, state.activePowerUp), (_feather, _feather));
+      expect(state.activePowerUpStepsLeft, 300 - (state.step - started));
+      expect(state.fallSpeed, 2);
+      expect(eventsTo(sim, 1000), [(started + 300, _ended)]);
+      expect(state.heldPowerUp, _feather);
+    });
 
     test('one used in the step in which the first ends follows at once', () {
       final sim = runWith();
