@@ -414,10 +414,11 @@ void main() {
           }
         }
         scene.draw(sim.state, 0.4);
+        // In the order of the parts, because each has a length of its own.
         return [
           for (final part in renderer.glints)
             (part.fade, '${placeOf(part)}', '${part.matrix}'),
-        ]..sort((a, b) => '$a'.compareTo('$b'));
+        ];
       }
 
       final once = after(const []);

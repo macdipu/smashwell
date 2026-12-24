@@ -76,7 +76,10 @@ class Glints {
 
   int get live => _pool.live;
 
-  void clear() => _pool.clear();
+  void clear() {
+    _pool.clear();
+    _next = 0;
+  }
 
   /// Spread evenly from 0 to 1, and the same in every run.
   static double _mix(int number, double step) => (number + 1) * step % 1;
