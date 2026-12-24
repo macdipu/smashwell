@@ -480,7 +480,8 @@ def _gap_web(rng, pane, rim):
     middle = pane.opening.distance
     corners = _opening_corners(rng, pane, 9, rng.uniform(0, math.tau))
     angles = [math.atan2(y, x - middle) for x, y in corners]
-    rings = [[rng.uniform(low, high) for _ in corners] for low, high in ((0.50, 0.58), (0.86, 0.98))]
+    rings = [[rng.uniform(low, high) for _ in corners]
+             for low, high in ((0.50, 0.58), (0.86, 0.98))]
     pieces = []
     for i, piece in enumerate(_sectors(rim, corners, angles)):
         j = (i + 1) % len(corners)
@@ -591,7 +592,8 @@ def _gap_slabs(rng, pane, rim):
         else:
             pieces.append(piece)
     # Each row: the slab's far edge, its middle, and where cross cracks cut it.
-    for edge, middle, crossings in ((-0.13, 0.0, (-0.42, 0.02, 0.40)), (-0.42, -0.27, (-0.22, 0.30)),
+    for edge, middle, crossings in ((-0.13, 0.0, (-0.42, 0.02, 0.40)),
+                                    (-0.42, -0.27, (-0.22, 0.30)),
                                     (-0.76, -0.60, (0.05,)), (None, -0.85, (-0.05,))):
         slab = left
         if edge is not None:

@@ -125,8 +125,8 @@ def look(data, hub=(0.0, 0.0)):
             if min(math.hypot(*a), math.hypot(*b)) < 0.98 * PANE.radius:  # Not the pane's edge.
                 middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
                 way = math.atan2(b[1] - a[1], b[0] - a[0])
-                off = abs((way - math.atan2(middle[1] - hub[1], middle[0] - hub[0]) + math.pi / 2) % math.pi
-                          - math.pi / 2)
+                outwards = math.atan2(middle[1] - hub[1], middle[0] - hub[0])
+                off = abs((way - outwards + math.pi / 2) % math.pi - math.pi / 2)
                 cracks.append((math.dist(a, b), way, math.degrees(off)))
     total = sum(c[0] for c in cracks)
 
