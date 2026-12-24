@@ -22,6 +22,10 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Loudness of the new effects: cracks -22, streaks -17, power-ups and new record -18, heartbeat, tap and back -28 LUFS | They sit between the approved ones, and the heartbeat repeats |
+| 2026-12-25 | Streak chords are one C major chord that climbs: C5 E5 G5, E5 G5 C6, G5 C6 E6. Power-ups and menu sounds also stay in tune, without the 6% change of pitch | They sound over the music and the gem chimes |
+| 2026-12-25 | `check.py` measures flat tops with the fade taken out (at most 0.21, breaks 0.08, crashes 0.12), and the first 10 ms may be at most 6 dB below the loudest part | It closes two gaps. A sound clipped to two thirds of its height can still pass: a stricter limit rejects clean tones |
+| 2026-12-25 | 17 of the 18 older effects differ in bytes when rebuilt on another computer, by -41 dB or less. This replaces "3 files, -44 dB" | Measured in T039a |
 | 2026-12-25 | T030 and T039a start before gates 2 and 3, neither of which is passed. The other tasks of stage 4 still wait | The owner asked for other work in parallel, and the rest of stage 3 waits for three branches that are not on GitHub. Both are needed whatever players say |
 | 2026-12-25 | `RoomEnded` is sent only for a room that was passed. The room in which a run ends has none | `RunEnded` names that room, and its balls at the end are always 0 |
 | 2026-12-25 | The step that reaches the next room belongs to that room, with its throws, gems and crashes. A power-up used in it counts for the room before | One rule, the order of events, places every event and every ball in exactly one room |

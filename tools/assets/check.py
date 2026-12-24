@@ -30,6 +30,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import asset_config  # noqa: E402
 import geometry  # noqa: E402
@@ -84,11 +86,20 @@ START_SECONDS = 0.005  # A tenth of the 50 ms allowed from impact to sound.
 END_SECONDS = 0.005
 FIRST_SAMPLE_DB = -40.0  # A louder first sample is a click.
 END_DB = -60.0  # Louder than this at the end is a cut-off tail, which clicks.
+START_LEVEL_DB = -6.0  # Of the first 10 ms. A break in two steps, the lowest of ours, has -3.3.
 MAX_FLAT_TOPS = 40  # Our loudest crash has 18.
+# In sounds.time_at_top. One pure tone gives 0.16 to 0.19, depending on its pitch. Glass is a mix
+# of tones: ours has up to 0.05, and mostly 0.09 or more if it is clipped to half its height.
+TIME_AT_TOP = 0.21
+TIME_AT_TOP_MIXED = {"break": 0.08, "crash": 0.12}
 PITCH_CENTS = 10  # Trained listeners notice about 5 to 10.
 # In sounds.difference_db. For breaks, the same sound 6% faster or slower gives up to 9.3 and the
 # same kind of glass from another seed up to 9.8, so 12 needs another kind of glass.
-DIFFERENCE_DB = {"throw": 6.0, "break": 12.0, "crash": 12.0}
+DIFFERENCE_DB = {"throw": 6.0, "break": 12.0, "crash": 12.0, "crack": 8.0, "power": 12.0,
+                 "menu": 12.0}
+SCALE_CENTS = 15  # Short notes are harder to measure and to hear than chimes.
+CHORD_SHARE = 0.9
+CHORD_NOTE_DB = -9.0  # The weakest note of a chord, compared with the strongest.
 PHONE_LOSS_DB = 3.0  # How much quieter a sound may be on a small speaker.
 THUD_SECONDS = 0.25
 
@@ -1368,13 +1379,17 @@ def peak(sound):
 def not_clipped(sound):
     """Finds a sound that was clipped first and turned down afterwards, which `peak` cannot."""
     count = sounds.flat_tops(sound.samples)
-    return ([] if count <= MAX_FLAT_TOPS
-            else [f"looks clipped: it reaches its peak {count} times, "
-                  f"the limit is {MAX_FLAT_TOPS}"])
+    if count > MAX_FLAT_TOPS:
+        return [f"looks clipped: it reaches its peak {count} times, the limit is {MAX_FLAT_TOPS}"]
+    # A sound that fades reaches its peak only once, so look at the shape of its tops as well.
+    share = sounds.time_at_top(sound.samples)
+    limit = TIME_AT_TOP_MIXED.get(sound.event, TIME_AT_TOP)
+    return ([] if share <= limit else
+            [f"looks clipped: its tops are flat for {share:.2f} of 5 ms, the limit is {limit}"])
 
 
 def loudness(sound):
-    found, want = sounds.loudness(sound.samples), sounds.LOUDNESS[sound.event]
+    found, want = sounds.loudness(sound.samples), sounds.wanted_loudness(sound.name)
     return ([] if abs(found - want) <= sounds.LOUDNESS_TOLERANCE_DB
             else [f"loudness is {found:.1f} LUFS, expected {want} within "
                   f"{sounds.LOUDNESS_TOLERANCE_DB} dB"])
@@ -1382,9 +1397,13 @@ def loudness(sound):
 
 def starts_at_once(sound):
     found = sounds.start_seconds(sound.samples)
-    return ([] if found <= START_SECONDS
-            else [f"starts after {found * 1000:.1f} ms, "
-                  f"the limit is {START_SECONDS * 1000:.0f} ms"])
+    if found > START_SECONDS:
+        return [f"starts after {found * 1000:.1f} ms, the limit is {START_SECONDS * 1000:.0f} ms"]
+    # A faint tick is a start too, but the player waits for the loud part.
+    level = sounds.start_level_db(sound.samples, START_SECONDS)
+    return ([] if level >= START_LEVEL_DB
+            else [f"starts too faintly: its first 10 ms are {-level:.1f} dB below its loudest "
+                  f"part, the limit is {-START_LEVEL_DB:.0f}"])
 
 
 def no_click_at_ends(sound):
@@ -1437,6 +1456,52 @@ def level(label, low, high, least):
     return check
 
 
+def weak(label, low, high, most):
+    """The part of the sound from low to high Hz is at most `most` dB of the whole."""
+    def check(sound):
+        found = sounds.band_db(sound.samples, low, high)
+        return ([] if found <= most
+                else [f"{label}: {low} to {high} Hz is {found:.1f} dB of the whole, "
+                      f"the limit is {most}"])
+    return check
+
+
+def shorter_than(seconds):
+    def check(sound):
+        return ([] if sound.clip.seconds < seconds else
+                [f"is {sound.clip.seconds:.2f} s long, must be under {seconds} s here"])
+    return check
+
+
+def streak_chord(sound):
+    """All notes of its level's chord and hardly anything else between them."""
+    notes = [sounds.note_hz(n)
+             for n in sounds.STREAK_CHORDS[sounds.event_and_number(sound.name)[1]]]
+    power = np.abs(np.fft.rfft(sound.samples * np.hanning(len(sound.samples)))) ** 2
+    frequencies = np.fft.rfftfreq(len(sound.samples), 1 / sounds.RATE)
+    levels = [power[np.abs(frequencies / hz - 1) < 0.02].sum() for hz in notes]
+    share = sum(levels) / power[(frequencies > 100) & (frequencies < notes[-1] * 1.02)].sum()
+    weakest = 10 * math.log10(max(min(levels) / max(levels), 1e-10))
+    return ([] if share >= CHORD_SHARE and weakest >= CHORD_NOTE_DB else
+            [f"is not the chord of its level: {share:.0%} is in it, needs {CHORD_SHARE:.0%}, "
+             f"and its weakest note is {weakest:.1f} dB, needs {CHORD_NOTE_DB}"])
+
+
+def tune(least, most):
+    """From its first note to its last it moves by `least` to `most` half tones, to the scale."""
+    def check(sound):
+        first, last = sounds.first_and_last_hz(sound.samples)
+        moved, off, problems = 12 * math.log2(last / first), sounds.cents_off_scale(last), []
+        if not least <= moved <= most:
+            problems.append(f"moves by {moved:+.1f} half tones from its first note to its last, "
+                            f"expected {least} to {most}")
+        if abs(off) > SCALE_CENTS:
+            problems.append(f"ends on {last:.0f} Hz, {off:+.0f} cents from the scale, "
+                            f"the limit is {SCALE_CENTS}")
+        return problems
+    return check
+
+
 def heard_on_a_phone(sound):
     loss = sounds.loudness(sound.samples) - sounds.loudness(sounds.on_a_phone(sound.samples))
     return ([] if loss <= PHONE_LOSS_DB else
@@ -1459,7 +1524,17 @@ SOUND_RULES = {
     "gem": [*SOUND, chime_pitch],
     "crash": [*SOUND, level("low thud", 0, 300, -8), level("glass", 2000, 24000, -10),
               thud_on_a_phone, different],
+    # Dull, so that it does not sound like glass that broke.
+    "crack": [*SOUND, weak("is too bright for a dull crack", 2000, 24000, -10),
+              shorter_than(0.35), different],
+    "streak": [*SOUND, streak_chord, shorter_than(1.0)],
+    "power": [*SOUND, tune(7, 36), different],
+    # It repeats every second.
+    "low": [*SOUND, weak("is too sharp for a soft heartbeat", 1500, 24000, -20),
+            shorter_than(0.6)],
 }
+MENU_RULES = {1: [tune(-0.5, 0.5), shorter_than(0.15)], 2: [tune(-12, -2), shorter_than(0.3)],
+              3: [tune(5, 36)]}
 
 
 COMMON = [solid, moved(), centred, one_material, style_material]
@@ -1518,6 +1593,7 @@ RULES = {
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],
     **{f"sfx_{event}_{number:02d}": rules for event, rules in SOUND_RULES.items()
        for number in range(1, asset_config.SOUNDS[event] + 1)},
+    **{f"sfx_menu_{number:02d}": [*SOUND, *own, different] for number, own in MENU_RULES.items()},
     **{f"music_{world}": music.RULES for world in (asset_config.ENDLESS, *asset_config.WORLDS)},
 }
 
