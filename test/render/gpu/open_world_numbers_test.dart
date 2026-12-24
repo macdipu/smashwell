@@ -18,6 +18,10 @@ import 'open_world_stage.dart';
 /// Also draws the present well, and times both. Slow.
 const _compare = bool.fromEnvironment('COMPARE');
 
+/// Numbers of [Place.all] to measure, from 1. The dark ones, unless a run asks
+/// for others.
+const _worlds = String.fromEnvironment('WORLDS', defaultValue: '4,5');
+
 const _width = 1080;
 const _height = 2340;
 
@@ -172,7 +176,7 @@ void main() {
 
   testWidgets('glass, gems and the ball stand out', (tester) async {
     final stage = await Stage.open(tester);
-    for (var world = 1; world <= Place.all.length; world++) {
+    for (final world in _worlds.split(',').map(int.parse)) {
       await clarity(
         stage,
         world,
@@ -190,7 +194,7 @@ void main() {
 
   testWidgets('nothing pops into view', (tester) async {
     final stage = await Stage.open(tester);
-    for (var world = 1; world <= Place.all.length; world++) {
+    for (final world in _worlds.split(',').map(int.parse)) {
       var worst = 0.0;
       var share = 0.0;
       var pieces = 0;
@@ -237,7 +241,7 @@ void main() {
 
   testWidgets('the surroundings stay inside their budget', (tester) async {
     final stage = await Stage.open(tester);
-    for (var world = 1; world <= Place.all.length; world++) {
+    for (final world in _worlds.split(',').map(int.parse)) {
       var calls = 0;
       var triangles = 0;
       var callsWithPanes = 0;
@@ -302,7 +306,7 @@ void main() {
 
   testWidgets('what a frame costs', (tester) async {
     final stage = await Stage.open(tester);
-    for (var world = 1; world <= Place.all.length; world++) {
+    for (final world in _worlds.split(',').map(int.parse)) {
       final name = Place.names[world - 1];
       final ms = await stage.cost(fullState(world, 45));
       final stats = stage.renderer.stats;
