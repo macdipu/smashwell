@@ -211,9 +211,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 ## Stage 4: full content
 
-- [~] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
+- [x] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
   - Accept: rotating pane, door, thick pane and rods have rule tests.
-- [ ] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
+  - Result: all four have rules and tests, and rooms without them play as before, compared over thousands of runs. Reviewed, and the findings are fixed. 1,013 core, 558 app and 75 GPU tests passed. Nothing draws them yet (T035a), and no file with real rotating glass was tested (T033a). When T022 arrives, check its segments for world 5 on: rods need `turn`, and rotating panes and buttons have fixed places.
+- [~] **T031 Burst and Rain** · game-core · needs GATE 3 · gameplay
   - Accept: all power-up edge cases have tests.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
 - [ ] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
