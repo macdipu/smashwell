@@ -6,14 +6,14 @@
 2. A tap throws one ball towards that point.
 3. Balls break glass and gems. Gems give balls back.
 4. Hitting unbroken glass, a closed door or rods costs balls and ends the streak.
-5. The run ends when the count is 0 and no thrown ball is still moving. Score is depth in metres.
+5. The run ends when the count is 0, no thrown ball is still moving and Rain is not active. Score is depth in metres.
 
 ## Events
 
 | Event | Effect |
 | --- | --- |
 | Start of run | 30 balls |
-| Throw | -1 ball, whatever the streak level |
+| Throw | -1 ball, whatever the streak level. 0 during Rain |
 | Amber gem | +3 balls |
 | Jade gem | +6 balls |
 | Star gem | +12 balls |
@@ -40,6 +40,24 @@ Missing a power-up does not reset the streak.
 - Nothing but its time, or another power-up, ends an active one. A crash does not.
 - Feather halves the speed of the fall in every room it reaches. Balls already in the air keep their speed.
 
+**Burst**
+
+- While it is active, a ball explodes at the first glass it hits: a pane, what is left of one, or the button of a door. The ball is then gone. It does not matter when it was thrown.
+- The explosion clears all glass within 1.5 m of the point that the ball touched, above and below, whatever is in between. Every shard that touches this sphere falls, and so do those left without a path to the rim. A pane counts as flat, halfway through its thickness.
+- Thick glass breaks at once, whole or cracked, also if another pane was hit.
+- A door button breaks if any of it is in reach, unless the camera has gone by.
+- Nothing else is touched: gems and power-ups must still be hit, and doors and rods are not glass. A ball that hits one of these, or the wall, does the same as without Burst, and can explode later.
+- It pays no balls and does not count for the streak, like all glass.
+- Balls move one after the other, also those of one throw. So one can fly through what another cleared in the same step, and explode further down.
+- A hit up to 0.9 m from the axis always clears the way for the camera.
+
+**Rain**
+
+- A throw is free if Rain is active in its step. The throw limit and the balls per throw of the streak stay. A crash still costs balls.
+- With 0 balls the run goes on until Rain ends. Balls still in the air then are waited for, as at any time, and can save the run.
+- Another power-up used during Rain ends it, so with 0 balls and none in the air it also ends the run. Another Rain starts its full time and keeps the run going.
+- A Rain that is only held does not keep the run going. It can still be used while the last ball flies.
+
 ## Streak
 
 - The streak and its level go on through rooms and worlds.
@@ -59,7 +77,7 @@ Each row needs a unit test.
 | Several balls hit one gem | It pays once and adds 1 to the streak |
 | Power-up collected while holding one | The new one replaces the old one |
 | Power-up active at the end of a room | It carries into the next room |
-| Rain active with 0 balls | The player can throw. The run ends when Rain ends, unless the count is above 0 |
+| Rain active with 0 balls | The player can throw. The run ends when Rain ends, unless the count is above 0 or a ball is still flying |
 | Fast tapping | At most 8 throws per second. Extra taps are ignored and cost nothing |
 | Two fingers | Each touch throws, within the same limit |
 | Feather active | The room ends by depth, so it lasts longer than 30 s. Music and moving panes keep their tempo, and so do the throw limit, the second without a crash and the life of a ball |
@@ -76,6 +94,7 @@ These say how things are counted. They change nothing in play.
 - The balls at the start of a room are those at the end of the one before. Balls in the air are not counted. What they bring later counts for the room that the camera is in then.
 - A run ends by a crash if a crash took the last balls, also if a ball still in the air brings nothing back. If the last ball was thrown, the run is out of balls, also if the camera crashes while that ball flies.
 - After a gem saves the run, only what takes the last balls next decides.
+- A free throw takes no ball, so it is never the reason. After Rain with 0 balls, the reason is what took the last ball before.
 
 ## Starting numbers
 
@@ -147,7 +166,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
 - A hit releases every shard that touches a 0.9 m circle around the hit point.
 - Shards with no remaining path to the rim fall as well. The list of neighbours comes from the asset data.
 - When the camera reaches the pane, it is a crash if any remaining shard overlaps the 0.6 m circle at the centre.
-- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits. Every ball counts, also two of one throw. Cracked glass is still a crash.
+- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits. Every ball counts, also two of one throw. Cracked glass is still a crash. Burst breaks thick glass at once.
 - A ball that breaks glass keeps 60% of its speed and can hit something else.
 - Gap glass: a ball flies through the opening if the whole ball fits. It then breaks nothing and keeps its speed. If any part of it touches the edge, that is a hit where it touches the glass. Everywhere else the pane breaks at the first hit, like flat glass.
 - The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.78 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
