@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_glass.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -95,51 +96,49 @@ class _GameOverScreenState extends State<GameOverScreen> {
       body: WellScreen(
         broken: true,
         warm: widget.newBest,
-        title: SoftShade(
-          fade: 28,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Spacer(),
-              Flexible(
-                flex: 5,
-                child: PressGate(
-                  ready: ready,
-                  builder: ({required enabled}) => OwnerHold(
-                    onHeld: enabled ? widget.onShowReplayCounts : null,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(l10n.gameOver, style: boldText(context, 40)),
-                    ),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Spacer(),
+            Flexible(
+              flex: 5,
+              child: PressGate(
+                ready: ready,
+                builder: ({required enabled}) => OwnerHold(
+                  onHeld: enabled ? widget.onShowReplayCounts : null,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: CutText.title(l10n.gameOver, size: 44),
                   ),
                 ),
               ),
-              if (widget.newBest || best > 0)
-                Flexible(
-                  flex: 4,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: widget.newBest
-                          ? _NewBest(l10n.newBestDepth)
-                          : Text(
-                              l10n.bestDepthIs(best),
-                              style: boldText(
-                                context,
-                                20,
-                                color: ScreenColors.glass,
-                              ),
+            ),
+            if (widget.newBest || best > 0)
+              Flexible(
+                flex: 4,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: widget.newBest
+                        ? _NewBest(l10n.newBestDepth)
+                        : Text(
+                            l10n.bestDepthIs(best),
+                            style: boldText(
+                              context,
+                              20,
+                              color: ScreenColors.glass,
                             ),
-                    ),
+                          ),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
-        middle: _Result(
+        middle: CutText.number(
           l10n.depthMetres(wholeMetres(widget.depth)),
-          best: widget.newBest,
+          size: 80,
+          ink: widget.newBest ? CutInk.amber : CutInk.ice,
         ),
         button: PressGate(
           ready: ready,
@@ -155,42 +154,6 @@ class _GameOverScreenState extends State<GameOverScreen> {
   }
 }
 
-/// The depth in light that comes up from the well, warm if it is the best.
-class _Result extends StatelessWidget {
-  const _Result(this.depth, {required this.best});
-
-  final String depth;
-  final bool best;
-
-  @override
-  Widget build(BuildContext context) => ShaderMask(
-    // The default blend, modulate, keeps the thickness dark.
-    shaderCallback: (bounds) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: best
-          ? const [Color(0xFFFFFFFF), Color(0xFFFFE9C4), Color(0xFFFFC36B)]
-          : const [Color(0xFFFFFFFF), Color(0xFFF1FAFF), Color(0xFFA6DBF6)],
-      stops: const [0.2, 0.5, 0.82],
-    ).createShader(bounds),
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Text(
-        depth,
-        style: boldText(context, 80).copyWith(
-          shadows: [
-            for (var down = 1.0; down <= 6; down++)
-              Shadow(
-                color: best ? const Color(0xFF6B4726) : const Color(0xFF2C5A78),
-                offset: Offset(0, down),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// Between two pieces of amber glass.
 class _NewBest extends StatelessWidget {
   const _NewBest(this.label);
@@ -203,7 +166,7 @@ class _NewBest extends StatelessWidget {
     children: [
       const _Gem(),
       const SizedBox(width: 12),
-      Text(label, style: boldText(context, 26, color: ScreenColors.accent)),
+      CutText.title(label, size: 24, ink: CutInk.amber),
       const SizedBox(width: 12),
       const _Gem(),
     ],

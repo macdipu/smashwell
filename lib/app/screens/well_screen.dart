@@ -41,7 +41,7 @@ class WellScreen extends StatelessWidget {
       final size = constraints.biggest;
       // On a low screen, the title needs more room. The buttons of Home may
       // then cover the lower part of the pane.
-      final low = ((640 - size.height) / 160).clamp(0.0, 1.0);
+      final low = ((780 - size.height) / 300).clamp(0.0, 1.0);
       final down = (broken ? 12 : 36) * low;
       final pane = math.min(
         size.width * 0.4,

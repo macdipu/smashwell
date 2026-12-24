@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
-import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/app/screens/run_counters.dart';
 
 import '../../render/well/fake_sim.dart';
 import 'harness.dart';
@@ -27,10 +27,10 @@ void main() {
         final app = TestApp(tester);
         await app.launchGame();
         await app.startGame(l10n.play);
-        final panel = tester.getRect(find.byType(SoftShade));
+        final panel = tester.getRect(find.byType(RunCounters));
         expect(panel.center.dx, closeTo(160, 0.5));
         final count = tester.getRect(
-          find.text(l10n.ballCount(loadBalance().startBalls)),
+          findLabel(l10n.ballCount(loadBalance().startBalls)),
         );
         expect(count.bottom, lessThan(568 / 4));
         expectFits(tester, [
@@ -73,7 +73,7 @@ void main() {
           l10n.close,
         ]);
         await tester.scrollUntilVisible(
-          find.text(l10n.playerCounts(1, 0, 0, 0)),
+          findLabel(l10n.playerCounts(1, 0, 0, 0)),
           100,
           scrollable: find.byType(Scrollable).last,
         );
@@ -85,7 +85,7 @@ void main() {
           expect(button.size!.height, greaterThanOrEqualTo(48));
         }
 
-        await tester.tap(find.text(l10n.nextPlayer));
+        await tester.tap(findLabel(l10n.nextPlayer));
         await tester.settle();
         expectFits(tester, [
           l10n.startPlayerTitle(21),
@@ -109,7 +109,7 @@ void main() {
       await app.launch();
       await app.play();
       await app.reachGameOver(depth);
-      expect(find.text(l10n.depthMetres(shown)), findsOneWidget);
+      expect(findLabel(l10n.depthMetres(shown)), findsOneWidget);
     });
   }
 
@@ -130,7 +130,7 @@ void main() {
       await app.reachGameOver(depth);
       final reason = 'after $depth m';
       expect(
-        find.text(l10n.newBestDepth),
+        findLabel(l10n.newBestDepth),
         isNew ? findsOneWidget : findsNothing,
         reason: reason,
       );
@@ -140,10 +140,26 @@ void main() {
         reason: reason,
       );
       if (best != null) {
-        expect(find.text(l10n.bestDepthIs(best)), findsOneWidget);
+        expect(findLabel(l10n.bestDepthIs(best)), findsOneWidget);
       }
       await app.playAgain();
     }
+  });
+
+  testWidgets('no best depth is claimed when the save could not be read', (
+    tester,
+  ) async {
+    final app = TestApp(tester);
+    // A folder in its place exists, but cannot be read as a file.
+    Directory(app.saveFile.path).createSync();
+    await app.launch();
+    await app.play();
+    await app.reachGameOver(110);
+    expect(findLabel(l10n.newBestDepth), findsNothing);
+    expect(find.textContaining(l10n.bestDepth), findsNothing);
+    await app.playAgain();
+    await app.reachGameOver(90);
+    expect(find.textContaining(l10n.bestDepth), findsNothing);
   });
 
   testWidgets('a run that broke down is never a new best', (tester) async {
@@ -155,9 +171,9 @@ void main() {
     await app.playAgain();
     app.sendFailure();
     await tester.settle();
-    expect(find.text(l10n.depthMetres(500)), findsOneWidget);
-    expect(find.text(l10n.newBestDepth), findsNothing);
-    expect(find.text(l10n.bestDepthIs(110)), findsOneWidget);
+    expect(findLabel(l10n.depthMetres(500)), findsOneWidget);
+    expect(findLabel(l10n.newBestDepth), findsNothing);
+    expect(findLabel(l10n.bestDepthIs(110)), findsOneWidget);
     await tester.pump(GameOverScreen.tapGuard);
   });
 
@@ -172,7 +188,7 @@ void main() {
     await app.reachGameOver();
 
     await app.openReplayCounts(l10n.gameOver);
-    expect(find.text(l10n.playerCounts(1, 1, 0, 0)), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(1, 1, 0, 0)), findsOneWidget);
     await app.startNextPlayer(2);
     expect(app.savedReplays, [1, 0]);
 
@@ -189,12 +205,12 @@ void main() {
     final app = TestApp(tester);
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    await tester.tap(find.text(l10n.nextPlayer));
+    await tester.tap(findLabel(l10n.nextPlayer));
     await tester.settle();
-    expect(find.text('Start player 2?'), findsOneWidget);
-    await tester.tap(find.text(l10n.cancel));
+    expect(findLabel('Start player 2?'), findsOneWidget);
+    await tester.tap(findLabel(l10n.cancel));
     await tester.settle();
-    expect(find.text(l10n.replayCountsTitle), findsOneWidget);
+    expect(findLabel(l10n.replayCountsTitle), findsOneWidget);
     expect(app.savedReplays, [0]);
   });
 
@@ -203,11 +219,11 @@ void main() {
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
     for (final label in [l10n.nextPlayer, l10n.startPlayer(2)]) {
-      await tester.tap(find.text(label));
-      await tester.tap(find.text(label), warnIfMissed: false);
+      await tester.tap(findLabel(label));
+      await tester.tap(findLabel(label), warnIfMissed: false);
       await tester.settle();
     }
-    expect(find.text(l10n.play), findsOneWidget);
+    expect(findLabel(l10n.play), findsOneWidget);
     expect(app.savedReplays, [0, 0]);
   });
 
@@ -221,13 +237,13 @@ void main() {
     await app.openReplayCounts(l10n.gameOver);
     app.blockWrites();
     await app.startNextPlayer(2);
-    expect(find.text(l10n.countNotSaved), findsOneWidget);
-    expect(find.text(l10n.playerCounts(1, 0, 0, 0)), findsOneWidget);
-    expect(find.text(l10n.playerCounts(2, 0, 0, 0)), findsNothing);
+    expect(findLabel(l10n.countNotSaved), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(1, 0, 0, 0)), findsOneWidget);
+    expect(findLabel(l10n.playerCounts(2, 0, 0, 0)), findsNothing);
 
     app.unblockWrites();
     await app.startNextPlayer(2);
-    expect(find.text(l10n.play), findsOneWidget);
+    expect(findLabel(l10n.play), findsOneWidget);
     expect(app.savedReplays, [0, 0]);
   });
 
@@ -235,7 +251,7 @@ void main() {
     tester,
   ) async {
     final app = TestApp(tester);
-    final list = find.text(l10n.replayCountsTitle);
+    final list = findLabel(l10n.replayCountsTitle);
     await app.launch();
     await app.hold(l10n.appTitle, const Duration(milliseconds: 2900));
     expect(list, findsNothing);
@@ -252,7 +268,7 @@ void main() {
     // A real finger is never quite still.
     await tester.pump(GameOverScreen.quietTime);
     final finger = await tester.startGesture(
-      tester.getCenter(find.text(l10n.gameOver)),
+      tester.getCenter(findLabel(l10n.gameOver)),
     );
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -272,7 +288,7 @@ void main() {
     Directory(app.saveFile.path).createSync();
     await app.launch();
     await app.openReplayCounts(l10n.appTitle);
-    expect(find.text(l10n.saveUnreadable), findsOneWidget);
+    expect(findLabel(l10n.saveUnreadable), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -282,11 +298,11 @@ void main() {
     await app.play();
     await app.reachGameOver();
     await app.openReplayCounts(l10n.gameOver);
-    expect(find.text(l10n.countsLost), findsNothing);
-    expect(find.text(l10n.countNotSaved), findsNothing);
-    await tester.tap(find.text(l10n.close));
+    expect(findLabel(l10n.countsLost), findsNothing);
+    expect(findLabel(l10n.countNotSaved), findsNothing);
+    await tester.tap(findLabel(l10n.close));
     await tester.settle();
-    expect(find.text(l10n.gameOver), findsOneWidget);
+    expect(findLabel(l10n.gameOver), findsOneWidget);
     expect(app.savedReplays, [0]);
   });
 
@@ -304,7 +320,7 @@ void main() {
     await app.reachGameOver();
     await app.openReplayCounts(l10n.gameOver);
     // The current player is in view without scrolling, above the warnings.
-    final current = find.text(l10n.playerCounts(1, 1, 0, 0));
+    final current = findLabel(l10n.playerCounts(1, 1, 0, 0));
     expect(
       tester
           .getRect(find.byType(Scrollable).last)
@@ -313,10 +329,10 @@ void main() {
     );
     expect(
       tester.getRect(current).bottom,
-      lessThanOrEqualTo(tester.getRect(find.text(l10n.countsLost)).top),
+      lessThanOrEqualTo(tester.getRect(findLabel(l10n.countsLost)).top),
     );
-    expect(find.text(l10n.countsLost), findsOneWidget);
-    expect(find.text(l10n.countNotSaved), findsOneWidget);
+    expect(findLabel(l10n.countsLost), findsOneWidget);
+    expect(findLabel(l10n.countNotSaved), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

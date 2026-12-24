@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/glass_name.dart';
@@ -29,9 +30,17 @@ Balance loadBalance() =>
 RunEnded runEnded([double depth = 110]) =>
     RunEnded(depth: depth, world: 1, room: 1, steps: 1800);
 
-/// The text [label], or the drawn name of the game.
-Finder findLabel(String label) =>
-    label == l10n.appTitle ? find.byType(GlassName) : find.text(label);
+/// The text [label], in the font or in our own letters, or the drawn name of
+/// the game.
+Finder findLabel(String label) => find.byWidgetPredicate(
+  (widget) => switch (widget) {
+    Text(:final data) => data == label,
+    CutText(:final text) => widget.isDrawn && text == label,
+    GlassName() => label == l10n.appTitle,
+    _ => false,
+  },
+  description: 'label "$label"',
+);
 
 extension Settle on WidgetTester {
   /// Waits for short animations. Not `pumpAndSettle`, which never comes back
@@ -166,7 +175,7 @@ class TestApp {
 
   /// Taps [button] and waits until the run is on the screen.
   Future<void> startGame(String button) async {
-    await tester.tap(find.text(button));
+    await tester.tap(findLabel(button));
     await tester.pump();
     // Reads files.
     await tester.runAsync(
@@ -182,7 +191,7 @@ class TestApp {
   }
 
   Future<void> play() async {
-    await tester.tap(find.text(l10n.play));
+    await tester.tap(findLabel(l10n.play));
     await tester.settle();
   }
 
@@ -202,7 +211,7 @@ class TestApp {
 
   Future<void> playAgain() async {
     await tester.pump(GameOverScreen.quietTime);
-    await tester.tap(find.text(l10n.playAgain));
+    await tester.tap(findLabel(l10n.playAgain));
     await tester.settle();
   }
 
@@ -222,9 +231,9 @@ class TestApp {
 
   /// In the open replay counts.
   Future<void> startNextPlayer(int player) async {
-    await tester.tap(find.text(l10n.nextPlayer));
+    await tester.tap(findLabel(l10n.nextPlayer));
     await tester.settle();
-    await tester.tap(find.text(l10n.startPlayer(player)));
+    await tester.tap(findLabel(l10n.startPlayer(player)));
     await tester.settle();
   }
 }

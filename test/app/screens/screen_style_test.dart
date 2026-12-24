@@ -5,8 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/save/save_store.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/well_screen.dart';
+
+import 'harness.dart';
 
 double contrast(Color text, double behind) {
   final light = text.computeLuminance();
@@ -14,6 +18,47 @@ double contrast(Color text, double behind) {
       ? (light + 0.05) / (behind + 0.05)
       : (behind + 0.05) / (light + 0.05);
 }
+
+/// The luminance of the brightest pixel in an area of the shown [WellScreen].
+Future<double Function(Rect area)> brightestOf(WidgetTester tester) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find
+        .ancestor(
+          of: find.byType(WellScreen),
+          matching: find.byType(RepaintBoundary),
+        )
+        .first,
+  );
+  final (bytes, width) = (await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final data = await image.toByteData();
+    final width = image.width;
+    image.dispose();
+    return (data!, width);
+  }))!;
+  double brightestIn(Rect area) {
+    var brightest = 0.0;
+    for (var y = area.top.ceil(); y < area.bottom; y++) {
+      for (var x = area.left.ceil(); x < area.right; x++) {
+        final at = (y * width + x) * 4;
+        final light = ui.Color.fromARGB(
+          255,
+          bytes.getUint8(at),
+          bytes.getUint8(at + 1),
+          bytes.getUint8(at + 2),
+        ).computeLuminance();
+        if (light > brightest) brightest = light;
+      }
+    }
+    return brightest;
+  }
+
+  return brightestIn;
+}
+
+Color darkestOf(CutInk ink) => ink.face.reduce(
+  (a, b) => a.computeLuminance() < b.computeLuminance() ? a : b,
+);
 
 void main() {
   test('the colours are those of world 1 in the style file', () {
@@ -43,6 +88,13 @@ void main() {
         contrast(text, behind.computeLuminance()),
         greaterThanOrEqualTo(4.5),
       );
+    }
+  });
+
+  test('drawn text has a contrast of 4.5:1 with its own contour', () {
+    final contour = ScreenColors.contour.computeLuminance();
+    for (final ink in CutInk.values) {
+      expect(contrast(darkestOf(ink), contour), greaterThanOrEqualTo(4.5));
     }
   });
 
@@ -87,20 +139,7 @@ void main() {
         for (var i = 0; i < frames; i++) {
           await tester.pump(const Duration(milliseconds: 40));
         }
-        final boundary = tester.renderObject<RenderRepaintBoundary>(
-          find
-              .ancestor(
-                of: find.byType(WellScreen),
-                matching: find.byType(RepaintBoundary),
-              )
-              .first,
-        );
-        final bytes = (await tester.runAsync(() async {
-          final image = await boundary.toImage();
-          final data = await image.toByteData();
-          image.dispose();
-          return data!;
-        }))!;
+        final brightest = await brightestOf(tester);
         final button = tester.getRect(find.byType(FilledButton));
         for (final (name, area) in [
           ('title', Rect.fromLTRB(24, 30, size.width - 24, 140)),
@@ -108,29 +147,82 @@ void main() {
           if (broken)
             ('depth', tester.getRect(find.byKey(const ValueKey('depth')))),
         ]) {
-          var brightest = 0.0;
-          for (var y = area.top.ceil(); y < area.bottom; y++) {
-            for (var x = area.left.ceil(); x < area.right; x++) {
-              final at = (y * size.width.toInt() + x) * 4;
-              final light = ui.Color.fromARGB(
-                255,
-                bytes.getUint8(at),
-                bytes.getUint8(at + 1),
-                bytes.getUint8(at + 2),
-              ).computeLuminance();
-              if (light > brightest) brightest = light;
-            }
-          }
+          final behind = brightest(area);
           // The picture must really be there.
-          expect(brightest, greaterThan(0.005), reason: name);
+          expect(behind, greaterThan(0.005), reason: name);
           expect(
-            contrast(ScreenColors.text, brightest),
+            contrast(ScreenColors.text, behind),
             greaterThanOrEqualTo(4.5),
             reason: name,
           );
         }
       });
     }
+  }
+
+  for (final size in const [Size(360, 780), Size(360, 640), Size(320, 480)]) {
+    testWidgets('the best depth can be read on Home and after a run at $size', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..padding = const FakeViewPadding(top: 24, bottom: 24);
+      addTearDown(tester.view.reset);
+      final app = TestApp(tester);
+      SaveStore.open(app.folder).runFinished(247);
+      await app.launch();
+
+      /// Where a text is, its darkest colour, and the contrast that it needs.
+      (Rect, Color, double) shown(String label) {
+        final found = findLabel(label);
+        final (color, least) = switch (tester.widget(found)) {
+          // Large, and with a dark contour of its own, tested below.
+          CutText(:final ink) => (darkestOf(ink), 3.0),
+          final Text text => (text.style!.color!, 4.5),
+          _ => throw StateError('no text'),
+        };
+        return (tester.getRect(found), color, least);
+      }
+
+      final home = [shown(l10n.bestDepth), shown(l10n.depthMetres(247))];
+      await app.play();
+      await app.reachGameOver(110);
+      final after = [shown(l10n.bestDepthIs(247))];
+      await app.playAgain();
+      await app.reachGameOver(300);
+      after.add(shown(l10n.newBestDepth));
+
+      // The same places on the same well, without the text.
+      for (final (texts, broken) in [(home, false), (after, true)]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: RepaintBoundary(
+              child: WellScreen(
+                broken: broken,
+                moving: !broken,
+                title: const SizedBox(),
+                button: const SizedBox(),
+              ),
+            ),
+          ),
+        );
+        for (var moment = 0; moment < (broken ? 1 : 12); moment++) {
+          await tester.pump(const Duration(milliseconds: 170));
+          final brightest = await brightestOf(tester);
+          for (final (place, color, least) in texts) {
+            final behind = brightest(place);
+            expect(behind, greaterThan(0.001));
+            expect(
+              contrast(color, behind),
+              greaterThanOrEqualTo(least),
+              reason: '$place',
+            );
+          }
+        }
+      }
+    });
   }
 
   testWidgets('a very low window at the largest font size does not overflow', (

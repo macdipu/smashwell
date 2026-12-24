@@ -37,7 +37,6 @@ class PanePainter extends CustomPainter {
   /// the pane.
   static const extent = 2.8;
 
-  static const _cracks = 13;
   static const _shadow = Color(0xFF07131C);
 
   static Offset _at(double angle, double radius) =>
@@ -85,9 +84,10 @@ class PanePainter extends CustomPainter {
   }
 
   void _paintPieces(Canvas canvas, double radius) {
+    final cracks = broken ? 13 : 9;
     final angles = [
-      for (var i = 0; i < _cracks; i++)
-        (i + 0.55 * _vary(i)) * 2 * math.pi / _cracks,
+      for (var i = 0; i < cracks; i++)
+        (i + 0.55 * _vary(i)) * 2 * math.pi / cracks,
     ];
     double tip(int i) =>
         radius *
@@ -95,9 +95,9 @@ class PanePainter extends CustomPainter {
             ? 0.7 + 0.15 * _vary(i * 5 + 2)
             : 0.36 + 0.1 * _vary(i * 5 + 2));
     final outer = radius * 0.94;
-    for (var i = 0; i < _cracks; i++) {
+    for (var i = 0; i < cracks; i++) {
       final from = angles[i];
-      final sweep = (angles[(i + 1) % _cracks] - from) % (2 * math.pi);
+      final sweep = (angles[(i + 1) % cracks] - from) % (2 * math.pi);
       List<Offset> arc(double radius, double start, double end) {
         final parts = math.max(2, (sweep / 0.12).ceil());
         return [
@@ -125,7 +125,7 @@ class PanePainter extends CustomPainter {
               ],
             ]
           : [
-              // An outer piece, and one or two that point at the ball.
+              // An outer piece, and one that points at the ball.
               [
                 _at(from + lean, bend),
                 ...arc(outer, 0, 1),
@@ -135,11 +135,6 @@ class PanePainter extends CustomPainter {
               [
                 _at(from, near),
                 _at(from + lean, bend),
-                notch,
-                _at(from + sweep * 0.5, near * 1.08),
-              ],
-              [
-                _at(from + sweep * 0.5, near * 1.08),
                 notch,
                 _at(from + sweep, bend * 1.02),
                 _at(from + sweep, far),
@@ -280,16 +275,11 @@ class PanePainter extends CustomPainter {
             (1.95, 1.13, 0.11, 0.9),
           ]
         : const [
-            (3.75, 0.64, 0.12, 0.6),
-            (4.75, 0.7, 0.09, 2.2),
-            (5.65, 0.72, 0.15, 1.1),
-            (0.45, 0.62, 0.1, 3.1),
-            (1.35, 0.74, 0.12, 4.4),
-            (2.45, 0.66, 0.14, 5.2),
+            (5.65, 0.74, 0.15, 1.1),
+            (2.45, 0.7, 0.14, 5.2),
             (3.3, 1.07, 0.12, 0.7),
             (5.2, 1.16, 0.13, 3.6),
             (0.95, 1.16, 0.18, 2.4),
-            (2.15, 1.2, 0.08, 1.7),
             (4.25, 1.12, 0.07, 5.0),
           ];
     for (final (angle, away, size, turn) in pieces) {
@@ -347,8 +337,8 @@ class PanePainter extends CustomPainter {
         const [0.3, 0.52, 1],
       )..blendMode = BlendMode.plus,
     );
-    for (var i = 0; i < 14; i++) {
-      final angle = (i + 0.7 * _vary(i * 2)) * 2 * math.pi / 14;
+    for (var i = 0; i < 9; i++) {
+      final angle = (i + 0.7 * _vary(i * 2)) * 2 * math.pi / 9;
       final from = _at(angle, radius * (0.36 + 0.08 * _vary(i)));
       final to = _at(angle, radius * (0.56 + 0.32 * _vary(i * 3 + 1)));
       canvas.drawPath(

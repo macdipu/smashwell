@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/glass_name.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
@@ -35,28 +38,33 @@ class HomeScreen extends StatelessWidget {
         child: WellScreen(
           broken: false,
           moving: true,
-          title: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                flex: 3,
-                child: OwnerHold(
-                  onHeld: onShowReplayCounts,
-                  child: GlassName(name: l10n.appTitle, shining: true),
-                ),
-              ),
-              if (best > 0) ...[
+          title: LayoutBuilder(
+            builder: (context, space) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _BestDepth(
-                      label: l10n.bestDepth,
-                      depth: l10n.depthMetres(best),
-                    ),
+                  child: OwnerHold(
+                    onHeld: onShowReplayCounts,
+                    child: GlassName(name: l10n.appTitle, shining: true),
                   ),
                 ),
+                if (best > 0) ...[
+                  // Before the name takes its share, so that it stays readable.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: math.min(42, space.maxHeight * 0.3),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _BestDepth(
+                        label: l10n.bestDepth,
+                        depth: l10n.depthMetres(best),
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
           button: Column(
             mainAxisSize: MainAxisSize.min,
@@ -91,25 +99,13 @@ class _BestDepth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: SoftShade(
-      fade: 10,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: boldText(context, 18, color: ScreenColors.glass),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              depth,
-              style: boldText(context, 28, color: ScreenColors.accent),
-            ),
-          ],
-        ),
-      ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: boldText(context, 18, color: ScreenColors.glass)),
+        const SizedBox(width: 10),
+        CutText.number(depth, size: 30, ink: CutInk.amber),
+      ],
     ),
   );
 }

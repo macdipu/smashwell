@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/shaft.dart';
@@ -47,7 +48,7 @@ class GlassPage extends StatelessWidget {
                             alignment: Alignment.centerLeft,
                             child: Semantics(
                               header: true,
-                              child: Text(title, style: boldText(context, 32)),
+                              child: CutText.title(title, size: 32),
                             ),
                           ),
                         ),

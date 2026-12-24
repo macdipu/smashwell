@@ -28,7 +28,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-- Nothing on screen looks like a default Android control. Buttons, counters and panels share one style: slabs of see-through glass with thick slanted edges that catch the light. Text that stands on a picture has a soft shade and no box.
+- Nothing on screen looks like a default Android control. Buttons, counters and panels share one style: slabs of see-through glass with thick slanted edges that catch the light. Titles and large numbers are drawn from the same cut glass as the name, in our own letters with a dark contour, and have no shade or box behind them. If a translation needs a letter that is not drawn, the font takes over for that whole text.
 - Colours come from the current world: its dark colour behind, its main colour on panels and its accent for the main button and the best depth.
 - While playing, only the ball count is large. The depth is smaller, and nothing sits in the middle of the screen.
 - Numbers are bold and can be read at a glance. A change is shown by a short movement, under 0.2 s, which reduced motion turns off.
@@ -45,7 +45,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 - When a run ends, the well stays in view for 0.8 s before game over. Taps then do nothing.
 - The ball count turns red and pulses at 5 or fewer.
 - Gem types differ by shape as well as colour.
-- Text contrast is at least 4.5:1. The numbers of a run have a dark contour that gives this contrast on any background, and a light soft shade behind them.
+- Text contrast is at least 4.5:1. Drawn titles and numbers have a dark contour that gives this contrast on any background. With few balls left, the count turns red and the ball gets a red ring.
 - Layout survives a system font size of 130%.
 - Reduced motion turns off shake, pulsing and glints and slows rotating backgrounds. It is on if the player or the phone asks for it. If the phone does, the switch in Settings is on and fixed, and says why.
 - Best depth is the deepest run that ended by the rules on this phone. A run that broke down does not count.

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_glass.dart';
+import 'package:smashwell/app/screens/cut_letters.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 
 /// The name of the game as our own lettering: heavy letters of cut glass that
@@ -24,6 +25,11 @@ class GlassName extends StatefulWidget {
   static const shineEvery = Duration(seconds: 7);
   static const _shineShare = 0.16;
 
+  /// Where a point of one of the letters is on a name of [size].
+  @visibleForTesting
+  static Offset placeOf(int letter, Offset point, Size size) =>
+      _Lettering.placeOf(letter, point) * (size.width / _Lettering.size.width);
+
   @override
   State<GlassName> createState() => _GlassNameState();
 }
@@ -34,6 +40,22 @@ class _GlassNameState extends State<GlassName>
     vsync: this,
     duration: GlassName.shineEvery,
   );
+
+  /// How far the light has run, from 0 to 1. It only tells its listeners when
+  /// that changes, so nothing is painted while the name stands still.
+  final ValueNotifier<double> _run = ValueNotifier(0);
+
+  @override
+  void initState() {
+    super.initState();
+    // At the end of each round, so that the name first stands still.
+    _shine.addListener(
+      () => _run.value = math.max(
+        0,
+        (_shine.value - 1 + GlassName._shineShare) / GlassName._shineShare,
+      ),
+    );
+  }
 
   void _startOrStop() {
     final on = widget.shining && !MediaQuery.disableAnimationsOf(context);
@@ -62,6 +84,7 @@ class _GlassNameState extends State<GlassName>
   @override
   void dispose() {
     _shine.dispose();
+    _run.dispose();
     super.dispose();
   }
 
@@ -74,20 +97,16 @@ class _GlassNameState extends State<GlassName>
         fit: StackFit.expand,
         children: [
           const PreparedPicture(painter: _NamePainter(), bleed: 12),
-          if (_shine.isAnimating) CustomPaint(painter: _ShinePainter(_shine)),
+          // Of its own, so that nothing around it is painted again.
+          RepaintBoundary(child: CustomPaint(painter: _ShinePainter(_run))),
         ],
       ),
     ),
   );
 }
 
-/// One letter: its outline, then its holes, each hole the other way round.
-typedef _Letter = List<List<Offset>>;
-
-/// The shapes, in units of about 1/130 of the height of a letter.
+/// Where each letter stands, in the units of [cutLetters].
 abstract final class _Lettering {
-  static const _height = 130.0;
-
   /// Around the letters, for the tall ends, the thickness and the shadow.
   static const _margin = EdgeInsets.fromLTRB(9, 32, 9, 44);
 
@@ -97,156 +116,33 @@ abstract final class _Lettering {
   /// Where the ball is, in the letter A.
   static const _hit = Offset(46, 66);
 
-  static const List<(double, List<Offset>)> _drawn = [
-    // The space before a letter, then its corners.
-    (0, _s),
-    (7, _m),
-    (-4, _a),
-    (-5, _s),
-    (7, _h),
-    (3, _w),
-    (2, _e),
-    (7, _l),
-    (6, _l),
-  ];
-
-  static const _s = [
-    Offset(14, 0),
-    Offset(51, 0),
-    Offset(65, 14),
-    Offset(65, 43),
-    Offset(39, 43),
-    Offset(39, 30),
-    Offset(35, 26),
-    Offset(30, 26),
-    Offset(26, 30),
-    Offset(26, 44),
-    Offset(31, 50),
-    Offset(53, 54),
-    Offset(65, 66),
-    Offset(65, 116),
-    Offset(51, 130),
-    Offset(14, 130),
-    Offset(0, 116),
-    Offset(0, 87),
-    Offset(26, 87),
-    Offset(26, 100),
-    Offset(30, 104),
-    Offset(35, 104),
-    Offset(39, 100),
-    Offset(39, 86),
-    Offset(34, 80),
-    Offset(12, 76),
-    Offset(0, 64),
-    Offset(0, 14),
-  ];
-
-  static const _m = [
-    Offset(8, 0),
-    Offset(28, 0),
-    Offset(46, 48),
-    Offset(64, 0),
-    Offset(84, 0),
-    Offset(92, 8),
-    Offset(92, 130),
-    Offset(66, 130),
-    Offset(66, 62),
-    Offset(54, 94),
-    Offset(38, 94),
-    Offset(26, 62),
-    Offset(26, 130),
-    Offset(0, 130),
-    Offset(0, 8),
-  ];
-
-  static const _a = [
-    Offset(30, 0),
-    Offset(62, 0),
-    Offset(92, 130),
-    Offset(66, 130),
-    Offset(61, 109),
-    Offset(31, 109),
-    Offset(26, 130),
-    Offset(0, 130),
-  ];
-
-  static const _h = [
-    Offset(8, 0),
-    Offset(26, 0),
-    Offset(26, 50),
-    Offset(45, 50),
-    Offset(45, 0),
-    Offset(63, 0),
-    Offset(71, 8),
-    Offset(71, 130),
-    Offset(45, 130),
-    Offset(45, 77),
-    Offset(26, 77),
-    Offset(26, 130),
-    Offset(0, 130),
-    Offset(0, 8),
-  ];
-
-  static const List<Offset> _w = [
-    Offset.zero,
-    Offset(26, 0),
-    Offset(35, 76),
-    Offset(43, 30),
-    Offset(61, 30),
-    Offset(69, 76),
-    Offset(78, 0),
-    Offset(104, 0),
-    Offset(86, 130),
-    Offset(61, 130),
-    Offset(52, 86),
-    Offset(43, 130),
-    Offset(18, 130),
-  ];
-
-  static const _e = [
-    Offset(10, 0),
-    Offset(58, 0),
-    Offset(58, 26),
-    Offset(26, 26),
-    Offset(26, 52),
-    Offset(52, 52),
-    Offset(52, 77),
-    Offset(26, 77),
-    Offset(26, 104),
-    Offset(58, 104),
-    Offset(58, 130),
-    Offset(10, 130),
-    Offset(0, 120),
-    Offset(0, 10),
-  ];
-
-  static const _l = [
-    Offset(8, 0),
-    Offset(26, 0),
-    Offset(26, 104),
-    Offset(54, 104),
-    Offset(54, 130),
-    Offset(10, 130),
-    Offset(0, 120),
-    Offset(0, 8),
+  /// The space before each letter, and the letter.
+  static const List<(double, String)> _drawn = [
+    (0, 'S'),
+    (7, 'M'),
+    (-4, 'A'),
+    (-5, 'S'),
+    (7, 'H'),
+    (3, 'W'),
+    (2, 'E'),
+    (7, 'L'),
+    (6, 'L'),
   ];
 
   /// The jagged hole that the ball made. It is small enough that the A stays
   /// an A.
   static final List<Offset> _hole = [
     for (var i = 13; i >= 0; i--)
-      _hit + Offset.fromDirection(i * 2 * math.pi / 14, i.isEven ? 25 : 20.5),
+      _hit + Offset.fromDirection(i * 2 * math.pi / 14, i.isEven ? 27 : 22.5),
   ];
 
   static final double _width = _drawn.fold(
     0,
     (width, letter) =>
-        width +
-        letter.$1 +
-        letter.$2.fold(0, (most, corner) => math.max(most, corner.dx)),
+        width + letter.$1 + cutLetterWidth(cutLetters[letter.$2]!),
   );
 
-  static final Size size = _margin.inflateSize(Size(_width, _height));
+  static final Size size = _margin.inflateSize(Size(_width, cutLetterHeight));
 
   /// Puts a point of a letter in its place and bends the row around the well.
   static Offset _place(Offset point, double left) {
@@ -255,28 +151,39 @@ abstract final class _Lettering {
     final taller = 1 + _bow * fromMiddle * fromMiddle;
     return Offset(
       _margin.left + x,
-      _margin.top + _height / 2 + (point.dy - _height / 2) * taller,
+      _margin.top +
+          cutLetterHeight / 2 +
+          (point.dy - cutLetterHeight / 2) * taller,
     );
   }
 
-  static final (List<_Letter>, Offset) _placed = () {
-    final letters = <_Letter>[];
+  static final (List<CutLetter>, Offset) _placed = () {
+    final letters = <CutLetter>[];
     var left = 0.0;
     late Offset hit;
-    for (final (space, corners) in _drawn) {
+    for (final (space, name) in _drawn) {
       left += space;
-      final isHit = identical(corners, _a);
+      final isHit = name == 'A';
+      final letter = cutLetters[name]!;
       letters.add([
-        [for (final corner in corners) _place(corner, left)],
+        [for (final corner in letter.first) _place(corner, left)],
         if (isHit) [for (final corner in _hole) _place(corner, left)],
       ]);
       if (isHit) hit = _place(_hit, left);
-      left += corners.fold(0, (most, corner) => math.max(most, corner.dx));
+      left += cutLetterWidth(letter);
     }
     return (letters, hit);
   }();
 
-  static List<_Letter> get letters => _placed.$1;
+  static Offset placeOf(int letter, Offset point) {
+    var left = 0.0;
+    for (final (space, name) in _drawn.take(letter)) {
+      left += space + cutLetterWidth(cutLetters[name]!);
+    }
+    return _place(point, left + _drawn[letter].$1);
+  }
+
+  static List<CutLetter> get letters => _placed.$1;
   static Offset get hit => _placed.$2;
 
   static final Path outline = outlinePath(letters.expand((letter) => letter));
@@ -330,31 +237,42 @@ class _NamePainter extends CustomPainter {
 
   static void _paintHit(Canvas canvas) {
     final hit = _Lettering.hit;
-    // The hit lights the glass around it from inside.
-    canvas
+    // The hit lights the A from inside, and the letters beside it a little.
+    void light(Path glass, double reach, List<Color> colors) => canvas
       ..save()
-      ..clipPath(_Lettering.outline)
+      ..clipPath(glass)
       ..drawCircle(
         hit,
-        120,
+        reach,
         Paint()
-          ..shader = ui.Gradient.radial(
-            hit,
-            120,
-            const [Color(0xF2FFD98F), Color(0xB3FFB64D), Color(0x00FFB64D)],
-            const [0.15, 0.36, 0.8],
-          ),
-      );
+          ..shader = ui.Gradient.radial(hit, reach, colors, const [
+            0.2,
+            0.55,
+            1,
+          ]),
+      )
+      ..restore();
+    light(_Lettering.outline, 74, const [
+      Color(0x99FFC976),
+      Color(0x40FFC976),
+      Color(0x00FFC976),
+    ]);
+    light(outlinePath(_Lettering.letters[2]), 105, const [
+      Color(0xF2FFD590),
+      Color(0xBFFFB64D),
+      Color(0x33FFB64D),
+    ]);
+    canvas
+      ..save()
+      ..clipPath(_Lettering.outline);
     // Cracks run on into the letters beside it.
     const cracks = [
-      [Offset(-20, -12), Offset(-34, -26), Offset(-52, -28), Offset(-72, -44)],
-      [Offset(-22, 8), Offset(-40, 10), Offset(-56, 24), Offset(-78, 26)],
+      [Offset(-20, -12), Offset(-34, -26), Offset(-52, -30)],
+      [Offset(-22, 8), Offset(-36, 12), Offset(-50, 24)],
       [Offset(21, -10), Offset(38, -14), Offset(52, -30), Offset(74, -32)],
       [Offset(20, 12), Offset(36, 24), Offset(50, 24), Offset(76, 42)],
       [Offset(-3, -23), Offset(3, -40), Offset(-4, -52), Offset(0, -72)],
-      [Offset(-34, -26), Offset(-38, -44)],
       [Offset(38, -14), Offset(50, -6), Offset(62, -8)],
-      [Offset(-40, 10), Offset(-46, 0), Offset(-60, -2)],
     ];
     for (final crack in cracks) {
       final path = Path()
@@ -405,18 +323,19 @@ class _NamePainter extends CustomPainter {
       );
       paintCut(canvas, outline, size * 0.32, GlassTone.ice);
     }
+    // The well shows through the hole around the ball.
     canvas.drawCircle(
-      hit + const Offset(0, 3),
-      23,
+      hit + const Offset(1, 5),
+      18,
       Paint()
         ..shader = ui.Gradient.radial(
-          hit + const Offset(0, 3),
-          23,
+          hit + const Offset(1, 5),
+          18,
           const [Color(0xE6071119), Color(0xB3071119), Color(0x00071119)],
           const [0, 0.82, 1],
         ),
     );
-    paintBall(canvas, hit, 19.5);
+    paintBall(canvas, hit + const Offset(1, 2), 15.5);
   }
 
   @override
@@ -424,7 +343,7 @@ class _NamePainter extends CustomPainter {
 }
 
 extension on Canvas {
-  void paintLetter(_Letter letter) {
+  void paintLetter(CutLetter letter) {
     final path = outlinePath(letter);
     final box = path.getBounds();
     final face = outlinePath([
@@ -481,20 +400,18 @@ extension on Canvas {
 
 /// A band of light that crosses the letters.
 class _ShinePainter extends CustomPainter {
-  const _ShinePainter(this.time) : super(repaint: time);
+  const _ShinePainter(this.run) : super(repaint: run);
 
-  final Animation<double> time;
+  /// From 0 to 1. At 0 there is no light.
+  final ValueNotifier<double> run;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // At the end of each round, so that the name first stands still.
-    final run =
-        (time.value - 1 + GlassName._shineShare) / GlassName._shineShare;
-    if (run <= 0) return;
+    if (run.value == 0) return;
     const band = 110.0;
     const slant = 60.0;
     final whole = _Lettering.size;
-    final x = -band - slant + run * (whole.width + 2 * (band + slant));
+    final x = -band - slant + run.value * (whole.width + 2 * (band + slant));
     canvas
       ..scale(size.width / whole.width)
       ..clipPath(_Lettering.outline)
@@ -511,5 +428,5 @@ class _ShinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShinePainter oldDelegate) => oldDelegate.time != time;
+  bool shouldRepaint(_ShinePainter oldDelegate) => oldDelegate.run != run;
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_glass.dart';
@@ -103,5 +105,33 @@ void main() {
     expect(paints, 2);
     await frame(1, look: 1, size: 60);
     expect(paints, 3);
+  });
+
+  testWidgets('a prepared picture is freed, and made again for another pixel '
+      'ratio', (tester) async {
+    final alive = <ui.Image>{};
+    ui.Image.onCreate = alive.add;
+    ui.Image.onDispose = alive.remove;
+    addTearDown(() {
+      ui.Image.onCreate = null;
+      ui.Image.onDispose = null;
+    });
+    Future<void> frame(double ratio) => tester.pumpWidget(
+      MediaQuery(
+        data: MediaQueryData(devicePixelRatio: ratio),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 50,
+            child: PreparedPicture(painter: _CountingPainter(() {})),
+          ),
+        ),
+      ),
+    );
+    await frame(2);
+    expect(alive.single.width, 100);
+    await frame(3);
+    expect(alive.single.width, 150);
+    await tester.pumpWidget(const SizedBox());
+    expect(alive, isEmpty);
   });
 }

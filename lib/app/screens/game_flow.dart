@@ -107,7 +107,10 @@ class _GameFlowState extends State<GameFlow> {
   void _endRun(GameSim sim, double depth) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
     _depth = depth;
-    _newBest = wholeMetres(depth) > wholeMetres(widget.save.bestDepth);
+    // Nobody knows the best depth in a file that could not be read.
+    _newBest =
+        !widget.save.unreadable &&
+        wholeMetres(depth) > wholeMetres(widget.save.bestDepth);
     _stage = _Stage.ending;
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
@@ -176,7 +179,7 @@ class _GameFlowState extends State<GameFlow> {
       case _Stage.gameOver:
         return GameOverScreen(
           depth: _depth,
-          bestDepth: widget.save.bestDepth,
+          bestDepth: widget.save.unreadable ? 0 : widget.save.bestDepth,
           newBest: _newBest,
           onPlayAgain: _playAgain,
           onShowReplayCounts: showReplayCounts,

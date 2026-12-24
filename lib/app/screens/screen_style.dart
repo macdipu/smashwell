@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/screens/cut_glass.dart';
@@ -23,14 +22,6 @@ abstract final class ScreenColors {
 
   /// On [accent].
   static const Color textOnAccent = deep;
-
-  /// Behind text that stands above a picture, without an edge.
-  static const shade = Color(0x73071119);
-
-  /// Behind the counters of a run, and behind them when the balls are nearly
-  /// used up.
-  static const counterShade = Color(0x4D071119);
-  static const counterShadeLow = Color(0x733A0A10);
 
   /// Around the numbers above the running game.
   static const contour = Color(0xFF0A1822);
@@ -214,98 +205,6 @@ class GlassSlab extends CustomPainter {
       oldDelegate.thickness != thickness ||
       oldDelegate.gloss != gloss ||
       oldDelegate.sunk != sunk;
-}
-
-/// A soft dark place without an edge, for text that stands on a bright picture.
-/// It is dark over the whole of [child] and fades out around it.
-class SoftShade extends StatelessWidget {
-  const SoftShade({
-    required this.child,
-    this.color = ScreenColors.shade,
-    this.fade = 26,
-    super.key,
-  });
-
-  final Widget child;
-  final Color color;
-
-  /// How far around [child] it reaches.
-  final double fade;
-
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _SoftShadePainter(color, fade), child: child);
-}
-
-class _SoftShadePainter extends CustomPainter {
-  const _SoftShadePainter(this.color, this.fade);
-
-  final Color color;
-  final double fade;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // The fade is made of a middle, four sides and four corners.
-    final round = size.shortestSide / 2;
-    final inner = (Offset.zero & size).deflate(round);
-    final reach = round + fade;
-    // An even fade shows a line where it begins and ends. This one does not.
-    final colors = [
-      for (final part in const [1.0, 1.0, 0.86, 0.5, 0.14, 0.0])
-        color.withValues(alpha: color.a * part),
-    ];
-    final start = round / reach;
-    final stops = [
-      0.0,
-      for (final part in const [0.0, 0.25, 0.5, 0.75, 1.0])
-        start + (1 - start) * part,
-    ];
-    for (final (side, x) in [(-1, inner.left), (1, inner.right)]) {
-      final middle = Offset(x, size.height / 2);
-      canvas
-        ..save()
-        ..clipRect(
-          Rect.fromLTRB(
-            side < 0 ? x - reach : x,
-            middle.dy - reach,
-            side < 0 ? x : x + reach,
-            middle.dy + reach,
-          ),
-          doAntiAlias: false,
-        )
-        ..drawCircle(
-          middle,
-          reach,
-          Paint()..shader = ui.Gradient.radial(middle, reach, colors, stops),
-        )
-        ..restore();
-    }
-    final between = Rect.fromLTRB(
-      inner.left,
-      size.height / 2 - reach,
-      inner.right,
-      size.height / 2 + reach,
-    );
-    if (between.width <= 0) return;
-    canvas.drawRect(
-      between,
-      Paint()
-        ..isAntiAlias = false
-        ..shader = ui.Gradient.linear(
-          between.topCenter,
-          between.bottomCenter,
-          [...colors.reversed, ...colors.skip(1)],
-          [
-            for (final stop in stops.reversed) (1 - stop) / 2,
-            for (final stop in stops.skip(1)) (1 + stop) / 2,
-          ],
-        ),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_SoftShadePainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.fade != fade;
 }
 
 /// A panel of dark glass for text and rows.

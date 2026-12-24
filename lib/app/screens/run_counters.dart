@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/screens/cut_text.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
@@ -34,17 +35,6 @@ typedef _Motion = ({double scale, double shift});
 
 class _RunCountersState extends State<RunCounters>
     with SingleTickerProviderStateMixin {
-  /// A dark contour around the numbers, [width] wide and thicker below. It
-  /// alone makes them readable on white glass, so the shade can be light.
-  static List<Shadow> _contour(double width) => [
-    for (var i = 0; i < 16; i++)
-      Shadow(
-        color: ScreenColors.contour,
-        offset: Offset.fromDirection(i * math.pi / 8, width),
-      ),
-    Shadow(color: ScreenColors.contour, offset: Offset(0, width * 1.7)),
-  ];
-
   static const _Motion _rest = (scale: 1, shift: 0);
 
   late final Ticker _ticker;
@@ -113,7 +103,8 @@ class _RunCountersState extends State<RunCounters>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final color = _low ? ScreenColors.low : ScreenColors.text;
+    // The ball gets a red ring with the red count.
+    final ring = _low ? ScreenColors.low : ScreenColors.contour;
     return IgnorePointer(
       child: SafeArea(
         child: Align(
@@ -121,65 +112,56 @@ class _RunCountersState extends State<RunCounters>
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: RepaintBoundary(
-              child: SoftShade(
-                color: _low
-                    ? ScreenColors.counterShadeLow
-                    : ScreenColors.counterShade,
-                fade: 40,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 2, 24, 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const DecoratedBox(
-                              decoration: ShapeDecoration(
-                                shape: CircleBorder(),
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: const CircleBorder(
+                              side: BorderSide(
                                 color: ScreenColors.contour,
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.all(3),
-                                child: DrawnBall(size: 38),
+                                width: 2,
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            ValueListenableBuilder(
-                              valueListenable: _motion,
-                              builder: (context, motion, child) =>
-                                  Transform.translate(
-                                    offset: Offset(0, motion.shift),
-                                    child: Transform.scale(
-                                      scale: motion.scale,
-                                      child: child,
-                                    ),
-                                  ),
-                              child: Text(
-                                l10n.ballCount(_balls),
-                                semanticsLabel: l10n.ballsLeft(_balls),
-                                style: boldText(
-                                  context,
-                                  54,
-                                  color: color,
-                                ).copyWith(shadows: _contour(3)),
-                              ),
-                            ),
-                          ],
+                            color: ring,
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.all(5),
+                            child: DrawnBall(size: 40),
+                          ),
                         ),
-                        Text(
-                          l10n.depthMetres(_metres),
-                          style: boldText(
-                            context,
-                            20,
-                            color: ScreenColors.accent,
-                          ).copyWith(shadows: _contour(2.2)),
+                        const SizedBox(width: 6),
+                        ValueListenableBuilder(
+                          valueListenable: _motion,
+                          builder: (context, motion, child) =>
+                              Transform.translate(
+                                offset: Offset(0, motion.shift),
+                                child: Transform.scale(
+                                  scale: motion.scale,
+                                  child: child,
+                                ),
+                              ),
+                          child: CutText.number(
+                            l10n.ballCount(_balls),
+                            semanticsLabel: l10n.ballsLeft(_balls),
+                            size: 56,
+                            ink: _low ? CutInk.red : CutInk.ice,
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    CutText.number(
+                      l10n.depthMetres(_metres),
+                      size: 24,
+                      ink: CutInk.amber,
+                    ),
+                  ],
                 ),
               ),
             ),
