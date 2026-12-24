@@ -176,7 +176,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: 24 open worlds in the dark, with place, light, frame, rooms, buttons and endless rules in `docs/style.md`, `docs/ui.md` and `style.json`. The loader checks contrast. Judged on flat sketches only, `preview_open.py`.
 - [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
-- [ ] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
+- [x] **T026c Open worlds in the engine, a prototype** · renderer · needs stage 1 assets · architecture
+  - Accept: pictures and numbers from the real engine show whether open worlds in the chosen direction can be drawn inside the limits.
+  - Result: yes, without an extra render pass. Most triangles 27,357 of 30,000, draw calls 58 to 77 until rings and points are batched (target 55). Frame rate not measured, nothing ran on a phone. The code goes on in T029c.
+- [~] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
