@@ -440,8 +440,6 @@ class WellGameSim implements GameSim {
           '${_balance.gapDistance * _physics.shaftRadius} m from the axis',
         );
       }
-    }
-    for (final (i, pane) in room.panes.indexed) {
       if (pane.type == PaneType.rotating &&
           !_balance.isRotatingPlace(pane.gapX, pane.gapZ)) {
         throw ArgumentError(

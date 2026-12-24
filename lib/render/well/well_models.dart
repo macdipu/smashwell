@@ -142,8 +142,7 @@ class WellModels {
 
   /// The patterns that [brokenPane] has for this type. None for a type that is
   /// not drawn yet.
-  Iterable<int> patterns(PaneType type) =>
-      _brokenPanes[type]?.keys ?? const [];
+  Iterable<int> patterns(PaneType type) => _brokenPanes[type]?.keys ?? const [];
 
   /// One part for each shard, in the order of their IDs.
   ///
