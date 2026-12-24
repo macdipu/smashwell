@@ -177,7 +177,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the owner chooses one of three directions, shown as finished-looking pictures of the same 4 worlds. All show open worlds, not a closed shaft. Then `docs/style.md`, `docs/ui.md` and `style.json` follow it for all 24 worlds. The owner rejected the look of T029a on 2026-12-24.
   - Chosen by the owner on 2026-12-24: direction B, "Light in the dark", after first choosing A.
   - Result: 24 open worlds in the dark, with place, light, frame, rooms, buttons and endless rules in `docs/style.md`, `docs/ui.md` and `style.json`. The loader checks contrast. Judged on flat sketches only, `preview_open.py`.
-- [ ] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
+- [~] **T029b Screens in the look of a world** · app-ui · needs T029f · ui, style
   - Accept: Home, the counters, Settings and game over take the look of the world reached, in pictures of all 24, with text contrast of at least 4.5 to 1. Every tap guard and count rule stays.
 - [x] **T026c Open worlds in the engine, a prototype** · renderer · needs stage 1 assets · architecture
   - Accept: pictures and numbers from the real engine show whether open worlds in the chosen direction can be drawn inside the limits.
@@ -187,7 +187,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - On the branch `t029c-open-kits`: the real scene draws w02 from a draft kit. A border between worlds and the fullest room are not tested, and it is not reviewed.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
-- [ ] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
+- [~] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
   - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
   - Set Endless to start at 12 m/s, or it is slower than world 24.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
