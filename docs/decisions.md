@@ -22,6 +22,27 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Door, button and rods look the same in every world. Their colours are in `mechanical` in `style.json`: door #717D8B, rods #95A0AE, sign in the button #F2F5F8 | No spec gave colours. Steel keeps glass and what is to be hit brightest |
+| 2026-12-25 | A door is a large area behind other things, so its colour keeps the `openWorlds.standOut` distances from glass, ball, gems and power-ups, and the loader checks it. Near a large light its rim and grooves show it | The first, lighter steel failed the review |
+| 2026-12-25 | When the button is hit, its glass and sign vanish with glints and no shards. Broken rods and a crashed door have no models of their own: the whole parts fly off | The asset list has none, and balls fly through afterwards |
+| 2026-12-25 | Door, button and rods have at most 800 triangles each | The rule for props |
+| 2026-12-25 | `powerUpRadiusM` is in `sharedSizes`. This settles the open entry | It is checked against the balance |
+| 2026-12-25 | No spike of Burst is within 60 degrees of pointing at the camera, seen from straight above, also when rocked by 0.6 rad | It would look like a hole |
+| 2026-12-25 | Open, judge in play: a ball can hit Rain up to 0.24 m beside its visible shape, measured from its middle. The Feather has up to 0.39 m | One hit size for all power-ups |
+| 2026-12-25 | Open, settle in T035a: how the halves of an opening door avoid frames and landmarks between 3 and 6 m, and whether the door is clear enough in w04, where doors are new and its colour is only 0.055 from the nearest large area | Seen only in Blender previews |
+| 2026-12-25 | Music plays only while a run goes on. Home, Settings, Paused, the countdown and Game over have none of their own. A run that ends by the rules fades out in 2 s. Pausing, giving up, a breakdown or leaving the app is silent at once | One rule, and the end of a run is heard |
+| 2026-12-25 | The first beat is the first step of a run, in every world. After a pause, music goes on where the run is | Moving panes keep to the beat |
+| 2026-12-25 | If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The effects go on. A call only mutes the music. Effects and music share one audio focus request | The player's own music comes first |
+| 2026-12-25 | A world without a loop uses that of the last world before it that has one. Endless uses its own loop, or else that of the highest world | Worlds can be added before their music |
+| 2026-12-25 | The loop of a new world loads on entering the world, not in room 5. The old loop plays until all of the new one is ready, also after a pause | No silence between worlds |
+| 2026-12-25 | A loop is decoded whole into memory, 11.5 MB. Two are held only while the world changes or the last one fades out. Switching Music off frees it and stops a load | A join without a gap needs the decoded sound |
+| 2026-12-25 | The first loop plays while it is decoded, from 2 s ahead of the run. Its first 5 s decode at normal priority, the rest in the background | Decoding all of it first takes 12 to 20 s on the emulator |
+| 2026-12-25 | Up to 0.1 s of missing or extra frames is accepted, with a warning in the log. On a phone the loop counts as free of gaps only if the log shows 2880000 frames | Decoders differ between phones |
+| 2026-12-25 | Open, judge by ear on a phone: music starts at -12 dB, set in `MusicService.level` | Nobody has listened to it in the game |
+| 2026-12-25 | The Music switch is saved as `settings.music`, on by default, and the save version stays 3. Paused shows Music, Sound and Vibration in a row, with On or Off below each | An older save simply lacks the value |
+| 2026-12-25 | Screens send a change of the settings, not a whole `Settings` | Two switches in one frame both count |
+| 2026-12-25 | Calm rooms (-4 dB) wait for the real rooms: `main.dart` must then give `MusicService` an `isCalm` | The app plays one test room |
+| 2026-12-25 | T025b is ticked with its measurements from an emulator. The check on a phone stays open, with its steps in `docs/testing.md` | No phone test has been done, and later tasks do not depend on it |
 | 2026-12-25 | T032 starts before gate 3, like T031 and T033a. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the models of worlds 7 to 12 (T033b) need the shapes from these rules |
 | 2026-12-25 | During Burst a ball explodes at the first glass it hits, a pane or a door button, and is gone. Whether Burst is active at the hit decides, not at the throw | It needs no state for each ball |
 | 2026-12-25 | An explosion clears all glass within 1.5 m of the touch point, also through other panes. Thick glass breaks at once, and door buttons break from a distance. Gems, power-ups, doors and rods are not affected | The spec says "clear glass" |

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:smashwell/app/audio/music_player.dart';
 import 'package:smashwell/app/audio/sound_player.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -72,4 +73,97 @@ class FakeState implements GameState {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Writes down what it is asked to do, as short lines.
+class FakeMusic implements MusicPlayer {
+  FakeMusic({this.missing = const {}});
+
+  /// Files that do not load.
+  final Set<String> missing;
+  final calls = <String>[];
+  final syncs = <StepTime>[];
+
+  /// What can be played now, and what plays.
+  final loaded = <String>{};
+  final _loadingNow = <String, Object>{};
+  String? playing;
+  double level = 0;
+
+  /// Each load waits here, if set.
+  Completer<void>? loading;
+
+  /// Makes every call but [load] throw.
+  bool fails = false;
+
+  /// The calls since the last time this was asked.
+  List<String> take() {
+    final taken = [...calls];
+    calls.clear();
+    return taken;
+  }
+
+  void _note(String call) {
+    if (fails) throw StateError(call);
+    calls.add(call);
+  }
+
+  @override
+  Future<bool> load(String file) async {
+    calls.add('load $file');
+    final load = _loadingNow[file] = Object();
+    await loading?.future;
+    if (!identical(_loadingNow[file], load)) return false;
+    _loadingNow.remove(file);
+    return !missing.contains(file) && loaded.add(file);
+  }
+
+  @override
+  void unload(String file) {
+    _note('unload $file');
+    if (!loaded.remove(file) && _loadingNow.remove(file) == null) {
+      throw StateError('$file is not loaded');
+    }
+  }
+
+  @override
+  void start(String file, {required StepTime from, required double level}) {
+    _note('start $file at ${from.step}');
+    if (!loaded.contains(file) && !_loadingNow.containsKey(file)) {
+      throw StateError('$file is not there');
+    }
+    playing = file;
+    this.level = level;
+    syncs.add(from);
+  }
+
+  @override
+  void change(String file, {required Duration fade}) {
+    _note('change to $file in ${fade.inMilliseconds}');
+    if (!loaded.contains(file)) throw StateError('$file is not loaded');
+    if (playing == null) throw StateError('nothing plays');
+    playing = file;
+  }
+
+  @override
+  void sync(StepTime from) {
+    if (playing == null) throw StateError('nothing plays');
+    syncs.add(from);
+  }
+
+  @override
+  void setLevel(double level, {required Duration fade}) {
+    _note('level $level in ${fade.inMilliseconds}');
+    this.level = level;
+  }
+
+  @override
+  void dip(double change, {required Duration time}) =>
+      _note('dip $change for ${time.inMilliseconds}');
+
+  @override
+  void stop({Duration fade = Duration.zero}) {
+    _note('stop in ${fade.inMilliseconds}');
+    playing = null;
+  }
 }

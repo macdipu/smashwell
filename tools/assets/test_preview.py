@@ -73,7 +73,7 @@ def edge_by_hand(normal, band):
 
 
 class Pixels(unittest.TestCase):
-    def look(self, turn=(0, 0, 0), below=False, thickness=0.05, bevel=0.025):
+    def look(self, turn=(0, 0, 0), below=False, thickness=0.05, bevel=0.025, round_look=False):
         """Draws a square of glass from straight above or below. Returns colour(x, y) in metres."""
         tools.clear_scene()
         preview.set_up_render(8, True)
@@ -82,6 +82,8 @@ class Pixels(unittest.TestCase):
         obj = tools.mesh_object("glass", *shards.prism(square, thickness, bevel))
         obj.rotation_euler = [math.radians(v) for v in turn]
         preview.draw_as_game([obj], STYLE, GLASS)
+        if round_look:
+            tools.set_material(obj, preview.round_glass(STYLE, GLASS))
         camera = preview.add_camera()
         camera.data.type, camera.data.ortho_scale = "ORTHO", VIEW_M
         camera.location = (0, 0, -5 if below else 5)
@@ -124,6 +126,21 @@ class Pixels(unittest.TestCase):
         flat, steep = by_hand((0, 0, 1)), self.look((0, 60, 0))(0, 0)
         self.assertColour(steep, by_hand((math.sin(math.radians(60)), 0, 0.5)))
         self.assertGreater(steep[0], flat[0] + 15)
+
+    def test_round_glass_has_no_edges(self):
+        """The ball of the button would be white all over if its slanted faces were edges."""
+        colour, slope = self.look(round_look=True), math.sqrt(0.5)
+        self.assertColour(colour(0, 0), by_hand((0, 0, 1)))
+        middle = HALF_M - 0.0125
+        self.assertColour(colour(middle, 0), by_hand((slope, 0, slope), middle))
+
+    def test_the_glass_of_the_button_is_found(self):
+        class Named:
+            def __init__(self, name):
+                self.name = name
+        found = preview.see_through_parts(STYLE, "mech_button_01", [Named("glass"), Named("sign")])
+        self.assertEqual([o.name for o, _ in found], ["glass"])
+        self.assertEqual(found[0][1]["colour"], GLASS["colour"])
 
     def test_bevel_is_thick_glass(self):
         """A bright line on the inner side of the bevel, and a dark tint further out."""

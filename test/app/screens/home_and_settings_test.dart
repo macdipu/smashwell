@@ -115,54 +115,104 @@ void main() {
     });
   });
 
+  testWidgets('switches tapped in the same frame all count', (tester) async {
+    final app = TestApp(tester);
+    await app.launch();
+    await tap(tester, l10n.settings);
+    for (final label in [
+      l10n.music,
+      l10n.sound,
+      l10n.vibration,
+      l10n.reducedMotion,
+    ]) {
+      await tester.tap(findLabel(label));
+    }
+    await tester.pump();
+    expect(saved(app), (
+      music: false,
+      sound: false,
+      vibration: false,
+      reducedMotion: true,
+    ));
+  });
+
+  testWidgets('music loads on Home, after the well is prepared', (
+    tester,
+  ) async {
+    final app = TestApp(tester)..preparing = Completer();
+    await app.launch();
+    expect(app.musicPlayer.take(), isEmpty);
+    app.preparing!.complete();
+    await tester.pump();
+    expect(app.musicPlayer.take(), ['load music_w01']);
+  });
+
   testWidgets('every setting survives a restart', (tester) async {
     final app = TestApp(tester);
     await app.launch();
     await tap(tester, l10n.settings);
+    expect(isOn(tester, l10n.music), isTrue);
     expect(isOn(tester, l10n.sound), isTrue);
     expect(isOn(tester, l10n.vibration), isTrue);
     expect(isOn(tester, l10n.reducedMotion), isFalse);
-    for (final label in [l10n.sound, l10n.vibration, l10n.reducedMotion]) {
+    for (final label in [
+      l10n.music,
+      l10n.sound,
+      l10n.vibration,
+      l10n.reducedMotion,
+    ]) {
       await tap(tester, label);
     }
 
     await app.launch();
+    expect(app.music.on, isFalse);
     expect(app.feedback.soundOn, isFalse);
     expect(app.feedback.vibrationOn, isFalse);
     await tap(tester, l10n.settings);
+    expect(isOn(tester, l10n.music), isFalse);
     expect(isOn(tester, l10n.sound), isFalse);
     expect(isOn(tester, l10n.vibration), isFalse);
     expect(isOn(tester, l10n.reducedMotion), isTrue);
 
     await tap(tester, l10n.sound);
     expect(isOn(tester, l10n.sound), isTrue);
-    expect(saved(app), (sound: true, vibration: false, reducedMotion: true));
+    expect(saved(app), (
+      music: false,
+      sound: true,
+      vibration: false,
+      reducedMotion: true,
+    ));
   });
 
-  for (final (label, sound, vibration, motion) in [
-    (null, true, true, true),
-    (l10n.sound, false, true, true),
-    (l10n.vibration, true, false, true),
-    (l10n.reducedMotion, true, true, false),
+  for (final (label, music, sound, vibration, motion) in [
+    (null, true, true, true, true),
+    (l10n.music, false, true, true, true),
+    (l10n.sound, true, false, true, true),
+    (l10n.vibration, true, true, false, true),
+    (l10n.reducedMotion, true, true, true, false),
   ]) {
-    testWidgets('a run after a tap on $label: sound $sound, vibration '
-        '$vibration, shake $motion', (tester) async {
-      final app = TestApp(tester)..makeSim = crashSim;
-      await app.launchGame();
-      if (label != null) {
-        await tap(tester, l10n.settings);
-        await tap(tester, label);
-        await tester.tap(find.byType(BackArrowButton));
-        await tester.settle();
-      }
-      await app.startGame(l10n.play);
-      await app.frames(20);
-      expect(app.sims.single.state.step, greaterThan(10));
-      expect(app.player.files, hasLength(sound ? 2 : 0));
-      expect(app.player.started, sound);
-      expect(app.vibrator.felt, [if (vibration) Vibration.strong]);
-      expect(app.renderer.tilt, motion ? greaterThan(0) : 0);
-    });
+    testWidgets(
+      'a run after a tap on $label: music $music, sound $sound, vibration '
+      '$vibration, shake $motion',
+      (tester) async {
+        final app = TestApp(tester)..makeSim = crashSim;
+        await app.launchGame();
+        if (label != null) {
+          await tap(tester, l10n.settings);
+          await tap(tester, label);
+          await tester.tap(find.byType(BackArrowButton));
+          await tester.settle();
+        }
+        await app.startGame(l10n.play);
+        await app.frames(20);
+        expect(app.sims.single.state.step, greaterThan(10));
+        expect(app.musicPlayer.playing, music ? 'music_w01' : isNull);
+        expect(app.player.files, hasLength(sound ? 2 : 0));
+        expect(app.player.started, sound);
+        expect(app.vibrator.felt, [if (vibration) Vibration.strong]);
+        expect(app.renderer.tilt, motion ? greaterThan(0) : 0);
+      },
+    );
   }
 
   testWidgets('sound that is off stays off when the app comes back', (
@@ -205,9 +255,8 @@ void main() {
       ) async {
         phoneAsks(tester, still: true);
         final app = TestApp(tester);
-        SaveStore.open(
-          app.folder,
-        ).changeSettings((sound: true, vibration: true, reducedMotion: chosen));
+        SaveStore.open(app.folder)
+            .changeSettings((now) => now.copyWith(reducedMotion: chosen));
         await app.launch();
         await tap(tester, l10n.settings);
         expect(findLabel(l10n.reducedMotionByPhone), findsOneWidget);
@@ -383,7 +432,12 @@ void main() {
     app.unblockWrites();
     await tap(tester, l10n.vibration);
     expect(findLabel(l10n.settingsNotSaved), findsNothing);
-    expect(saved(app), (sound: false, vibration: false, reducedMotion: false));
+    expect(saved(app), (
+      music: true,
+      sound: false,
+      vibration: false,
+      reducedMotion: false,
+    ));
   });
 
   testWidgets('changing settings leaves the replay counts alone', (

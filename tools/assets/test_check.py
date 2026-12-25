@@ -29,6 +29,7 @@ import gems  # noqa: E402
 import geometry  # noqa: E402
 import glb  # noqa: E402
 import items  # noqa: E402
+import mech  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
 import png  # noqa: E402
@@ -37,6 +38,7 @@ import walls  # noqa: E402
 
 STYLE, MANIFEST = asset_config.load()
 GEM_RADIUS = STYLE["sharedSizes"]["gemRadiusM"]["value"]
+POWER_UP_RADIUS = STYLE["sharedSizes"]["powerUpRadiusM"]["value"]
 BALL_RADIUS = STYLE["sharedSizes"]["ballRadiusM"]["value"]
 
 
@@ -177,7 +179,9 @@ THICK = shards.pane_settings(STYLE, "thick")
 GOOD_SHAPES = {"gem_amber_whole": crystal(), "item_ball_01": ball(),
                "gem_jade_whole": to_model(*gems.cut(STYLE, "jade")),
                "gem_star_whole": to_model(*gems.cut(STYLE, "star")),
-               "item_feather_01": to_model(*items.feather(GEM_RADIUS)),
+               "item_feather_01": to_model(*items.feather(POWER_UP_RADIUS)),
+               "item_burst_01": to_model(*items.burst(POWER_UP_RADIUS)),
+               "item_rain_01": to_model(*items.rain(POWER_UP_RADIUS)),
                "glass_flat_whole": to_model(*shards.whole_pane(PANE))}
 
 
@@ -265,7 +269,8 @@ def rule_cases(name):
     cases = [
         ("has 2 objects", {"copies": 2}),
         ("2048 triangles, the limit is " + {
-            "glass_flat_whole": "220", "item_ball_01": "432", "item_feather_01": "319"}.get(name, "80"),
+            "glass_flat_whole": "220", "item_ball_01": "432", "item_feather_01": "319",
+            "item_burst_01": "319", "item_rain_01": "319"}.get(name, "80"),
          {"shape": octahedron(rounds=4)}),
         ("not closed", {"shape": (points, triangles[:-1])}),
         ("transforms not applied: scale", {"nodes": [{"name": "a", "mesh": 0,
@@ -291,6 +296,13 @@ def rule_cases(name):
                   ("do not match their face", sideways)]
     elif name == "item_feather_01":
         cases += [("does not arch up", flipped), ("do not match their face", sideways)]
+    elif name == "item_burst_01":
+        cases += [("spikes stand out seen from above", {"shape": GOOD_SHAPES["gem_star_whole"]}),
+                  ("spikes stand out seen from above", {"shape": octahedron(POWER_UP_RADIUS, 2)})]
+    elif name == "item_rain_01":
+        cases += [("no pointed end up", {"shape": changed(name, lambda x, y, z: (-x, y, -z))}),
+                  ("no round end down", {"shape": GOOD_SHAPES["gem_jade_whole"]}),
+                  ("no pointed end up", {"shape": octahedron(POWER_UP_RADIUS, 2)})]
     elif name == "glass_flat_whole":
         turn = math.radians(2.5)  # Half a side.
         cases += [("do not match their face", sideways),
@@ -614,6 +626,203 @@ class EveryRule(CheckTest):
                     self.assertTrue(any(
                         not any(text in p for p in self.problems(name, **case))
                         for text, case in rule_cases(name)), "no test notices this rule is gone")
+
+
+class Burst(CheckTest):
+    def leaning(self, degrees):
+        """The spikes that were rejected: even all around, with one near the camera's direction."""
+        up, lean = 1 / math.sqrt(5), math.radians(degrees)
+        turns = [math.tau * i / 10 + 0.15 for i in range(10)]
+        even = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+                *((2 * up * math.cos(t), 2 * up * math.sin(t), up if i % 2 else -up)
+                  for i, t in enumerate(turns))]
+        spikes = [(x * math.cos(lean) + z * math.sin(lean), y,
+                   z * math.cos(lean) - x * math.sin(lean)) for x, y, z in even]
+        with mock.patch.object(items, "spikes", lambda: spikes):
+            return to_model(*items.burst(POWER_UP_RADIUS))
+
+    def test_a_spike_towards_the_camera(self):
+        for degrees in (1, 8, 22):
+            with self.subTest(degrees):
+                self.assertProblem(f"a spike is {degrees} degrees from pointing at the camera",
+                                   name="item_burst_01", shape=self.leaning(degrees))
+
+    def test_a_spike_that_turns_to_the_camera_when_rocked(self):
+        """Tilted by 0.5 around x it is still fine as it lies, but not when it is rocked further."""
+        points, triangles = GOOD_SHAPES["item_burst_01"]
+        cos, sin = math.cos(0.5), math.sin(0.5)
+        tilted = [(x, y * cos - z * sin, y * sin + z * cos) for x, y, z in points]
+        problems = self.assertProblem("pointing at the camera when rocked by +0.6",
+                                      name="item_burst_01", shape=(tilted, triangles))
+        self.assertFalse(any("pointing at the camera, needs" in p for p in problems), problems)
+
+
+class Mechanical(CheckTest):
+    """The door, its button and the rods, whose files hold several objects."""
+    NAMES = ("mech_door_01", "mech_button_01", "mech_rods_01")
+
+    def mech_problems(self, name, change=None, materials=None, change_nodes=None, normal=None):
+        """change(object name, points, triangles) returns the new points and triangles."""
+        kind = name.split("_")[1]
+        looks_of, meshes, nodes = [], [], []
+        shapes = mech.PARTS[kind](STYLE, asset_config.load_balance()[0])
+        for number, (part, (points, faces, (x, y, z))) in enumerate(shapes.items()):
+            shape = to_model(points, faces)
+            meshes.append((*split(*(change(part, *shape) if change else shape)), number))
+            nodes.append({"name": part, "mesh": number, "translation": [x, z, -y]}
+                         if kind == "rods" else {"name": part, "mesh": number})
+            looks_of.append(self.part_material(name, part))
+            if normal:
+                meshes[-1] = (*meshes[-1][:2], [normal] * len(meshes[-1][2]), number)
+        for change_node in change_nodes or ():
+            change_node(nodes)
+        write_glb(self.folder / f"{name}.glb", meshes, materials or looks_of, nodes)
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    @staticmethod
+    def part_material(name, part):
+        want = asset_config.material_values(STYLE, name, part)
+        colour = asset_config.linear(want["colour"])
+        return {"pbrMetallicRoughness": {"baseColorFactor": [*colour, want["opacity"]],
+                                         "metallicFactor": want["metallic"],
+                                         "roughnessFactor": want["roughness"]},
+                "emissiveFactor": [0, 0, 0],
+                "alphaMode": "BLEND" if want["opacity"] < 1 else "OPAQUE"}
+
+    def cases(self, name):
+        """(expected problem, arguments of mech_problems()) with at least one for every rule."""
+        def move(change, only=None):
+            return {"change": lambda part, points, triangles: (
+                [change(*p) for p in points] if only in (None, part) else points, triangles)}
+
+        def rename(nodes):
+            nodes[0]["name"] = "something"
+
+        def swap(nodes):
+            nodes[0]["name"], nodes[1]["name"] = nodes[1]["name"], nodes[0]["name"]
+
+        def scale(nodes):
+            nodes[0]["scale"] = [2, 2, 2]
+
+        def many(part, points, triangles):
+            for _ in range(2):
+                points, triangles = to_model(*self.quarter(points, triangles))
+            return points, triangles
+        first = {"mech_door_01": "half_left", "mech_button_01": "glass", "mech_rods_01": "rod_0"}
+        count = len(mech.PARTS[name.split("_")[1]](STYLE, asset_config.load_balance()[0]))
+        cases = [
+            ("objects are", {"change_nodes": [rename]}),
+            ("objects are", {"change_nodes": [swap]}),
+            ("triangles, the limit is 800", {"change": many}),
+            ("not closed", {"change": lambda part, points, triangles: (points, triangles[:-1])}),
+            ("transforms not applied: scale", {"change_nodes": [scale]}),
+            (f"{first[name]}: material colour is",
+             {"materials": [material("item_burst_01")] * count}),
+        ]
+        if name != "mech_rods_01":
+            cases.append(("transforms not applied: translation", {"change_nodes": [
+                lambda nodes: nodes[0].update(translation=[0.5, 0, 0])]}))
+        if name == "mech_door_01":
+            radius = STYLE["sharedSizes"]["shaftRadiusM"]["value"]
+
+            def smaller(x, y, z):
+                away = math.hypot(x, z)
+                return (x, y, z) if away < radius - 0.01 else (x * 0.9995, y, z * 0.9995)
+            cases += [
+                ("do not match their face", {"normal": (0.0, 0.8, 0.6)}),
+                ("y size is", move(lambda x, y, z: (x, y * 1.5, z))),
+                ("half_right: its straight edge is at", move(lambda x, y, z: (x + 0.01, y, z),
+                                                             "half_right")),
+                ("half_left: its straight edge is at", move(lambda x, y, z: (-x, y, -z),
+                                                            "half_left")),
+                ("has no corner on the rim", move(smaller)),
+                ("of its side seen from above", {"change": self.with_hole}),
+                ("half_left: is from 0.000 to 0.200 m high", move(lambda x, y, z: (x, y + 0.1, z))),
+                ("half_right: is from -0.050 to 0.050 m high", move(
+                    lambda x, y, z: (x, y / 2, z), "half_right")),
+                ("its flat side is not below", self.turned_over()),
+            ]
+        elif name == "mech_button_01":
+            cases += [
+                ("points are off the ball", move(lambda x, y, z: (x, y * 0.9, z), "glass")),
+                ("sign: reaches", move(lambda x, y, z: (x * 1.1, y, z * 1.1), "sign")),
+                ("sign: has no ring", move(lambda x, y, z: (x / 10, y / 10, z / 10), "sign")),
+                ("sign: has no arrow to +x", move(lambda x, y, z: (z, y, -x), "sign")),
+                ("sign: is upside down", self.turned_over("sign")),
+            ]
+        else:
+            def away(nodes):
+                nodes[1]["translation"][0] += 0.01
+            cases += [
+                ("rod_1: its origin is not at its hinge", {"change_nodes": [away]}),
+                ("rod_0: runs from", move(lambda x, y, z: (x * 0.98, y, z), "rod_0")),
+                ("rod_0: has a radius of 0.132 m", move(lambda x, y, z: (x, y * 1.1, z * 1.1),
+                                                        "rod_0")),
+                ("rod_0: has a radius of 0.100 m", move(
+                    lambda x, y, z: (x, y / 1.2, z / 1.2), "rod_0")),
+            ]
+        return cases
+
+    @staticmethod
+    def quarter(points, triangles):
+        """Splits every triangle into four, in Blender's axes, so that to_model turns it back."""
+        new, index, result = [(x, -z, y) for x, y, z in points], {}, []
+
+        def between(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in index:
+                index[key] = len(new)
+                new.append(tuple((v + w) / 2 for v, w in zip(new[a], new[b])))
+            return index[key]
+        for a, b, c in triangles:
+            ab, bc, ca = between(a, b), between(b, c), between(c, a)
+            result += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+        return new, result
+
+    @staticmethod
+    def turned_over(only=None):
+        """Half a turn around x, so that the outline seen from above stays the same."""
+        return {"change": lambda part, points, triangles: (
+            [(x, -y, -z) for x, y, z in points] if only in (None, part) else points, triangles)}
+
+    @staticmethod
+    def with_hole(part, points, triangles):
+        """A gap in the door that the camera could be thought to fit through: one top triangle of
+        a panel and the bottom are joined by leaving both out."""
+        top = max((t for t in triangles if geometry.face_normal(points, t)[1] > 0),
+                  key=lambda t: geometry.face_normal(points, t)[1])
+        return points, [t for t in triangles if t != top]
+
+    def test_good(self):
+        for name in self.NAMES:
+            self.assertEqual(self.mech_problems(name), [], name)
+
+    def test_each_rule_is_in_use(self):
+        for name in self.NAMES:
+            for text, case in self.cases(name):
+                with self.subTest(name, problem=text):
+                    problems = self.mech_problems(name, **case)
+                    self.assertTrue(any(text in p for p in problems), problems)
+
+    def test_the_cases_cover_each_rule(self):
+        """Drops each rule in turn, to prove the test above would notice."""
+        for name in self.NAMES:
+            for index in range(len(check.RULES[name])):
+                rules = check.RULES[name][:index] + check.RULES[name][index + 1:]
+                with self.subTest(name, dropped=index), mock.patch.dict(check.RULES, {name: rules}):
+                    self.assertTrue(any(
+                        not any(text in p for p in self.mech_problems(name, **case))
+                        for text, case in self.cases(name)), "no test notices this rule is gone")
+
+    def test_the_rods_stop_the_camera_but_not_a_ball(self):
+        """The same distances as in docs/gameplay.md, measured on the model."""
+        sizes = STYLE["sharedSizes"]
+        least = min(math.hypot(x + at[0], y + at[1])
+                    for points, _, at in mech.rods(STYLE, asset_config.load_balance()[0]).values()
+                    for x, y, _ in points)
+        self.assertAlmostEqual(least, 0.38, 6)
+        self.assertLess(least, sizes["cameraRadiusM"]["value"])
+        self.assertGreater(least, sizes["ballRadiusM"]["value"])
 
 
 class BrokenGems(CheckTest):
