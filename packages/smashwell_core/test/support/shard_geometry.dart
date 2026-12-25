@@ -46,6 +46,16 @@ final List<int> rotatingPatterns = [
 String rotatingShardText(int pattern) =>
     File(_path(pattern, 'rotating')).readAsStringSync();
 
+/// The break patterns of a pane type whose files may not be approved yet, such
+/// as `iris`. None before that, unless GLASS_FOLDER has them.
+List<int> patternsOf(String type) => [
+  for (var pattern = 1; pattern <= 4; pattern++)
+    if (File(_path(pattern, type)).existsSync()) pattern,
+];
+
+String shardTextOf(String type, int pattern) =>
+    File(_path(pattern, type)).readAsStringSync();
+
 /// The shard file of a broken pane, with just enough geometry to judge a run.
 /// Written apart from the rules' own version, so that each can check the other.
 class ShardGeometry {
@@ -56,9 +66,14 @@ class ShardGeometry {
   ShardGeometry.loadRotating(int pattern)
     : _shards = _read(rotatingShardText(pattern));
 
+  ShardGeometry.loadType(String type, int pattern)
+    : _shards = _read(shardTextOf(type, pattern));
+
   final List<_Shard> _shards;
 
   int get count => _shards.length;
+
+  bool touchesRim(int id) => _shards[id].touchesRim;
 
   static List<_Shard> _read(String text) {
     final json = jsonDecode(text) as Map<String, dynamic>;

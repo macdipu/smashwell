@@ -316,6 +316,9 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
 | Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
+| Iris glass | #E6F7FF at 25% opacity | 0.05 m thick |
+| Linked glass | #E6F7FF at 25% opacity | 0.05 m thick |
+| Heart glass | #FFC2C3 at 40% opacity | 0.24 m thick, in 4 layers |
 | Amber gem | #FFB000 | Square crystal with cropped corners |
 | Jade gem | #00B37A | Eight-sided diamond |
 | Star gem | #FF5FA2 | Five-pointed 3D star |
@@ -323,6 +326,8 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Feather / spiked ball / drop |
 
 The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
+
+Iris and linked glass look like plain glass: the blades and the glowing line tell them apart. The Heart pane is only in world 12, so it has the main light of that world. Its bevel is as wide as one of its layers, 0.06 m, so its edges and cracks are the boldest of all glass. Over both ground colours it is about 0.23 or more (OKLab) from the ball and every gem and power-up, more than the 0.15 they need. Over the glowing areas of world 12 it is less: calculated, down to 0.133 for Burst and 0.148 for the star gem over the main light at full strength. Room 6 halves that light, so measure it there in T035b.
 
 Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the world.
 

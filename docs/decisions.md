@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Iris and linked glass look like plain glass. The blades and the glowing line tell them apart | `docs/style.md` had no look for them, and a new tint would hide what is below |
+| 2026-12-25 | Heart glass is #FFC2C3 at 40%, with a bevel as wide as one of its 4 layers, 0.06 m | It is the main light of world 12, and gives the boldest edges of all glass |
+| 2026-12-25 | A whole iris pane may have 300 triangles. Its blades have their origin in the middle of the pane, and the rim side that nobody sees is left out | It has 280, and a gap pane has 416 |
+| 2026-12-25 | Only gap panes may have a crack that ends beside a corner of the rim | Only gap pattern 4 needs it |
+| 2026-12-25 | A hit beside the axis may clear the way up to 0.15 less often on a closed iris than on flat glass, and never from more than 0.9 m away | No spec asks for a number. The largest difference in the first files is 0.121, and up to 0.3 m every hit clears the way |
+| 2026-12-25 | Open, settle in T035b: how to show the number of cracked layers of the Heart pane, and the line between linked panes, which must be seen from above | The files cannot show either |
+| 2026-12-25 | Open, judge in play: the last hit on the Heart pane clears the way less often than on flat glass, for example 54% against 80% at 0.475 m beside the axis | It costs four hits and ends world 12 |
+| 2026-12-25 | Open, judge in play: breaking an iris just before it opens leaves glass in the way if the hit is 0.6 m or more beside the axis, so waiting is better | It follows from the rule that a broken iris stops moving |
 | 2026-12-25 | T033b starts before gate 3, like T033a and T033c. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and T032 fixes the shapes |
 | 2026-12-25 | An iris pane has 8 blades that slide without turning. It is open on beats 3 and 4 of each 4, counted from the start of the run, and it stops when it first breaks. At the exact start and end of these beats its sides touch the camera, which is a crash | No gaps between blades, the same clock as rotating panes, and any touch is a crash |
 | 2026-12-25 | Level designers keep 0.1 s from the edges of the open beats of an iris | At the edge itself the camera crashes |

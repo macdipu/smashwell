@@ -240,12 +240,17 @@ def check_style(style, file="style.json"):
         f.texts(f"worlds.{world}.props", 3)
         f.get(f"worlds.{world}.gemsNeedingRim", list)
 
-    f.keys("glass", ["glass", "thick", "frosted"])
+    f.keys("glass", ["glass", "thick", "frosted", "iris", "linked", "heart"])
     for kind in style["glass"]:
         f.colour(f"glass.{kind}.colour")
         f.positive(f"glass.{kind}.thicknessM")
         if f.positive(f"glass.{kind}.opacity") > 1:
             f.fail(f"glass.{kind}.opacity", "must be 1 or less")
+    for kind in ("iris", "linked"):
+        thick, flat = (style["glass"][k]["thicknessM"] for k in (kind, "glass"))
+        if thick != flat:
+            f.fail(f"glass.{kind}.thicknessM", f"is {thick}, but flat glass has {flat}")
+    f.positive("glass.heart.layers")
     f.colour("glass.glass.edgeColour")
 
     for group, names in (("gems", GEMS), ("items", ITEMS)):
@@ -634,6 +639,10 @@ def check_shared_sizes(style, balance, source, file="style.json"):
         if entry["value"] != expected:
             raise ConfigError(f"{file}: sharedSizes.{key}.value: is {entry['value']}, but "
                               f"{entry['balanceKey']} in {source} is {expected}")
+    layers, hits = style["glass"]["heart"]["layers"], owner.get("paneHits.heart", NUMBER)
+    if layers != hits:
+        raise ConfigError(f"{file}: glass.heart.layers: is {layers}, but paneHits.heart in "
+                          f"{source} is {hits}")
 
 
 def check_manifest(manifest, file="manifest.json"):
