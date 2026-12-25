@@ -1,5 +1,17 @@
 # Handoff, 2026-12-24 evening
 
+## Update, 2026-12-25, on the Windows PC
+
+This replaces the update of 2026-12-24.
+
+- **Done, reviewed and on `main`:** T024b, T025, T025b (music plays), T027b (Paused, Game over, power-up button), T028b and T028c (events to a local file), T029b, T029e, T030, T031 and T032 (rules of all obstacles and power-ups), T033a to c (all glass, door, button, rods, Burst and Rain as models), T039a (all sound effects), T039d (menu sounds). 1,225 core, 685 app, 75 GPU and 48 Kotlin tests passed.
+- **What a player sees:** still the one test room of world 1. The new obstacles, gems and power-ups have rules and models, but nothing draws them.
+- **Not passed:** gates 2 and 3. The owner asked for more parallel work, so tasks of stage 4 started early. Nothing of this has run on a phone, and nobody has listened to the music and sounds in the game.
+- **The three branches below are still not on GitHub.** They are on the owner's Mac and in the bundle on the drive. Do not make that work again before the owner says so.
+- **They hold back:** T022, T024a, T029c, T024d, T026a and b, T035a to c (same drawing code as T029c), T036 and T037 (rooms).
+- **When they arrive:** the Endless safe room of T022 was made for 288 m at 9.6 m/s and must fit 360 m at 12 m/s. Its segments from world 5 on need `turn` for rods and the new places of rotating panes and buttons. `WorldLook.of` crashes from world 13 on (T029c). `main` has changed much since they were cut, so expect conflicts.
+- **Waiting for the owner, besides the list at the end:** the branches or a yes to making them again; `music_w01.ogg` and `music_w02.ogg` by ear, before T039b; whether a record counts if the player leaves that run from Paused; a phone for `docs/testing.md`, "Music check on a phone".
+- **Open points** found on the way are in `docs/decisions.md`, in the rows that start with "Open".
 
 The owner goes on with another machine. Delete this folder when the steps below are done.
 
