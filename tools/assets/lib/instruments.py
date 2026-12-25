@@ -187,6 +187,164 @@ def water_drop(dice, note, beats, bright):
     return np.sin(turn) * held(times, 0.3, 0.006, 0.05) * decay(times, 0.35)
 
 
+def concertina(dice, note, beats, bright):
+    """Two reeds a little apart, so they tremble slowly, pushed by a bellows."""
+    hold = max(0.15, beats * 60 / music.BPM * 0.94)
+    times = seconds(hold + 0.25)
+    result = np.zeros(len(times))
+    for off, share in ((-0.6, 1), (0.6, 0.45)):  # In Hz: it trembles about once a second.
+        hz = sounds.note_hz(note) + off
+        for n, level in enumerate((1, 0.62, 0.36, 0.24, 0.2, 0.1, 0.08, 0.04), 1):
+            if hz * n < TOP_HZ:
+                result += (share * level * (0.45 + 0.55 * bright) ** (n - 1)
+                           * np.sin(2 * np.pi * hz * n * times + dice.uniform(0, 2 * np.pi)))
+    push = 0.75 + 0.25 * np.sin(np.pi * np.minimum(times / hold, 1))
+    return result * push * held(times, hold, 0.06, 0.25)
+
+
+def guitar(dice, note, beats, bright):
+    """A string of gut, plucked near its middle: weak even partials and a short warm ring."""
+    hz = sounds.note_hz(note)
+    ring = 1.5 * (196 / hz) ** 0.3
+    result = struck(dice, hz, [(n * (1 + 0.00006 * n * n),
+                                abs(np.sin(np.pi * n * 0.4)) * (0.42 + 0.2 * bright) ** (n - 1),
+                                ring / (0.6 + 0.4 * n)) for n in range(1, 8)],
+                    ring, attack=0.004)
+    body = seconds(0.09)
+    result[:len(body)] += (0.1 * np.sin(2 * np.pi * 110 * body) * decay(body, 0.08)
+                           * rise(body, 0.004))
+    return result
+
+
+def tide_pad(dice, note, beats, bright):
+    """A clear held chord that comes in and draws back like water, once in every two bars."""
+    result = pad(dice, note, beats, bright, [1, 0.28, 0.05, 0.1, 0, 0.03], 1.4, 2.4, cents=3)
+    turn = seconds(len(result) / RATE)[:len(result)] * music.BPM / 60 / 8
+    return result * (0.3 + 0.7 * np.sin(np.pi * (turn % 1)) ** 2)
+
+
+def surf(dice, note, beats, bright):
+    """A small wave that runs up the sand and back: noise that opens and closes again."""
+    times = seconds(beats * 60 / music.BPM + 1)
+    place = times / times[-1]
+    low, high = noise(dice, len(times) / RATE, 250, 700), noise(dice, len(times) / RATE, 700, 1800)
+    top = 0.38  # It comes faster than it goes.
+    shape = np.where(place < top, place / top, (1 - place) / (1 - top))
+    return (low[:len(times)] * shape ** 1.5 + 0.6 * high[:len(times)] * shape ** 3)
+
+
+def vibes(dice, note, beats, bright):
+    """Metal bars over open pipes: a round note with a slow tremble and a short clear strike."""
+    hz = sounds.note_hz(note)
+    ring = 4.2 * (440 / hz) ** 0.5
+    result = struck(dice, hz, [(1, 1, ring), (2, 0.06, ring / 2), (4, 0.16 + 0.12 * bright, 0.9),
+                               (10, 0.03 * bright, 0.12)], ring, attack=0.003)
+    times = seconds(ring)
+    return result * (1 - 0.22 * (0.5 - 0.5 * np.cos(2 * np.pi * 4 * times)))
+
+
+def lute(dice, note, beats, bright):
+    """A dark short-necked lute: a hard pluck, full in the middle and soon gone."""
+    hz = sounds.note_hz(note)
+    ring = 1.2 * (196 / hz) ** 0.3
+    levels = (0.65, 1, 0.7, 0.55, 0.3, 0.25, 0.14, 0.1, 0.05)
+    result = struck(dice, hz, [(n * (1 + 0.0001 * n * n), level * (0.5 + 0.4 * bright) ** (n - 1),
+                                ring / (0.7 + 0.3 * n)) for n, level in enumerate(levels, 1)],
+                    ring, attack=0.003)
+    click = noise(dice, 0.02, 500, 1500) * decay(seconds(0.02), 0.02) * rise(seconds(0.02), 0.004)
+    result[:len(click)] += 0.12 * click
+    return result
+
+
+def tom(dice, note, beats, bright):
+    """A deep drum that is tuned.
+
+    It keeps its pitch and rings long for a drum: a short low beat spreads over the notes beside
+    its own.
+    """
+    times = seconds(1.1)
+    hz = sounds.note_hz(note)
+    turn = 2 * np.pi * hz * times
+    tone = (np.sin(turn) + 0.4 * np.sin(2 * turn) * decay(times, 0.3)
+            + 0.2 * np.sin(3 * turn) * decay(times, 0.2))
+    slap = noise(dice, 0.05, 250, 900) * decay(seconds(0.05), 0.04) * rise(seconds(0.05), 0.003)
+    result = tone * held(times, 0.8, 0.008, 0.3) * decay(times, 1.6)
+    result[:len(slap)] += 0.14 * slap
+    return result
+
+
+def embers(dice, note, beats, bright):
+    """A low drone of reeds that glows and dims twice in each beat."""
+    result = pad(dice, note, beats, bright, [1, 0.7, 0.55, 0.35, 0.25, 0.15, 0.1], 0.6, 0.9,
+                 cents=5)
+    turn = seconds(len(result) / RATE)[:len(result)] * music.BPM / 60 * 2
+    # An even wave. A sharper one adds tones between the notes.
+    return result * (0.6 - 0.4 * np.cos(2 * np.pi * (turn - 0.1)))
+
+
+def chain(dice, note, beats, bright):
+    """A link of iron, damped. All its partials are notes of the scale if `note` is an A or D."""
+    return struck(dice, sounds.note_hz(note), [(1, 1, 0.22), (2.25, 0.7, 0.16), (3, 0.5, 0.14),
+                                               (4, 0.3, 0.1)], 0.28, attack=0.003)
+
+
+def sequence(dice, note, beats, bright):
+    """A short electric note that closes at once, for fast even patterns."""
+    hz = sounds.note_hz(note)
+    return struck(dice, hz, [(n, 0.8 ** (n - 1) / n, 0.5 / (0.5 + 0.55 * n) * (0.7 + 0.6 * bright))
+                             for n in range(1, 7)], 0.5, attack=0.004)
+
+
+def theremin(dice, note, beats, bright):
+    """A voice from nowhere: a pure tone that glides up to its note and then trembles."""
+    hold = beats * 60 / music.BPM * 0.97
+    times = seconds(hold + 0.45)
+    glide = 2 ** (-2 * np.exp(-times / 0.045) / 12)
+    wave = 1 + 0.006 * rise(np.maximum(times - 0.3, 0), 0.8) * np.sin(
+        2 * np.pi * dice.uniform(5.2, 5.7) * times)
+    turn = 2 * np.pi * sounds.note_hz(note) * np.cumsum(glide * wave) / RATE
+    tone = np.sin(turn) + (0.12 + 0.12 * bright) * np.sin(2 * turn) + 0.05 * np.sin(3 * turn)
+    return tone * held(times, hold, 0.14, 0.45)
+
+
+def deep(dice, note, beats, bright):
+    """A very low held tone with a soft start. Its octave and twelfth carry it on a phone."""
+    hold = beats * 60 / music.BPM
+    times = seconds(hold + 1.2)
+    turn = 2 * np.pi * sounds.note_hz(note) * times
+    tone = np.sin(turn) + 0.45 * np.sin(2 * turn) + 0.3 * np.sin(4 * turn)
+    return tone * held(times, hold, 0.015, 1.2) * (0.5 + 0.5 * decay(times, 2.5))
+
+
+def dulcimer(dice, note, beats, bright):
+    """Two wires under a small hammer, slightly apart. Clear, hard and quick."""
+    hz, ring = sounds.note_hz(note), 1.7 * (440 / sounds.note_hz(note)) ** 0.4
+    return sum(struck(dice, hz * 2 ** (cents / 1200),
+                      [(n * (1 + 0.0002 * n * n), (0.5 + 0.18 * bright) ** (n - 1),
+                        ring / (0.5 + 0.6 * n)) for n in range(1, 9)], ring, attack=0.0015)
+               for cents in (-2.5, 2.5))
+
+
+def pizzicato(dice, note, beats, bright):
+    """A plucked fiddle: a short, round ring."""
+    return struck(dice, sounds.note_hz(note),
+                  [(1, 1, 0.7), (2, 0.5, 0.45), (3, 0.22, 0.25), (4, 0.1, 0.15)], 0.6,
+                  attack=0.0025)
+
+
+def shiver(dice, note, beats, bright):
+    """High fiddles that tremble four times in a beat, thin and cold."""
+    result = pad(dice, note, beats, bright, [1, 0.3, 0.2, 0.08], 0.9, 1.4, cents=7)
+    turn = seconds(len(result) / RATE)[:len(result)] * music.BPM / 60 * 4
+    return result * (0.55 + 0.45 * np.cos(2 * np.pi * turn))
+
+
+def ice_tick(dice, note, beats, bright):
+    """A tiny crack in ice."""
+    times = seconds(0.05)
+    return noise(dice, 0.05, 2500, 6000) * rise(times, 0.003) * decay(times, 0.05)
+
+
 # --- Mixer ---------------------------------------------------------------------
 
 def round_the_ring(track, gain):

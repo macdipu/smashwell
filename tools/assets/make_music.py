@@ -1,4 +1,4 @@
-"""Makes the music loops. Worlds 1 and 2 are written so far.
+"""Makes the music loops. Worlds 1 to 7 are written so far.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_music.py -- --world w01 --out build/assets
@@ -156,7 +156,200 @@ MOSS = World(
     ],
     room_s=1.9, room_dark_hz=4000)
 
-WORLDS = {"w01": DAWN, "w02": MOSS}
+# Lantern Deep: a village on stilts over a black lake, late in a warm evening. A gut guitar rocks
+# like a boat, low on beats 1 and 3 and with the chord on 2 and 4, and a concertina sings over
+# it. Somebody walks over the boards now and then. In bars 13 to 16 little but the bellows is left.
+ROCKING = ("0 0, 2 1", "0 0, 2 1, 3.5 1")
+CHORDS_LOW, CHORDS_HIGH = ("1 2, 3 2", "1 2, 3 2, 3.5 2"), ("1 3, 3 3", "1 3, 2.5 3, 3 3")
+LANTERN = World(
+    chords=["1-2 A2 E3 A3 C4", "3-4 G2 D3 G3 C4", "5-6 C3 G3 C4 E4", "7-8 G2 D3 A3 D4",
+            "9-10 A2 E3 G3 C4", "11 D3 A3 D4 E4", "12 G2 D3 G3 D4", "13-14 C3 G3 A3 E4",
+            "15-16 E3 A3 D4 E4", "17-18 A2 E3 A3 E4", "19 C3 G3 C4 E4", "20 G2 D3 G3 D4",
+            "21-22 D3 A3 C4 E4", "23 C3 G3 D4 E4", "24 G2 D3 G3 A3"],
+    layers=[
+        Layer(play.guitar, -20, echo=0.2, pan=-0.2, bright={1: 0.6, 5: 0.4, 13: 0.3, 17: 0.6},
+              chord={"1-12": ROCKING, "13-16": "0 0", "17-24": ROCKING},
+              gains={1: 1, 5: 0, 13: 0, 17: 0.5}),
+        Layer(play.guitar, -24, echo=0.25, pan=0.3, loose_ms=9,
+              chord={"1-12": CHORDS_LOW, "17-24": CHORDS_LOW}),
+        Layer(play.guitar, -25, echo=0.25, pan=0.35, loose_ms=9,
+              chord={"1-12": CHORDS_HIGH, "17-24": CHORDS_HIGH}),
+        Layer(play.concertina, -27, pads="1-24", echo=0.35, spread=0.4, loose_ms=0,
+              bright={1: 0.4, 5: 0.1, 13: 0.6, 17: 0.15}, gains={1: 5, 5: 0, 13: 6, 17: 0}),
+        Layer(play.concertina, -20, echo=0.4, pan=0.1, loose_ms=9,
+              bright={5: 0.3, 17: 0.55, 21: 0.4}, gains={13: -3, 17: 0},
+              tune={5: "0 E4, 1 G4, 2 A4", 6: "0 G4, 3 E4", 7: "0 D4, 2 A4, 3 G4", 8: "0 D4, 3 -",
+                    9: "0 C4, 1 E4, 2 G4", 10: "0 A4, 2 G4, 3 E4", 11: "0 A4, 1 G4, 2 E4",
+                    12: "0 D4, 3 -", 16: "2 E4, 3 G4",
+                    17: "0 C5, 2 A4", 18: "0 E5, 2 C5, 3 A4", 19: "0 G4, 1 A4, 2 C5",
+                    20: "0 D5, 2 A4, 3 G4", 21: "0 A4, 2 C5", 22: "0 A4, 1 G4, 2 E4",
+                    23: "0 D4, 1 E4, 2 C4", 24: "0 D4, 3 -"}),
+        Layer(play.concertina, -26, echo=0.4, pan=-0.35, loose_ms=12, bright={17: 0.3},
+              tune={17: "0 E4", 18: "0 A4, 2 E4", 19: "0 E4, 2 G4", 20: "0 G4, 2 D4",
+                    21: "0 E4", 22: "0 D4, 2 C4"}),
+        Layer(play.log_tap, -34, note="A3", echo=0.5, pan=0.6, spread=0.2, loose_ms=12,
+              beats={"4": "..x.x.x.", "7-8": ("....x.x.", "x.x....."), "13-16": ("x.x.x...",
+                                                                               "..x.x..."),
+                     "23-24": ("....x.x.", "x.x.....")}),
+        Layer(play.soft_drum, -29, echo=0.05, beats={"5-12": "X...x...", "17-23": "X...x..."}),
+    ],
+    room_s=1.5, room_dark_hz=3500)
+
+# Tide Lights: a wide shore under a full moon, with the sea far out. No drum at all. Chords come
+# in and draw back every two bars, a small wave with each, and single notes of vibes stand far
+# apart. The emptiest loop of all.
+TIDE = World(
+    chords=["1-2 D3 A3 D4 E4", "3-4 C3 G3 D4 E4", "5-6 G2 D3 A3 D4", "7-8 A2 E3 A3 D4",
+            "9-10 D3 A3 C4 E4", "11-12 G2 G3 C4 E4", "13-14 E3 G3 D4 A4", "15-16 A2 E3 C4 G4",
+            "17-18 C3 G3 E4 A4", "19-20 D3 A3 E4 G4", "21-22 G2 D3 G3 E4", "23-24 A2 E3 A3 D4"],
+    layers=[
+        Layer(play.tide_pad, -20, pads="1-24", spread=0.6, echo=0.5,
+              bright={1: 0.3, 9: 0.5, 13: 0.8, 21: 0.4},
+              gains={1: 0, 13: -0.5, 21: 0}),
+        Layer(play.deep, -24, echo=0.1, chord={f"{bar}": "0 0" for bar in range(1, 25, 2)}),
+        Layer(play.vibes, -20, echo=0.6, pan=-0.15, spread=0.35, loose_ms=8,
+              bright={1: 0.4, 13: 0.8, 21: 0.4},
+              tune={1: "0 A4, 3 E4", 2: "2 D4", 3: "0 G4, 2 E5", 4: "1 D5",
+                    5: "0 D5, 3 A4", 6: "2 G4", 7: "0 E4, 1 A4", 8: "0 D5",
+                    9: "0 E5, 2 C5", 10: "1 A4, 3 E4", 11: "0 C5, 3 G4", 12: "2 E4",
+                    13: "0 D5, 1 G5", 14: "0 E5, 3 D5", 15: "0 C5, 2 G5", 16: "1 E5, 3 A4",
+                    17: "0 A5, 3 G5", 18: "1 E5", 19: "0 G5, 2 D5", 20: "0 A4, 3 E5",
+                    21: "0 D5, 2 G4", 22: "2 E4", 23: "0 A4, 1 D5", 24: "2 E4"}),
+        Layer(play.vibes, -26, echo=0.7, pan=0.45, spread=0.2, loose_ms=8, octave=1,
+              chord={"13-20": ("2.5 1, 3 2", "0 3, 1.5 1")}),
+        Layer(play.surf, -31, echo=0.3, spread=0.7, loose_ms=0, note="C4",
+              tune={bar: "0 C4" for bar in range(1, 25, 2)},
+              gains={1: 0, 9: -2, 13: 1, 21: 0}),
+        Layer(play.water_drop, -36, echo=0.8, spread=0.8, notes="A4 D5 E5",
+              drops={3: 1, 8: 2, 12: 1, 16: 1, 22: 2}),
+    ],
+    room_s=3.6, room_dark_hz=3800)
+
+# Ember Core: a cracked lava plain at night. Low, dry and driving: deep tuned drums in quarter
+# beats, a drone that pulses, and a dark lute that repeats notes fast. In bars 13 to 16 the
+# drums stop but for one, and the embers crackle.
+RUNNING = ("0 0, 0.5 0, 0.75 1, 1.5 0, 2 2, 2.5 1, 3 0, 3.5 1",
+           "0 0, 0.5 0, 0.75 1, 1.5 3, 2.25 2, 2.5 1, 3 0, 3.25 0, 3.5 1")
+EMBER = World(
+    chords=["1-4 A2 E3 A3 D4", "5-6 A2 E3 A3 C4", "7-8 G2 D3 G3 A3", "9-10 A2 E3 G3 C4",
+            "11-12 D3 A3 C4 D4", "13-14 E3 A3 D4 E4", "15-16 D3 A3 D4 E4", "17-18 A2 E3 A3 C4",
+            "19 C3 G3 C4 D4", "20 D3 A3 C4 D4", "21-22 G2 D3 G3 C4", "23-24 A2 E3 A3 D4"],
+    layers=[
+        Layer(play.embers, -22.5, pads="1-24", octave=0, spread=0.35, echo=0.15,
+              bright={1: 0.2, 5: 0.3, 13: 0.1, 17: 0.5, 23: 0.2}, gains={13: 2, 17: 0}),
+        Layer(play.lute, -20, echo=0.12, pan=-0.2, loose_ms=4,
+              chord={"1-12": RUNNING, "15-16": "0 0, 0.5 0, 0.75 0, 1.5 1", "17-24": RUNNING},
+              bright={1: 0.5, 5: 0.35, 13: 0.4, 17: 0.5}, gains={1: 2.5, 5: 0}),
+        Layer(play.lute, -21, echo=0.3, pan=0.25, loose_ms=4, bright={5: 0.4, 13: 0.3, 17: 0.7},
+              tune={5: "0 A4, 0.75 A4, 1 A4, 1.5 G4, 2 E4", 6: "0 G4, 0.5 E4, 1 D4, 1.5 C4, 3 D4",
+                    7: "0 D4, 0.75 D4, 1 D4, 1.5 E4, 2 G4", 8: "0 A4, 0.5 G4, 1.5 D4",
+                    9: "0 C5, 0.75 C5, 1 C5, 1.5 A4, 2 G4", 10: "0 A4, 0.5 G4, 1 E4, 1.5 G4, 3 E4",
+                    11: "0 D5, 0.75 D5, 1 C5, 1.5 A4, 2.5 C5", 12: "0 A4, 0.5 G4, 1.5 D4",
+                    14: "0 E4, 2 D4", 16: "0 A4, 2 G4, 3 A4, 3.25 A4, 3.5 C5, 3.75 C5",
+                    17: "0 E5, 0.75 E5, 1 E5, 1.5 D5, 2 C5, 3 A4",
+                    18: "0 C5, 0.5 A4, 1 G4, 1.5 E4, 2.5 G4, 3 A4",
+                    19: "0 G4, 0.75 G4, 1 C5, 1.5 D5, 2 E5, 3 D5",
+                    20: "0 D5, 0.25 D5, 0.5 C5, 1 A4, 1.5 C5, 3 A4",
+                    21: "0 G4, 0.75 G4, 1 G4, 1.5 A4, 2 C5", 22: "0 D5, 0.5 C5, 1 A4, 1.5 G4"}),
+        Layer(play.tom, -22, note="A2", echo=0.1, pan=-0.1, loose_ms=3,
+              beats={"1-4": ("X.........x.....", "X.........x.x..."),
+                     "5-12": ("X.....x...x.....", "X.....x...x.x..."), "13-16": "X...............",
+                     "17-22": ("X.....x...x...x.", "X.....x...x.x.xx"),
+                     "23-24": "X.........x....."}),
+        Layer(play.tom, -26, note="D3", echo=0.15, pan=0.4, loose_ms=4,
+              beats={"5-12": ("...x....x......x", "...x....x....x.x"),
+                     "17-22": ("...x..x.x....x.x", "...x....x..x.x..")}),
+        Layer(play.chain, -35, note="D5", echo=0.35, pan=0.55, loose_ms=5,
+              beats={"3-4": "....x.......x...", "7-12": "....x.......x...",
+                     "17-22": "....x.......x.x."}),
+        Layer(play.log_tap, -39, echo=0.4, spread=0.9, loose_ms=3, note="A4",  # Embers.
+              beats={"13-16": ("..x..x.....x.x..", ".....x.x..x....x")}),
+    ],
+    room_s=1.0, room_dark_hz=3000)
+
+# Star Floor: no air and no ground, only a slow spiral of stars. An electric pattern of quarter
+# beats turns in threes over the bars, so it meets the first beat only every three bars. A pure
+# gliding voice floats above. No drums but one deep heart beat at the start of a bar.
+
+
+def turning(first, last, places, step=0.25):
+    """Repeats a pattern of chord places from bar to bar without starting again at the bars."""
+    count = round(music.BEATS / step)
+    return {bar: ", ".join(f"{i * step} {places[((bar - first) * count + i) % len(places)]}"
+                           for i in range(count) if places[((bar - first) * count + i)
+                                                           % len(places)] != "-")
+            for bar in range(first, last + 1)}
+
+
+STARS = World(
+    chords=["1-3 C3 G3 D4 E4", "4-6 A2 E3 C4 G4", "7-9 D3 A3 E4 G4", "10-12 G2 D3 A3 E4",
+            "13-15 A2 G3 C4 D4", "16-18 C3 A3 D4 G4", "19-21 E3 A3 D4 G4", "22-24 G2 G3 C4 D4"],
+    layers=[
+        Layer(play.sequence, -20, octave=1, echo=0.35, pan=-0.3, spread=0.3, loose_ms=0,
+              chord={**turning(1, 12, "012321042310"), **turning(13, 15, "0-2-1-3-2-1-"),
+                     **turning(16, 24, "014325140312")},
+              bright={1: 0.1, 4: 0.4, 10: 0.6, 13: 0.2, 16: 0.8, 22: 0.3},
+              gains={1: -1, 4: 0, 13: 1, 16: 0, 22: 0}),
+        Layer(play.sequence, -27, octave=2, echo=0.6, pan=0.5, spread=0.2, loose_ms=0,
+              chord={**turning(7, 12, "-3--1-"), **turning(16, 23, "-3--1-")}, bright={1: 0.2}),
+        Layer(play.warm_pad, -27, pads="1-24", spread=0.8, echo=0.6,
+              bright={1: 0.2, 13: 0.5, 16: 0.4, 22: 0.2}, gains={13: 3, 16: 0}),
+        Layer(play.deep, -21, echo=0.1, loose_ms=0,
+              chord={"1-24": ("0 0", "0 0, 3.5 0", "0 0, 2.5 1")}),
+        Layer(play.theremin, -20.5, echo=0.6, pan=0.15, loose_ms=10,
+              bright={4: 0.2, 16: 0.6, 22: 0.2},
+              tune={4: "0 G4", 5: "0 E4, 2 G4", 6: "0 A4, 3 -", 7: "0 D5, 3 C5", 8: "0 A4",
+                    9: "0 G4, 2 E4", 10: "0 D4", 11: "0 E4, 2 A4", 12: "0 G4, 2 -",
+                    16: "0 E5", 17: "0 D5, 2 A4", 18: "0 C5, 3 -", 19: "0 D5, 2 E5",
+                    20: "0 G5, 3 E5", 21: "0 D5, 2 A4", 22: "0 C5", 23: "0 G4, 2 D4",
+                    24: "0 E4, 2 -"}),
+        Layer(play.vibes, -34, octave=1, echo=0.9, spread=0.9, loose_ms=5, notes="E5 G5 A5 D5",
+              drops={"1-3": 1, "13-15": 3, "22-24": 1}),
+        Layer(play.soft_drum, -26, echo=0.1,
+              beats={"4-12": "X.......", "16-23": ("X.......", "X.....x.")}),
+    ],
+    room_s=4.0, room_dark_hz=4500)
+
+# Frost Vault: moonlight on a frozen lake between needles of ice. High, clear and brisk. Plucked
+# fiddles step in short half beats, and a hammered dulcimer plays quick runs and rolls. Almost
+# nothing low. In bars 9 to 12 everything freezes to one trembling chord.
+STEPPING = ("0 0, 0.5 2, 1 1, 2 0, 2.5 3, 3.5 2", "0 0, 0.5 2, 1.5 3, 2 1, 3 2, 3.5 3")
+FROST = World(
+    chords=["1-2 E3 A3 E4 G4", "3-4 D3 A3 D4 G4", "5-6 C3 G3 E4 A4", "7-8 G3 D4 E4 A4",
+            "9-10 A3 E4 G4 D5", "11-12 G3 D4 A4 C5", "13-14 A3 C4 E4 G4", "15-16 D3 A3 E4 G4",
+            "17-18 E3 G3 D4 A4", "19-20 C3 G3 C4 E4", "21-22 D3 A3 D4 A4", "23-24 E3 A3 D4 G4"],
+    layers=[
+        Layer(play.pizzicato, -20, echo=0.2, pan=-0.3, spread=0.15, loose_ms=4,
+              chord={"1-8": STEPPING, "13-24": STEPPING, "9-12": "0 0"}, octave=0),
+        Layer(play.pizzicato, -25, echo=0.3, pan=0.4, spread=0.15, loose_ms=4, octave=1,
+              chord={"5-8": ("1.5 1, 3 2", "1 2, 2.5 1"), "13-24": ("1.5 1, 3 2", "1 2, 2.5 1")}),
+        Layer(play.dulcimer, -20, echo=0.35, pan=0.1, loose_ms=3,
+              bright={1: 0.1, 5: 0.3, 17: 0.6, 21: 0.3},
+              tune={3: "0 G4, 0.25 A4, 0.5 D5, 2 A4", 4: "0 G4, 0.5 E4, 1.5 D4",
+                    5: "0 E4, 0.25 G4, 0.5 A4, 0.75 C5, 1 E5, 2.5 C5",
+                    6: "0 A4, 1 G4, 1.5 A4, 2 E4", 7: "0 D5, 0.5 A4, 1 G4, 1.5 A4, 2 D5, 3 E5",
+                    8: "0 A4, 2 G4", 10: "2 D5, 2.25 D5, 2.5 D5, 2.75 D5, 3 D5",
+                    12: "2 C5, 2.25 C5, 2.5 C5, 2.75 C5, 3 A4, 3.5 G4",
+                    13: "0 E4, 0.25 A4, 0.5 C5, 1 E5, 2 D5, 2.5 C5, 3 A4",
+                    14: "0 G4, 0.5 A4, 1.5 C5, 2.5 A4, 3 G4",
+                    15: "0 A4, 0.25 D5, 0.5 E5, 1 G5, 2 E5, 3 D5", 16: "0 E5, 1 D5, 1.5 A4, 2 G4",
+                    17: "0 D5, 0.25 D5, 0.5 D5, 0.75 D5, 1 E5, 2 G5, 3 E5",
+                    18: "0 D5, 0.5 A4, 1 G4, 2 A4, 3 D5",
+                    19: "0 C5, 0.25 C5, 0.5 C5, 0.75 C5, 1 E5, 2 D5, 2.5 C5, 3 G4",
+                    20: "0 A4, 0.5 C5, 1.5 G4, 2.5 E4", 21: "0 D4, 0.25 A4, 0.5 D5, 1.5 E5, 2.5 D5",
+                    22: "0 A4, 1 G4, 2 D4", 23: "0 E4, 0.5 G4, 1 A4, 2 D5"}),
+        Layer(play.shiver, -27, pads="1-24", octave=1, spread=0.7, echo=0.4,
+              bright={1: 0.1, 9: 0.5, 13: 0.1}, gains={1: 0, 9: 5, 13: 0}),
+        Layer(play.plucked_bass, -25, echo=0.05, loose_ms=3,
+              chord={"5-8": "0 0, 2 0", "13-22": ("0 0, 2 0", "0 0, 1.5 0")}),
+        Layer(play.ice_tick, -43, echo=0.3, pan=-0.5, spread=0.3, loose_ms=3,
+              beats={"5-8": "x.x.x.xx", "13-22": ("x.x.x.xx", "x.xxx.x.")}),
+        Layer(play.frame_drum, -30, echo=0.2, beats={"5-8": "X...x...", "13-22": "X...x.x."}),
+    ],
+    room_s=2.4, room_dark_hz=6000)
+
+WORLDS = {"w01": DAWN, "w02": MOSS, "w03": LANTERN, "w04": TIDE, "w05": EMBER, "w06": STARS,
+          "w07": FROST}
 
 
 # --- From text to notes --------------------------------------------------------

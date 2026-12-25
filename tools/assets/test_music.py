@@ -4,7 +4,8 @@
         --python tools/assets/test_music.py
 
 Each rule must pass a good loop and fail one that is broken on purpose. The good loop is made
-here, so the tests do not need any built asset. Every loop is saved and decoded, as in a build.
+here. The approved loops of worlds 1 and 2 must pass too, and fail with the same faults added.
+Every loop is saved and decoded, as in a build.
 """
 
 import sys
@@ -35,10 +36,11 @@ def both(samples):
     return np.stack([samples, samples], axis=1)
 
 
-def notes(seed, every, move=0, wrap=True, low=57, again=None):
+def notes(seed, every, move=0, wrap=True, low=57, again=None, accent=1.6):
     """Plucked notes of the scale in a random order, `every` so many beats.
 
-    With again=8 the tune starts again after 8 notes.
+    The first beat of a bar is `accent` times as loud. With again=8 the tune starts again after
+    8 notes.
     """
     dice = np.random.default_rng(seed)
     scale = [n for n in range(low, low + 20) if n % 12 in music.SCALE]
@@ -48,6 +50,7 @@ def notes(seed, every, move=0, wrap=True, low=57, again=None):
     for i, beat in enumerate(beats):
         note = tune[i % (again or len(tune))]
         sound = instruments.struck(dice, sounds.note_hz(note), [(1, 1, 5), (2, 0.3, 2.5)], 3.5)
+        sound = sound * (accent if beat % music.BEATS == 0 else 1)
         instruments.add(ring, sound, round(beat * music.BEAT), dice.uniform(-0.5, 0.5))
     return ring[:music.LENGTH]
 
@@ -61,7 +64,7 @@ def scaled(loop, lufs=music.LOUDNESS):
     return loop * 10 ** ((lufs - music.loudness(loop)) / 20)
 
 
-class MusicRules(unittest.TestCase):
+class LoopTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -85,6 +88,8 @@ class MusicRules(unittest.TestCase):
         self.assertEqual(len(found), 1, found)
         self.assertIn(text, found[0])
 
+
+class MusicRules(LoopTest):
     def test_good_loop_passes(self):
         self.assertEqual(self.problems(), [])
 
@@ -142,9 +147,9 @@ class MusicRules(unittest.TestCase):
                     self.assertOnly("LUFS, expected -16.0 within 1.0 dB", lufs=-16 + off)
 
     def test_peak(self):
-        """One loud cycle, too short to change the loudness."""
+        """Three loud cycles without a click, too short to change the loudness."""
         loop = scaled(good_loop()).copy()
-        loop[100000:100048, 1] += 0.95 * np.sin(np.linspace(0, 2 * np.pi, 48))
+        loop[100000:101440, 1] += 1.2 * np.hanning(1440) * np.sin(np.linspace(0, 6 * np.pi, 1440))
         self.assertOnly("dBFS, the limit is -1.0", loop)
 
     def test_file_size(self):
@@ -158,10 +163,13 @@ class MusicRules(unittest.TestCase):
             self.assertTrue(any("repeats itself after" in p for p in found), found)
 
     def test_wrong_key(self):
-        self.assertOnly("out of the scale", notes(1, 1, move=1))
+        found = self.problems(notes(1, 1, move=1))
+        self.assertTrue(any("out of the scale of the gem chimes" in p for p in found), found)
+        self.assertTrue(all("out of the scale" in p for p in found), found)
 
     def test_too_low_for_a_phone(self):
-        self.assertOnly("on a small speaker", notes(1, 1, low=33))
+        found = self.problems(notes(1, 1, low=33))
+        self.assertTrue(any("on a small speaker" in p for p in found), found)
 
     def test_covers_the_glass(self):
         self.assertOnly("covers the breaking glass", good_loop() + both(tone(3520, 0.3)))
@@ -172,13 +180,145 @@ class MusicRules(unittest.TestCase):
         self.assertEqual(self.problems(notes(5, 1.5), name="music_w02"), [])
 
 
+def with_click(loop, size=0.05, channels=(0, 1)):
+    result = loop.copy()
+    result[1_234_567, list(channels)] += size
+    return result
+
+
+def with_gap(loop, ms, soft_ms=0, channels=(0, 1), at=1_234_567):
+    """Silence of so many ms, whose last soft_ms on both sides fade."""
+    size, soft = music.RATE * ms // 1000, max(1, music.RATE * soft_ms // 1000)
+    places = np.arange(size)
+    shape = np.maximum(0, 1 - np.minimum(places + 1, size - places) / soft)
+    result = loop.copy()
+    result[at:at + size, list(channels)] *= shape[:, None]
+    return result
+
+
+def wandering(loop, bpm):
+    """Slowly goes that much faster and slower, once in a loop, so its ends still meet."""
+    turn = 2 * np.pi * TIMES / 60
+    places = (np.arange(music.LENGTH) + bpm / music.BPM * music.LENGTH / (2 * np.pi)
+              * np.sin(turn)) % music.LENGTH
+    return np.stack([np.interp(places, np.arange(music.LENGTH), side) for side in loop.T], axis=1)
+
+
+def moved(loop, ms, bars=None):
+    """Comes later. With bars=(8, 12) only that part does, with soft joins."""
+    late = np.roll(loop, music.RATE * ms // 1000, axis=0)
+    if bars is None:
+        return late
+    first, last = (bar * music.BAR for bar in bars)
+    places = np.arange(music.LENGTH)
+    share = np.clip(np.minimum(places - first, last - places) / 2400, 0, 1)[:, None]
+    return loop * (1 - share) + late * share
+
+
+def turned_over(loop, low=0, high=music.RATE):
+    """The right side pushes while the left one pulls, between two frequencies."""
+    hz = np.fft.rfftfreq(len(loop), 1 / music.RATE)
+    spectrum = np.fft.rfft(loop[:, 1]) * np.where((hz >= low) & (hz < high), -1, 1)
+    return np.stack([loop[:, 0], np.fft.irfft(spectrum, len(loop))], axis=1)
+
+
+def with_tone(loop, hz, level_db, seconds=None):
+    """A tone at a level compared with the loop, held all the time or once for some seconds."""
+    level = np.sqrt(2 * np.mean(loop ** 2)) * 10 ** (level_db / 20)
+    # A whole number of waves, so it does not click where it joins.
+    extra = tone(round(hz * 60) / 60, level)
+    if seconds:
+        size, at = round(seconds * music.RATE), 10 * music.BAR
+        shape = np.zeros(music.LENGTH)
+        shape[at:at + size] = np.minimum(1, 4 * np.hanning(size))
+        extra = extra * shape
+    return loop + both(extra)
+
+
+F_SHARP = 369.99
+FAULTS = {
+    "a click": ("clicks at 25.72 s", with_click),
+    "a click on the left": ("clicks at 25.72 s", lambda s: with_click(s, channels=[0])),
+    "a gap with hard ends": (" at 25.7", lambda s: with_gap(s, 60)),
+    "a gap of 15 ms": ("has a gap at 25.7", lambda s: with_gap(s, 15, 2)),
+    "a gap with soft ends": ("has a gap at 25.7", lambda s: with_gap(s, 60, 5)),
+    "a gap on the right": ("has a gap at 25.7", lambda s: with_gap(s, 60, 5, channels=[1])),
+    "a long gap": ("dB under the mean of the loop", lambda s: with_gap(s, 500, 40)),
+    "95 to 97 BPM": ("is off the beat", lambda s: wandering(s, 1)),
+    "all of it 73 ms late": ("is off the beat", lambda s: moved(s, 73)),
+    "four bars 73 ms late": ("is off the beat in 4 bars", lambda s: moved(s, 73, (8, 12))),
+    "one beat late": ("strongest attacks on beat 2 ", lambda s: moved(s, 625)),
+    "one side turned over": ("dB on one speaker", turned_over),
+    "half an octave turned over": ("Hz on one speaker", lambda s: turned_over(s, 620, 900)),
+    "a wrong note": ("has a tone out of the scale at 2",
+                     lambda s: with_tone(s, F_SHARP, -10, 0.7)),
+    "a quiet wrong tone held": ("tone out of the scale",
+                                lambda s: with_tone(s, F_SHARP, -24)),
+    "a low wrong tone held": ("has a held tone out of the scale",
+                              lambda s: with_tone(s, 92.5, -24)),
+}
+
+
+class FaultsInside(LoopTest):
+    """Faults away from the loop point, added to the approved loops."""
+
+    NEW = [music.no_click_inside, music.no_gap_inside, music.keeps_the_beat, music.survives_mono,
+           music.no_wrong_note]
+
+    @staticmethod
+    def approved(name):
+        return sounds.read(asset_config.REPO / "assets" / "audio" / f"{name}.ogg").every
+
+    def test_every_fault_is_refused(self):
+        """For that reason alone, so all the older rules miss it: that is why the rule exists."""
+        loop = self.approved("music_w01")
+        for fault, (text, change) in FAULTS.items():
+            with self.subTest(fault=fault):
+                found = self.problems(change(loop), bitrate=128000)
+                self.assertTrue(found and all(text in p for p in found), found)
+
+    def test_every_fault_is_refused_in_other_music(self):
+        loop = self.approved("music_w02")
+        with mock.patch.dict(check.RULES, {"music_w02": self.NEW}):
+            for fault, (text, change) in FAULTS.items():
+                with self.subTest(fault=fault):
+                    found = self.problems(change(loop), name="music_w02")
+                    self.assertTrue(any(text in p for p in found), found)
+
+    def test_wrong_tempo(self):
+        """100 BPM. That is exactly 25 bars in 60 s, so the loop still joins."""
+        self.assertOnly("is off the beat", notes(1, music.BPM / 100, accent=1))
+
+    def test_approved_loops_pass(self):
+        folder = asset_config.REPO / "assets" / "audio"
+        for name in ("music_w01", "music_w02"):
+            with self.subTest(name=name):
+                self.assertEqual(check.check_asset(name, folder, STYLE, MANIFEST)[0], [])
+
+    def test_a_scale_note_may_have_partials(self):
+        """The third partial of E is a B, which is not in the scale but in every string."""
+        hz = sounds.note_hz(64)
+        loop = with_tone(with_tone(good_loop(), hz, -12), 3 * hz, -18)
+        self.assertEqual(self.problems(loop), [])
+
+    def test_a_calm_part_needs_no_beat(self):
+        """Four bars with one held chord between bars that keep the beat."""
+        loop = scaled(good_loop()).copy()
+        first, last = 8 * music.BAR, 12 * music.BAR
+        places = np.arange(music.LENGTH)
+        share = np.clip(np.minimum(places - first, last - places) / 24000, 0, 1)
+        held = sum(tone(round(sounds.note_hz(n) * 60) / 60, 0.06) for n in (57, 60, 64, 69))
+        loop = loop * (1 - share)[:, None] + both(held * share)
+        self.assertEqual(self.problems(loop), [])
+
+
 class Closed(unittest.TestCase):
     """The file joins itself: what a player hears when it starts again has no step."""
 
     def test_the_ends_are_the_same_block(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "a.ogg"
-            loop = scaled(good_loop() + both(tone(220, 0.2)))
+            loop = scaled(notes(1, 1, accent=1) + both(tone(220, 0.2)))
             music.write(path, loop, 128000)
             blocks = music.packets(path.read_bytes())[3:]
             self.assertEqual(blocks[0], blocks[-1])

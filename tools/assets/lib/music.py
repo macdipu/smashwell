@@ -39,6 +39,18 @@ MIN_DIFFERENCE_DB = 8.0  # In difference_db. The same piece from another seed gi
 MAX_PHONE_LOSS_DB = 6.0
 MAX_BRIGHT_DB = -20.0  # Above 2 kHz, where breaking glass must be heard.
 
+# Set between worlds 1 and 2, which are approved, and the same loops with one fault added. The
+# numbers in brackets are the worst of those two loops, then the mildest fault that was tried.
+MAX_CLICK = 6.0  # Times the sharpest corner nearby (2.8, 20).
+MAX_GAP_DB = 20.0  # Under the sound on both sides (14, 33).
+MAX_QUIET_DB = 35.0  # Under the mean of the loop. Finds long gaps with soft ends (22, 100).
+MIN_ON_GRID = 0.5  # The share of attacks on a quarter beat (0.71, 0.30). Chance gives 0.27.
+MIN_PART_ON_GRID = 0.4  # The same in every 4 bars (0.56, 0.14), for a part that is moved.
+MAX_MONO_LOSS_DB = 2.0  # (1.2, 3.0 for two sides that have nothing in common).
+MAX_BAND_MONO_LOSS_DB = 6.0  # In a third of an octave (4.0, over 10 for one part turned over).
+MAX_WRONG_NOTE_DB = -17.0  # Within 0.6 s, compared with the loop (-21.5, -13.8).
+MAX_WRONG_HELD_DB = -28.0  # The same within 10 s (-31.9, -23.8).
+
 
 # --- Saving --------------------------------------------------------------------
 
@@ -231,6 +243,149 @@ def bar_lines(loop):
     return np.array(result)
 
 
+# --- Faults anywhere in the loop -----------------------------------------------
+
+def _ends_left_out(values, seconds):
+    """Values over time without those near the loop point, which has rules of its own."""
+    size = round(len(values) * seconds * RATE / LENGTH)
+    return values[size:len(values) - size]
+
+
+def _around(values, first, last):
+    """For each place of a ring, its neighbours from `first` to `last` places later."""
+    return np.stack([np.roll(values, -i, axis=0) for i in range(first, last + 1)])
+
+
+def clicks(loop):
+    """(times sharper than anything nearby, second) of the sharpest corner in the wave.
+
+    Compares the change of slope within 2 ms with the largest in the 10 ms on both sides. Loud
+    high notes have sharp corners too, but many in a row. Where nearly nothing sounds, the usual
+    corner of the loop is the measure.
+    """
+    corners = np.abs(np.diff(np.concatenate([loop[-2:], loop]), 2, axis=0))
+    usual = np.sqrt(np.mean(corners ** 2, axis=0))
+    corners = corners.reshape(-1, RATE // 1000, loop.shape[1]).max(axis=1)
+    here = _around(corners, 0, 1).max(axis=0)
+    near = np.maximum(_around(corners, -12, -3).max(axis=0), _around(corners, 4, 13).max(axis=0))
+    ratio = _ends_left_out((here / np.maximum(near, np.maximum(usual, 1e-9))).max(axis=1), 0.02)
+    worst = int(np.argmax(ratio))
+    return float(ratio[worst]), worst / 1000 + 0.02
+
+
+def gaps(loop):
+    """((dB, second) of the deepest short gap, (dB, second) of the quietest place).
+
+    Each channel is measured by itself in pieces of 5 ms. A short gap is compared with the usual
+    level in the 0.1 s before and after, whichever is lower, so the end of a note is none.
+    """
+    step = RATE // 400
+    power = (loop ** 2).reshape(-1, step, loop.shape[1]).mean(axis=1)
+    levels = 10 * np.log10((power + np.roll(power, -1, axis=0)) / 2 + 1e-12)
+    sides = np.minimum(np.median(_around(levels, -40, -2), axis=0),
+                       np.median(_around(levels, 2, 40), axis=0))
+    result = []
+    for depth in (sides - levels, 10 * math.log10(_power(loop)) - levels):
+        depth = _ends_left_out(depth.max(axis=1), 0.3)
+        worst = int(np.argmax(depth))
+        result.append((float(depth[worst]), worst / 400 + 0.3))
+    return tuple(result)
+
+
+GRID_STEP = 250  # Samples between two measurements: 30 in a quarter beat.
+
+
+def attacks(loop):
+    """How strongly notes begin, for every GRID_STEP samples. Between two attacks it is 0.
+
+    A note begins where a band gets louder than it was in all of the last 0.1 s. Held notes that
+    beat against each other rise too, but not above that.
+    """
+    size, edges = 1024, [100 * 2 ** (i / 2) for i in range(14)]
+    ring = np.concatenate([loop[-size // 2:], loop, loop[:size]])
+    hz, window = np.fft.rfftfreq(size, 1 / RATE), np.hanning(size)[:, None]
+    parts = [np.lib.stride_tricks.sliding_window_view(ring, size, axis=0)[at:at + BAR:GRID_STEP]
+             for at in range(0, LENGTH, BAR)]
+    levels = []
+    for part in parts:
+        power = (np.abs(np.fft.rfft(part * window.T, axis=2)) ** 2).sum(axis=1)
+        levels.append(np.sqrt(np.stack([power[:, (hz >= low) & (hz < high)].sum(axis=1)
+                                        for low, high in zip(edges, edges[1:])], axis=1)))
+    levels = np.concatenate(levels)
+    rise = np.maximum(levels - _around(levels, -20, -1).max(axis=0), 0).sum(axis=1)
+    return np.where(rise == _around(rise, -8, 8).max(axis=0), rise, 0)
+
+
+def on_grid(loop):
+    """How well the attacks fit quarter beats at BPM: (share, lowest share of any 4 bars, the
+    place in the bar with the strongest attacks, in beats from 0).
+
+    On a quarter beat means from 10 ms before it to 26 ms after it. Four bars whose attacks are
+    less than half as strong as usual, a calm part without a beat, do not count by themselves.
+    """
+    size = BEAT // 4 // GRID_STEP
+    found = np.roll(attacks(loop), 2).reshape(-1, size)  # Now each row begins 10 ms early.
+    good, every = found[:, :8].sum(axis=1), np.maximum(found.sum(axis=1), 1e-12)
+    parts, strength = (kind.reshape(BARS // 4, -1).sum(axis=1) for kind in (good, every))
+    parts = (parts / strength)[strength >= strength.mean() / 2]
+    places = good.reshape(-1, BEATS * 4).sum(axis=0)
+    return float(good.sum() / every.sum()), float(parts.min()), int(np.argmax(places)) / 4
+
+
+def mono_loss_db(loop):
+    """(how much the loop loses on one speaker, the most that a third of an octave loses in any
+    4 bars, the Hz where). Bands more than 20 dB under the strongest of their 4 bars do not count.
+    """
+    edges, worst = [80 * 2 ** (i / 3) for i in range(24)], (0.0, 0.0)
+    heard = np.zeros(2)  # In stereo and in mono, as BS.1770 weights it.
+    for part in np.split(loop, BARS // 4):
+        hz = np.fft.rfftfreq(len(part), 1 / RATE)
+        both = (np.abs(np.fft.rfft(part, axis=0)) ** 2).mean(axis=1)
+        one = np.abs(np.fft.rfft(part.mean(axis=1))) ** 2
+        weights = sounds.k_weighting(hz) ** 2
+        heard += both @ weights, one @ weights
+        levels = [(both[band].sum(), one[band].sum(), low) for low, high in zip(edges, edges[1:])
+                  for band in [(hz >= low) & (hz < high)]]
+        top = max(level for level, *_ in levels)
+        worst = max(worst, *((10 * math.log10(level / max(left, level * 1e-6)), low * 2 ** (1 / 6))
+                             for level, left, low in levels if level >= max(top / 100, 1e-12)))
+    return 10 * math.log10(heard[0] / max(heard[1], heard[0] * 1e-6)), *worst
+
+
+def wrong_note(loop, seconds):
+    """(level in dB compared with the loop, MIDI note, second) of the strongest tone out of the
+    scale that sounds for `seconds` or longer.
+
+    Two things look like one and are left out: the edge of a note right beside it that is much
+    louder, and the third and fifth partial of a note of the scale, as every string has them.
+    """
+    mono, size = loop.mean(axis=1), round(seconds * RATE)
+    ring, window = np.concatenate([mono, mono[:size]]), np.hanning(size)
+    points = max(1 << 16, 1 << math.ceil(math.log2(size)))
+    notes = np.arange(101)
+    hz = np.fft.rfftfreq(points, 1 / RATE)
+    ranges = [np.searchsorted(hz, sounds.note_hz(note + np.array([-0.3, 0.3]))) for note in notes]
+    starts = np.arange(0, len(mono), size // 4)
+    levels = []
+    for start in starts:
+        spectrum = np.abs(np.fft.rfft(ring[start:start + size] * window, points))
+        levels.append([spectrum[low:max(high, low + 1)].max() for low, high in ranges])
+    # A steady tone shows with its own level.
+    scale = math.sqrt(2) / window.sum() / math.sqrt(_power(mono))
+    levels = 20 * np.log10(np.array(levels) * scale + 1e-6)
+    lowest = max(50, 180 / seconds)  # Below it, short notes side by side run into each other.
+    found = (-120.0, 0, 0.0)
+    for i, note in enumerate(notes[:-1]):
+        if note % 12 in SCALE or sounds.note_hz(note) < lowest:
+            continue
+        beside = np.maximum(levels[:, i - 1], levels[:, i + 1]) - 6
+        partial = np.maximum(levels[:, i - 19], levels[:, i - 28]) - 3
+        own = np.where((levels[:, i] > beside) & (levels[:, i] > partial), levels[:, i], -120)
+        worst = int(np.argmax(own))
+        found = max(found, (float(own[worst]), int(note), starts[worst] / RATE))
+    return found
+
+
 # --- Content -------------------------------------------------------------------
 
 def repeats(loop):
@@ -338,6 +493,53 @@ def even_seam(sound):
     return problems
 
 
+def no_click_inside(sound):
+    found, at = clicks(sound.clip.every)
+    return ([] if found <= MAX_CLICK else
+            [f"clicks at {at:.2f} s: a corner {found:.0f} times as sharp as those nearby, "
+             f"the limit is {MAX_CLICK:.0f}"])
+
+
+def no_gap_inside(sound):
+    (deep, at), (quiet, quiet_at) = gaps(sound.clip.every)
+    if quiet > MAX_QUIET_DB:
+        return [f"has a gap at {quiet_at:.2f} s: {quiet:.0f} dB under the mean of the loop, "
+                f"the limit is {MAX_QUIET_DB:.0f}"]
+    return ([] if deep <= MAX_GAP_DB else
+            [f"has a gap at {at:.2f} s: {deep:.0f} dB under the sound around it, "
+             f"the limit is {MAX_GAP_DB:.0f}"])
+
+
+def keeps_the_beat(sound):
+    whole, part, strongest = on_grid(sound.clip.every)
+    for label, found, limit in (("", whole, MIN_ON_GRID),
+                                (" in 4 bars in a row", part, MIN_PART_ON_GRID)):
+        if found < limit:
+            return [f"is off the beat{label}: {found:.0%} of the attacks are on a quarter beat at "
+                    f"{BPM} BPM, needs {limit:.0%}"]
+    return ([] if strongest == 0 else
+            [f"has its strongest attacks on beat {strongest + 1:g} of the bar, expected beat 1"])
+
+
+def survives_mono(sound):
+    whole, band, hz = mono_loss_db(sound.clip.every)
+    if whole > MAX_MONO_LOSS_DB:
+        return [f"loses {whole:.1f} dB on one speaker, the limit is {MAX_MONO_LOSS_DB}"]
+    return ([] if band <= MAX_BAND_MONO_LOSS_DB else
+            [f"loses {band:.1f} dB around {hz:.0f} Hz on one speaker, the limit is "
+             f"{MAX_BAND_MONO_LOSS_DB}"])
+
+
+def no_wrong_note(sound):
+    for label, seconds, limit in (("", 0.6, MAX_WRONG_NOTE_DB), ("held ", 10, MAX_WRONG_HELD_DB)):
+        level, note, at = wrong_note(sound.clip.every, seconds)
+        if level > limit:
+            return [f"has a {label}tone out of the scale at {at:.1f} s: "
+                    f"{sounds.note_hz(note):.0f} Hz at {level:.1f} dB compared with the loop, "
+                    f"the limit is {limit}"]
+    return []
+
+
 def develops(sound):
     found, bars = repeats(sound.clip.every)
     return ([] if found >= MIN_CHANGE_DB else
@@ -384,8 +586,9 @@ def different(sound):
     return problems
 
 
-RULES = [small_file, right_loudness, low_peaks, no_click_at_seam, even_seam, develops,
-         fits_chimes, heard_on_a_phone, leaves_room_for_glass, different]
+RULES = [small_file, right_loudness, low_peaks, no_click_at_seam, even_seam, no_click_inside,
+         no_gap_inside, keeps_the_beat, survives_mono, develops, fits_chimes, no_wrong_note,
+         heard_on_a_phone, leaves_room_for_glass, different]
 
 
 def describe(clip):
@@ -397,6 +600,9 @@ def describe(clip):
                         for name, (value, near, usual, share) in jumps(loop).items())
     others = lines[1:].max(axis=0)
     change, bars = repeats(loop)
+    (gap, _), (quiet, _) = gaps(loop)
+    grid, grid_part, _ = on_grid(loop)
+    mono, band, band_hz = mono_loss_db(loop)
     return (f"{clip.length} samples, {len(loop)} decoded, {clip.length / RATE:.3f} s, "
             f"{loudness(loop):.2f} LUFS, peak {sounds.peak_db(loop):.2f} dBFS, "
             f"between samples {true_peak_db(loop):.2f}, {clip.size} bytes, "
@@ -405,4 +611,8 @@ def describe(clip):
             f"spectrum {lines[0, 1]:.1f} / {others[1]:.1f}, hole {lines[0, 2]:.1f} / "
             f"{others[2]:.1f}; most alike {bars} bars later: {change:.1f} dB apart; "
             f"{in_scale(loop):.1%} in the scale; loses {phone_loss_db(loop):.1f} dB on a small "
-            f"speaker; above 2 kHz {bright_db(loop):.1f} dB")
+            f"speaker; above 2 kHz {bright_db(loop):.1f} dB; sharpest corner {clicks(loop)[0]:.1f} "
+            f"times those nearby; deepest gap {gap:.1f} dB, quietest place {quiet:.1f} dB under "
+            f"the mean; {grid:.0%} on the grid, {grid_part:.0%} in the worst 4 bars; mono loses "
+            f"{mono:.1f} dB, at most {band:.1f} around {band_hz:.0f} Hz; strongest tone out of the "
+            f"scale {wrong_note(loop, 0.6)[0]:.1f} dB, held {wrong_note(loop, 10)[0]:.1f}")
