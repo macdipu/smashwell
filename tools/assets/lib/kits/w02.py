@@ -742,8 +742,8 @@ def home(scene):
                     wide * rng.uniform(0.5, 0.75))
 
     # Moss all around its foot: one heap that it grows out of, and smaller ones in front.
-    for right, behind, wide, high in ((0.0, 0.0, 2.4, 1.35), (-1.3, -1.5, 1.5, 0.95),
-                                      (1.35, -1.3, 1.6, 1.05), (0.1, -1.7, 1.5, 1.4),
+    for right, behind, wide, high in ((0.0, 0.0, 2.4, 1.35), (-1.0, -1.4, 1.5, 2.0),
+                                      (1.05, -1.3, 1.6, 1.85), (0.1, -1.7, 1.5, 1.4),
                                       (-2.0, -3.2, 2.3, 1.4), (1.4, -3.8, 2.0, 1.2),
                                       (-0.2, -4.6, 1.7, 1.05)):
         cushion(right, behind, wide, high)
