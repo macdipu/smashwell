@@ -110,6 +110,12 @@ class RealFiles(unittest.TestCase):
         ]
         self.assertEqual(rows("Glass and gems"), ours)
 
+    def test_door_button_and_rods_match_doc(self):
+        parts = [STYLE["mechanical"][key] for key in ("door", "button", "rods")]
+        self.assertEqual([(*re.findall("#[0-9A-F]{6}", colour), shape)
+                          for _, colour, shape in rows("Door, button and rods, same in every world")],
+                         [(part["colour"], part["shape"]) for part in parts])
+
     def test_text_rules_match_doc(self):
         look = [l[2:] for l in section("Look").splitlines() if l.startswith("- ")]
         self.assertEqual(look, STYLE["look"]["rules"])
