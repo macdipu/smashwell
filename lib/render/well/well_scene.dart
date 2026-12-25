@@ -128,6 +128,11 @@ class WellScene {
 
   int get liveGlints => _glints.live;
 
+  /// Makes the world ready in which the run of [state] begins, for at most
+  /// [limit]. Null if there is nothing to wait for. Call it before [restart].
+  Future<void>? prepare(GameState state, {required Duration limit}) =>
+      surroundings.prepare(state, limit: limit);
+
   /// Forgets everything about the last run.
   void restart() {
     _steps = 0;
@@ -141,7 +146,6 @@ class WellScene {
     _remains.clear();
     _obstacles.clear();
     _tooMany.clear();
-    surroundings.restart();
   }
 
   /// Call after every single step. What an event names may be gone from the

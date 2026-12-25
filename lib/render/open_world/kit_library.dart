@@ -67,13 +67,30 @@ class KitLibrary {
   /// A load that takes longer than this counts as failed.
   static const loadLimit = Duration(seconds: 10);
 
+  /// A new run waits no longer than this for the kit of its world, because Play
+  /// again must work within 1 s. If the kit comes later, the next run has it.
+  static const againLimit = Duration(milliseconds: 700);
+
   final KitSource _source;
   final Map<int, OpenKit> _kits = {};
   final Map<int, Future<void>> _loading = {};
 
   /// The models of a kit that is read but not on the GPU yet.
   final Map<int, (OpenKit, int)> _uploading = {};
+
+  /// The worlds that are drawn as walled wells until the next run, because
+  /// their kit failed or came too late.
   final Set<int> _failed = {};
+
+  /// The world in which the last run began. Its kit stays in memory from then
+  /// on, so that Play again finds it.
+  int? _start;
+
+  /// Whether a run has been shown since the app began.
+  bool _entered = false;
+
+  /// The views that draw with these kits.
+  final Set<Object> _users = {};
 
   /// The worlds that are wanted now. A kit that arrives for another is dropped.
   final Set<int> _wanted = {};
@@ -85,8 +102,43 @@ class KitLibrary {
   bool has(int world) =>
       _source.worlds.contains(world) && !_failed.contains(world);
 
-  /// The kit of [world], or null while it is not ready.
-  OpenKit? operator [](int world) => _kits[world];
+  /// The kit of [world], or null while it is not ready or if it is walled.
+  OpenKit? operator [](int world) => has(world) ? _kits[world] : null;
+
+  /// Whether [world] can be drawn now: it is walled, or its kit is here.
+  bool isReady(int world) => !has(world) || _kits.containsKey(world);
+
+  /// Draws [world] as a walled well until [forgetFailures]. Call it when its
+  /// kit is needed and not there: a world never appears empty, and never
+  /// changes in the middle of a run.
+  void giveUp(int world) => _failed.add(world);
+
+  /// Keeps the kits for [user] until [leave]. Returns how long its first run
+  /// may wait for a kit: after the first run of the app, it is Play again.
+  Duration enter(Object user) {
+    final limit = _entered ? againLimit : loadLimit;
+    _entered = true;
+    _users.add(user);
+    return limit;
+  }
+
+  /// When nobody uses them any more, frees all kits but that of the world in
+  /// which runs begin. The view is gone as soon as a run is over, so without it
+  /// Play again would have to read that kit anew.
+  void leave(Object user) {
+    _users.remove(user);
+    if (_users.isNotEmpty) return;
+    _keepOnly(const {});
+  }
+
+  void _keepOnly(Set<int> worlds) {
+    _wanted
+      ..clear()
+      ..addAll(worlds);
+    if (_start case final start?) _wanted.add(start);
+    _kits.removeWhere((world, _) => !_wanted.contains(world));
+    _uploading.removeWhere((world, _) => !_wanted.contains(world));
+  }
 
   /// The worlds whose kit is in memory.
   Set<int> get loaded => {..._kits.keys, ..._uploading.keys};
@@ -95,15 +147,12 @@ class KitLibrary {
   /// its look.
   void forgetFailures() => _failed.clear();
 
-  /// Loads what is missing of these worlds and frees all others. Costs nothing
-  /// if nothing has changed, so call it in every frame.
+  /// Loads what is missing of these worlds and frees all others, except that of
+  /// the world in which the run began. Costs nothing if nothing has changed, so
+  /// call it in every frame.
   void want(SceneRenderer renderer, Set<int> worlds) {
-    _wanted
-      ..clear()
-      ..addAll(worlds);
-    _kits.removeWhere((world, _) => !worlds.contains(world));
-    _uploading.removeWhere((world, _) => !worlds.contains(world));
-    for (final world in worlds) {
+    _keepOnly(worlds);
+    for (final world in _wanted) {
       if (has(world) &&
           !_kits.containsKey(world) &&
           !_uploading.containsKey(world)) {
@@ -118,7 +167,17 @@ class KitLibrary {
     final world = _uploading.keys.firstOrNull;
     if (world == null) return;
     final (kit, next) = _uploading[world]!;
-    renderer.upload(kit.all[next]);
+    try {
+      final model = kit.all[next];
+      renderer.upload(
+        model,
+        copies: identical(model, kit.frame) ? OpenKit.framesTogether : 1,
+      );
+    } on Object catch (error, stack) {
+      _uploading.remove(world);
+      _fail(world, error, stack);
+      return;
+    }
     if (next + 1 < kit.all.length) {
       _uploading[world] = (kit, next + 1);
     } else {
@@ -127,14 +186,21 @@ class KitLibrary {
     }
   }
 
-  /// Ends when the kit of [world] is ready or has failed.
-  Future<void> prepare(SceneRenderer renderer, int world) async {
-    if (!has(world)) return;
+  /// A run begins in [world]. Ends when its kit is ready or has failed, or
+  /// after [limit]. Then the world is walled for this run. Frees all others.
+  Future<void> prepare(
+    SceneRenderer renderer,
+    int world, {
+    Duration limit = loadLimit,
+  }) async {
+    _start = world;
     want(renderer, {world});
-    await _loading[world];
+    if (isReady(world)) return;
+    await _loading[world]?.timeout(limit, onTimeout: () {});
     while (_uploading.containsKey(world)) {
       uploadOne(renderer);
     }
+    if (!isReady(world)) giveUp(world);
   }
 
   /// Ends when nothing is read for [world] any more.
@@ -147,20 +213,24 @@ class KitLibrary {
       final kit = await _read(renderer, world).timeout(loadLimit);
       if (_wanted.contains(world)) _uploading[world] = (kit, 0);
     } on Object catch (error, stack) {
-      _failed.add(world);
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'smashwell render',
-          context: ErrorDescription('while loading the kit of world $world'),
-        ),
-      );
+      _fail(world, error, stack);
     } finally {
       // Not awaited: it is this same future.
       // ignore: unawaited_futures
       _loading.remove(world);
     }
+  }
+
+  void _fail(int world, Object error, StackTrace stack) {
+    giveUp(world);
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'smashwell render',
+        context: ErrorDescription('while loading the kit of world $world'),
+      ),
+    );
   }
 
   Future<OpenKit> _read(SceneRenderer renderer, int world) async {

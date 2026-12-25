@@ -39,8 +39,9 @@ abstract interface class SceneRenderer {
   Future<List<SceneModel>> readLand(List<Uint8List> files);
 
   /// Sends the shape of [model] to the GPU now instead of when it is first
-  /// drawn.
-  void upload(SceneModel model);
+  /// drawn. With more than one of [copies], what [addGroup] needs for that many
+  /// goes there too. Throws if they are too large for one draw call.
+  void upload(SceneModel model, {int copies = 1});
 
   /// Makes a level disc of soft light with this [radius]. Give it
   /// [SceneFinish.halo].

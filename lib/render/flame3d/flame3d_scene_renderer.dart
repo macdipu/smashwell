@@ -7,6 +7,7 @@ import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
+import 'package:flame_3d/resources.dart' show Surface;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
 import 'package:smashwell/render/flame3d/land_reader.dart';
@@ -172,10 +173,13 @@ class Flame3dSceneRenderer implements SceneRenderer {
       LandReader.read(files);
 
   @override
-  void upload(SceneModel model) {
+  void upload(SceneModel model, {int copies = 1}) {
     for (final shape in (model as LoadedModel).shapes) {
       // Makes its buffer.
       shape.surface.resource;
+    }
+    if (copies > 1) {
+      _repeat(model, _place(model, copies), copies).resource;
     }
   }
 
@@ -321,15 +325,19 @@ class Flame3dSceneRenderer implements SceneRenderer {
   @override
   SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
     final parts = _place(model, copies);
-    final joined = (model as LoadedModel).repeated[copies] ??= MergedUnit.merge(
-      parts,
-    );
+    final joined = _repeat(model as LoadedModel, parts, copies);
     final unit = MergedUnit(parts, look, surface: joined);
     _batch.addUnit(unit);
     // Now, and not when it is first drawn.
     joined.resource;
     return unit;
   }
+
+  static Surface _repeat(
+    LoadedModel model,
+    List<PlacedPart> parts,
+    int copies,
+  ) => model.repeated[copies] ??= MergedUnit.merge(parts);
 
   @override
   void remove(Iterable<ScenePart> parts) {

@@ -38,6 +38,26 @@ class _Spot {
   double turn = 0;
 }
 
+/// Where a point is before it sways. Worked out only when its number is new.
+class _GrainPlace {
+  static const _stream = 0x6f1e;
+
+  int number = -1;
+  double x = 0;
+  double z = 0;
+  double phase = 0;
+
+  void choose(int number) {
+    this.number = number;
+    final random = SeededRandom(number, stream: _stream);
+    final direction = random.nextDouble() * 2 * math.pi;
+    final away = 3.8 + 4.5 * random.nextDouble();
+    phase = random.nextDouble() * 2 * math.pi;
+    x = away * math.cos(direction);
+    z = away * math.sin(direction);
+  }
+}
+
 /// Draws one open world: its far ground, landmarks, props, frames and points.
 ///
 /// What stands where follows from the number of a piece, counted from depth 0
@@ -46,7 +66,7 @@ class _Spot {
 class OpenPlace {
   OpenPlace(this._renderer, this.kit, this._balance)
     : _colours = OpenColours.of(kit.world) {
-    paint = OpenPaint(_colours, glow: 1, second: 1);
+    paint = _paint(1, 1);
     List<_Spot> spots(int count, SceneModel model) => [
       for (final slot in _renderer.addSlots(count, model, paint.near))
         _Spot(slot),
@@ -81,9 +101,7 @@ class OpenPlace {
   /// How far a prop can stand behind the free zone.
   static const _thingSpread = 3.5;
 
-  // A draw call always has all its copies, so groups that are not needed cost
-  // nothing, and small groups waste little.
-  static const _framesTogether = 6;
+  static const int _framesTogether = OpenKit.framesTogether;
   static const _frameGroups = 3;
 
   static const _grainsTogether = 32;
@@ -92,7 +110,6 @@ class OpenPlace {
   /// Keeps these choices apart from others with the same seed.
   static const _markStream = 0x0a4c;
   static const _thingStream = 0x71a6;
-  static const _grainStream = 0x6f1e;
 
   /// The far ground comes closer from the first to the last metre of a world.
   static const _groundFar = 330.0;
@@ -116,9 +133,20 @@ class OpenPlace {
   late final List<_Spot> _things;
   late final List<SceneGroup> _frames;
   late final List<SceneGroup> _grains;
+  final List<_GrainPlace> _grainPlaces = List.generate(
+    2 * _grainsTogether,
+    (_) => _GrainPlace(),
+  );
   double _hazeShown = -1;
 
   int get world => kit.world;
+
+  OpenPaint _paint(double glow, double second) => OpenPaint(
+    _colours,
+    glow: glow,
+    second: second,
+    own: OpenColours.kits[world],
+  );
 
   void hide() {
     _ground.visible = false;
@@ -143,7 +171,7 @@ class OpenPlace {
   /// Sets how strong the two lights are now.
   void light(double glow, double second) {
     if (glow == paint.glow && second == paint.second) return;
-    paint = OpenPaint(_colours, glow: glow, second: second);
+    paint = _paint(glow, second);
     for (final group in _frames) {
       group.look = paint.near;
     }
@@ -303,14 +331,13 @@ class OpenPlace {
           at == world && order < RoomLight.of(room).points * 16 ~/ 64;
       if (!part.visible) continue;
       seen[own] = true;
-      final random = SeededRandom(number, stream: _grainStream);
-      final direction = random.nextDouble() * 2 * math.pi;
-      final away = 3.8 + 4.5 * random.nextDouble();
-      final phase = random.nextDouble() * 2 * math.pi;
+      final place = _grainPlaces[number % (2 * _grainsTogether)];
+      if (place.number != number) place.choose(number);
+      final phase = place.phase;
       part.moveTo(
-        x: away * math.cos(direction) + 0.3 * math.sin(0.7 * now + phase),
+        x: place.x + 0.3 * math.sin(0.7 * now + phase),
         depth: depth + 0.25 * math.sin(0.9 * now + 2 * phase),
-        z: away * math.sin(direction) + 0.3 * math.cos(0.6 * now + phase),
+        z: place.z + 0.3 * math.cos(0.6 * now + phase),
       );
     }
     for (final any in seen) {
@@ -406,7 +433,7 @@ class OpenPlace {
         top: depth - 3 - camera,
         camera: camera,
         allowance: allowance,
-        hidden: _isInDoorway(spot, state),
+        hidden: () => _isInDoorway(spot, state),
       )) {
         continue;
       }
@@ -444,7 +471,8 @@ class OpenPlace {
   }
 
   /// Shows [spot] if something stands there, and finds out what with [choose]
-  /// if that is new. [top] is how far below the camera it begins.
+  /// if that is new. [top] is how far below the camera it begins. [hidden] is
+  /// asked about what stands there now.
   bool _show(
     _Spot spot,
     int number,
@@ -453,7 +481,7 @@ class OpenPlace {
     required double top,
     required double camera,
     required Allowance allowance,
-    bool hidden = false,
+    bool Function()? hidden,
   }) {
     spot.slot.visible = false;
     if (at.world != world || top > reach) return false;
@@ -464,7 +492,8 @@ class OpenPlace {
       choose();
     }
     final piece = spot.piece;
-    if (piece == null || hidden || spot.depth < camera) return false;
+    if (piece == null || spot.depth < camera) return false;
+    if (hidden?.call() ?? false) return false;
     if (!allowance.take(piece.model.triangleCount)) return false;
     spot.slot
       ..show(piece.model, paint.near)

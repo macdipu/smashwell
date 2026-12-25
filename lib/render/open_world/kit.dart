@@ -39,8 +39,12 @@ class KitPlan {
       for (var i = 1; i <= landmarks; i++) markName(i),
       for (var i = 1; i <= props; i++) thingName(i),
     };
-    double number(Map<String, dynamic> halo, String key) =>
-        (halo[key] as num).toDouble();
+    double number(Map<String, dynamic> halo, String key) {
+      final value = (halo[key] as num).toDouble();
+      if (!value.isFinite) throw FormatException('$key of a halo is $value');
+      return value;
+    }
+
     final halos = <String, List<KitHalo>>{};
     for (final MapEntry(:key, :value)
         in (file['halos'] as Map<String, dynamic>).entries) {
@@ -55,8 +59,10 @@ class KitPlan {
             radius: number(halo, 'radius'),
           ),
       ];
-      if (halos[key]!.any((halo) => halo.radius <= 0)) {
-        throw FormatException('A halo of $key has no radius');
+      for (final (x: _, y: _, z: _, :radius) in halos[key]!) {
+        if (radius <= 0 || radius > mostHaloRadius) {
+          throw FormatException('A halo of $key has a radius of $radius m');
+        }
       }
     }
     return KitPlan._(
@@ -66,6 +72,9 @@ class KitPlan {
       halos: halos,
     );
   }
+
+  /// The limit of `docs/assets.md`, in metres.
+  static const mostHaloRadius = 8.0;
 
   static String _two(int number) => '$number'.padLeft(2, '0');
   static String markName(int number) => 'mark_${_two(number)}';
@@ -129,6 +138,10 @@ class OpenKit {
             plan.halos[KitPlan.thingName(i)] ?? const [],
           ),
       ];
+
+  /// So many frames share a draw call. A draw call always has all its copies,
+  /// so groups that are not needed cost nothing, and small ones waste little.
+  static const framesTogether = 6;
 
   final int world;
   final KitPlan plan;

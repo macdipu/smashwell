@@ -75,23 +75,27 @@ class Surroundings {
       ? WorldLook.open(place.world)
       : WorldLook.of(world: place.world, room: place.room);
 
-  /// Makes the world of [state] ready before it is shown, if it is open.
-  Future<void> prepare(GameState state) =>
-      _kits.prepare(_renderer, state.world);
-
-  void restart() {
-    if (!_kits.isEmpty) _kits.forgetFailures();
+  /// Makes the world ready in which the run of [state] begins. Null if it is
+  /// ready already. Call it before each run: what failed in the last one is
+  /// tried again.
+  Future<void>? prepare(GameState state, {required Duration limit}) {
+    if (_kits.isEmpty) return null;
+    _kits.forgetFailures();
+    final ready = _kits.isReady(state.world);
+    final done = _kits.prepare(_renderer, state.world, limit: limit);
+    return ready ? null : done;
   }
 
   void draw(GameState state, double camera, {required double now}) {
-    final look = _look = lookOf(state, _kits);
     if (_kits.isEmpty) {
+      final look = _look = lookOf(state, _kits);
       _setFog(look.fog);
       _shaft.draw(camera, look.wall);
       return;
     }
     _route.follow(state);
-    _loadAndFree();
+    _loadAndFree(state.roomEndDepth - camera);
+    final look = _look = lookOf(state, _kits);
     // From 0 to 1 at the beginning of a room.
     final change = _share(camera - state.roomStartDepth);
     _setFog(_fogNow(look, change));
@@ -202,8 +206,8 @@ class Surroundings {
   }
 
   /// Keeps the kits near the camera: that of the next world from room 5 on, and
-  /// that of the last world until room 2.
-  void _loadAndFree() {
+  /// that of the last world until room 2. The room ends [left] metres below.
+  void _loadAndFree(double left) {
     final (:world, :room) = _route.here;
     final last = _route.before?.world;
     _wanted
@@ -216,8 +220,13 @@ class Surroundings {
     _kits
       ..want(_renderer, _wanted)
       ..uploadOne(_renderer);
+    // Too late: what is in view now stays walled.
+    if (!_kits.isReady(world)) _kits.giveUp(world);
+    final next = _route.after.world;
+    if (left < fogEnd && !_kits.isReady(next)) _kits.giveUp(next);
     _places.removeWhere((world, place) {
-      final gone = !identical(_kits[world], place.kit);
+      final gone =
+          !_wanted.contains(world) || !identical(_kits[world], place.kit);
       if (gone) place.remove();
       return gone;
     });
