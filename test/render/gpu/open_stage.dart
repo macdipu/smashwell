@@ -164,22 +164,24 @@ class OpenStage {
     }
   }
 
-  /// Gems break in this step, with as many pieces as fit. Then their pieces
+  /// Eight gems break in two steps, with more pieces than fit. Then the pieces
   /// fly for [steps], because only then they are see-through.
   void breakGems(FakeState state, {int steps = 12}) {
-    scene.afterStep(state, [
-      for (var i = 0; i < 8; i++)
-        GemBroken(
-          gemId: 100 + i,
-          kind: GemKind.values[i % 3],
-          ballsGained: 1,
-          ballsLeft: 30,
-          streak: 1,
-          x: 1.5 * math.cos(i * math.pi / 4),
-          depth: state.cameraDepth + 5 + i,
-          z: 1.5 * math.sin(i * math.pi / 4),
-        ),
-    ]);
+    for (final first in [0, 4]) {
+      scene.afterStep(state, [
+        for (var i = first; i < first + 4; i++)
+          GemBroken(
+            gemId: 100 + i,
+            kind: GemKind.values[i % 3],
+            ballsGained: 1,
+            ballsLeft: 30,
+            streak: 1,
+            x: 1.5 * math.cos(i * math.pi / 4),
+            depth: state.cameraDepth + 5 + i,
+            z: 1.5 * math.sin(i * math.pi / 4),
+          ),
+      ]);
+    }
     for (var i = 0; i < steps; i++) {
       scene.afterStep(state, const []);
     }

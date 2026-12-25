@@ -185,7 +185,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 **Proved in T004 with flame_3d 0.3.2:**
 
 - **GLB files load.** Export them uncompressed, under 65,535 vertices per mesh, with one object per shard. Draco files fail. GLB colours and alpha mode are not used: colours come from the style data.
-- **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near. Glass, metal and sparks are drawn only from their near side. Other see-through things, such as a fading ball, are drawn back faces before front faces.
+- **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near. Glass, metal, gems, sparks and halos are drawn only from their near side. Other see-through things, such as the halves of a sliding door, are drawn back faces before front faces.
 - **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Where a pixel is on the band comes from its height in the file: 0 at the outer side, 0.025 m at the flat glass. So a glass model needs corners at height 0. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies the glass part of the shader, so change both together, and run `tools/assets/test_preview.py` after any shader change. `preview_well.py` copies the wall and gem parts, and the same test checks them. No preview draws the game's metal, frosted glass, the white gem rim or the fog on gems.
 - **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
 - **Draw calls:** flame_3d has no instancing. A solid part and glass cost one call, other see-through parts two. `SceneBatch` can join up to 32 parts that share a look.
@@ -208,6 +208,14 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 **Glints (T018c).** `Glints` in `lib/render/well/glints.dart` shows sparks at every `PaneBroken`: 12 for a ball and 24 for a crash, from a pool of 24. When the pool is full, the oldest make room. Where a glint is follows from the event and its age alone, so it is the same at any frame rate. All glints are one batch and cost one draw call and 192 triangles while any is live. Their shape, 8 triangles each, is made in code by `SceneRenderer.sparks`, because it is too simple for a file. They are hidden within 1.5 m of the camera and left out with reduced motion.
 
 They use the finish `spark`: white in the middle, `edgeColor` towards the tips, and mostly added light, so they hide little.
+
+**Gems and power-ups (T024d).** `WellModels` has a whole and a broken model for each kind of gem and one model for each power-up. Burst and Rain are still rings: T035c changes their file in `_powerUpFile`.
+
+- **Broken gems:** `FlyingShards` holds the 8 pieces of a gem in the same pool of 60 as glass, so gems add no draw calls to the fullest frame. They start exactly where they were in the whole gem, at its turn and height. `SceneModel.originOf` has `up` for this, because the origins of the pieces are not level.
+- **Too many at once:** if more shards and pieces come loose in one step than fit, each pane and gem shows the same share of its own. Across steps the oldest go first, as before.
+- **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call.
+- **Near the camera** a piece hides more than clear glass. So it is gone at 0.4 m and fully there at 1.2 m.
+- **Reduced motion** keeps the pieces, like shards, because they show what broke.
 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 
