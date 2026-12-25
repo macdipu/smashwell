@@ -34,6 +34,14 @@ abstract final class ItemLooks {
     Color(0xFFFF5FA2),
   ];
 
+  /// The pieces of a broken gem, by the index of its [GemKind]. Without a rim,
+  /// because they fly for a moment only and each rim costs a draw call.
+  static const gemPieces = [
+    SceneLook(color: Color(0xFFFFB000), finish: SceneFinish.gem),
+    SceneLook(color: Color(0xFF00B37A), finish: SceneFinish.gem),
+    SceneLook(color: Color(0xFFFF5FA2), finish: SceneFinish.gem),
+  ];
+
   /// By the index of the [PowerUpKind].
   static const powerUps = [
     SceneLook(color: Color(0xFF9AD8FF)),

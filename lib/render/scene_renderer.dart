@@ -139,7 +139,9 @@ abstract interface class SceneModel {
   double standOff({required double turn, required double free});
 
   /// Where the file puts a part's own origin, which is what it turns around.
-  ({double x, double z}) originOf(int part);
+  /// Its `up` is in metres above the origin of the file. It is 0 for all shards of
+  /// glass, but not for the pieces of a gem.
+  ({double x, double up, double z}) originOf(int part);
 }
 
 /// One shape on screen that moves by itself.

@@ -285,9 +285,9 @@ class LoadedModel implements SceneModel {
       shapes.fold(0, (sum, shape) => sum + shape.triangleCount);
 
   @override
-  ({double x, double z}) originOf(int part) {
+  ({double x, double up, double z}) originOf(int part) {
     final rest = shapes[part].restTransform;
-    return (x: rest.entry(0, 3), z: rest.entry(2, 3));
+    return (x: rest.entry(0, 3), up: rest.entry(1, 3), z: rest.entry(2, 3));
   }
 }
 

@@ -17,7 +17,8 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// Draws a [GameState]. It only reads the state and the events.
 ///
 /// What is in the state is drawn from the state alone. Events only start what
-/// the state does not hold: flying shards, glints and the shake of a crash.
+/// the state does not hold: flying shards of glass and gems, glints and the
+/// shake of a crash.
 class WellScene {
   WellScene(this._renderer, this._models, this._balance, {KitLibrary? kits}) {
     _renderer.clear();
@@ -109,7 +110,7 @@ class WellScene {
   final List<bool> _newBalls = List.filled(maxLiveBalls, false);
 
   /// Turns off the shake and the glints. The flying shards still show where
-  /// glass broke.
+  /// glass or a gem broke.
   bool get reducedMotion => _reducedMotion;
   bool _reducedMotion = false;
   set reducedMotion(bool value) {
@@ -181,6 +182,8 @@ class WellScene {
               now: _steps / stepsPerSecond,
             );
           }
+        case final GemBroken event:
+          _releaseGem(event);
         case Crashed():
           // The step's beginning, because pictures are drawn up to a step late.
           // The shake then shows in the first picture after the crash.
@@ -193,16 +196,39 @@ class WellScene {
   /// How many of the shards that come loose in this step can fly.
   double _shardShare = 1;
 
-  /// A linked group can break into more shards than there may be. Then each of
-  /// its panes shows some, or the first would show none.
+  /// A linked group, or many gems at once, can break into more shards than
+  /// there may be. Then each of them shows some, or the first would show none.
   void _shareShards(List<GameEvent> events) {
     var count = 0;
     for (var i = 0; i < events.length; i++) {
-      if (events[i] case PaneBroken(:final releasedShards)) {
-        count += releasedShards.length;
+      switch (events[i]) {
+        case PaneBroken(:final releasedShards):
+          count += releasedShards.length;
+        case GemBroken():
+          count += WellModels.gemPieces;
+        default:
       }
     }
     _shardShare = math.min(1, FlyingShards.capacity / math.max(1, count));
+  }
+
+  /// Whether shard [number] of one pane or gem has a place.
+  bool _flies(int number) =>
+      ((number + 1) * _shardShare).floor() != (number * _shardShare).floor();
+
+  void _releaseGem(GemBroken event) {
+    final now = _steps / stepsPerSecond;
+    for (var piece = 0; piece < WellModels.gemPieces; piece++) {
+      if (!_flies(piece)) continue;
+      _shards.releaseGem(
+        event,
+        piece: piece,
+        model: _models.brokenGem(event.kind),
+        look: ItemLooks.gemPieces[event.kind.index],
+        turn: _gemTurn(event.gemId, now),
+        now: now,
+      );
+    }
   }
 
   void _release(GameState state, PaneBroken event) {
@@ -213,9 +239,7 @@ class WellScene {
       final model = _models.brokenPane(pane.type, pane.pattern);
       final released = event.releasedShards;
       for (var s = 0; s < released.length; s++) {
-        if (((s + 1) * _shardShare).floor() == (s * _shardShare).floor()) {
-          continue;
-        }
+        if (!_flies(s)) continue;
         _shards.release(
           pane: pane,
           shard: released[s],
@@ -339,14 +363,14 @@ class WellScene {
           depth: gem.depth,
           z: _mix(gem.previousZ, gem.z, mix),
         )
-        ..turnTo(
-          x: 0,
-          y: gem.id + now * _gemTurnsPerSecond * 2 * math.pi,
-          z: 0,
-        );
+        ..turnTo(x: 0, y: _gemTurn(gem.id, now), z: 0);
     }
     _hideFrom(_gems, used);
   }
+
+  /// How far a gem has turned, so that its pieces start at the same turn.
+  static double _gemTurn(int id, double now) =>
+      id + now * _gemTurnsPerSecond * 2 * math.pi;
 
   void _drawPowerUps(GameState state, double camera, double now) {
     var used = 0;
@@ -362,7 +386,7 @@ class WellScene {
         ..show(_models.powerUp(item.kind), ItemLooks.powerUps[item.kind.index])
         ..visible = true
         ..moveTo(x: item.x, depth: item.depth, z: item.z)
-        // Rocks, so that the ring never turns edge on and disappears.
+        // Rocks, so that it never turns edge on and disappears.
         ..turnTo(x: 0.6 * math.sin(now * 3), y: 0, z: 0);
     }
     _hideFrom(_powerUps, used);

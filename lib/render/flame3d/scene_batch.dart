@@ -255,9 +255,11 @@ class SceneBatch extends Object3D {
 
   /// Glass shows only its near side. The far side would hide more of what is
   /// behind it, and draw every pixel twice. A ball coming into view must not
-  /// show two reflections, and sparks and halos have no far side to see.
+  /// show two reflections, and sparks and halos have no far side to see. The
+  /// pieces of a gem would cost twice the draw calls for a side that they hide.
   static bool _nearSideOnly(SceneFinish finish) =>
       finish == SceneFinish.glass ||
+      finish == SceneFinish.gem ||
       finish == SceneFinish.metal ||
       finish == SceneFinish.halo ||
       finish == SceneFinish.spark;

@@ -25,8 +25,9 @@ class WellModels {
     required this.obstacles,
     required this._panes,
     required this._brokenPanes,
-    required this._gem,
-    required this._ring,
+    required this._gems,
+    required this._brokenGems,
+    required this._powerUps,
   });
 
   static Future<WellModels> load(SceneRenderer renderer) async {
@@ -79,8 +80,17 @@ class WellModels {
         PaneType.thick: await broken(PaneType.thick, thickPatterns),
         for (final type in _lateTypes) type: await broken(type, latePatterns),
       },
-      gem: await model('gem_amber_whole'),
-      ring: await model('test_ring'),
+      gems: [
+        for (final kind in GemKind.values)
+          await model('gem_${kind.name}_whole'),
+      ],
+      brokenGems: [
+        for (final kind in GemKind.values)
+          await model('gem_${kind.name}_break'),
+      ],
+      powerUps: [
+        for (final kind in PowerUpKind.values) await model(_powerUpFile(kind)),
+      ],
     );
   }
 
@@ -103,6 +113,16 @@ class WellModels {
     PaneType.linked,
     PaneType.heart,
   ];
+
+  /// How many pieces every broken gem has.
+  static const gemPieces = 8;
+
+  /// Burst and Rain are rings until T035c draws them. Their models are
+  /// `item_burst_01` and `item_rain_01`.
+  static String _powerUpFile(PowerUpKind kind) => switch (kind) {
+    PowerUpKind.feather => 'item_feather_01',
+    PowerUpKind.burst || PowerUpKind.rain => 'test_ring',
+  };
 
   /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
   static const wallCount = 4;
@@ -157,8 +177,13 @@ class WellModels {
   final ObstacleModels obstacles;
   final Map<PaneType, SceneModel> _panes;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
-  final SceneModel _gem;
-  final SceneModel _ring;
+
+  /// By the index of the [GemKind].
+  final List<SceneModel> _gems;
+  final List<SceneModel> _brokenGems;
+
+  /// By the index of the [PowerUpKind].
+  final List<SceneModel> _powerUps;
 
   /// The whole pane. An iris pane has a part for each blade, and all others
   /// have one.
@@ -179,9 +204,11 @@ class WellModels {
         'WellModels lists the patterns.',
       ));
 
-  /// Every gem uses the amber shape until it has its own.
-  SceneModel gem(GemKind kind) => _gem;
+  SceneModel gem(GemKind kind) => _gems[kind.index];
 
-  /// Power-ups are rings until they have their own shapes.
-  SceneModel powerUp(PowerUpKind kind) => _ring;
+  /// The same gem in [gemPieces] parts. In place they are exactly the whole
+  /// one, at the same turn.
+  SceneModel brokenGem(GemKind kind) => _brokenGems[kind.index];
+
+  SceneModel powerUp(PowerUpKind kind) => _powerUps[kind.index];
 }
