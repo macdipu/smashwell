@@ -23,9 +23,9 @@ const _pictures = String.fromEnvironment('PICTURES');
 
 /// The well on a small phone screen, with worlds that are open.
 class OpenStage {
-  OpenStage(this._tester, Set<int> open) : source = BorrowedKits(open);
+  OpenStage(this.tester, Set<int> open) : source = BorrowedKits(open);
 
-  final WidgetTester _tester;
+  final WidgetTester tester;
   final BorrowedKits source;
   final GlobalKey _key = GlobalKey();
   final WatchedRenderer renderer = WatchedRenderer();
@@ -47,25 +47,25 @@ class OpenStage {
   static const height = 780;
 
   Future<void> open() async {
-    _tester.view
+    tester.view
       ..physicalSize = Size(width.toDouble(), height.toDouble())
       ..devicePixelRatio = 1;
-    addTearDown(_tester.view.reset);
-    await _tester.runAsync(() async {
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
       models = await WellModels.load(renderer);
       scene = WellScene(renderer, models, balance, kits: kits)
         ..draw(FakeState(), 0);
     });
-    await _tester.pumpWidget(
+    await tester.pumpWidget(
       RepaintBoundary(key: _key, child: renderer.buildView()),
     );
-    await _tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
   }
 
   /// Draws [state] once all kits that it needs are there.
   Future<ByteData> draw(GameState state, [String? name]) async {
     // Reading begins in the draw, and must not wait for the clock of the test.
-    await _tester.runAsync(() async {
+    await tester.runAsync(() async {
       scene.draw(state, 1);
       await settle();
     });
@@ -85,9 +85,9 @@ class OpenStage {
   }
 
   Future<ByteData> picture([String? name]) async {
-    await _tester.pump(const Duration(milliseconds: 16));
-    await _tester.pump(const Duration(milliseconds: 16));
-    final data = await _tester.runAsync(() async {
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    final data = await tester.runAsync(() async {
       final boundary =
           _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       if (large && name != null) {
@@ -103,7 +103,7 @@ class OpenStage {
   }
 
   /// Large pictures need a view with as many pixels as a phone.
-  void showLarge() => _tester.view
+  void showLarge() => tester.view
     ..physicalSize = const Size(width * 3.0, height * 3.0)
     ..devicePixelRatio = 3;
 

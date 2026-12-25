@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:smashwell/render/scene_renderer.dart';
 
@@ -107,6 +108,17 @@ class KitPiece {
   double standOff(double turn) =>
       _standOffs[turn] ??= model.standOff(turn: turn, free: freeMetres);
 
+  /// Works out [standOff] for the eight turns that single pieces have, so that
+  /// no frame of the run has to do it for many at once.
+  void measure() {
+    for (var turn = 0; turn < turns; turn++) {
+      standOff(turnOf(turn));
+    }
+  }
+
+  static const turns = 8;
+  static double turnOf(int number) => number * math.pi / 4;
+
   /// Nothing that stands around the play zone is nearer to its middle. The rim
   /// of a rotating pane swings out to 3.45 m and the blades of an iris to 3.49.
   static const freeMetres = 4.0;
@@ -137,6 +149,13 @@ class OpenKit {
   final List<SceneModel> all;
   final SceneModel ground;
   final SceneModel frame;
+
+  /// The piece that shows this model of [all], if it is a landmark or prop.
+  KitPiece? pieceAt(int index) => index < 2
+      ? null
+      : index < 2 + marks.length
+      ? marks[index - 2]
+      : things[index - 2 - marks.length];
 
   /// Landmark n is at n - 1.
   final List<KitPiece> marks;

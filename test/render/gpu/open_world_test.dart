@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/kit.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -205,6 +206,59 @@ void main() {
       }
     }
   });
+
+  openTest(
+    'a kit loads beside the frames, and is ready before it is drawn',
+    {2},
+    (stage) async {
+      final kits = stage.kits;
+      final state = openState(world: 1, room: 5, start: 480);
+      var longest = Duration.zero;
+      final whole = Stopwatch()..start();
+      await stage.tester.runAsync(() async {
+        stage.scene.draw(state, 1);
+        // Whatever holds up this loop would hold up a frame.
+        while (kits.loaded.isEmpty) {
+          final wait = Stopwatch()..start();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          if (wait.elapsed > longest) longest = wait.elapsed;
+        }
+      });
+      final read = whole.elapsed;
+      final frames = <Duration>[];
+      while (kits[2] == null || frames.length < 12) {
+        final frame = Stopwatch()..start();
+        stage.scene.draw(state, 1);
+        frames.add(frame.elapsed);
+      }
+      for (final model in kits[2]!.all) {
+        final surface = (model as LoadedModel).shapes.single.surface;
+        expect(surface.recreateResource, isFalse, reason: 'not on the GPU yet');
+      }
+      // The first frames in which the place is seen, and in which the camera is
+      // there.
+      final first = <Duration>[];
+      for (final (room, into) in [(6, 95.0), (6, 97.0), (1, 0.5), (1, 24.0)]) {
+        final frame = Stopwatch()..start();
+        stage.scene.draw(
+          room == 6
+              ? openState(world: 1, room: 6, start: 600, depth: 120, into: into)
+              : openState(into: into),
+          1,
+        );
+        first.add(frame.elapsed);
+      }
+      String ms(Duration time) =>
+          (time.inMicroseconds / 1000).toStringAsFixed(1);
+      debugPrint(
+        'kit of world 2: read in ${ms(read)} ms, the longest wait for it '
+        '${ms(longest)} ms; draws while it goes to the GPU: '
+        '${frames.map(ms).join(' ')} ms; first draws with it: '
+        '${first.map(ms).join(' ')} ms',
+      );
+      expect(read, lessThan(KitLibrary.loadLimit));
+    },
+  );
 
   for (final (world, rooms) in [
     (2, [3, 6]),
