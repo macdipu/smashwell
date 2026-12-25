@@ -260,7 +260,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
   - On `main`: 88 segments and 24 safe rooms. 10,000 rooms per world pass, with safe rooms for at most 0.12%. Reviewed. Not met: the simulated player ends above the budget in 7 of 8 cases, so the owner has to choose, as for T022. The 7 tests are skipped and marked `NOT MET`; turn them into real limits after the choice.
   - `pubspec.yaml` must list `assets/levels/safe/` when the app plays real rooms.
-- [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
+- [~] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
   - Accept: same as T022.
   - Keep 0.1 s from the edges of the open beats of an iris (`docs/levels.md`). Settle first how room 1 of world 9 gets circling gems.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels

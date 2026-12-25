@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T037 starts while T036 is still open, because only the ball budget of T036 waits for the owner. The segments of worlds 7 to 12 are measured in the same way and change no balance value | The rooms of T036 are reviewed and on `main` |
 | 2026-12-25 | Open, the owner decides: rooms of worlds 3 to 6 leave the simulated player with more balls than the budget. Perfect throws give +7.4, +5.2, +8.0 and +8.4 a room, unsteady ones +3.9, +1.1, +3.8 and +3.8, and the limit is 2 | One ball often breaks several panes, and the budget counts one throw for each. Same cause as in T022. Proposal: keep the numbers, correct the table, decide after real players |
 | 2026-12-25 | Two simulated players measure the budget. The exact one throws perfectly and misses 30% of gems on purpose. The unsteady one aims slightly wrong, just enough to hit 70% of gems, and is the better guide | `docs/testing.md` does not say how the player misses, and it changes the result by about 4 balls. The aim errors were found by trying, from 12 m, for these segments only |
 | 2026-12-25 | Both simulated players break rotating panes instead of waiting, and ignore power-ups. In a calm room gems count 1.25 times and panes half | The budget counts a throw for each pane and has no power-ups |
