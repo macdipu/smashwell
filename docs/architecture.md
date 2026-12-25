@@ -70,7 +70,7 @@ When the shard pool is full, reuse the oldest shard.
 
 ## Loading
 
-Load the next world's assets during room 5 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps.
+Load the next world's assets during room 5 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps. "Loading a kit" below says how open worlds do it.
 
 **Rooms.** `RunRooms` in `core` builds the rooms of a run. The simulation asks for the first two when it is made, and for one more in the step after each room begins, 30 s before the camera gets there. Building a room there and then took up to 48 ms on a PC, too long for a frame on a phone. So call `prepare()` once in each frame, and while Home or the countdown is shown. It makes one try, mostly 0.25 ms on that PC and seldom over 1 ms, so a room is ready after 50 frames at the latest. A step that takes in a ready room took under 0.3 ms.
 
@@ -88,6 +88,77 @@ final sim = WellGameSim(
 
 Both loaders take the texts of the files by name. `w01_room.json` is not a segment, so leave it out. Keep one `RoomBuilder` for all runs, and make a new `RunRooms` for each. The look of a room of Endless follows from the seed of the run and `room` in the state.
 
+## Kits of open worlds
+
+The code is in `lib/render/open_world/`. `Surroundings` draws everything around the play zone: an open world from its kit, and the walled well for every world without one. Glass, gems, balls and obstacles are drawn by the same code in both.
+
+**Switched off in the app.** `KitLibrary.made` lists the worlds whose kit is approved and in `assets/models/`. It is empty, so all worlds are walled and look as before. To switch a world on, add its files and its number. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.
+
+**Before the first world is switched on**, the app must play the rooms of `RunRooms`. Now it repeats world 1 after room 6, but the renderer expects world 2 there and would show a false border.
+
+### Files
+
+| File | What it is |
+| --- | --- |
+| `wNN_ground_01.glb` | The far ground, with y 0 at its level |
+| `wNN_frame_01.glb` | One frame for all panes, around the axis, with its open side towards +x and already 0.12 m below the pane |
+| `wNN_mark_MM.glb` | Landmarks from 01 on. The origin is at the foot |
+| `wNN_thing_MM.glb` | Props from 01 on |
+| `wNN_kit.json` | The rest, see below |
+
+All shapes of a file become one part, so it costs one draw call. Every corner needs a `COLOR_0`, whose layout is in `docs/assets.md`. No file may have more than 65,535 corners.
+
+```json
+{
+  "landmarks": 3,
+  "props": 4,
+  "goesOn": [1],
+  "halos": {
+    "mark_01": [{ "x": 0.6, "y": 18.2, "z": 3.3, "radius": 5.2 }]
+  }
+}
+```
+
+- `landmarks` and `props`: how many files there are, 1 to 9.
+- `goesOn`: numbers of the landmarks whose pieces of 24 m stand on each other. They stand in every room, or a stem would end in the air.
+- `halos`: for `mark_NN` or `thing_NN`, the middle of each soft light in metres from the origin of the file, with y up, and its radius. The light of frames comes from the renderer.
+
+A file with a mistake is refused, and the world is walled until the next run.
+
+### Colours
+
+The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that a test compares. `OpenPaint` makes the looks from them. The blue channel of a corner chooses one of these:
+
+| Slot | Frames, landmarks, props | Far ground |
+| --- | --- | --- |
+| 0 | `groundColour2` with 25% of the large main light: caps and leaves | `groundColour` |
+| 1/3 | `groundColour2` with 12% of the large main light | `groundColour2` |
+| 2/3 | `groundColour2` with 18% of the second light: stems, wood and stone | `groundColour2` with 50% of the large main light |
+| 1 | The small main light. It has less haze | The same |
+
+The large main light is mixed with the haze by the share of the room. The second light shows in points and in slot 2/3. A model cannot say that a glowing part has the second light or is a large one.
+
+Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
+
+### Where things stand
+
+- **By number:** place, turn and model follow from the number of a piece, counted from depth 0, through `SeededRandom`. `Route` knows which room is at which depth, one room ahead and one back. So nothing moves at a border.
+- **Free space:** landmarks and props stay 4 m from the axis (`KitPiece.freeMetres`). Only frames are nearer. The rim of a rotating pane reaches 3.45 m and the blades of an iris 3.49 m.
+- **Frames** hang around the axis, never around the pane, and do not turn with it. The open side points to the strip that a rotating pane leaves free. Doors and rods have one too. Of linked panes only the first has one.
+- **Limits:** up to 18 frames in 3 draw calls, 64 points in 2, 8 halos, and pieces up to 48 m away. `Allowance` counts triangles up to 30,000. Props come last, so they give way first.
+- **Halos:** the share of the picture, the overlap and the distance follow `docs/style.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
+- **Borders:** walls end where an open world begins. Fog and the shares of light change over the first 3 s of a room. Between two walled worlds the fog changes at once, as before. From one open world to the next, both far grounds go into the haze at the border.
+
+### Loading a kit
+
+`KitLibrary` holds the kits near the camera: the next one from room 5 on, the last one until room 2. A run that starts in an open world waits for its kit.
+
+1. The files are read, and `LandReader` turns them into packed numbers in an isolate. flame_3d's own loader drops vertex colours and works beside the frames.
+2. One model goes to the GPU in each frame, so none is sent when it is first drawn.
+3. Freeing takes the parts out of the scene and lets go of the models. flame_3d has no call that frees GPU memory at once.
+
+If a kit fails or takes over 10 s, its world is walled until the next run.
+
 ## flame_3d
 
 Known from its [package page](https://pub.dev/packages/flame_3d): it is experimental, needs Flutter 3.47 or newer, uses Flutter GPU and Impeller, was tested on Android, and advises against production use. During development, run with `flutter run --enable-flutter-gpu`.
@@ -100,7 +171,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 - **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
 - **Draw calls:** flame_3d has no instancing. A solid part and glass cost one call, other see-through parts two. `SceneBatch` can join up to 32 parts that share a look.
 - **Smooth edges (T018d).** flame_3d has no setting for them and makes textures with 1 sample. `SmoothBackend` in `lib/render/flame3d/` replaces its backend and draws into textures with 4 samples, which the GPU joins at the end of the pass. `--dart-define=SMOOTH_EDGES=false` turns it off. If `GpuContext.doesSupportOffscreenMSAA` is false or the textures cannot be made, the picture is drawn as before, with jagged edges. Flutter GPU says false for OpenGL ES drivers that only have `EXT_multisampled_render_to_texture`, so a cheap phone may get no smooth edges. This is not measured on a phone yet.
-- **Vertex colours are dropped** by flame_3d's GLB loader. `ShadedModel` reads the red channel of `COLOR_0` itself, as the baked shadow: 1 in the open, 0 in full shade. A file without vertex colours counts as open. Bytes, shorts and floats work.
+- **Vertex colours are dropped** by flame_3d's GLB loader. `ShadedModel` reads the red channel of `COLOR_0` itself, as the baked shadow: 1 in the open, 0 in full shade. A file without vertex colours counts as open. Bytes, shorts and floats work. `LandReader` reads all three channels for open worlds.
 
 **Finishes (T018a).** One shader draws every surface. `SceneLook.finish` picks a branch by a number that is the same for a whole draw call, so there are no extra draw calls, passes or textures:
 
@@ -111,8 +182,9 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | `glass` | Matte, plus white and opacity by `slant × (0.25 + 0.6 × slant)`, where slant is 1 minus the cosine of the viewing angle, plus a wide and a thin soft stripe like a window's reflection. The stripes add up to 0.2 of light and no opacity, so a near pane lets about 75% through everywhere. Beyond 5 m it gets clearer towards the middle of the shaft. An edge is a tinted band with a bright line on its inner side and a fainter one on its outer side, and becomes all bright between 4 and 12 m. The default when edge strength is over 0 |
 | `metal` | Mirrors a made-up sky that is brightest at the horizon, a dark line, `mirrorColor` below it and one lamp, with a light rim |
 | `gem` | Two lamps give each facet its own brightness, three more make facets flash as it turns, and a line cuts each facet in two. The line of sight bends at each facet, so the small glow at its middle shows in another place in each. All facets get brighter with depth, by 0.005 of the way to the full colour for each metre and at most 0.2, so that a far gem stands out while its facets still differ. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
+| `land`, `halo` | Only in open worlds, see "Kits of open worlds" |
 
-**Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. Worlds 2 to 12 use the shapes of world 1 in their own colours until they have their own. The wall texture is not used.
+**Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. All other worlds, also 13 to 24, use the shapes of world 1 in their own colours until they have an open kit. Endless takes the colours of all 24 in turn, a new one in each room. The wall texture is not used.
 
 **Glints (T018c).** `Glints` in `lib/render/well/glints.dart` shows sparks at every `PaneBroken`: 12 for a ball and 24 for a crash, from a pool of 24. When the pool is full, the oldest make room. Where a glint is follows from the event and its age alone, so it is the same at any frame rate. All glints are one batch and cost one draw call and 192 triangles while any is live. Their shape, 8 triangles each, is made in code by `SceneRenderer.sparks`, because it is too simple for a file. They are hidden within 1.5 m of the camera and left out with reduced motion.
 
@@ -121,11 +193,11 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 
 - **Panes:** the origin of a file goes to `glassOriginDepth`, which is 0.045 m higher for thick glass. Whole panes, remains and flying shards all use it, and all use the `x`, `z` and turn of the pane.
-- **Lines:** a rotating pane has a ring at its opening, in the colour of `gap_ring` in `looks.py`. Whole thick glass has a second white line 0.4 m inside its rim, so it shows one line for each hit that it takes. Both are gone after the first hit. They are flat rings of 96 triangles from `SceneRenderer.ring`, one draw call each. `ObstacleModels` makes them while loading, so they are warmed up like the sparks.
+- **Lines:** a rotating pane has a ring at its opening, in the colour of `gap_ring` in `looks.py`. In an open world a gap pane has one too, from the same code. In the well the walls behind it show the opening. Whole thick glass has a second white line 0.4 m inside its rim, so it shows one line for each hit that it takes. Both are gone after the first hit. They are flat rings of 96 triangles from `SceneRenderer.ring`, one draw call each. `ObstacleModels` makes them while loading, so they are warmed up like the sparks.
 - **Doors:** the halves are solid until they are 1.2 m out. Then they fade, and are gone at 3 m, so that they do not cut through what stands around the shaft. While they fade they cost two draw calls each. A ball can still bounce off a half that has nearly faded, until it is 3 m out, because only the picture fades. The button disappears with the hit, and glints show it.
 - **Rods:** all are the first rod of the file, turned.
 - **Broken metal:** `FlyingMetal` has its own pool of 8 pieces beside the 60 shards. Rods drop from their hinges. The halves of a door that the camera bursts through swing open ahead of it. They fade within 1.5 s and touch nothing.
-- **Pools:** 16 lines, 4 doors and 8 sets of rods. If more are in view, an error says so.
+- **Pools:** 24 lines, 4 doors and 8 sets of rods. If more are in view, an error says so.
 
 The fullest test room has 16 rotating panes, 3 doors, 4 sets of rods and 9 gems in 60 m, more than any real room. It takes at most 119 draw calls and 51,692 triangles in the walled well.
 
