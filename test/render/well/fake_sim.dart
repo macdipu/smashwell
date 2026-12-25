@@ -44,6 +44,12 @@ class FakePane implements PaneState {
   @override
   double get previousAngle => angle;
   @override
+  double get opening => 0;
+  @override
+  double get previousOpening => 0;
+  @override
+  int? get link => null;
+  @override
   double get x => 0;
   @override
   double get z => 0;
@@ -70,6 +76,12 @@ class FakeGem implements GemState {
   final GemKind kind;
   @override
   bool isBroken = false;
+  @override
+  bool get isCircling => false;
+  @override
+  double get previousX => x;
+  @override
+  double get previousZ => z;
   @override
   final double x;
   @override
@@ -143,6 +155,8 @@ class FakeState implements GameState {
   final List<DoorState> doors = [];
   @override
   final List<RodsState> rods = [];
+  @override
+  final List<WindState> winds = [];
 }
 
 /// Counts its steps. [onStep] says what happens in each.

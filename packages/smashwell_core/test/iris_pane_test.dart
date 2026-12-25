@@ -167,6 +167,36 @@ void main() {
     }
   });
 
+  test('at the speed of every world from 8 on and Endless, the camera can fall '
+      'through or break its way', () {
+    final speeds = [
+      for (var world = 8; world <= balance.worldCount; world++)
+        balance.worldSpeed(world),
+      balance.endlessMaxSpeed,
+    ];
+    for (final speed in speeds) {
+      // Reached in the middle of the open beats, and of the closed ones.
+      for (final (seconds, isHit) in [(6.875, false), (5.625, true)]) {
+        final sim = WellGameSim(
+          balance,
+          seed: 2,
+          glass: allGlass,
+          rooms: (_) => RoomPlan(
+            world: 8,
+            depth: speed * 30,
+            speed: speed,
+            panes: [irisAt(speed * seconds)],
+          ),
+        );
+        run(sim, 315);
+        if (isHit) sim.throwBall(straightDown);
+        final events = run(sim, 200);
+        expect(events.whereType<Crashed>(), isEmpty, reason: '$speed');
+        expect(events.whereType<PaneBroken>(), hasLength(isHit ? 1 : 0));
+      }
+    }
+  });
+
   group('a ball', () {
     test('flies through the middle while all of it fits, at full speed, and '
         'else breaks the pane', () {

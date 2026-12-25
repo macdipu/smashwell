@@ -78,6 +78,94 @@ void main() {
     }
   });
 
+  test('the same seed and throws give the same run with everything from worlds '
+      '7 to 12 and all power-ups, and no ball leaves the shaft', () {
+    final balance = Balance.fromJson(balanceJson()..['startBalls'] = 200);
+    List<Object> play(int seed) {
+      final random = SeededRandom(seed, stream: 9);
+      double between(double from, double to) =>
+          from + (to - from) * random.nextDouble();
+      final sim = WellGameSim(
+        balance,
+        seed: seed,
+        glass: allGlass,
+        rooms: (index) => RoomPlan(
+          world: 12,
+          depth: 120,
+          speed: 9.4,
+          panes: [
+            PanePlacement(type: PaneType.frosted, depth: between(12, 20)),
+            PanePlacement(type: PaneType.iris, depth: between(20, 40)),
+            for (var i = 0; i < 3; i++)
+              PanePlacement.linked(depth: 45 + i * between(2, 6), group: 1),
+            PanePlacement(type: PaneType.iris, depth: between(60, 90)),
+            const PanePlacement(type: PaneType.heart, depth: 118),
+          ],
+          winds: [
+            WindPlacement(
+              depth: between(1, 40),
+              height: between(2, 30),
+              turn: between(0, 6),
+            ),
+          ],
+          gems: [
+            for (var i = 0; i < 6; i++)
+              GemPlacement.circling(
+                kind: GemKind.values[random.nextInt(3)],
+                x: between(-1.5, 1.5),
+                depth: between(5, 110),
+                z: between(-1.5, 1.5),
+              ),
+          ],
+          powerUps: [
+            for (final kind in PowerUpKind.values)
+              PowerUpPlacement(kind: kind, x: 0, depth: between(5, 90), z: 0),
+          ],
+        ),
+      );
+      final seen = <Object>[];
+      while (sim.state.phase == RunPhase.playing && sim.state.step < 3000) {
+        if (random.nextInt(60) == 0) {
+          sim.throwBall(
+            Aim(x: between(-0.15, 0.15), depth: 1, z: between(-0.15, 0.15)),
+          );
+        }
+        if (random.nextInt(60) == 0) sim.usePowerUp();
+        seen.addAll(sim.step());
+        for (final ball in liveBalls(sim)) {
+          expect(
+            ball.x * ball.x + ball.z * ball.z,
+            lessThanOrEqualTo(2.85 * 2.85 + 1e-9),
+          );
+          seen.add((ball.x, ball.depth, ball.z));
+        }
+        seen
+          ..addAll([for (final pane in sim.state.panes) pane.opening])
+          ..addAll([for (final gem in sim.state.gems) (gem.x, gem.z)]);
+      }
+      return seen;
+    }
+
+    final kinds = <(ObstacleType, BreakCause)>{};
+    for (var seed = 0; seed < 30; seed++) {
+      final seen = play(seed);
+      expect(play(seed), seen);
+      for (final event in seen.whereType<PaneBroken>()) {
+        kinds.add((event.obstacle, event.cause));
+      }
+    }
+    // Enough happens to make the comparison worth something.
+    for (final type in [
+      ObstacleType.frostedPane,
+      ObstacleType.irisPane,
+      ObstacleType.linkedPanes,
+      ObstacleType.heartPane,
+    ]) {
+      expect(kinds, contains((type, BreakCause.ball)));
+      expect(kinds, contains((type, BreakCause.crash)));
+    }
+  });
+
   // Enough balls to get to the end, whatever is hit.
   final balance = Balance.fromJson(balanceJson()..['startBalls'] = 100000);
 

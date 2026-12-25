@@ -235,8 +235,14 @@ class WellScene {
       _models.brokenPane(pane.type, pane.pattern);
       if (!_inView(pane.depth, camera)) continue;
       final hits = switch (pane.type) {
-        PaneType.flat || PaneType.gap || PaneType.rotating => 1,
+        PaneType.flat ||
+        PaneType.gap ||
+        PaneType.rotating ||
+        PaneType.frosted ||
+        PaneType.iris ||
+        PaneType.linked => 1,
         PaneType.thick => _balance.thickPaneHits,
+        PaneType.heart => _balance.heartPaneHits,
       };
       if (!pane.isWhole || pane.hitsLeft < hits) {
         // Cracked glass is all of its shards in place, so the cracks are the

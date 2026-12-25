@@ -449,7 +449,8 @@ class MutablePane implements PaneState {
     previousOpening = this.opening;
     this.opening = opening;
     final blades = _blades!;
-    final (shiftX, shiftZ) = (_shiftX!, _shiftZ!);
+    final shiftX = _shiftX!;
+    final shiftZ = _shiftZ!;
     for (var id = 0; id < _bladeOf.length; id++) {
       shiftX[id] = blades.shiftX(_bladeOf[id], opening);
       shiftZ[id] = blades.shiftZ(_bladeOf[id], opening);
@@ -662,7 +663,8 @@ class MutableGem implements GemState {
   /// Moves it to where it is after [angle] of a turn, from +x towards +z.
   void circleTo(double angle) {
     keepPlace();
-    final (cos, sin) = (math.cos(angle), math.sin(angle));
+    final cos = math.cos(angle);
+    final sin = math.sin(angle);
     x = _startX * cos - _startZ * sin;
     z = _startX * sin + _startZ * cos;
   }

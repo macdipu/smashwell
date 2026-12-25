@@ -47,6 +47,32 @@ void main() {
     expect(sim.state.cameraDepth, greaterThan(21));
   });
 
+  test('at the speed of world 12, four taps in the last 2 s are enough', () {
+    final sim = WellGameSim(
+      balance,
+      seed: 1,
+      glass: allGlass,
+      rooms: (_) => RoomPlan(
+        world: 12,
+        depth: 282,
+        speed: balance.worldSpeed(12),
+        panes: const [PanePlacement(type: PaneType.heart, depth: 94)],
+      ),
+    );
+    // It is 94 m down, so the camera is there after 10 s.
+    run(sim, 480);
+    final events = <GameEvent>[];
+    for (var i = 0; i < 4; i++) {
+      sim.throwBall(straightDown);
+      events.addAll(run(sim, 15));
+    }
+    events.addAll(run(sim, 120));
+    expect(events.whereType<PaneCracked>(), hasLength(3));
+    expect(events.whereType<PaneBroken>(), hasLength(1));
+    expect(events.whereType<Crashed>(), isEmpty);
+    expect(sim.state.cameraDepth, greaterThan(94));
+  });
+
   test('every ball of one throw is a hit on the Heart pane', () {
     final sim = courseOf(balance, panes: const [heart]);
     inside(sim)
