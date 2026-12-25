@@ -22,6 +22,20 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T033b starts before gate 3, like T033a and T033c. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and T032 fixes the shapes |
+| 2026-12-25 | An iris pane has 8 blades that slide without turning. It is open on beats 3 and 4 of each 4, counted from the start of the run, and it stops when it first breaks. At the exact start and end of these beats its sides touch the camera, which is a crash | No gaps between blades, the same clock as rotating panes, and any touch is a crash |
+| 2026-12-25 | Level designers keep 0.1 s from the edges of the open beats of an iris | At the edge itself the camera crashes |
+| 2026-12-25 | An iris file with blades 22.5 degrees off can look right to the game, so the asset script or `check.py` tests the angles | The JSON has no field for blades |
+| 2026-12-25 | Linked panes and iris panes are as thick as flat glass. The Heart pane is 0.24 m, four layers of 0.06 m | No spec gave a thickness; one layer for each hit |
+| 2026-12-25 | An explosion of Burst is one of the four hits of the Heart pane, unlike thick glass | It is the end of world 12, and Burst would skip it |
+| 2026-12-25 | A break shatters all panes of a linked group completely, and a crash into it costs once | "Break one, all shatter" |
+| 2026-12-25 | A linked group is one obstacle at its first pane, also behind a frosted pane, and no other obstacle is between its panes | Breaking the first is enough |
+| 2026-12-25 | Wind speeds balls up sideways by 15 m/s² and moves nothing else. It also blows on balls just above the camera | Works like gravity, and every place can still be hit |
+| 2026-12-25 | Circling gems are `circlingGem` in the files, turn once in 8 beats and keep 1.05 m from other things | They can never pass through glass or a button |
+| 2026-12-25 | Balls are swept against the movement of circling gems. All other moving things stand still for a step | A gem can be faster than a slow ball and would pass through it |
+| 2026-12-25 | Wind, linked and iris panes, circling gems and the Heart pane have the fields in `docs/levels.md`. This replaces "only `y`" for wind and linked panes | T032 gave them rules |
+| 2026-12-25 | Open, settle before T037: the builder does not ask for circling gems, so room 1 of world 9 may have none | They are gems, and room 1 shows only obstacles |
+| 2026-12-25 | Open, judge in play: wind that presses a ball to the wall soon stops it, because each bounce keeps 40% of its speed | It follows from the rule for bounces |
 | 2026-12-25 | T039d starts before gate 3, like T032 and T033c. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the sounds and screens exist |
 | 2026-12-25 | `run_end` has the world and room, and `crash` names the obstacle as the level files do. The version of the events is 2 | Shows which room ends the most runs. Later obstacles need no change |
 | 2026-12-25 | A run whose app is killed has a `run_start` and no `run_end`. Leaving the app and coming back sends nothing | Nothing can be written reliably at a kill |

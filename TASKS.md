@@ -220,13 +220,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: all power-up edge cases have tests.
   - A free throw during Rain must not set `endReason` to "out of balls" (`well_game_sim.dart`).
   - Result: both have rules, and every edge case has a test. Reviewed: 1,200 random runs gave no mismatch, and 2,100 runs of rooms without them play as before. Nothing draws them (T035c), and nobody has played them yet.
-- [~] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
+- [x] **T032 Obstacles for worlds 7 to 12** · game-core · needs T030 · levels, gameplay
   - Accept: frosted, iris, circling gems, wind, linked and Heart have rule tests.
-  - Decide what an explosion of Burst does to a Heart pane. As the code stands, it would break at once instead of after its four hits.
+  - Result: all six have rules and tests, and the checker knows them. Reviewed, and the findings are fixed. 3,000 runs of rooms without them play as before. Tested with made-up glass, because the real files come with T033b. Nothing draws them yet (T035b), and nobody has judged the wind in play.
 - [x] **T033a Rotating, thick and frosted panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - Result: 3 whole and 12 broken panes, 17 to 22 shards each, no fallback used. `asset-checker` passed all 15. The rules of rotating panes work with the real files. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035b).
-- [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
+- [~] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - `shards.py` lets every pane with an opening have a crack that ends beside a corner of the rim. Only gap pattern 4 needs that, so narrow it to gap panes.
 - [x] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
@@ -249,6 +249,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
+  - The blades of an iris slide by `Balance.irisBlades`, and need 0.49 m beyond the shaft. The glowing line of linked panes and the dust of wind have no rules yet.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
 - [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
   - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
@@ -258,6 +259,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
 - [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
   - Accept: same as T022.
+  - Keep 0.1 s from the edges of the open beats of an iris (`docs/levels.md`). Settle first how room 1 of world 9 gets circling gems.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
 - [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio

@@ -46,24 +46,17 @@ class LevelRoom {
     }
   }
 
-  /// This room for the simulation. Throws an [UnsupportedError] for anything
-  /// that has no rules there yet.
+  /// This room for the simulation.
   RoomPlan toPlan() {
     final panes = <PanePlacement>[];
     final gems = <GemPlacement>[];
     final powerUps = <PowerUpPlacement>[];
     final doors = <DoorPlacement>[];
     final rods = <RodsPlacement>[];
+    final winds = <WindPlacement>[];
+    var groups = 0;
     for (final (depth, item) in items) {
-      Never refuse(String what) => throw UnsupportedError(
-        'world $world, $what at ${depth.toStringAsFixed(1)} m: the simulation '
-        'has no rules for it yet',
-      );
       switch (item) {
-        case ObstacleItem(type: ObstacleType.flatPane):
-          panes.add(PanePlacement(type: PaneType.flat, depth: depth));
-        case ObstacleItem(type: ObstacleType.thickPane):
-          panes.add(PanePlacement(type: PaneType.thick, depth: depth));
         case GapPaneItem(type: ObstacleType.gapPane, :final gapX, :final gapZ):
           panes.add(PanePlacement.gap(depth: depth, gapX: gapX, gapZ: gapZ));
         case GapPaneItem(
@@ -85,10 +78,27 @@ class LevelRoom {
           );
         case RodsItem(:final turn):
           rods.add(RodsPlacement(depth: depth, turn: turn));
+        case WindZoneItem(:final height, :final turn):
+          winds.add(WindPlacement(depth: depth, height: height, turn: turn));
+        case LinkedPanesItem(:final count, :final gap):
+          for (var i = 0; i < count; i++) {
+            panes.add(
+              PanePlacement.linked(depth: depth + i * gap, group: groups),
+            );
+          }
+          groups++;
         case ObstacleItem(:final type):
-          refuse(type.name);
-        case GemItem(:final kind, :final x, :final z):
+          // All that is left are panes with nothing but a depth.
+          panes.add(
+            PanePlacement(
+              type: PaneType.values.firstWhere((pane) => pane.obstacle == type),
+              depth: depth,
+            ),
+          );
+        case GemItem(:final kind, :final x, :final z, isCircling: false):
           gems.add(GemPlacement(kind: kind, x: x, depth: depth, z: z));
+        case GemItem(:final kind, :final x, :final z):
+          gems.add(GemPlacement.circling(kind: kind, x: x, depth: depth, z: z));
         case PowerUpItem(:final kind, :final x, :final z):
           powerUps.add(PowerUpPlacement(kind: kind, x: x, depth: depth, z: z));
       }
@@ -102,6 +112,7 @@ class LevelRoom {
       powerUps: powerUps,
       doors: doors,
       rods: rods,
+      winds: winds,
     );
   }
 }

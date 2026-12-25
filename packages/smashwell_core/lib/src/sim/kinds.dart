@@ -8,13 +8,19 @@ enum GemKind { amber, jade, star }
 
 enum PowerUpKind { feather, burst, rain }
 
-/// The glass panes built so far. Later worlds add more. Doors and rods are not
-/// glass panes: see [ObstacleType].
+/// The glass panes. Doors, rods and wind are not glass panes: see
+/// [ObstacleType].
 enum PaneType {
   flat(ObstacleType.flatPane),
   thick(ObstacleType.thickPane),
   gap(ObstacleType.gapPane),
-  rotating(ObstacleType.rotatingPane);
+  rotating(ObstacleType.rotatingPane),
+  frosted(ObstacleType.frostedPane),
+  iris(ObstacleType.irisPane),
+
+  /// One pane of a linked group.
+  linked(ObstacleType.linkedPanes),
+  heart(ObstacleType.heartPane);
 
   PaneType(this.obstacle);
 
@@ -22,8 +28,7 @@ enum PaneType {
   final ObstacleType obstacle;
 }
 
-/// What can be in the way, named as in the level files. The rules for those
-/// from world 7 on do not exist yet.
+/// What can be in the way, named as in the level files.
 enum ObstacleType {
   flatPane,
   gapPane,

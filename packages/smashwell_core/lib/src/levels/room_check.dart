@@ -4,6 +4,7 @@ import 'package:smashwell_core/src/balance/balance.dart';
 import 'package:smashwell_core/src/balance/level_balance.dart';
 import 'package:smashwell_core/src/levels/level_room.dart';
 import 'package:smashwell_core/src/levels/segment.dart';
+import 'package:smashwell_core/src/sim/fixed_step.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 
 /// The fairness rules of `docs/levels.md`.
@@ -76,13 +77,18 @@ class FairBeginning {
 
 /// An item and the second in which the camera reaches it.
 class _Timed<T extends SegmentItem> {
-  const _Timed(this.item, this.depth, this.time);
+  const _Timed(this.item, this.depth, this.time, [double? end])
+    : end = end ?? time;
 
   final T item;
 
   /// Metres from the top of the room.
   final double depth;
   final double time;
+
+  /// The second in which the camera has passed all of it. Only a wind zone and
+  /// a linked group take longer than a moment.
+  final double end;
 
   String get place => 'at ${depth.toStringAsFixed(1)} m';
 }
@@ -124,7 +130,8 @@ class _RoomCheck {
           _insert(_obstacles, door);
           _insert(_doors, door);
         case ObstacleItem():
-          final obstacle = _Timed<ObstacleItem>(item, depth, time);
+          final end = (top + item.endY) / _speed;
+          final obstacle = _Timed<ObstacleItem>(item, depth, time, end);
           _items.add(obstacle);
           _insert(_obstacles, obstacle);
         case _:
@@ -259,7 +266,12 @@ class _RoomCheck {
       if (!shown.contains(type) || !met.add(type)) continue;
       for (final other in _items) {
         if (identical(other, obstacle)) continue;
-        final seconds = (other.time - obstacle.time).abs();
+        // From the end of one to the start of the other, if they do not
+        // overlap.
+        final seconds = math.max(
+          0,
+          math.max(other.time - obstacle.end, obstacle.time - other.end),
+        );
         if (_isLess(seconds, _levels.aloneSeconds)) {
           _refuse(
             FairnessRule.r3,
@@ -334,13 +346,55 @@ class _RoomCheck {
       final thrown = math.max(seen, time - down / speed);
       final below = (time - thrown) * speed;
       final hit = thrown + math.sqrt(below * below + side * side) / ballSpeed;
-      if (thrown > leavesView || hit > lastHit) {
+      final isWindy = _obstacles.any(
+        (other) =>
+            other.item is WindZoneItem && other.end > seen && other.time < time,
+      );
+      final isHit = isWindy
+          ? _isHitInWind(time, side, seen, leavesView, lastHit)
+          : thrown <= leavesView && hit <= lastHit;
+      if (!isHit) {
         _refuse(
           FairnessRule.r6,
           'no throw reaches the button of the door ${door.place} in time',
         );
       }
     }
+  }
+
+  /// Whether some throw hits a button through wind, if it blows all the way
+  /// and straight away from the button. The camera is at the button at [time],
+  /// and the button is [side] metres from the axis. The throw must be made
+  /// between [from] and [to] and hit by [lastHit].
+  bool _isHitInWind(
+    double time,
+    double side,
+    double from,
+    double to,
+    double lastHit,
+  ) {
+    final physics = _balance.physics;
+    final ballSpeed = physics.ballSpeedRelativeToCamera;
+    final reach = physics.shaftRadius - physics.ballRadius;
+    final steps = stepsIn(physics.ballLifeSeconds);
+    for (var step = 1; step <= steps; step++) {
+      final seconds = step / stepsPerSecond;
+      final pushed = _balance.windPush * seconds * seconds / 2;
+      final sideSpeed = (side + pushed) / seconds;
+      if (sideSpeed >= ballSpeed) continue;
+      // How far out it gets. With a strong push it goes too far and comes back.
+      final widest = pushed > side
+          ? (side + pushed) * (side + pushed) / (4 * pushed)
+          : side;
+      if (widest > reach) continue;
+      final below =
+          math.sqrt(ballSpeed * ballSpeed - sideSpeed * sideSpeed) * seconds;
+      final thrown = time - below / _speed;
+      if (thrown >= from && thrown <= to && thrown + seconds <= lastHit) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _checkBudget() {
