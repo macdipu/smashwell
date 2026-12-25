@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T035a, T036 and T039b start before gate 3 and without the branches of T022 and T029c. T035a draws obstacles in new files with few changes to shared ones. T036 makes only files for worlds 3 to 6 | The owner asked again for more parallel work. T029c changes the same scene, so it must stay easy to merge |
+| 2026-12-25 | The music of worlds 3 to 7 is made before the owner has listened to that of worlds 1 and 2, and may have to change after that. Open kits still wait for a yes to the look of Moss Valley | Loops are quick to make again from scripts, kits are not, and the kit script is on a missing branch |
 | 2026-12-25 | Every button with a word, switch and row plays the tap. The arrow and Android back play back. The shared controls do it, not the screens | A new screen has its sounds without extra code |
 | 2026-12-25 | No menu sound in a run: the pause button and Android back are silent there. Android's own touch click is off on every control, and `MenuSounds` tells TalkBack of the press instead | Nothing in play may sound like a throw, and the click ignored our Sound switch |
 | 2026-12-25 | The Sound switch is heard when it goes on, not when it goes off | It confirms the change |

@@ -244,7 +244,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.
-- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
+- [~] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
@@ -255,7 +255,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
   - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
   - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
-- [ ] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
+- [~] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
   - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
 - [ ] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
@@ -269,7 +269,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
   - Accept: tap, back and new record are played by the screens, follow the Sound switch, and never sound like a throw during a run.
   - Result: the shared controls play tap and back, and Game over the new record. A run has no menu sound. Reviewed, and the findings are fixed; TalkBack is told of each press. Seen in the log of an emulator. Nobody has listened to it, and it was not run on a phone or with TalkBack.
-- [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
+- [~] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
   - First add rules to `lib/music.py`: clicks and gaps anywhere in the file, beats on the 96 BPM grid, the loss in mono, and the strongest tone outside the scale. Altered loops with these faults passed the review of T025.
 - [ ] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
