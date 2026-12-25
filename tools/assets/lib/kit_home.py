@@ -7,6 +7,7 @@ The module of the world puts everything in place with its function `home(scene)`
     scene.halo(place, radius, strength)      soft light around something that glows
     scene.spark(place, size, second)         a small light with a halo of its own
     scene.at(right, y, behind)               a place as the camera sees it, from the axis
+    scene.down(place)                        how far down in the picture it is, 0 to 1
 
 Cycles renders it on the processor with a fixed seed, and nothing in it is lit by chance, so two
 builds give the same bytes. "Kit of an open world" in docs/assets.md has the size, the calm parts
@@ -98,6 +99,11 @@ class Scene:
         return tuple(self.right[k] * right - self.back[k] * behind + (y if k == 1 else 0)
                      for k in range(3))
 
+    def down(self, place):
+        """How far down in the picture this place is, as a share of its height."""
+        way = self.camera.matrix_basis.inverted() @ turned(place)
+        return 0.5 + way.y / way.z / (2 * math.tan(self.camera.data.angle_y / 2))
+
     def put(self, build, place=(0, 0, 0), turn=0.0, size=1.0, second=False, reach=1.6):
         self.count += 1
         shape = Shape(random.Random(self.random.random()))
@@ -151,7 +157,7 @@ class Scene:
         for _ in range(count):
             place = self.at(self.random.uniform(-190, 190), self.random.uniform(120, 262), 400)
             self.disc(place, self.random.uniform(0.35, 0.75), colours.between("#FFFFFF",
-                      self.own["light"], 0.4), self.random.uniform(0.3, 0.55), 0.6)
+                      self.own["light"], 0.4), self.random.uniform(0.25, 0.4), 0.6)
 
 
 def make(job, module):

@@ -286,6 +286,19 @@ class Models(KitTest):
         self.assertFails("covers 75% of the way around", "frame_01", frame(degrees=270))
         self.assertFails("covers only", "frame_01", frame(degrees=60))
 
+    def test_width_of_a_frame(self):
+        def with_leaf(inside, outside, wide):
+            model = frame()
+            model.quad([(-wide, -0.3, inside), (-wide, -0.3, outside), (wide, -0.3, outside),
+                        (wide, -0.3, inside)], [(1.0, 0.0, 0.0, 1.0)] * 4)
+            return model
+        self.assertEqual(self.problems("frame_01", with_leaf(3.3, 3.49, 0.1)), [])
+        self.assertFails("reaches 3.5", "frame_01", with_leaf(3.3, 3.55, 0.1))
+        # What holds it goes on, in narrow places only.
+        self.assertEqual(self.problems("frame_01", with_leaf(3.3, 4.5, 0.1)), [])
+        self.assertEqual(self.problems("frame_01", with_leaf(4.1, 5.0, 0.8)), [])
+        self.assertFails("at most 10% for what holds it", "frame_01", with_leaf(3.3, 4.5, 1.2))
+
 
 class Facts(KitTest):
     def setUp(self):
@@ -327,7 +340,7 @@ class Home(unittest.TestCase):
     def test_good(self):
         self.assertEqual(kit_rules.home_problems(self.picture(), 200_000), [])
         stars = self.picture()
-        stars[300, ::10] = 1  # A few points of light do no harm.
+        stars[300, ::10] = 0.35  # A few points of light do no harm.
         self.assertEqual(kit_rules.home_problems(stars, 200_000), [])
 
     def test_broken(self):
@@ -339,6 +352,12 @@ class Home(unittest.TestCase):
             pixels = self.picture()
             pixels[rows, 200:800] = 0.5
             fails(f"the part for {name}", pixels)
+        pixels = self.picture()
+        pixels[300, 500] = 1
+        fails("a star behind the name is as light as 1.000, at most 0.5", pixels)
+        pixels = self.picture()
+        pixels[1700, 500] = 0.35  # Not even one behind the buttons.
+        fails("the part for the buttons", pixels)
         fails("hardly any light and dark", np.full((2340, 1080, 3), 0.1))
 
     def test_light_is_oklch(self):

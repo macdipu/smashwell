@@ -179,7 +179,7 @@ def under_side(shape, place, stem):
     count = place.sectors * 4
     inner, middle, outer = ([place(math.tau * (k + 0.5) / count, share, lift * place.radius)
                              for k in range(count)]
-                            for share, lift in ((0.16, -0.36), (0.6, -0.16), (0.995, -0.01)))
+                            for share, lift in ((0.16, -0.36), (0.6, -0.16), (1.0, 0.0)))
     rings = [shape.add(points, 1.0, light) for points, light in
              ((inner, 0.35), (middle, 0.5), (outer, 0.6))]
     for one, other in zip(rings, rings[1:]):
@@ -423,11 +423,11 @@ def vine_frame(shape):
         if before:
             shape.band(before, pair, MOSS, closed=False, towards=(0, 1, 0))
         before = pair
-    for n in range(15):  # Leaves, folded along the middle, that lie outwards along the vine.
+    for n in range(15):  # Leaves, folded along the middle, that lie along the vine and a little out.
         angle = around(0.03 + 0.94 * n / 14) + shape.random.uniform(-0.02, 0.02)
         way = 1 if n % 2 else -1
-        leaf(shape, at(angle, VINE_M + 0.03, -0.17),
-             unit(add(scale3(at(angle, 1.0, 0), 0.62), scale3(at(angle + math.pi / 2, 1.0, 0), way))),
+        leaf(shape, at(angle, VINE_M, -0.17),
+             unit(add(scale3(at(angle, 1.0, 0), 0.42), scale3(at(angle + math.pi / 2, 1.0, 0), way))),
              shape.vary(0.62, 0.08), 0.3, 0.12)
     # It is tied to the stems of two mushrooms, which stand well outside the rim.
     for (x, z), top, radius, up in (((-2.4, -4.5), 1.36, 0.88, (-0.12, 1, -0.1)),
@@ -489,12 +489,10 @@ def small_mushrooms(shape, spot=GLOW, light=0.0):
 
 def curled_fern(shape):
     # Two young leaves. The spiral leans, so that it shows from above.
-    for foot, turn, tilt, size, rings, sides, thick, stem in (
-            ((-0.55, 0.0, 1.08), (-0.1, -0.99), (0.75, 0.66), 0.82, 19, 4, 0.25,
-             [(-0.55, 0.0, 1.08), (-0.2, 1.05, 0.6), (0.82, 1.55, 0.0)]),
-            ((0.05, 0.0, 0.92), (0.9, -0.42), (0.6, 0.8), 0.42, 16, 3, 0.1,
-             [(0.05, 0.0, 0.92), (0.75, 0.45, 1.25), (1.0, 0.75, 1.1)])):
-        curl(shape, stem, turn, size, rings, sides, thick)
+    for foot, hub, turn, size, rings, sides, thick in (
+            ((-0.55, 0.0, 1.08), (0.35, 1.65, -0.15), (-0.1, -0.99), 1.02, 20, 4, 0.24),
+            ((0.05, 0.0, 0.92), (1.4, 0.62, 1.3), (0.55, -0.83), 0.52, 17, 3, 0.1)):
+        curl(shape, foot, hub, turn, size, rings, sides, thick)
     for n in range(7):
         angle = 0.35 + n * math.tau / 7 + shape.random.uniform(-0.15, 0.15)
         way = (math.cos(angle), 0.0, math.sin(angle))
@@ -502,9 +500,10 @@ def curled_fern(shape):
         leaf(shape, foot, way, shape.vary(1.25, 0.12), 0.52, 0.02, droop=0.1)
 
 
-def curl(shape, stem, turn, size, rings, sides, thick):
-    """A stem that ends in a flat spiral which leans back, with small leaves on its outer side and
-    a point of light in the middle."""
+def curl(shape, foot, hub, turn, size, rings, sides, thick):
+    """A stem that rises from `foot` and flows into a flat spiral around `hub`, one and a half
+    turns that lean back, with small leaves on the outer turn and a point of light in the middle.
+    `turn` is where the spiral leans to, x and z, and `size` its outer radius."""
     ahead = unit((turn[0], 0.0, turn[1]))
     right = (-ahead[2], 0.0, ahead[0])
     # The plane of the spiral: across, and forward and a little up. The player looks down on it.
@@ -513,26 +512,35 @@ def curl(shape, stem, turn, size, rings, sides, thick):
                  right[0] * rise[1] - right[1] * rise[0]))
     if face[1] < 0:
         face = scale3(face, -1)
-    start, straight = stem[-1], 5
-    hub = add(add(start, right, -1.2 * size), rise, 0.25 * size)
-    path = curve([*stem, add(start, rise, 0.25 * size)], straight + 1)[:-1]
-    for n in range(rings - straight):
-        share = n / (rings - straight - 1)
-        angle = share * math.radians(500)
-        far = size * (1 - share) ** 0.85 + 0.2 * size
+    straight = 5
+    # The spiral begins at its lowest point, where it goes to the right. The stem gets there in
+    # the same direction, along a curve with two handles.
+    join = add(hub, rise, -size)
+    handles = (foot, (foot[0], 0.75 * join[1], foot[2]), add(join, right, -0.75 * size), join)
+    path = []
+    for n in range(straight):
+        t = n / straight
+        shares = ((1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3)
+        path.append(tuple(sum(s * p[k] for s, p in zip(shares, handles)) for k in range(3)))
+    angles = [math.radians(540 * n / (rings - straight - 1) - 90) for n in range(rings - straight)]
+    for n, angle in enumerate(angles):  # One turn further in there is clear space between them.
+        far = size * (1 - 0.8 * n / (len(angles) - 1))
         path.append(add(add(hub, right, far * math.cos(angle)), rise, far * math.sin(angle)))
     radii = [thick * (1 - 0.68 * n / (rings - 1)) for n in range(rings)]
     shape.tube(path, radii, sides, MOSS, shade=1.0)
     shape.glow(add(hub, face, 0.3), 1.1, 0.5)
     heart = add(hub, face, radii[-1])
-    ring_ = shape.add([add(add(heart, right, 0.16 * size * math.cos(math.tau * k / 5)), rise,
-                           0.16 * size * math.sin(math.tau * k / 5)) for k in range(5)])
+    ring_ = shape.add([add(add(heart, right, 0.13 * size * math.cos(math.tau * k / 5)), rise,
+                           0.13 * size * math.sin(math.tau * k / 5)) for k in range(5)])
     shape.fan(shape.add([add(heart, face, 0.1 * size)])[0], ring_, GLOW, towards=face)
-    for n in range(straight + 1, straight + (10 if size > 0.5 else 7)):
+    for n, angle in enumerate(angles):
+        if not -1.2 < angle < 3.6:  # Not where the stem is.
+            continue
+        n += straight
         out = unit(add(path[n], hub, -1))
         step = unit(add(path[n + 1], path[n - 1], -1))
         foot = add(path[n], out, radii[n] * 0.7)
-        long = size * 0.42
+        long = size * 0.34
         points = shape.add([add(foot, step, -0.3 * long), add(foot, step, 0.5 * long),
                             add(add(foot, out, long), step, -0.25 * long)], (0.6, 0.6, 1.0), 0.03)
         shape.face(points, MOSS, towards=face)
@@ -617,7 +625,7 @@ def seed_pod(shape):
                    (-2.35, 0.95, -0.8), (-2.15, 1.0, -0.95), (-1.9, 1.0, -1.04)], 9)
     shape.tube(stalk, [0.1 - 0.0075 * n for n in range(9)], 4, BARK, light=0.01, tip=True)
     for way, wide in (((-0.92, 0.12, -0.37), 0.34), ((-0.7, 0.16, 0.7), 0.3)):
-        leaf(shape, (-1.62, 0.39, 0.1), unit(way), 0.82, wide, 0.02, droop=0.06)
+        leaf(shape, (-1.62, 0.28, 0.1), unit(way), 0.82, wide, 0.02, droop=0.06)
 
 
 PARTS = {"ground_01": ground, "mark_01": giant_mushroom, "mark_02": fallen_trunk,
@@ -640,6 +648,13 @@ HALOS = {
 
 # --- Picture of Home ---------------------------------------------------------------------
 
+# The lower of its two side caps in the picture of Home, as in GREAT_CAPS. Seen from there its stem
+# leaves the great one to the left, so that it grows out of the side.
+HOME_LOWER = ((-2.28, 10.27, 1.48), 1.72, None, 12, 2,
+              [(-0.09, 4.2, 0.04), (-0.65, 5.0, 0.37), (-1.13, 6.1, 0.65), (-1.71, 8.0, 1.04),
+               (-2.21, 9.3, 1.39)], (0.51, 0.24), 0.76)
+
+
 def whole_mushroom(shape):
     """The giant mushroom as Home shows it: from the side and whole, so the great cap is the top of
     the stem, and its gills are seen from below."""
@@ -649,13 +664,15 @@ def whole_mushroom(shape):
     shape.tube(main, thick, 18, BARK, light=[0.8 * (n / 17) ** 1.8 for n in range(18)], bumps=0.025)
     caps = [(shape.cap((0.55, 19.1, 0.0), 4.7, (-0.09, 1, -0.02), 24, CAP, 3, high=0.42), 0.68,
              main, thick, None)]
-    for (top, radius, _, sectors, _, path, (wide, thin), collar), up, higher in zip(
-            GREAT_CAPS[1:], ((0.2, 1, -0.24), (-0.12, 1, 0.1)), (0.5, 3.2)):
-        top = add(top, (0.0, higher, 0.0))
-        points = curve([add(p, (0.0, higher, 0.0)) for p in path], 12)
+    top, *sizes, path, thickness, collar = GREAT_CAPS[1]
+    lift = (0.0, 0.5, 0.0)
+    upper = (add(top, lift), *sizes, [add(p, lift) for p in path], thickness, collar)
+    for (top, radius, _, sectors, _, path, (wide, thin), collar), up in zip(
+            (upper, HOME_LOWER), ((0.2, 1, -0.24), (-0.15, 1, 0.06))):
+        points = curve(path, 12)
         radii = [thin + (wide - thin) * (1 - n / 11) ** 1.6 for n in range(12)]
         shape.tube(points, radii, 14, BARK, light=[0.8 * (n / 11) ** 2.6 for n in range(12)],
-                   shade=[min(1.0, 0.45 + 0.07 * n) for n in range(12)])
+                   shade=[min(1.0, 0.6 + 0.05 * n) for n in range(12)])
         ring(shape, points, radii, collar)
         caps.append((shape.cap(top, radius * 1.1, up, sectors + 4, CAP, 2), thin, points, radii,
                      collar))
@@ -724,14 +741,18 @@ def home(scene):
             cushion(right, behind + rng.uniform(-1.5, 1.5), wide * rng.uniform(0.75, 1.2),
                     wide * rng.uniform(0.5, 0.75))
 
-    for right, behind, wide in ((-2.0, -3.2, 2.3), (1.4, -3.8, 2.0), (-0.2, -4.6, 1.7)):  # At its foot.
-        cushion(right, behind, wide, 0.62 * wide)
+    # Moss all around its foot: one heap that it grows out of, and smaller ones in front.
+    for right, behind, wide, high in ((0.0, 0.0, 2.4, 1.35), (-1.3, -1.5, 1.5, 0.95),
+                                      (1.35, -1.3, 1.6, 1.05), (0.1, -1.7, 1.5, 1.4),
+                                      (-2.0, -3.2, 2.3, 1.4), (1.4, -3.8, 2.0, 1.2),
+                                      (-0.2, -4.6, 1.7, 1.05)):
+        cushion(right, behind, wide, high)
 
     # Other mushrooms, paler with the distance.
     for right, y, behind, turn, size, second in (
             (-4.6, -5.0, 24, 2.0, 0.92, False), (6.6, -9.0, 30, 0.4, 1.0, False),
-            (-10.5, -4.5, 12, 4.0, 0.9, False), (15.0, -2.0, 24, 1.2, 1.0, False),
-            (-9.0, -10.0, 44, 5.2, 1.1, False), (6.3, 1.6, 6.0, 2.6, 0.42, True),
+            (-10.5, -3.4, 12, 4.0, 0.9, False), (15.0, -2.0, 24, 1.2, 1.0, False),
+            (-9.0, -10.0, 44, 5.2, 1.1, False), (6.3, 1.8, 6.0, 2.6, 0.42, True),
             (9.5, 0.5, 12.0, 0.6, 0.62, True)):
         scene.put(whole_mushroom, scene.at(right, y, behind), turn,
                   size, second)
@@ -749,7 +770,10 @@ def home(scene):
     scene.halo(scene.at(-7, 9, 17), 9, 0.22)
     scene.halo(scene.at(9, 8, 22), 11, 0.24)
     scene.halo(scene.at(9.5, 6, 16), 6, 0.12, second=True)
-    for n in range(26):  # Fireflies, mostly in the haze between the caps.
-        place = scene.at(rng.uniform(-5.5, 5.5), rng.gauss(9.5, 2.4), rng.uniform(-8, 8))
+    for n in range(26):  # Fireflies in the haze between the caps, none behind the name or buttons.
+        down = 1
+        while not 0.26 < down < 0.67:
+            place = scene.at(rng.uniform(-5.5, 5.5), rng.gauss(9.5, 2.4), rng.uniform(-8, 8))
+            down = scene.down(place)
         scene.spark(place, rng.uniform(0.045, 0.085), second=n % 3 > 0)
     scene.stars(38)

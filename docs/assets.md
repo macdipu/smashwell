@@ -39,19 +39,21 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 | Far ground | 1,900 | 1 | A disc 660 m wide, finer in the middle, 330 to 150 m below the camera |
 | Landmark | 1,500 | 10 | 12 to 24 m high. If it goes on through the world, such as a stem, it is a piece of exactly 24 m that joins itself |
 | Prop | 280 | 26 | 1 to 6 m wide |
-| Frame | 300 | 10 | From 3.005 m outwards, at most 0.5 m wide, 0.12 m below the pane |
+| Frame | 300 | 10 | From 3.005 m to 3.505 m from the middle, 0.12 m below the pane |
 | Halos | 20 | 8 | Made by the renderer, no file |
 | Points | 10 | 64, in at most 14 pieces | Made by the renderer, no file |
 | Together | 27,980 | 69 draw calls | Under 30,000 and 70 |
 
 - **Free middle:** only frames may be nearer to the middle than 3.3 m, and never nearer than 3.005 m. A frame never covers the bright edge of its pane.
 - **One frame for every pane.** The opening of a gap pane has a radius of 0.3 and its middle 0.55 from the axis, as shares of the shaft radius. That leaves 0.45 m of glass to the rim, so no frame reaches into it. The renderer adds a thin glowing ring at the opening. Nothing else in a kit may look like it: no closed thin glowing ring between 1 and 3 m wide. Rims of that size have gaps.
-- **What holds a frame** may reach further out than the frame. It covers at most two thirds of the way around, so that rims behind each other do not become a tube.
+- **What holds a frame** may reach further out than the frame. It goes on to at least 4 m, and where it leaves the frame it covers at most 10% of the way around. A leaf that ends at 3.55 m holds nothing and is too wide. A frame covers at least a quarter, and with what holds it at most two thirds of the way around, so that rims behind each other do not become a tube.
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
 - **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
-- **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
+- **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Behind the buttons this holds for every pixel. Behind the name 0.2% of the pixels may be stars, up to 0.5. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
+- **Limits that `check.py` adds:** the far ground is at most 20 m from its lowest to its highest point. The radius of a halo is at most 8 m. At most 5% of the area of a model may face down so steeply that no camera angle shows it.
+- **Checked by eye only:** that nothing important is in the outer 12% of Home, and that no single closed glowing shape in play is 0.6 to 1.2 m wide, because it would look like a gem.
 - **Two files say the rest.** `openWorlds.worlds.<world>.kitColours` in `style.json` holds the own colours for the slots 0, 1 and 2: `ground` for the far ground and `near` for everything else. A GLB only has the first of them, as the colour of its material. The glowing slot has the main light of the world. `w02_kit.json` has the number of `landmarks` and `props`, the landmarks that go on through the world (`goesOn`), and `halos`: for each model where a soft light belongs, with `x`, `y`, `z` and `radius` in metres.
 
 ### Adding a world
@@ -85,7 +87,7 @@ What to know when drawing:
 - `Shape.build` leaves out faces that point down, bakes the shadow, adds the light of every `shape.glow`, and stops on a broken surface. Spots on a cap throw no shadow.
 - A stem that goes on needs `flat_ends=True`, the same radius, place, light and shade at both ends, and `shape.same` for the normals.
 - Put triangles where the outline is: a cap has more points on its rim than in its middle.
-- Nothing in the picture of Home may be bright where the name and buttons go. A few stars are allowed: the limit holds for 99.8% of the pixels.
+- Nothing in the picture of Home may be bright where the name and buttons go. Keep fireflies out of both, with `scene.down`. Stars may only be behind the name.
 
 ## Old walls and props, world 1 only
 

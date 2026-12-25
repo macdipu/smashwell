@@ -13,6 +13,7 @@ import kits
 TRIANGLES = {"ground": 1900, "mark": 1500, "thing": 280, "frame": 300}
 KIT_BYTES = 330_000  # All models of a world together.
 FACT_KEYS = ["landmarks", "props", "goesOn", "halos"]
+HALO_M = 8.0  # The largest radius.
 
 GROUND_M = 330.0  # Half of the 660 m.
 GROUND_HIGH_M = 20.0  # From the lowest to the highest point. A share of the 150 m to the camera.
@@ -24,7 +25,10 @@ JOIN_COLOUR = 0.01
 
 FRAME_IN_M, FRAME_OUT_M = 3.005, 3.505
 FRAME_BELOW_M = 0.12
+HOLDER_OUT_M = 4.0  # What holds a frame, such as a stem, goes on at least this far.
+HOLDER_AROUND = 0.1  # The share of the way around where it may cross to there.
 RIM_AROUND = 2 / 3  # The most that a frame covers.
+LEAST_AROUND = 0.25
 STEPS = 360
 
 SLOT_TOLERANCE = 0.01
@@ -37,7 +41,7 @@ HOME_SIZE = (1080, 2340)
 HOME_BYTES = 300_000
 CALM = {"the name": (0.08, 0.22), "the buttons": (0.70, 0.92)}  # Shares of the height, from the top.
 CALM_LIGHT = 0.35  # OKLCH.
-CALM_SHARE = 0.998  # Of the pixels. The rest may be stars.
+STAR_SHARE, STAR_LIGHT = 0.002, 0.5  # So many pixels behind the name may be stars, up to this light.
 
 
 def part_of(asset):
@@ -239,6 +243,34 @@ def dense(points, triangles):
                 yield tuple(p + (q - p) * n / steps for p, q in zip(a, b))
 
 
+def filled(points, triangles):
+    """The same with points inside every triangle too."""
+    for a, b, c in ([points[i] for i in triangle] for triangle in triangles):
+        for end in dense([b, c, c], [(0, 1, 2)]):
+            steps = max(1, math.ceil(math.dist(a, end) / 0.05))
+            for n in range(steps + 1):
+                yield tuple(p + (q - p) * n / steps for p, q in zip(a, end))
+
+
+def frame_width(points, triangles):
+    """Everything ends at FRAME_OUT_M, except what holds the frame: that goes on to HOLDER_OUT_M at
+    least, and crosses the free space between them only in a few narrow places."""
+    problems, crossing = [], set()
+    points, triangles = geometry.weld(points, triangles)
+    for piece in geometry.pieces(triangles):
+        own = list(filled(points, piece))
+        away = [math.hypot(x, z) for x, _, z in own]
+        if min(away) < FRAME_OUT_M < max(away) < HOLDER_OUT_M:
+            problems.append(f"a part of it reaches {max(away):.3f} m from the middle, at most "
+                            f"{FRAME_OUT_M}")
+        crossing |= {int(math.atan2(z, x) / math.tau * STEPS) % STEPS
+                     for (x, _, z), far in zip(own, away) if FRAME_OUT_M + 0.001 < far < HOLDER_OUT_M}
+    if len(crossing) > HOLDER_AROUND * STEPS:
+        problems.append(f"covers {len(crossing) / STEPS:.0%} of the way around outside of "
+                        f"{FRAME_OUT_M} m, at most {HOLDER_AROUND:.0%} for what holds it")
+    return problems[:3]
+
+
 def frame_place(asset):
     points, triangles, _ = corners(asset)
     problems, covered = [], set()
@@ -258,9 +290,9 @@ def frame_place(asset):
     share = len(covered) / STEPS
     if share > RIM_AROUND:
         problems.append(f"covers {share:.0%} of the way around, at most {RIM_AROUND:.0%}")
-    if share < 0.25:
+    if share < LEAST_AROUND:
         problems.append(f"covers only {share:.0%} of the way around, so it frames nothing")
-    return problems
+    return problems + frame_width(points, triangles)
 
 
 # --- The list of facts -------------------------------------------------------------------
@@ -293,8 +325,9 @@ def facts_problems(folder, world, style):
             if not isinstance(halo, dict) or list(halo) != ["x", "y", "z", "radius"] or any(
                     type(v) not in (int, float) or not math.isfinite(v) for v in halo.values()):
                 problems.append(f"a halo of {name} needs the numbers x, y, z and radius")
-            elif not 0 < halo["radius"] <= 8:
-                problems.append(f"a halo of {name} has the radius {halo['radius']}, at most 8")
+            elif not 0 < halo["radius"] <= HALO_M:
+                problems.append(f"a halo of {name} has the radius {halo['radius']}, at most "
+                                f"{HALO_M:g}")
     files = [folder / f"{world}_{part}.glb" for part in kits.models(world)]
     missing = [file.name for file in files if not file.is_file()]
     if missing:
@@ -330,9 +363,15 @@ def home_problems(pixels, size):
         problems.append(f"has {size} bytes, at most {HOME_BYTES}")
     light = light_of(pixels)
     for name, (start, end) in CALM.items():
-        found = float(np.quantile(light[round(start * high):round(end * high)], CALM_SHARE))
+        here = light[round(start * high):round(end * high)]
+        stars = STAR_SHARE if name == "the name" else 0
+        found, most = float(np.quantile(here, 1 - stars)), float(here.max())
         if found > CALM_LIGHT:
-            problems.append(f"the part for {name} is as light as {found:.3f}, at most {CALM_LIGHT}")
+            problems.append(f"the part for {name} is as light as {found:.3f}, at most "
+                            f"{CALM_LIGHT}")
+        elif stars and most > STAR_LIGHT:
+            problems.append(f"a star behind the name is as light as {most:.3f}, at most "
+                            f"{STAR_LIGHT}")
     if float(light.max() - light.min()) < 0.4:
         problems.append("has hardly any light and dark")
     return problems
