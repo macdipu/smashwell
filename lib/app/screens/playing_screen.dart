@@ -209,7 +209,11 @@ class _PlayingScreenState extends State<PlayingScreen> {
               ),
             ),
             if (_run != _Run.paused && !widget.ended)
-              PauseButton(onPressed: _pause),
+              MenuSounds.onlyIf(
+                () => _run != _Run.paused,
+                context: context,
+                child: PauseButton(onPressed: _pause),
+              ),
             if (_run == _Run.countdown) ResumeCountdown(seconds: _secondsLeft),
             if (_run == _Run.paused)
               MenuSounds.onlyIf(

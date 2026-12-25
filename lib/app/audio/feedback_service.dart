@@ -111,6 +111,9 @@ class FeedbackService {
   Duration _vibrationEnd = Duration.zero;
   StepTime _step = (step: 0, at: Duration.zero);
   Timer? _heartbeatTimer;
+
+  /// Played since the last run began.
+  SoundClip? _recordClip;
   bool _ballsLow = false;
 
   bool _inFront = true;
@@ -131,14 +134,16 @@ class FeedbackService {
   bool get paused => _paused;
   set paused(bool value) {
     _paused = value;
-    // Also after the pause: starting again looks anew at what other apps play.
-    _player.stop();
-    _update();
+    // Also after the pause, to look anew at what other apps play.
+    _endSounds();
   }
 
   bool get _awake => _inFront && !_disposed;
   bool get _active => _awake && !_paused;
   bool get _audible => _active && _soundOn;
+
+  /// Not before the sounds are there.
+  bool get _mayPlay => _awake && _soundOn && _loaded.isNotEmpty;
 
   /// Loads the first file of each sound. Wait for this before the first run.
   /// It never throws: a file that does not load is only silent.
@@ -265,17 +270,23 @@ class FeedbackService {
     // The pause has ended the sounds of the run. What may play now is the tap
     // that left it.
     if (ended || wasPaused) return;
-    _player.stop();
-    // Awake again, so that the first sound of the next run is not late.
-    _update();
+    _endSounds();
   }
 
   /// Plays a sound of the screens. It can be heard while a run is paused, and
   /// has no vibration.
+  /// Call when a run appears. A record that still sounds must not go on into
+  /// it. The last crash may.
+  void startRun() {
+    if (_recordClip case final clip?) _player.end(clip);
+    _recordClip = null;
+  }
+
   void playMenu(MenuSound sound) {
     if (!_awake || !_soundOn) return;
     final clip = (file: Sfx.menu.file(sound.index + 1), pitch: 1.0);
     if (!_loaded.contains(clip)) return;
+    if (sound == MenuSound.record) _recordClip = clip;
     _player.play(
       clip,
       // A record comes once, over the end of a run. A tap matters least.
@@ -331,9 +342,18 @@ class FeedbackService {
     _vibrator.vibrate(next, from: _step);
   }
 
+  /// The output stays awake, so that the next sound is not late.
+  void _endSounds() {
+    if (_mayPlay) {
+      _player.restart();
+    } else {
+      _player.stop();
+    }
+    _updateHeartbeat();
+  }
+
   void _update() {
-    // Not started before the sounds are there.
-    if (_awake && _soundOn && _loaded.isNotEmpty) {
+    if (_mayPlay) {
       _player.start();
     } else {
       _player.stop();

@@ -230,7 +230,13 @@ void main() {
     await app.launchGame();
     await app.startGame(l10n.play);
     await app.frames(10);
-    expect(app.player.from.last.at.inMicroseconds, lessThanOrEqualTo(inStep));
+    final thrown = app.player.files.indexWhere(
+      (file) => file.startsWith('sfx_throw_'),
+    );
+    expect(app.player.runFiles, hasLength(1));
+    final from = app.player.from[thrown];
+    expect(from.step, 5);
+    expect(from.at.inMicroseconds, lessThanOrEqualTo(inStep));
   });
 
   testWidgets('a run that is left stops its sounds', (tester) async {

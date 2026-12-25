@@ -279,6 +279,36 @@ void main() {
       expect(run.last, greaterThan(record));
     });
 
+    testWidgets('a pause looks anew at other apps, when it begins and when it '
+        'ends', (tester) async {
+      final rig = await ready();
+      rig.service.paused = true;
+      expect(rig.player.restarts, 1);
+      rig.service.paused = false;
+      expect(rig.player.restarts, 2);
+      expect(rig.player.started, isTrue);
+      // The output that is off stays off.
+      rig.service
+        ..soundOn = false
+        ..paused = true
+        ..paused = false;
+      expect(rig.player.restarts, 2);
+      expect(rig.player.started, isFalse);
+    });
+
+    test('a record that still sounds ends when a run starts', () async {
+      final rig = await ready();
+      rig.service
+        ..playMenu(MenuSound.tap)
+        ..startRun();
+      expect(rig.player.ended, isEmpty, reason: 'only a record');
+      rig.service
+        ..playMenu(MenuSound.record)
+        ..startRun()
+        ..startRun();
+      expect(rig.player.ended, ['sfx_menu_03']);
+    });
+
     testWidgets('are heard while a run is paused, but not behind another app', (
       tester,
     ) async {

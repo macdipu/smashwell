@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/screens/power_up_button.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
@@ -106,6 +107,7 @@ class _PlayingViewState extends State<PlayingView> {
   void initState() {
     super.initState();
     _record = widget.analytics.start(widget.sim.state);
+    guardFeedback(widget.feedback.startRun);
     // The screen around this view pauses the run when the app is left, but the
     // [TickerMode] changes only with the next frame. If the app is back before
     // that frame, nothing may sound in between.
@@ -163,7 +165,11 @@ class _PlayingViewState extends State<PlayingView> {
         lowBalls: widget.lowBalls,
         streakLevels: widget.streakLevels,
       ),
-      PowerUpButton(state: widget.sim.state, onUse: _usePowerUp),
+      MenuSounds.onlyIf(
+        () => !_standsStill && widget.sim.state.heldPowerUp != null,
+        context: context,
+        child: PowerUpButton(state: widget.sim.state, onUse: _usePowerUp),
+      ),
     ],
   );
 }

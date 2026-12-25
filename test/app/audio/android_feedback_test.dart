@@ -36,7 +36,10 @@ void main() {
       ..play(_low, priority: 3, from: _from)
       ..play(_plain, priority: 3, from: _from)
       ..play(_high, priority: 2, from: _from)
-      ..vibrate(Vibration.strong, from: _from);
+      ..vibrate(Vibration.strong, from: _from)
+      ..restart()
+      ..end(_low)
+      ..end(_high);
     await pumpEventQueue();
 
     expect(calls.map((call) => call.method), [
@@ -46,7 +49,10 @@ void main() {
       'play',
       'play',
       'vibrate',
+      'restart',
+      'end',
     ]);
+    expect(calls.last.arguments, [2]);
     expect(calls[1].arguments, [
       [0, 'assets/audio/sfx_break_01.ogg', 0.94],
       [1, 'assets/audio/sfx_break_01.ogg', 1.0],

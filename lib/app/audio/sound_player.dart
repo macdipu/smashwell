@@ -17,6 +17,14 @@ abstract interface class SoundPlayer {
   /// Ends every sound and lets the output sleep.
   void stop();
 
+  /// Ends every sound and keeps the output awake. Looks anew at what other apps
+  /// play. During a call or a short interruption, all stays quiet until it is
+  /// over.
+  void restart();
+
+  /// Fades out a clip that still plays, in a moment.
+  void end(SoundClip clip);
+
   /// Plays a loaded clip at once. At most 8 play at the same time: a new one
   /// ends the oldest of the lowest [priority], or is not played if all the
   /// others matter more.

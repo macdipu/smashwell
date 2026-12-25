@@ -53,6 +53,9 @@ class GameFocus(private val audio: AudioSystem) {
 
     /**
      * Call when [user] starts to play. Also looks if another app plays music, which then goes on.
+     * Call it again to look anew. Without [leave] before it, a short interruption goes on until
+     * Android ends it. To ask again would cut it off.
+     *
      * Returns what Android answered, or null if it was not asked.
      */
     @Synchronized

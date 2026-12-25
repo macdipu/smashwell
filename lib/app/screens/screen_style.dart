@@ -408,60 +408,65 @@ class MainButton extends StatelessWidget {
         );
         return Padding(
           padding: overhang,
-          child: FilledButton(
-            onPressed: MenuSounds.tap(context, onPressed),
-            style: ButtonStyle(
-              // No click of Android beside our own sounds.
-              enableFeedback: false,
-              fixedSize: WidgetStatePropertyAll(size),
-              minimumSize: const WidgetStatePropertyAll(Size.zero),
-              maximumSize: const WidgetStatePropertyAll(Size.infinite),
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
-              elevation: const WidgetStatePropertyAll(0),
-              backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              splashFactory: NoSplash.splashFactory,
-              // The fill changes at once, so the label must too.
-              animationDuration: Duration.zero,
-              foregroundColor: WidgetStatePropertyAll(look.text),
-              // The painted line shows the state.
-              backgroundBuilder: (context, states, child) => Stack(
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
-                children: [
-                  PreparedPicture(
-                    painter: mainButtonPainter(look, states),
-                    bleed: math.max(
-                      LinePainter.glowReach,
-                      [
-                            overhang.left,
-                            overhang.top,
-                            overhang.right,
-                            overhang.bottom,
-                          ].reduce(math.max) +
-                          8,
+          // For the context right above the button.
+          child: Builder(
+            builder: (context) => FilledButton(
+              onPressed: MenuSounds.tap(context, onPressed),
+              style: ButtonStyle(
+                // No click of Android beside our own sounds.
+                enableFeedback: false,
+                fixedSize: WidgetStatePropertyAll(size),
+                minimumSize: const WidgetStatePropertyAll(Size.zero),
+                maximumSize: const WidgetStatePropertyAll(Size.infinite),
+                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                splashFactory: NoSplash.splashFactory,
+                // The fill changes at once, so the label must too.
+                animationDuration: Duration.zero,
+                foregroundColor: WidgetStatePropertyAll(look.text),
+                // The painted line shows the state.
+                backgroundBuilder: (context, states, child) => Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    PreparedPicture(
+                      painter: mainButtonPainter(look, states),
+                      bleed: math.max(
+                        LinePainter.glowReach,
+                        [
+                              overhang.left,
+                              overhang.top,
+                              overhang.right,
+                              overhang.bottom,
+                            ].reduce(math.max) +
+                            8,
+                      ),
                     ),
-                  ),
-                  child!,
-                ],
+                    child!,
+                  ],
+                ),
               ),
-            ),
-            child: SizedBox(
-              width: shape.roomForText(size),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: shape.roomForText(size) + 0.5,
-                  ),
-                  child: Text(
-                    text,
-                    semanticsLabel: label,
-                    textAlign: TextAlign.center,
-                    textScaler: TextScaler.noScaling,
-                    style: styleOf(font),
+              child: SizedBox(
+                width: shape.roomForText(size),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: shape.roomForText(size) + 0.5,
+                    ),
+                    child: Text(
+                      text,
+                      semanticsLabel: label,
+                      textAlign: TextAlign.center,
+                      textScaler: TextScaler.noScaling,
+                      style: styleOf(font),
+                    ),
                   ),
                 ),
               ),
@@ -577,7 +582,7 @@ class RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
+    onPressed: MenuSounds.silent(context, onPressed),
     // Or the glow would be cut off.
     clipBehavior: Clip.none,
     style: _quietStyle(

@@ -321,6 +321,89 @@ void main() {
     expect(clicks, isEmpty);
   });
 
+  group('TalkBack hears of each press that counts', () {
+    /// The nodes that were pressed since the last time this was asked.
+    List<Object?> Function() listen(WidgetTester tester) {
+      final nodes = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+          message,
+        ) async {
+          final event = message! as Map<Object?, Object?>;
+          if (event['type'] == 'tap') nodes.add(event['nodeId']);
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+      return () {
+        final taken = [...nodes];
+        nodes.clear();
+        return taken;
+      };
+    }
+
+    testWidgets('on the screens', (tester) async {
+      final pressed = listen(tester);
+      final app = TestApp(tester);
+      await app.launch();
+      Future<void> press(Finder button) async {
+        final node = tester.getSemantics(button).id;
+        await tester.tap(button);
+        await tester.settle();
+        await tester.pump(PageGuard.time);
+        expect(pressed(), [node], reason: '$button');
+      }
+
+      await press(findLabel(l10n.settings));
+      await press(findLabel(l10n.sound));
+      await press(findLabel(l10n.privacy));
+      await press(arrow);
+      await press(arrow);
+      final play = findLabel(l10n.play);
+      final node = tester.getSemantics(play).id;
+      await tester.tap(play);
+      await tester.tap(play);
+      await tester.settle();
+      expect(pressed(), [node], reason: 'the second does nothing');
+    });
+
+    testWidgets('in a run and on Paused', (tester) async {
+      final pressed = listen(tester);
+      final app = await startRun(
+        tester,
+        () => FakeSim()..state.heldPowerUp = PowerUpKind.feather,
+      );
+      expect(pressed(), hasLength(1));
+      await tester.tapAt(const Offset(200, 300));
+      await app.frames(3);
+      expect(pressed(), isEmpty, reason: 'a throw is no button');
+      final power = find.byType(PowerUpMark);
+      var node = tester.getSemantics(power).id;
+      await tester.tap(power);
+      await app.frames(3);
+      expect(pressed(), [node]);
+      node = tester.getSemantics(pauseButton).id;
+      await tester.tap(pauseButton);
+      await tester.tap(pauseButton);
+      await tester.pump();
+      expect(pressed(), [node]);
+      await tester.pump(PageGuard.time);
+      await tester.pump();
+      for (final label in [l10n.vibration, l10n.resume]) {
+        node = tester.getSemantics(findLabel(label)).id;
+        await tester.tap(findLabel(label));
+        await tester.pump();
+        expect(pressed(), [node], reason: label);
+      }
+      await tester.pump(const Duration(seconds: 3));
+      expect(app.player.menuFiles, [_tap, _tap]);
+    });
+  });
+
   group('the Sound switch', () {
     testWidgets('of Settings is heard when it goes on, not off', (
       tester,
@@ -448,6 +531,31 @@ void main() {
         reason: 'the music goes on fading out',
       );
       expect(app.vibrator.felt, [Vibration.strong]);
+    });
+
+    testWidgets('ends when the next run starts, and the last crash does not', (
+      tester,
+    ) async {
+      final app = await startRun(
+        tester,
+        () => FakeSim((state) {
+          if (state.step != 45) return const [];
+          state.phase = RunPhase.ended;
+          return [runEnded(20)];
+        }),
+      );
+      await app.frames(10);
+      await tester.pump(GameFlow.endHold);
+      await tester.pump();
+      await tester.pump(GameOverScreen.tapGuard);
+      expect(app.player.ended, isEmpty);
+      final stops = app.player.stops;
+      app.renderer = FakeRenderer();
+      await app.startGame(l10n.playAgain);
+      expect(app.sims, hasLength(2));
+      expect(app.player.menuFiles, [_record, _tap]);
+      expect(app.player.ended, [_record]);
+      expect(app.player.stops, stops);
     });
 
     testWidgets('behind another app is not heard, also not later', (

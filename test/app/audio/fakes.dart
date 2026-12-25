@@ -22,6 +22,10 @@ class FakePlayer implements SoundPlayer {
   Completer<void>? loading;
   final loads = <List<SoundClip>>[];
   int stops = 0;
+  int restarts = 0;
+
+  /// The files that were asked to fade out.
+  final ended = <String>[];
 
   List<String> get files => [for (final sound in played) sound.clip.file];
 
@@ -47,6 +51,21 @@ class FakePlayer implements SoundPlayer {
     if (fails) throw StateError('stop');
     started = false;
     stops++;
+  }
+
+  /// Counts as a stop too, because it ends every sound.
+  @override
+  void restart() {
+    if (fails) throw StateError('restart');
+    started = true;
+    stops++;
+    restarts++;
+  }
+
+  @override
+  void end(SoundClip clip) {
+    if (fails) throw StateError('end');
+    ended.add(clip.file);
   }
 
   @override
