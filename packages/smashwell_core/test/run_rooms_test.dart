@@ -218,6 +218,26 @@ void main() {
       expect(rooms.prepare(), isFalse);
     });
 
+    test('forgets the rooms before the one asked for', () {
+      final rooms = RunRooms(builder, seed: 3, firstWorld: 14);
+      final first = rooms.planOf(0);
+      rooms.planOf(1);
+      final again = rooms.planOf(0);
+      expect(again, isNot(same(first)));
+      expect(textOf(again), textOf(first));
+    });
+
+    test('a room that is asked for while another is half done is the right '
+        'one', () {
+      final seed = Iterable<int>.generate(1000).firstWhere(
+        (seed) => builder.build(seed: seed, world: 18, room: 1).tries > 1,
+      );
+      final rooms = RunRooms(builder, seed: seed, firstWorld: 18);
+      expect(rooms.prepare(), isFalse);
+      final plain = RunRooms(builder, seed: seed, firstWorld: 18);
+      expect(textOf(rooms.planOf(1)), textOf(plain.planOf(1)));
+    });
+
     test('tells of a safe room once', () {
       final told = <BuiltRoom>[];
       // Nothing to build with, so all rooms are safe ones.

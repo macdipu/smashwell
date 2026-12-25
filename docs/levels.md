@@ -142,9 +142,18 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 - Power-ups change no rule. A room must be fair and match its budget without them.
 - R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
 
-What this gives at 12 m/s, in 3,000 rooms of Endless: buttons can be seen and hit for 2.5 s or more, and gems with nothing in front of them are on the narrowest screen for 2.2 s or more. A simulated player who aims ahead hits every gem.
+What this gives at 12 m/s, in 3,000 rooms of Endless: buttons can be seen and hit for 2.5 s or more, and gems with nothing in front of them are on the narrowest screen for 2.2 s or more. Gems behind a frosted pane or a door, about one in six, are in sight for about 1 s in the middle if nothing opens the way early, and about 2% of those not at all. So the cover must be broken early. A simulated player who aims ahead hits every gem.
 
-Aiming ahead matters there. The ball flies straight as seen from the falling camera, but what is beside the axis moves outwards on the screen meanwhile. A tap right on a gem misses it if the gem is more than 0.6 x (30 + v) / v metres from the axis at v m/s. That is 2.1 m at 12 m/s, which 27% of the gems of Endless are, and below 9.2 m/s no gem is far enough out.
+Aiming ahead matters there. The ball flies straight as seen from the falling camera, but what is beside the axis moves outwards on the screen meanwhile. So a tap right on a gem passes nearer to the axis, and misses a gem that is far out. Measured in the simulation, for still gems:
+
+| Distance down to the gem at the tap | A gem at the wall (2.55 m from the axis) is missed from | At 12 m/s, gems are missed from |
+| --- | --- | --- |
+| 6 m | 8.75 m/s | 2.03 m from the axis |
+| 12 m | 8.60 m/s | 2.02 m |
+| 20 m | 8.20 m/s | 1.99 m |
+| 30 m | 7.70 m/s | 1.94 m |
+
+About 35% of the gems of Endless are that far out. The segments have few gems at the wall, so this begins in world 11, with 6 to 7% of the gems from 20 m away, and in world 12 it is about 8% from 12 m or more.
 
 ## The gate 2 room
 

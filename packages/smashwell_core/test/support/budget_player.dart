@@ -148,9 +148,10 @@ class BudgetPlayer {
   /// Whether it aims at where a thing will be on the screen when the ball gets
   /// there. A ball flies straight as seen from the falling camera, but things
   /// beside the axis move outwards on the screen meanwhile. So a ball thrown
-  /// at where a thing is now passes nearer to the axis, at v m/s by v / (30 +
-  /// v) of its distance from there. It must pass within 0.6 m of the middle of
-  /// a gem, so from 9.2 m/s on it misses those near the wall.
+  /// at where a thing is now passes nearer to the axis, at v m/s by about v /
+  /// (30 + v) of its distance from there. It must pass within 0.6 m of the
+  /// middle of a gem. So thrown from 12 m away it misses those at the wall from
+  /// 8.6 m/s on, and at 12 m/s all that are 2.02 m or more from the axis.
   ///
   /// By default it does so from world 13 on and in Endless. Worlds 3 to 12 were
   /// measured without it, which makes little difference there.

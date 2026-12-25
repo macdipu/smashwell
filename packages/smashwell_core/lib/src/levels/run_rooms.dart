@@ -72,6 +72,9 @@ class RunRooms {
   ///
   /// These are the last one asked for and the one after it. The simulation asks
   /// for the first two at once, and then for one more as each room begins.
+  ///
+  /// Throws a [RoomBuildException] in the last try for a room that cannot be
+  /// built and has no safe room, and again if it is called after that.
   bool prepare() {
     for (var index = _index; index < _index + _ahead; index++) {
       if (_ready.containsKey(index)) continue;
