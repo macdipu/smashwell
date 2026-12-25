@@ -299,6 +299,11 @@ class Models(KitTest):
         self.assertEqual(self.problems("frame_01", with_leaf(4.1, 5.0, 0.8)), [])
         self.assertFails("at most 10% for what holds it", "frame_01", with_leaf(3.3, 4.5, 1.2))
 
+    def test_a_ring_further_out_makes_a_tube_too(self):
+        model = frame()
+        model.arc(4.05, 4.6, -0.2, 300)
+        self.assertFails("covers 84% of the way around", "frame_01", model)
+
 
 class Facts(KitTest):
     def setUp(self):

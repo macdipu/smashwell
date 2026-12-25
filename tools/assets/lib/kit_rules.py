@@ -273,7 +273,7 @@ def frame_width(points, triangles):
 
 def frame_place(asset):
     points, triangles, _ = corners(asset)
-    problems, covered = [], set()
+    problems, covered, anywhere = [], set(), set()
     all_points = list(dense(points, triangles))
     nearest = min(math.hypot(p[0], p[2]) for p in all_points)
     if nearest < FRAME_IN_M:
@@ -281,15 +281,19 @@ def frame_place(asset):
                         f"{FRAME_IN_M}")
     for x, y, z in all_points:
         away = math.hypot(x, z)
+        step = int(math.atan2(z, x) / math.tau * STEPS) % STEPS
+        anywhere.add(step)
         if away < FRAME_OUT_M:
-            covered.add(int(math.atan2(z, x) / math.tau * STEPS) % STEPS)
+            covered.add(step)
             if y > -FRAME_BELOW_M:
                 problems.append(f"is {-y:.2f} m below the pane at its edge, at least "
                                 f"{FRAME_BELOW_M}")
                 break
-    share = len(covered) / STEPS
+    # A wide ring further out would make a tube as well, so this counts at every distance.
+    share = len(anywhere) / STEPS
     if share > RIM_AROUND:
         problems.append(f"covers {share:.0%} of the way around, at most {RIM_AROUND:.0%}")
+    share = len(covered) / STEPS
     if share < LEAST_AROUND:
         problems.append(f"covers only {share:.0%} of the way around, so it frames nothing")
     return problems + frame_width(points, triangles)
