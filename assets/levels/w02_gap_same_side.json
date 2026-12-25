@@ -2,7 +2,7 @@
   "id": "w02_gap_same_side",
   "depth": 13,
   "minWorld": 2,
-  "weight": 2,
+  "weight": 1,
   "maxPerRoom": 2,
   "items": [
     { "type": "gapPane", "y": 2.5, "gapX": 0.389, "gapZ": 0.389, "gapSize": 0.3 },

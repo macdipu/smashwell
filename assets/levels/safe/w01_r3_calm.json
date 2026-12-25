@@ -2,13 +2,13 @@
   "world": 1,
   "room": 3,
   "segments": [
-    "w01_flat_two_rewards",
-    "w01_gems_stairs",
-    "w01_gem_far_warning",
-    "w01_gems_inward",
-    "w01_flat_long_wait",
-    "w01_gem_easy",
+    "w01_flat_alone",
     "w01_gems_around_flat",
-    "w01_gem_wide"
+    "w01_gems_then_flat",
+    "w01_gems_left_right",
+    "w01_gems_twins",
+    "w01_flat_gems_stack",
+    "w01_gem_deep",
+    "w01_gems_wide"
   ]
 }

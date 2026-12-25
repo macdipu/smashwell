@@ -6,7 +6,7 @@
   "maxPerRoom": 1,
   "items": [
     { "type": "gem", "kind": "amber", "x": 0.1, "y": 2, "z": 0.39 },
-    { "type": "gem", "kind": "amber", "x": 0.17, "y": 6.5, "z": 0.63 },
+    { "type": "gem", "kind": "amber", "x": -0.65, "y": 6.5, "z": -0.06 },
     { "type": "flatPane", "y": 13 }
   ]
 }

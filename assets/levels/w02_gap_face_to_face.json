@@ -2,7 +2,7 @@
   "id": "w02_gap_face_to_face",
   "depth": 14,
   "minWorld": 2,
-  "weight": 2,
+  "weight": 1,
   "maxPerRoom": 2,
   "items": [
     { "type": "gapPane", "y": 3, "gapX": -0.55, "gapZ": 0.0, "gapSize": 0.3 },

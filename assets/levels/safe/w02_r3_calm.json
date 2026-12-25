@@ -2,15 +2,14 @@
   "world": 2,
   "room": 3,
   "segments": [
-    "w02_jade_in_arc",
+    "w01_gems_two_and_one",
+    "w02_gap_same_side",
+    "w02_gap_gems_across",
     "w02_gap_alone",
-    "w01_flat_two_rewards",
-    "w02_jade_wide",
+    "w02_jade_in_arc",
+    "w02_jade_long_fall",
     "w02_gap_face_to_face",
     "w02_feather_rest",
-    "w01_flat_long_wait",
-    "w02_jade_alone",
-    "w02_gap_low",
     "w01_gem_easy"
   ]
 }

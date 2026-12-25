@@ -102,7 +102,7 @@ void main() {
 
   for (final hand in Hand.values) {
     for (final world in [
-      for (var world = 3; world <= 12; world++) world,
+      for (var world = 1; world <= 12; world++) world,
       // Some of those without segments of their own, and Endless.
       ...[13, 18, 24, 0],
     ]) {

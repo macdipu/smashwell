@@ -2,14 +2,14 @@
   "world": 2,
   "room": 4,
   "segments": [
+    "w02_gap_between_gems",
     "w02_flat_then_gap",
-    "w02_jade_or_amber",
-    "w02_gap_gem_gap",
-    "w01_gems_pick_order",
-    "w02_gap_thread_jade",
-    "w01_gem_easy",
-    "w02_gap_feather",
-    "w01_gems_top_bottom",
-    "w01_flat_long_wait"
+    "w02_gap_then_flat",
+    "w02_ambers_spiral",
+    "w02_jade_long_fall",
+    "w02_gap_alone",
+    "w02_jade_in_arc",
+    "w02_gap_same_side",
+    "w02_flat_gap_quick"
   ]
 }

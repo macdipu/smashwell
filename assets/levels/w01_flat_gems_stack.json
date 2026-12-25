@@ -7,6 +7,6 @@
   "items": [
     { "type": "flatPane", "y": 4.5 },
     { "type": "gem", "kind": "amber", "x": -0.24, "y": 8.5, "z": -0.52 },
-    { "type": "gem", "kind": "amber", "x": -0.24, "y": 11.5, "z": -0.52 }
+    { "type": "gem", "kind": "amber", "x": 0.29, "y": 11.5, "z": -0.49 }
   ]
 }

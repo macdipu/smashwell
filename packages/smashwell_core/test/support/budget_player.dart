@@ -153,7 +153,7 @@ class BudgetPlayer {
   /// middle of a gem. So thrown from 12 m away it misses those at the wall from
   /// 8.6 m/s on, and at 12 m/s all that are 2.02 m or more from the axis.
   ///
-  /// By default it does so from world 13 on and in Endless. Worlds 3 to 12 were
+  /// By default it does so from world 13 on and in Endless. Worlds 1 to 12 are
   /// measured without it, which makes little difference there.
   final bool leads;
 
@@ -167,10 +167,12 @@ class BudgetPlayer {
   final double aimError;
 
   /// The [aimError] of an [Hand.unsteady] player, by world. Found by trying:
-  /// with them 70% of the gems are hit in the rooms of T036 to T038, also
-  /// counting those that a throw at something else hits. Other segments may
-  /// need others.
+  /// with them 70% of the gems are hit in the rooms of T022 and T036 to T038,
+  /// also counting those that a throw at something else hits. Other segments
+  /// may need others.
   static const aimErrors = {
+    1: 2.35,
+    2: 2.35,
     3: 1.95,
     4: 1.85,
     5: 1.7,
