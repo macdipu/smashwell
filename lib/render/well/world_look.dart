@@ -96,7 +96,11 @@ class WorldLook {
   WorldLook._place(OpenColours colours)
     : this._(
         wall: SceneLook(color: colours.ground),
-        mirror: colours.haze,
+        mirror: Color.lerp(
+          colours.haze,
+          const Color(0xFFFFFFFF),
+          _openMirrorWhite,
+        )!,
         fog: colours.haze,
         gemNeedingRim: colours.gemNeedingRim,
       );
@@ -111,14 +115,18 @@ class WorldLook {
   /// Chosen by eye.
   static const _accentInLight = 0.85;
 
+  /// How far what a ball mirrors in an open world is from its haze to white.
+  /// With the haze alone, half of the ball is as dark as what is behind it.
+  static const _openMirrorWhite = 0.75;
+
   /// Chosen by eye. The specs give no width.
   static const _rimWidth = 0.06;
 
   /// Only drawn in a walled well.
   final SceneLook wall;
 
-  /// [ItemLooks.ball], mirroring this world's walls, or the haze of an open
-  /// world.
+  /// [ItemLooks.ball], mirroring this world's walls, or the pale haze of an
+  /// open world.
   final SceneLook ball;
 
   /// In a walled well the world's dark colour, but darker still. The middle of

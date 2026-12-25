@@ -45,6 +45,14 @@ class OpenColours {
     OpenColours._(0xFFF9E596, 0xFF6BCBF7, 0xFF241E4B, 0xFF26365C, 0xFF242454),
   ];
 
+  /// `kitColours` in `style.json`, for the worlds that have a kit.
+  static const Map<int, KitColours> kits = {
+    2: (
+      ground: [Color(0xFF002826), Color(0xFF003839), Color(0xFF004853)],
+      near: [Color(0xFF004853), Color(0xFF003839), Color(0xFF564A34)],
+    ),
+  };
+
   static int get worldCount => _all.length;
 
   /// The colours of [world], from 1. Endless, which is world 0, and any world
@@ -148,6 +156,10 @@ class OpenColours {
     return least(kind) < rimBelow ? kind : null;
   }
 }
+
+/// The own colours of the models of a kit, for the slots 0, 1 and 2: of the far
+/// ground, and of all that is near.
+typedef KitColours = ({List<Color> ground, List<Color> near});
 
 /// How a room shows its world. Copied from `openWorlds.rooms` in `style.json`.
 class RoomLight {

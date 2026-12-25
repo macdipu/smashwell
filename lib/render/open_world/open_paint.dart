@@ -5,9 +5,15 @@ import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 /// The looks of the things in an open world, for how strong its two lights are
-/// now. `docs/architecture.md` says which part of a model has which colour.
+/// now. The own colours of a kit are given for a world that has one, and made
+/// from the colours of the world for the others. `docs/architecture.md` says which part of a model has which colour.
 class OpenPaint {
-  OpenPaint(this._colours, {required this.glow, required this.second}) {
+  OpenPaint(
+    this._colours, {
+    required this.glow,
+    required this.second,
+    KitColours? own,
+  }) {
     final light = _colours.light;
     final wide = OpenColours.shown(light, small: false);
     final large = between(_colours.haze, wide, glow);
@@ -15,19 +21,20 @@ class OpenPaint {
     final received = between(const Color(0xFF000000), wide, 0.75 * glow);
     near = SceneLook(
       // The widest shapes, such as caps and leaves, near the main light.
-      color: between(_colours.ground2, large, 0.25),
+      color: own?.near[0] ?? between(_colours.ground2, large, 0.25),
       finish: SceneFinish.land,
       land: LandColours(
-        second: between(_colours.ground2, large, 0.12),
+        second: own?.near[1] ?? between(_colours.ground2, large, 0.12),
         // What carries: stems and wood, in the hue of the second light.
-        third: between(_colours.ground2, _colours.second, 0.18),
+        third: own?.near[2] ?? between(_colours.ground2, _colours.second, 0.18),
         glow: bright,
         received: received,
       ),
     );
+    _groundColour = own?.ground[0] ?? _colours.ground;
     _ground = LandColours(
-      second: _colours.ground2,
-      third: between(_colours.ground2, large, 0.5),
+      second: own?.ground[1] ?? _colours.ground2,
+      third: own?.ground[2] ?? between(_colours.ground2, large, 0.5),
       glow: bright,
       received: received,
     );
@@ -66,6 +73,7 @@ class OpenPaint {
 
   /// Frames, landmarks and props.
   late final SceneLook near;
+  late final Color _groundColour;
   late final LandColours _ground;
 
   /// The points of the main light, then those of the second.
@@ -75,7 +83,7 @@ class OpenPaint {
 
   /// The far ground under this much haze, from 0 to 1.
   SceneLook ground(double haze) => SceneLook(
-    color: _colours.ground,
+    color: _groundColour,
     finish: SceneFinish.land,
     land: LandColours(
       second: _ground.second,

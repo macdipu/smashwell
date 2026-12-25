@@ -5,6 +5,7 @@ import 'dart:ui' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
+import 'package:smashwell/render/open_world/open_paint.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -32,6 +33,39 @@ void main() {
       expect(own.ground2, _hex(wanted['groundColour2']), reason: key);
       expect(own.haze, _hex(wanted['haze']), reason: key);
       expect(WorldLook.open(world).fog, own.haze, reason: key);
+    }
+  });
+
+  test('the colours of kits match the style file', () {
+    expect(
+      {
+        for (final MapEntry(:key, :value) in worlds.entries)
+          if ((value as _Json)['kitColours'] case final _Json own)
+            int.parse(key.substring(1)): [
+              for (final where in ['ground', 'near'])
+                for (final colour in own[where] as List) _hex(colour),
+            ],
+      },
+      {
+        for (final MapEntry(:key, :value) in OpenColours.kits.entries)
+          key: [...value.ground, ...value.near],
+      },
+    );
+    // They reach the scene, whatever the light of the room.
+    final own = OpenColours.kits[2]!;
+    for (final glow in [0.5, 1.0]) {
+      final paint = OpenPaint(
+        OpenColours.of(2),
+        glow: glow,
+        second: 1,
+        own: own,
+      );
+      for (final (look, wanted) in [
+        (paint.near, own.near),
+        (paint.ground(0), own.ground),
+      ]) {
+        expect([look.color, look.land!.second, look.land!.third], wanted);
+      }
     }
   });
 
