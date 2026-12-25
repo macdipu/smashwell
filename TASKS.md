@@ -140,10 +140,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 10,000 rooms per world pass, and the simulated player is within 2 balls of the budget.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
   - Made again since 2026-12-26, because the branch `t022-segments` never reached GitHub. Its first version had 56 segments and 13 safe rooms, passed 10,000 rooms per world, and left the simulated player about 4 to 5 balls a room above the budget.
-  - The Endless safe room exists since T038, so 12 safe rooms are needed, for worlds 1 and 2.
-- [ ] **T022b Last world of a segment** · game-core, then level-designer · needs T022 · levels
+  - On `main`: 47 segments and 12 safe rooms. 10,000 rooms per world pass without a safe room, and so did 59,976 more in the review. `RunRooms` plays from world 1 into Endless. Reviewed. Not met: the simulated player ends 3.6 to 8.4 balls a room above the budget, so the owner has to choose. Those tests are skipped and marked NOT MET. 1,284 core tests passed.
+- [~] **T022b Last world of a segment** · game-core, then level-designer · needs the segments of T022 · levels
   - Accept: a segment can say in which world it is used last, with tests, and world 24 needs its safe room in clearly under 1% of 20,000 rooms with seeds outside the tests.
-- [ ] **T022c The app plays the real rooms** · app-ui · needs T022, T029c · levels, architecture
+- [~] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
   - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
   - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
@@ -157,7 +157,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
   - Result: all six passed `asset-checker` at the first try, with no fallback, and rebuild byte for byte. They are in `assets/models/`. The game does not draw them yet (T024d).
-- [ ] **T024d Draw all gems and the Feather** · renderer · needs T024b, T029c · architecture, style
+- [~] **T024d Draw all gems and the Feather** · renderer · needs T024b, T029c · architecture, style
   - Accept: amber, jade, star and Feather are drawn with their own models, a broken gem flies apart in its 8 pieces, and the draw calls, triangles and flying shards stay inside the limits, shown in pictures and tests.
   - Now every gem uses the amber model, a power-up is a ring, and a broken gem just disappears. The pieces keep the turn of the gem, and their origins differ in height too, which `originOf` leaves out. Waits for T029c, because it changes the same scene code.
 - [x] **T024c Flat and gap panes** · glass-maker · needs GATE 2 · assets, style
