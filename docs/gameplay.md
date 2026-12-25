@@ -201,7 +201,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
 
 ## Things that move
 
-All of them move by the step count, 60 steps a second. Music does not move them, and Feather does not slow them. For one step they stand still while balls and the camera meet them. Only gems count for the streak or pay balls. Hits on glass, buttons, doors and rods do neither.
+All of them move by the step count, 60 steps a second. Music does not move them, and Feather does not slow them. For one step they stand still while balls and the camera meet them. Only circling gems move on during it, because they may be faster than a ball. Only gems count for the streak or pay balls. Hits on glass, buttons, doors and rods do neither.
 
 **Rotating pane**
 
@@ -214,9 +214,9 @@ All of them move by the step count, 60 steps a second. Music does not move them,
 
 **Iris pane**
 
-- A full pane of 8 equal blades. Closed, they meet in the middle. To open, each blade slides without turning, at a right angle to its own middle line. The blades always touch their neighbours along the whole line between them, so the only hole is the opening: a regular polygon with 8 sides in the middle.
+- A full pane of 8 equal blades. Closed, they meet in the middle. To open, each blade slides without turning, at a right angle to its own middle line. The blades always touch their neighbours along the whole line between them, so the only hole is the opening: a regular polygon with 8 sides in the middle. Where the blades lie in the files and where each one slides to is in `docs/assets.md`, "Iris, linked and Heart panes".
 - The size of the opening is the distance from its middle to its sides. It goes from 0 to 0.9 m or back in half a beat, 0.31 s, at an even speed.
-- It is closed for 2 beats and then open for 2 beats, 1.25 s each. "Open" means that the camera of 0.6 m fits. It just fits at the first and the last moment of these beats. The blades start 0.21 s before a change and stop 0.1 s after it when they open, and the other way round when they close.
+- It is closed for 2 beats and then open for 2 beats, 1.25 s each. "Open" means that the camera of 0.6 m fits. Exactly at the first and the last moment of these beats the opening is as wide as the camera, so its sides touch the camera. That is a crash, as any touch is. One step inside these beats it fits. The blades start 0.21 s before a change and stop 0.1 s after it when they open, and the other way round when they close.
 - All iris panes move together. Their beats are counted from the start of the run, like the turns of rotating panes: closed on the first and second beat, open on the third and fourth. The pane does not turn, and its direction comes from the seed.
 - A ball flies through if all of it fits. For a ball that falls down the axis, that is from an opening of 0.15 m on. Anywhere else it breaks the pane at the first hit, whether that is closed, open or moving.
 - It stops when it first breaks, and stays as wide as it was. So a way that is clear stays clear.
@@ -226,13 +226,13 @@ All of them move by the step count, 60 steps a second. Music does not move them,
 
 - They go round the axis once in 8 beats: 5 s, or 300 steps. They keep their depth and their distance from the axis, and all go from +x towards +z.
 - The level file gives the place at the start of a turn. Turns are counted from the start of the run.
-- A hit pays and counts for the streak like that of any gem, and the gem stops there. So does a miss.
+- A hit pays and counts for the streak like that of any gem, and the gem stops where the ball touched it. So does a miss.
 - They move at up to 3.2 m/s, near the wall. A ball needs about 0.35 s to a gem 14 m further down, so the player must aim up to 1.1 m ahead of it.
 
 **Wind zones**
 
 - Inside a zone, every ball gets faster sideways by 15 m/s each second, in the direction of the wind. That holds from its top to its bottom, across the whole shaft, also for balls that bounce back up. A ball keeps that speed when it leaves the zone.
-- What counts is where the middle of the ball is at the start of a step.
+- What counts is where the middle of the ball is at the start of a step. The wind still blows on a ball just above the camera when the camera has left the zone.
 - Nothing else is pushed: not the camera, gems, power-ups or glass, nor shards, which are only a picture.
 - A ball that falls straight down a zone is 0.6 to 0.7 m off after 12 m, just past the edge of a gem. The aim must go against the wind by as much. At every speed up to 12 m/s and in the longest zone of 16 m, some throw hits any place.
 - Wind that presses a ball to the wall makes it bounce there again and again, so it soon loses its speed.

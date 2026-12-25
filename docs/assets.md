@@ -24,7 +24,7 @@ Agents make every asset by writing and running Blender Python scripts. No person
 | Sound effects | 30 | `sfx_break_04.ogg` | OGG |
 | Music loops | 25 (24 worlds and Endless) | `music_w07.ogg` | OGG |
 
-Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart.
+Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart. What is special about each is under "Opening of a gap pane" and the two parts after it.
 
 Each broken pane has a JSON file listing every shard's ID, centre, outline, neighbours and whether it touches the rim. The game rules use it.
 
@@ -199,6 +199,48 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 cd packages/smashwell_core
 GLASS_FOLDER=../../build/assets bash ../../tools/dart.sh test test/rotating_files_test.dart
 ```
+
+## Iris, linked and Heart panes
+
+The numbers of the iris come from `irisPane` in the balance. Angles here go from +x towards +z, in the coordinates of the game and the JSON. In Blender z is -y.
+
+**Iris, closed**
+
+- **A full pane** of 3 m radius, as thick as flat glass: 0.05 m. The files hold it closed.
+- **8 blades:** straight cuts run from the middle to the rim at 0, 45, 90 degrees and so on. Blade k lies between k x 45 and (k + 1) x 45 degrees, with k from 0 to 7. So the first cut is at +x, and blade 0 is on the +z side of it. All these cuts end at corners of the 24 sides of the rim.
+- **Every shard lies inside one blade,** to within 0.0001 m. With 12 to 24 shards that is 2 or 3 for each blade, or 1 for some. The game refuses a file with a shard across a cut.
+- **What the game cannot notice:** if the blades are centred on +x, so 22.5 degrees off, and each also has a cut along its middle line, every shard still lies inside one of the right blades. The JSON has no field for blades, so such a file looks the same as a right one, and the game would cut it between the wrong shards. The script or `check.py` must therefore test that the blades of the whole model lie at the angles above.
+- **`neighbours`** are those of the closed pane, also across the cuts between blades. The rules use them for what falls, however far the pane is open.
+
+**Iris, moving**
+
+- **Each blade slides without turning.** With `opening` as in `PaneState.opening`, from 0 to 0.9 m, blade k is `opening / cos(22.5 degrees)` away from its closed place, in the direction k x 45 + 22.5 + 90 degrees. That is at a right angle to its middle line, on the +z side of it for blade 0. At most it is 0.974 m.
+
+| Blade | Middle line | Slides towards | x and z of the way at 0.9 m |
+| --- | --- | --- | --- |
+| 0 | 22.5 | 112.5 | -0.373, 0.900 |
+| 1 | 67.5 | 157.5 | -0.900, 0.373 |
+| 2 | 112.5 | 202.5 | -0.900, -0.373 |
+| 3 | 157.5 | 247.5 | -0.373, -0.900 |
+| 4 | 202.5 | 292.5 | 0.373, -0.900 |
+| 5 | 247.5 | 337.5 | 0.900, -0.373 |
+| 6 | 292.5 | 22.5 | 0.900, 0.373 |
+| 7 | 337.5 | 67.5 | 0.373, 0.900 |
+
+- **What opens** is a regular polygon with 8 sides, `opening` from its middle to each side. Neighbours keep touching along their common line and never overlap.
+- **The whole model** has one object for each blade, `blade_0` to `blade_7`, because each moves by itself. The sides along the cuts are drawn, because the camera sees them when the pane is open.
+- **At the rim** one end of an open blade reaches up to 0.49 m past the shaft, where frames start at 3.005 m. At its other end up to 0.22 m has no glass.
+- **Broken:** the shards that are left stay as far out as their blade was. The game turns the pane around the axis after the slide, by the turn from the seed.
+
+**Linked**
+
+- **The shape and thickness of flat glass:** 0.05 m. The panes of a group are drawn one by one, and nothing in the files ties them together. The first hit on any of them releases all shards of all of them.
+
+**Heart**
+
+- **0.24 m thick:** four layers of 0.06 m, one for each hit. It is a full pane without an opening.
+- **It keeps its thickness** until the fourth hit, however many layers are cracked. The rules take the thickness from the JSON and measure it from the middle of the glass, half to each side. As with thick glass the bevel starts at height 0, so the origin of the file is above that middle.
+- **Shards** go through all four layers. What is near the fourth hit falls, as with thick glass.
 
 ## Door, button and rods
 

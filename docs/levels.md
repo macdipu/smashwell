@@ -203,7 +203,7 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 
 When a rotating pane lines up depends on when the camera gets there. A room lasts 30 s, which is 12 whole turns, so without Feather each room starts with a new turn. The opening is over the axis 1.25 s after that and then every 2.5 s: at depth d of a room with speed v, if d / v is 1.25, 3.75, 6.25 and so on.
 
-An iris pane is open in the second half of each of these turns: from 1.25 to 2.5 s after the start of a room, from 3.75 to 5 s and so on. A circling gem is back at its place in the file every 5 s.
+An iris pane is open in the second half of each of these turns: from 1.25 to 2.5 s after the start of a room, from 3.75 to 5 s and so on. At exactly these moments the camera still touches the blades, which is a crash. So if the camera should fall through a whole pane, let it get there 0.1 s or more after the opening and before the closing: d / v from 1.35 to 2.4, from 3.85 to 4.9 and so on. That is 1.2 m at 12 m/s. A circling gem is back at its place in the file every 5 s.
 
 The builder does not ask for circling gems anywhere. Room 1 of world 9 has some only if its segments do.
 
