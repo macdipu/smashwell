@@ -1,0 +1,15 @@
+{
+  "world": 2,
+  "room": 4,
+  "segments": [
+    "w02_flat_then_gap",
+    "w02_jade_or_amber",
+    "w02_gap_gem_gap",
+    "w01_gems_pick_order",
+    "w02_gap_thread_jade",
+    "w01_gem_easy",
+    "w02_gap_feather",
+    "w01_gems_top_bottom",
+    "w01_flat_long_wait"
+  ]
+}

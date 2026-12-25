@@ -1,0 +1,15 @@
+{
+  "world": 1,
+  "room": 6,
+  "segments": [
+    "w01_gem_flat_quick",
+    "w01_flat_three_steps",
+    "w01_gems_quick_pair",
+    "w01_gem_flat_flat",
+    "w01_gems_triangle",
+    "w01_gem_near_glass",
+    "w01_flat_alone",
+    "w01_gem_deep",
+    "w01_gems_pick_order"
+  ]
+}

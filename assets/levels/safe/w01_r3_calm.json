@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "room": 3,
+  "segments": [
+    "w01_flat_two_rewards",
+    "w01_gems_stairs",
+    "w01_gem_far_warning",
+    "w01_gems_inward",
+    "w01_flat_long_wait",
+    "w01_gem_easy",
+    "w01_gems_around_flat",
+    "w01_gem_wide"
+  ]
+}

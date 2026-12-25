@@ -1,0 +1,16 @@
+{
+  "world": 1,
+  "room": 1,
+  "segments": [
+    "w01_flat_alone",
+    "w01_gem_easy",
+    "w01_gem_over_flat",
+    "w01_gems_left_right",
+    "w01_flat_long_wait",
+    "w01_gem_wide",
+    "w01_flat_gem_corner",
+    "w01_gems_around_flat",
+    "w01_flat_quick",
+    "w01_gems_twins"
+  ]
+}

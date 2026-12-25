@@ -1,0 +1,10 @@
+{
+  "id": "w01_flat_long_wait",
+  "depth": 14,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 12.5 }
+  ]
+}

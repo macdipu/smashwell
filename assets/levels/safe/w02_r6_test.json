@@ -1,0 +1,15 @@
+{
+  "world": 2,
+  "room": 6,
+  "segments": [
+    "w01_gem_over_flat",
+    "w02_gap_quarter_turns",
+    "w02_jade_wide",
+    "w02_flat_gap_flat",
+    "w02_ambers_spiral",
+    "w01_flat_far_apart",
+    "w02_gap_thread_jade",
+    "w01_gem_deep",
+    "w02_gap_between_gems"
+  ]
+}

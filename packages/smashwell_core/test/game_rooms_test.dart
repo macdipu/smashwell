@@ -12,7 +12,7 @@ import 'support/in_view.dart';
 const _rooms = 10000;
 
 /// The worlds that have segments of their own.
-const _worlds = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const _worlds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 /// Segments that no room can have from world 7 on. Their door hides what is
 /// 11 m below it, and above 7.3 m/s that is then in sight for under 2.5 s.

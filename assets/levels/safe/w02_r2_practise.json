@@ -1,0 +1,16 @@
+{
+  "world": 2,
+  "room": 2,
+  "segments": [
+    "w02_jade_over_gap",
+    "w01_flat_far_apart",
+    "w02_gap_thread",
+    "w01_gems_stairs",
+    "w02_gap_face_to_face",
+    "w02_jade_after_flat",
+    "w01_gem_easy",
+    "w02_flat_then_gap",
+    "w01_gem_wide",
+    "w02_gap_window"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w02_jade_over_gap",
+  "depth": 12,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.56, "y": 3, "z": -0.15 },
+    { "type": "gapPane", "y": 9.5, "gapX": -0.517, "gapZ": -0.188, "gapSize": 0.3 }
+  ]
+}

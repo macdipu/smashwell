@@ -4,7 +4,6 @@ import 'package:test/test.dart';
 import 'support/balance_file.dart';
 import 'support/game_levels.dart';
 import 'support/glass_files.dart';
-import 'support/segments.dart';
 import 'support/well.dart';
 
 /// The rooms of a whole run, from the real segments: world after world, and
@@ -17,9 +16,6 @@ void main() {
     segments: segments,
     safeRooms: gameSafeRooms(segments, balance),
   );
-
-  /// The first world that has segments. Those of worlds 1 and 2 come with T022.
-  const firstWorld = 3;
 
   /// Every plan as text, to compare two of them.
   String textOf(RoomPlan plan) => [
@@ -56,7 +52,7 @@ void main() {
 
   group('a run with the real segments', () {
     test('goes through every world and on into Endless, 6 rooms each', () {
-      final sim = runOf(RunRooms(builder, seed: 5, firstWorld: firstWorld));
+      final sim = runOf(RunRooms(builder, seed: 5));
       var worst = 0.0;
       final events = <GameEvent>[];
       while (!(sim.state.world == 0 && sim.state.room == 8)) {
@@ -67,7 +63,7 @@ void main() {
         if (speed > worst) worst = speed;
       }
       final worlds = [
-        for (var w = firstWorld; w <= balance.worldCount; w++) w,
+        for (var w = 1; w <= balance.worldCount; w++) w,
         0,
       ];
       expect([
@@ -101,7 +97,7 @@ void main() {
     });
 
     test('can begin in any world', () {
-      for (final world in [3, 12, 13, 24, 0]) {
+      for (final world in [1, 2, 3, 12, 13, 24, 0]) {
         final sim = runOf(RunRooms(builder, seed: 1, firstWorld: world));
         final events = fall(sim, (state) => state.step == 1);
         expect(events, [
@@ -122,8 +118,7 @@ void main() {
     });
 
     test('begins in world 1 unless told otherwise', () {
-      final made = RoomBuilder(balance, segments: testSegments(balance));
-      final rooms = RunRooms(made, seed: 4);
+      final rooms = RunRooms(builder, seed: 4);
       expect(rooms.planOf(0).world, 1);
       expect(rooms.planOf(6).world, 2);
       expect(rooms.planOf(144).world, 0);
@@ -269,7 +264,10 @@ void main() {
     });
 
     test('without a safe room the error names the room, each time', () {
-      final rooms = RunRooms(RoomBuilder(balance, segments: segments), seed: 1);
+      final rooms = RunRooms(
+        RoomBuilder(balance, segments: const []),
+        seed: 1,
+      );
       final throws = throwsA(
         isA<RoomBuildException>().having(
           (error) => '$error',

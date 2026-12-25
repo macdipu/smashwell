@@ -1,0 +1,12 @@
+{
+  "id": "w01_gems_triangle",
+  "depth": 10,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.35, "y": 6, "z": 0.42 },
+    { "type": "gem", "kind": "amber", "x": -0.54, "y": 6, "z": 0.1 },
+    { "type": "gem", "kind": "amber", "x": 0.19, "y": 6, "z": -0.52 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w01_gems_quick_pair",
+  "depth": 8,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.25, "y": 2.5, "z": -0.25 },
+    { "type": "gem", "kind": "amber", "x": -0.16, "y": 5.5, "z": -0.58 }
+  ]
+}

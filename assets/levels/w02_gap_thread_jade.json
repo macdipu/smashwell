@@ -1,0 +1,11 @@
+{
+  "id": "w02_gap_thread_jade",
+  "depth": 12,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 6, "gapX": -0.188, "gapZ": -0.517, "gapSize": 0.3 },
+    { "type": "gem", "kind": "jade", "x": -0.25, "y": 9, "z": -0.7 }
+  ]
+}

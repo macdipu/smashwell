@@ -1,0 +1,10 @@
+{
+  "id": "w02_gap_low",
+  "depth": 11,
+  "minWorld": 2,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gapPane", "y": 8.5, "gapX": 0.0, "gapZ": 0.55, "gapSize": 0.3 }
+  ]
+}

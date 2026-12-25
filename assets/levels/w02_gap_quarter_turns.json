@@ -1,0 +1,12 @@
+{
+  "id": "w02_gap_quarter_turns",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 2, "gapX": 0.476, "gapZ": 0.275, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 8, "gapX": -0.275, "gapZ": 0.476, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 14, "gapX": -0.476, "gapZ": -0.275, "gapSize": 0.3 }
+  ]
+}

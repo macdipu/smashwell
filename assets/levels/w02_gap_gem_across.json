@@ -1,0 +1,11 @@
+{
+  "id": "w02_gap_gem_across",
+  "depth": 13,
+  "minWorld": 2,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gapPane", "y": 4, "gapX": -0.421, "gapZ": 0.354, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.42, "y": 10, "z": -0.35 }
+  ]
+}
