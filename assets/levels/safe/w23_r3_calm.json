@@ -1,0 +1,27 @@
+{
+  "world": 23,
+  "room": 3,
+  "segments": [
+    "w10_wind_then_jade",
+    "w09_frost_iris_quick",
+    "w09_ring_wide_jade",
+    "w11_star_behind_link",
+    "w10_wind_then_flat",
+    "w11_wind_inside_link",
+    "w12_door_then_jade",
+    "w08_rain_rest",
+    "w12_thick_pair_jade",
+    "w10_star_in_storm",
+    "w12_thick_low_ring",
+    "w10_wind_on_button",
+    "w06_amber_after_wait",
+    "w03_turn_between_gems",
+    "w09_ring_jades_turned",
+    "w10_wind_over_flat",
+    "w10_wind_then_ring",
+    "w09_ring_rods",
+    "w09_ring_amber",
+    "w10_wind_then_burst",
+    "w10_wind_two_ways"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "world": 17,
+  "room": 1,
+  "segments": [
+    "w11_link_two",
+    "w09_ring_jades_turned",
+    "w12_jades_far_apart",
+    "w09_ring_chase",
+    "w09_ring_partners",
+    "w09_feather_rest",
+    "w12_star_long_fall",
+    "w09_ring_amber",
+    "w07_star_over_ice",
+    "w03_gap_plain",
+    "w04_door_high_button",
+    "w07_thick_late",
+    "w12_iris_between_turns",
+    "w11_thick_link_thick",
+    "w12_wind_link_thick",
+    "w10_wind_rods",
+    "w11_wind_inside_link",
+    "w10_iris_thick_quick",
+    "w11_link_thick",
+    "w07_rods_quick_thick"
+  ]
+}

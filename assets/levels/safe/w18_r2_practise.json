@@ -1,0 +1,26 @@
+{
+  "world": 18,
+  "room": 2,
+  "segments": [
+    "w12_thick_low_ring",
+    "w03_flat_plain",
+    "w03_turn_quick",
+    "w05_star_over_flat",
+    "w09_ring_two_turns",
+    "w09_ring_long_thick",
+    "w09_feather_rest",
+    "w09_flat_ring_thick",
+    "w07_jade_far_down",
+    "w09_ring_jade_late",
+    "w04_turn_three",
+    "w09_ring_on_thick",
+    "w09_ring_wide_jade",
+    "w10_thick_turn_thick",
+    "w07_thick_late",
+    "w09_ring_under_flat",
+    "w12_star_long_fall",
+    "w06_thick_quick",
+    "w05_thick_alone",
+    "w08_rain_rest"
+  ]
+}

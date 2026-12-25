@@ -38,6 +38,8 @@ The number of worlds, their depths and their budgets come from `balance.json`. `
 
 Endless falls at 12 m/s from its first room. `endlessStartSpeed` and `endlessMaxSpeed` are both 12, so `endlessSpeedStep` does nothing now. With a lower start, Endless would speed up by that step in each room.
 
+For the rules, Endless is one world: `WorldEntered` comes once, with world 0, and `RoomEntered` counts its rooms from 1. Which world a room shows follows from the seed of the run and that number, and is the business of the renderer (`docs/style.md`). Endless has no end but that of the run.
+
 After the world with the last new obstacle, each world has a featured mix instead of a new element: 2 or 3 earlier obstacle types, but not the Heart pane. An earlier world without a new obstacle, such as world 9, may have one too. They are listed in `levels.featuredMixes`:
 
 `{ "world": 13, "types": ["gapPane", "frostedPane"] }`
@@ -140,6 +142,10 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 - Power-ups change no rule. A room must be fair and match its budget without them.
 - R7: all panes and thick panes are each compared with the budget. Room 3 has half the panes and 25% more gem value. A wind zone is not a pane. A Heart pane is not counted, and adds one star gem to the budget.
 
+What this gives at 12 m/s, in 3,000 rooms of Endless: buttons can be seen and hit for 2.5 s or more, and gems with nothing in front of them are on the narrowest screen for 2.2 s or more. A simulated player who aims ahead hits every gem.
+
+Aiming ahead matters there. The ball flies straight as seen from the falling camera, but what is beside the axis moves outwards on the screen meanwhile. A tap right on a gem misses it if the gem is more than 0.6 x (30 + v) / v metres from the axis at v m/s. That is 2.1 m at 12 m/s, which 27% of the gems of Endless are, and below 9.2 m/s no gem is far enough out.
+
 ## The gate 2 room
 
 `assets/levels/w01_room.json` is one whole hand-made room, not a segment file. It has `id`, `world`, `repeat` and a list of `segments` in the format above. `repeat` holds `fewerGems`, the gems taken away on each repeat, and `leastGems`, the fewest left. The segment loader (T020) must not read it as a segment. Repeats have fewer gems than the budget, so they break R7 on purpose.
@@ -155,6 +161,8 @@ How the checker reads the rules. Its numbers are in `levels` in `assets/config/b
 
 `RoomBuilder.build` does this. A room depends only on the run seed, its world and its number, so rooms can be built in any order. Changing a segment file or a number in `levels` changes which rooms a seed gives.
 
+`RunRooms` gives the simulation all rooms of a run in order: 6 of each world, then Endless. A run can also begin in a later world, for tests. One room can take up to 50 tries, so `RunRooms.prepare` makes them one at a time, ahead of the camera. The rooms stay the same. See "Loading" in `docs/architecture.md`.
+
 How the builder reads the rules. `checkPurpose` checks them for built and safe rooms alike.
 
 - **Doors of two rooms:** no door is in the first 4 s of a room. The last door of the room before is at the latest at its end, so the two are always 4 s apart, and neither room has to know the other.
@@ -165,6 +173,8 @@ How the builder reads the rules. `checkPurpose` checks them for built and safe r
 - **Room 6:** it has more panes than the budget by 1, and rooms 1, 2, 4 and 5 have at most the budget. So room 6 is always the densest. From world 5 on it has a star gem in the last 4 s. In world 12 its last segment ends with the Heart pane, with a star gem above it in the same segment. The Heart pane is nowhere else, also not in Endless.
 - **Gems:** besides the total value (R7), a room has no more gems of a kind than its budget, plus one amber gem. A kind with a budget of 0 is not in that world.
 - **Even spread:** while a room is built, its panes, gem value and so on stay near an even spread from top to bottom. They may differ from it by 0.7 of the most that one segment has. What room 1 shows first does not count, and room 5 is different as said above. Without this, most tries fail.
+
+Worlds 13 to 24 and Endless have no segments of their own and use those of all worlds before. In 10,000 rooms each, under 1% need the safe room, but in world 13 it is about 12%. There, room 1 shows a gap pane and a frosted pane, each with nothing within 9.6 m. Only one segment has each of them alone and none has both, so this room fails in 70% of runs. Segments with both, 9.6 m or more apart, would mend that.
 
 The fairness check still judges one room at a time. The same segment can end one room and begin the next.
 

@@ -1,0 +1,24 @@
+{
+  "world": 14,
+  "room": 1,
+  "segments": [
+    "w10_wind_alone",
+    "w12_jades_far_apart",
+    "w09_ring_jades_turned",
+    "w07_jade_far_down",
+    "w12_star_long_fall",
+    "w03_turn_alone",
+    "w06_amber_after_wait",
+    "w12_iris_between_turns",
+    "w10_wind_in_vault",
+    "w11_link_turn",
+    "w03_turn_gem_gem",
+    "w07_rods_quick_thick",
+    "w12_gap_link_star",
+    "w10_wind_then_thick",
+    "w07_frost_after_amber",
+    "w07_thick_late",
+    "w05_thick_alone",
+    "w09_thick_iris_flat"
+  ]
+}

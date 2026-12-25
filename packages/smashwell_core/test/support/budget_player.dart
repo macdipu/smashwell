@@ -7,8 +7,9 @@ import 'balance_file.dart';
 import 'shard_geometry.dart';
 import 'well.dart';
 
-/// What the budget table of `docs/levels.md` says a room brings.
-double budgetNet(int world, RoomPurpose purpose, Balance balance) {
+/// What the budget table of `docs/levels.md` says a room brings. A room of
+/// Endless, world 0, has no [purpose].
+double budgetNet(int world, RoomPurpose? purpose, Balance balance) {
   final budget = balance.levels.budget(world);
   final isCalm = purpose == RoomPurpose.calm;
   final panes = budget.panes + budget.thickPanes;
@@ -98,9 +99,12 @@ class BudgetPlayer {
     double? lead,
     this.hand = Hand.exact,
     this.waitsAtIris = false,
+    this.hitShare = gemHitShare,
+    bool? leads,
   }) : lead = lead ?? math.max(12, leadSeconds * rooms.first.speed),
        aimError =
            aimError ?? (hand == Hand.exact ? 0 : aimErrors[rooms.first.world]!),
+       leads = leads ?? (rooms.first.world == 0 || rooms.first.world > 12),
        _random = SeededRandom(seed, stream: 77),
        _count = rooms.length,
        _sim = WellGameSim(
@@ -137,6 +141,21 @@ class BudgetPlayer {
   /// for each pane, so normally it does not.
   final bool waitsAtIris;
 
+  /// The share of the gems that an [Hand.exact] player does not miss on
+  /// purpose. With 1 it shows what can be reached at all.
+  final double hitShare;
+
+  /// Whether it aims at where a thing will be on the screen when the ball gets
+  /// there. A ball flies straight as seen from the falling camera, but things
+  /// beside the axis move outwards on the screen meanwhile. So a ball thrown
+  /// at where a thing is now passes nearer to the axis, at v m/s by v / (30 +
+  /// v) of its distance from there. It must pass within 0.6 m of the middle of
+  /// a gem, so from 9.2 m/s on it misses those near the wall.
+  ///
+  /// By default it does so from world 13 on and in Endless. Worlds 3 to 12 were
+  /// measured without it, which makes little difference there.
+  final bool leads;
+
   /// Seconds from the edges of the open time, as in `docs/levels.md`.
   static const irisMargin = 0.1;
 
@@ -147,7 +166,7 @@ class BudgetPlayer {
   final double aimError;
 
   /// The [aimError] of an [Hand.unsteady] player, by world. Found by trying:
-  /// with them 70% of the gems are hit in the rooms of T036 and T037, also
+  /// with them 70% of the gems are hit in the rooms of T036 to T038, also
   /// counting those that a throw at something else hits. Other segments may
   /// need others.
   static const aimErrors = {
@@ -161,6 +180,19 @@ class BudgetPlayer {
     10: 1.45,
     11: 1.3,
     12: 1.2,
+    13: 2.2,
+    14: 2.15,
+    15: 2.15,
+    16: 2.15,
+    17: 2.1,
+    18: 2.05,
+    19: 2.05,
+    20: 2.05,
+    21: 2.1,
+    22: 2.0,
+    23: 2.05,
+    24: 1.95,
+    0: 2.0,
   };
 
   late final MutableGameState _state = inside(_sim);
@@ -430,9 +462,10 @@ class BudgetPlayer {
   /// How long a ball needs to get there, as seen from the camera.
   double _secondsTo(double depth, double x, double z) {
     final below = depth - _state.cameraDepth;
+    if (leads) return _secondsToMeet(below, x, z);
     var seconds = 0.0;
     for (var i = 0; i < 4; i++) {
-      final down = below - _balance.physics.ballGravity * seconds * seconds / 2;
+      final down = below - _fallenIn(seconds);
       seconds =
           math.sqrt(down * down + x * x + z * z) /
           _balance.physics.ballSpeedRelativeToCamera;
@@ -440,12 +473,34 @@ class BudgetPlayer {
     return seconds;
   }
 
+  /// The same for a player who leads: the time after which a ball at its speed
+  /// is as far from the camera as the thing [below] is by then.
+  double _secondsToMeet(double below, double x, double z) {
+    final speed = _balance.physics.ballSpeedRelativeToCamera;
+    var (early, late) = (0.0, below / _state.fallSpeed);
+    for (var i = 0; i < 30; i++) {
+      final seconds = (early + late) / 2;
+      final down = below - _fallenIn(seconds);
+      final isEarly =
+          down > 0 &&
+          down * down + x * x + z * z > speed * speed * seconds * seconds;
+      isEarly ? early = seconds : late = seconds;
+    }
+    return early;
+  }
+
+  /// How much nearer to the camera a thing is after these seconds, as far as
+  /// the player thinks of it, and how much its gravity helps the ball.
+  double _fallenIn(double seconds) =>
+      _balance.physics.ballGravity * seconds * seconds / 2 +
+      (leads ? _state.fallSpeed * seconds : 0);
+
   void _throwAt(_Target target, RoomTally tally) {
     var (x, z) = (target.x, target.z);
     if (target.gemId case final id?) {
       _triedGems.add(id);
       tally.gemThrows++;
-      if (hand == Hand.exact && _random.nextDouble() >= gemHitShare) {
+      if (hand == Hand.exact && _random.nextDouble() >= hitShare) {
         // A clear miss, but still inside the shaft.
         do {
           final angle = _random.nextDouble() * 2 * math.pi;
@@ -455,10 +510,7 @@ class BudgetPlayer {
       }
     }
     final seconds = _secondsTo(target.depth, x, z);
-    final down =
-        target.depth -
-        _state.cameraDepth -
-        _balance.physics.ballGravity * seconds * seconds / 2;
+    final down = target.depth - _state.cameraDepth - _fallenIn(seconds);
     if (_state.liveWinds.isNotEmpty) {
       final (wantedX, wantedZ) = (x, z);
       for (var i = 0; i < 3; i++) {
@@ -466,6 +518,8 @@ class BudgetPlayer {
         (x, z) = (wantedX - pushedX, wantedZ - pushedZ);
       }
     }
+    // Too near to be hit any more.
+    if (down <= 0) return;
     final error = aimError * math.pi / 180 * down;
     _sim.throwBall(
       Aim(x: x + error * _normal(), depth: down, z: z + error * _normal()),

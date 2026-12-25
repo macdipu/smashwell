@@ -1,0 +1,25 @@
+{
+  "world": 16,
+  "room": 3,
+  "segments": [
+    "w10_wind_on_button",
+    "w09_ring_wide_jade",
+    "w12_iris_between_turns",
+    "w11_star_behind_link",
+    "w09_ring_amber",
+    "w12_ring_in_wind",
+    "w10_wind_two_ways",
+    "w05_thick_alone",
+    "w12_thick_low_ring",
+    "w10_wind_alone",
+    "w10_wind_rods",
+    "w07_jades_same_side",
+    "w04_door_wide_button",
+    "w07_jade_far_down",
+    "w10_wind_then_thick",
+    "w12_star_long_fall",
+    "w03_gem_breather",
+    "w09_ring_chase",
+    "w10_wind_then_burst"
+  ]
+}

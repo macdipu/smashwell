@@ -72,6 +72,22 @@ When the shard pool is full, reuse the oldest shard.
 
 Load the next world's assets during room 5 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps.
 
+**Rooms.** `RunRooms` in `core` builds the rooms of a run. The simulation asks for the first two when it is made, and for one more in the step after each room begins, 30 s before the camera gets there. Building a room there and then took up to 42 ms on a PC, too long for a frame on a phone. So call `prepare()` once in each frame, and while Home or the countdown is shown. It makes one try, mostly 0.25 ms on that PC and seldom over 1 ms, so a room is ready after 50 frames at the latest. A step that takes in a ready room took under 0.3 ms.
+
+```dart
+final segments = loadSegments(segmentTexts, balance);
+final builder = RoomBuilder(
+  balance,
+  segments: segments,
+  safeRooms: loadSafeRooms(safeTexts, segments, balance),
+);
+final rooms = RunRooms(builder, seed: seed, onSafeRoom: logSafeRoom);
+final sim = WellGameSim(
+  balance, seed: seed, glass: glass, rooms: rooms.planOf);
+```
+
+Both loaders take the texts of the files by name. `w01_room.json` is not a segment, so leave it out. Keep one `RoomBuilder` for all runs, and make a new `RunRooms` for each. The look of a room of Endless follows from the seed of the run and `room` in the state.
+
 ## flame_3d
 
 Known from its [package page](https://pub.dev/packages/flame_3d): it is experimental, needs Flutter 3.47 or newer, uses Flutter GPU and Impeller, was tested on Android, and advises against production use. During development, run with `flutter run --enable-flutter-gpu`.

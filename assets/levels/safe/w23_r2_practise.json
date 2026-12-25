@@ -1,0 +1,27 @@
+{
+  "world": 23,
+  "room": 2,
+  "segments": [
+    "w09_ring_jade_late",
+    "w09_ring_long_thick",
+    "w07_flat_rods_flat",
+    "w09_ring_amber",
+    "w09_flat_ring_thick",
+    "w12_thick_low_ring",
+    "w04_door_high_button",
+    "w09_feather_rest",
+    "w07_frost_after_amber",
+    "w08_star_then_thick",
+    "w09_ring_on_thick",
+    "w08_thick_far_jade",
+    "w08_rain_rest",
+    "w07_frost_hides_star",
+    "w05_thick_alone",
+    "w09_ring_rods",
+    "w07_rods_then_frost",
+    "w09_ring_wide_jade",
+    "w06_rods_two",
+    "w06_rods_over_flat",
+    "w07_flat_frost_quick"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "world": 18,
+  "room": 4,
+  "segments": [
+    "w03_gap_in_middle",
+    "w09_flat_thick_flat",
+    "w07_frost_alone",
+    "w12_jades_far_apart",
+    "w06_rods_thick",
+    "w12_gap_link_star",
+    "w11_wind_inside_link",
+    "w04_door_alone",
+    "w09_ring_long_thick",
+    "w12_ring_in_wind",
+    "w11_link_long",
+    "w09_ring_on_thick",
+    "w11_link_turn",
+    "w10_wind_two_ways",
+    "w10_wind_then_thick",
+    "w10_wind_in_vault",
+    "w12_star_long_fall",
+    "w05_thick_alone",
+    "w03_gem_early",
+    "w08_feather_iris"
+  ]
+}

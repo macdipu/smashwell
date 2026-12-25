@@ -1,0 +1,24 @@
+{
+  "world": 16,
+  "room": 2,
+  "segments": [
+    "w09_ring_jade_late",
+    "w08_iris_thick_iris",
+    "w12_door_then_jade",
+    "w12_star_long_fall",
+    "w12_pulse",
+    "w12_thick_low_ring",
+    "w08_iris_then_amber",
+    "w12_iris_amber_iris",
+    "w07_thick_late",
+    "w09_ring_amber",
+    "w09_feather_rest",
+    "w03_gem_late",
+    "w08_iris_after_jade",
+    "w09_ring_long_thick",
+    "w04_door_high_button",
+    "w07_star_over_ice",
+    "w09_thick_iris_flat",
+    "w05_thick_flat"
+  ]
+}

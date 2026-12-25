@@ -1,0 +1,26 @@
+{
+  "world": 19,
+  "room": 6,
+  "segments": [
+    "w09_ring_two_turns",
+    "w12_frost_after_rods",
+    "w06_long_breath",
+    "w12_thick_pair_jade",
+    "w12_link_wind_thick",
+    "w10_wind_alone",
+    "w09_ring_small_star",
+    "w11_link_two_flat",
+    "w12_ring_in_wind",
+    "w04_door_thread",
+    "w09_ring_jade_late",
+    "w03_turn_alone",
+    "w05_thick_alone",
+    "w11_link_then_link",
+    "w05_thick_under_turn",
+    "w10_wind_two_ways",
+    "w11_wind_inside_link",
+    "w12_thick_low_ring",
+    "w09_ring_on_thick",
+    "w11_star_behind_link"
+  ]
+}

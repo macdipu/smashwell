@@ -1,0 +1,24 @@
+{
+  "world": 14,
+  "room": 4,
+  "segments": [
+    "w09_ring_on_thick",
+    "w07_turn_into_frost",
+    "w12_star_long_fall",
+    "w06_jade_rods_flat",
+    "w10_wind_then_thick",
+    "w12_wind_link_thick",
+    "w09_ring_under_flat",
+    "w10_wind_rods",
+    "w04_door_jade_hall",
+    "w09_ring_long_thick",
+    "w11_thick_link_thick",
+    "w10_wind_two_ways",
+    "w11_link_rods",
+    "w11_link_two",
+    "w10_wind_then_burst",
+    "w07_gap_amber_frost",
+    "w09_ring_jade_late",
+    "w10_star_in_lee"
+  ]
+}

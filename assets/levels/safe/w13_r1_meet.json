@@ -1,0 +1,25 @@
+{
+  "world": 13,
+  "room": 1,
+  "segments": [
+    "w07_frost_alone",
+    "w08_jade_same_place",
+    "w09_ring_partners",
+    "w09_ring_chase",
+    "w12_star_long_fall",
+    "w09_ring_jades_turned",
+    "w09_ring_amber",
+    "w09_feather_rest",
+    "w07_star_over_ice",
+    "w03_gap_plain",
+    "w05_thick_alone",
+    "w10_thick_turn_thick",
+    "w08_iris_quick_pair",
+    "w11_link_thick",
+    "w04_door_thread",
+    "w07_thick_late",
+    "w03_rush_mix",
+    "w07_rods_quick_thick",
+    "w07_flat_frost_quick"
+  ]
+}

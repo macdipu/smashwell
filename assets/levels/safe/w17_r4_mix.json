@@ -1,0 +1,26 @@
+{
+  "world": 17,
+  "room": 4,
+  "segments": [
+    "w09_ring_chase",
+    "w11_iris_link",
+    "w10_wind_then_burst",
+    "w10_wind_in_vault",
+    "w06_rods_alone",
+    "w10_wind_then_thick",
+    "w12_star_long_fall",
+    "w03_spark_then_gap",
+    "w12_frost_after_rods",
+    "w03_gem_low_side",
+    "w09_ring_on_thick",
+    "w09_ring_long_thick",
+    "w10_wind_then_flat",
+    "w10_thick_turn_thick",
+    "w12_link_wind_thick",
+    "w10_wind_on_button",
+    "w03_gem_late",
+    "w08_iris_shut_star",
+    "w11_thick_link_thick",
+    "w10_wind_on_jade"
+  ]
+}

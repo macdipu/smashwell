@@ -1,0 +1,26 @@
+{
+  "world": 20,
+  "room": 3,
+  "segments": [
+    "w12_link_wind_thick",
+    "w10_wind_then_jade",
+    "w09_frost_iris_quick",
+    "w07_jade_then_star",
+    "w10_wind_on_jade",
+    "w12_iris_amber_iris",
+    "w10_wind_alone",
+    "w12_door_then_jade",
+    "w06_long_breath",
+    "w09_ring_under_flat",
+    "w06_rods_then_amber",
+    "w10_wind_then_burst",
+    "w09_ring_jade_late",
+    "w10_wind_then_ring",
+    "w09_ring_rods",
+    "w05_thick_alone",
+    "w09_ring_star",
+    "w10_wind_two_ways",
+    "w09_feather_rest",
+    "w09_ring_wide_jade"
+  ]
+}

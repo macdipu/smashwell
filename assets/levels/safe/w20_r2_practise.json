@@ -1,0 +1,26 @@
+{
+  "world": 20,
+  "room": 2,
+  "segments": [
+    "w03_turn_reward",
+    "w12_pulse",
+    "w07_jades_same_side",
+    "w07_thick_then_frost",
+    "w12_star_long_fall",
+    "w03_turn_two_sparks",
+    "w12_thick_low_ring",
+    "w08_iris_then_amber",
+    "w07_thick_late",
+    "w09_ring_jade_late",
+    "w05_thick_under_turn",
+    "w08_iris_and_turn",
+    "w09_ring_long_thick",
+    "w08_iris_alone",
+    "w09_ring_star",
+    "w07_frost_alone",
+    "w09_feather_rest",
+    "w09_ring_under_flat",
+    "w07_turn_into_frost",
+    "w08_rain_rest"
+  ]
+}

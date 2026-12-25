@@ -1,0 +1,23 @@
+{
+  "world": 13,
+  "room": 3,
+  "segments": [
+    "w04_door_behind_turn",
+    "w09_ring_facing_still",
+    "w12_gap_link_star",
+    "w08_iris_deep_amber",
+    "w08_rain_rest",
+    "w12_door_then_jade",
+    "w09_ring_on_thick",
+    "w09_ring_wide_jade",
+    "w06_rods_alone",
+    "w10_wind_then_jade",
+    "w10_wind_then_flat",
+    "w08_star_then_thick",
+    "w10_wind_two_ways",
+    "w10_wind_then_thick",
+    "w10_star_in_storm",
+    "w09_ring_partners",
+    "w10_wind_then_burst"
+  ]
+}
