@@ -225,6 +225,7 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 - **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call.
 - **Near the camera** a piece hides more than clear glass. So it is gone at 0.4 m and fully there at 1.2 m.
 - **Reduced motion** keeps the pieces, like shards, because they show what broke.
+- **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape. The lowest of 12 worlds is 0.220, jade behind three panes in w07, and 0.14 is needed. `_gemLimits` in `well_scene_test.dart` was lowered for these two.
 
 The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 186 and 51,426 with pieces of gems instead. The limits are 200 and 60,000.
 

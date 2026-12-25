@@ -189,68 +189,70 @@ bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 /// How much amber, jade and star gems must stand out in each world, from world
 /// 1 on, as distances in OKLab: 10 m away, 20 and 35 m away, and 20 m away
 /// behind three panes. In the open it is what the gems had before their facets
-/// were cut, so that the cut never makes them harder to see.
+/// were cut, so that the cut never makes them harder to see. Those numbers came
+/// from the amber shape. Where the own shape of jade or star has less, it is a
+/// little under what that shape has. `docs/style.md` asks for 0.14.
 const List<({List<double> near, List<double> far, List<double> behind})>
 _gemLimits = [
   (
     near: [0.357, 0.235, 0.283],
     far: [0.39, 0.265, 0.311],
-    behind: [0.34, 0.25, 0.28],
+    behind: [0.34, 0.24, 0.258],
   ),
   (
     near: [0.412, 0.355, 0.37],
     far: [0.448, 0.4, 0.397],
-    behind: [0.36, 0.32, 0.3],
+    behind: [0.36, 0.32, 0.282],
   ),
   (
-    near: [0.543, 0.444, 0.448],
-    far: [0.574, 0.47, 0.477],
-    behind: [0.39, 0.31, 0.32],
+    near: [0.543, 0.403, 0.448],
+    far: [0.574, 0.43, 0.443],
+    behind: [0.39, 0.295, 0.302],
   ),
   (
     near: [0.443, 0.372, 0.372],
     far: [0.473, 0.413, 0.396],
-    behind: [0.36, 0.33, 0.3],
+    behind: [0.36, 0.323, 0.284],
   ),
   (
-    near: [0.558, 0.467, 0.466],
-    far: [0.597, 0.497, 0.506],
-    behind: [0.39, 0.32, 0.33],
+    near: [0.558, 0.415, 0.453],
+    far: [0.597, 0.443, 0.456],
+    behind: [0.39, 0.303, 0.31],
   ),
   (
-    near: [0.571, 0.461, 0.456],
-    far: [0.602, 0.491, 0.492],
-    behind: [0.4, 0.32, 0.32],
+    near: [0.571, 0.413, 0.448],
+    far: [0.602, 0.44, 0.45],
+    behind: [0.4, 0.302, 0.305],
   ),
   (
     near: [0.295, 0.185, 0.243],
     far: [0.325, 0.203, 0.263],
-    behind: [0.32, 0.23, 0.25],
+    behind: [0.32, 0.216, 0.238],
   ),
   (
-    near: [0.462, 0.373, 0.389],
+    near: [0.462, 0.363, 0.389],
     far: [0.504, 0.409, 0.426],
-    behind: [0.37, 0.29, 0.31],
+    behind: [0.37, 0.279, 0.291],
   ),
   (
     near: [0.429, 0.32, 0.344],
     far: [0.479, 0.368, 0.391],
-    behind: [0.36, 0.28, 0.3],
+    behind: [0.36, 0.269, 0.281],
   ),
   (
-    near: [0.551, 0.442, 0.464],
-    far: [0.582, 0.472, 0.494],
-    behind: [0.39, 0.31, 0.32],
+    near: [0.551, 0.399, 0.452],
+    far: [0.582, 0.43, 0.448],
+    behind: [0.39, 0.295, 0.305],
   ),
   (
-    near: [0.513, 0.402, 0.457],
-    far: [0.555, 0.436, 0.512],
-    behind: [0.38, 0.3, 0.36],
+    near: [0.513, 0.381, 0.457],
+    far: [0.555, 0.415, 0.495],
+    behind: [0.38, 0.286, 0.347],
   ),
   (
     near: [0.337, 0.247, 0.263],
     far: [0.388, 0.28, 0.294],
-    behind: [0.36, 0.26, 0.27],
+    behind: [0.36, 0.244, 0.257],
   ),
 ];
 
@@ -504,12 +506,13 @@ void main() {
       closeTo(0.3 * stage.scaleAt(ball.depth), 5),
     );
 
-    stage.playTo(425);
+    // Before a ball hides it.
+    stage.playTo(405);
     await stage.draw('power_up');
     final item = stage.sim.state.powerUps.single;
-    final ring = stage.renderer.showing(stage.models.powerUp(item.kind));
+    final feather = stage.renderer.showing(stage.models.powerUp(item.kind));
     _expectNear(
-      await stage.without(ring),
+      await stage.without(feather),
       stage.spot(item.x, item.depth, item.z),
       6,
     );
