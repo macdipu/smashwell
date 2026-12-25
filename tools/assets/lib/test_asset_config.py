@@ -36,6 +36,15 @@ class RealFiles(unittest.TestCase):
         config.require_blender(manifest)
         self.assertEqual(len(manifest["assets"]), 310)
 
+    def test_only_the_glass_of_the_button_is_glass(self):
+        glass = config.material_values(STYLE, "glass_flat_whole")
+        self.assertEqual(config.material_values(STYLE, "mech_button_01", "glass"), glass)
+        for name, part in (("mech_button_01", "sign"), ("mech_button_01", ""),
+                           ("mech_door_01", "half_left"), ("mech_rods_01", "rod_0")):
+            values = config.material_values(STYLE, name, part)
+            self.assertEqual(values["colour"], STYLE["mechanical"][name.split("_")[1]]["colour"])
+            self.assertEqual(values["opacity"], 1)
+
     def test_worlds_match_doc(self):
         doc = {key: [name, main, dark, accent, shape, props.split(", "), mood]
                for key, name, main, dark, accent, shape, props, mood
@@ -101,6 +110,12 @@ class RealFiles(unittest.TestCase):
         ]
         self.assertEqual(rows("Glass and gems"), ours)
 
+    def test_door_button_and_rods_match_doc(self):
+        parts = [STYLE["mechanical"][key] for key in ("door", "button", "rods")]
+        self.assertEqual([(*re.findall("#[0-9A-F]{6}", colour), shape)
+                          for _, colour, shape in rows("Door, button and rods, same in every world")],
+                         [(part["colour"], part["shape"]) for part in parts])
+
     def test_text_rules_match_doc(self):
         look = [l[2:] for l in section("Look").splitlines() if l.startswith("- ")]
         self.assertEqual(look, STYLE["look"]["rules"])
@@ -156,8 +171,19 @@ class BrokenCopies(unittest.TestCase):
         self.style("worlds.w03", None, "style.json: worlds.w03: missing")
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
         self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
+        self.style("sharedSizes.powerUpRadiusM", None, "sharedSizes.powerUpRadiusM: missing")
+        self.style("sharedSizes.powerUpRadiusM.value", 0.5, "sharedSizes.powerUpRadiusM.value: is 0.5")
+        self.style("mechanical.rods", None, "style.json: mechanical.rods: missing")
+        self.style("mechanical.door.colour", "grey", "style.json: mechanical.door.colour")
         self.style("fog.startBeyondM", True, "style.json: fog.startBeyondM")
         self.style("fog.brightness", 1.5, "style.json: fog.brightness")
+
+    def test_a_door_that_hides_what_is_in_front_of_it(self):
+        path, before = "mechanical.door.colour", "style.json: mechanical.door.colour: "
+        self.style(path, "#95A0AE", before + "glass is only")  # The rejected one.
+        self.style(path, "#3F8468", before + "jade is only")
+        self.style(path, "#7A6FA8", before + "rain is only")
+        self.style("openWorlds.standOut.ball", 0.33, before + "ball is only")
 
     def test_stale_rim_list(self):
         self.style("worlds.w02.gemsNeedingRim", [], "style.json: worlds.w02.gemsNeedingRim")

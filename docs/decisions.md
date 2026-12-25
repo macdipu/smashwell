@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Door, button and rods look the same in every world. Their colours are in `mechanical` in `style.json`: door #717D8B, rods #95A0AE, sign in the button #F2F5F8 | No spec gave colours. Steel keeps glass and what is to be hit brightest |
+| 2026-12-25 | A door is a large area behind other things, so its colour keeps the `openWorlds.standOut` distances from glass, ball, gems and power-ups, and the loader checks it. Near a large light its rim and grooves show it | The first, lighter steel failed the review |
+| 2026-12-25 | When the button is hit, its glass and sign vanish with glints and no shards. Broken rods and a crashed door have no models of their own: the whole parts fly off | The asset list has none, and balls fly through afterwards |
+| 2026-12-25 | Door, button and rods have at most 800 triangles each | The rule for props |
+| 2026-12-25 | `powerUpRadiusM` is in `sharedSizes`. This settles the open entry | It is checked against the balance |
+| 2026-12-25 | No spike of Burst is within 60 degrees of pointing at the camera, seen from straight above, also when rocked by 0.6 rad | It would look like a hole |
+| 2026-12-25 | Open, judge in play: a ball can hit Rain up to 0.24 m beside its visible shape, measured from its middle. The Feather has up to 0.39 m | One hit size for all power-ups |
+| 2026-12-25 | Open, settle in T035a: how the halves of an opening door avoid frames and landmarks between 3 and 6 m, and whether the door is clear enough in w04, where doors are new and its colour is only 0.055 from the nearest large area | Seen only in Blender previews |
 | 2026-12-25 | Music plays only while a run goes on. Home, Settings, Paused, the countdown and Game over have none of their own. A run that ends by the rules fades out in 2 s. Pausing, giving up, a breakdown or leaving the app is silent at once | One rule, and the end of a run is heard |
 | 2026-12-25 | The first beat is the first step of a run, in every world. After a pause, music goes on where the run is | Moving panes keep to the beat |
 | 2026-12-25 | If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The effects go on. A call only mutes the music. Effects and music share one audio focus request | The player's own music comes first |

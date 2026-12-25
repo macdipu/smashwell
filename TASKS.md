@@ -228,8 +228,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - `shards.py` lets every pane with an opening have a crack that ends beside a corner of the rim. Only gap pattern 4 needs that, so narrow it to gap panes.
-- [~] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
+- [x] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
   - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
+  - Result: five models, no fallback used. `asset-checker` passed button, rods and Rain at once, and door and Burst after one change each. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035c). `check.py` still accepts a flattened rod, flat door panels and an octahedron as the glass of the button.
 - [ ] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034b Open kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style

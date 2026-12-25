@@ -332,6 +332,16 @@ Gems glow softly from a small place inside, each facet has its own brightness, a
 
 In an open world the gem nearest to what can be behind it gets a white rim, if its OKLab distance is under 0.2. In the 24 worlds that is only ever jade. Which gem it is follows from the colours: `open_rim` in `looks.py`.
 
+## Door, button and rods, same in every world
+
+| Item | Colour | Shape |
+| --- | --- | --- |
+| Door | #717D8B, dull steel | Two halves of a round hatch with beams |
+| Button of a door | Glass, with a sign in #F2F5F8 | Glass ball with two arrows and an open ring in it |
+| Rods | #95A0AE, dull steel | Round bars with two grooves |
+
+**In front of a door.** A door is a large area behind glass, balls, gems and power-ups. So its colour keeps the distances of `openWorlds.standOut` from all of them, and the loader checks it: glass 0.416 (at least 0.4), ball 0.312 (0.3), and jade 0.178 as the nearest gem or power-up (0.15). The rods are thin and may be lighter. The door itself can be near a large light: 0.052 from the ground under a halo in w07. There its rim, beams and grooves show it, not its colour.
+
 ## App icon
 
 A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft, with warm light behind the ball. No text. It must read clearly at 48 px.

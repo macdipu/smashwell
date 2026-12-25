@@ -1,4 +1,4 @@
-"""Draws gems and the Feather as the game's camera sees them, in front of an open world.
+"""Draws gems and power-ups as the game's camera sees them, in front of an open world.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/preview_gems.py -- --world w02 --out build/previews
@@ -7,7 +7,7 @@ preview.py shows one asset in its own light. This shows them side by side, in th
 matte light, to judge whether they can be told apart. Writes two pictures:
 
 gems_play_<world>.png: a row for each of --distances. On the left the pixels of a screen 1080 wide,
-on the right the same pixels enlarged. Each row has the whole gems and the Feather at two turns.
+on the right the same pixels enlarged. Each row has the whole gems and the power-ups at two turns.
 
 gems_break_<world>.png: the whole gem, then its pieces in place, and flying 0.1 and 0.3 s after the
 hit. Nothing in lib/render draws broken gems yet, so this motion is only like that of
@@ -43,7 +43,7 @@ ENLARGED_WIDTH = 1080
 GROUND_BEHIND_M = 12.0
 MODELS = asset_config.REPO / "assets" / "models"
 GEMS = [f"gem_{kind}_whole" for kind in asset_config.GEMS]
-FEATHER = "item_feather_01"
+POWER_UPS = [f"item_{kind}_01" for kind in asset_config.ITEMS if kind != "ball"]
 
 
 def flat(name, colour):
@@ -193,7 +193,7 @@ def stack(rows, path, gap=8):
 
 
 def play_picture(args, style, world, rim, folder):
-    names, rows = [*GEMS, FEATHER], []
+    names, rows = [*GEMS, *POWER_UPS], []
     names = [name for name in names if find(args.dir, name).is_file()]
     for distance in args.distances:
         scene(style, args.samples)
@@ -202,7 +202,7 @@ def play_picture(args, style, world, rim, folder):
         background(style, world, distance + GROUND_BEHIND_M, 2.5 * span)
         for line, (turn, lean) in enumerate(((0.35, 0.0), (1.25, ROCK))):
             for number, name in enumerate(names):
-                turned = (Matrix.Rotation(lean, 4, "X") if name == FEATHER
+                turned = (Matrix.Rotation(lean, 4, "X") if name in POWER_UPS
                           else Matrix.Rotation(turn + number, 4, "Z"))
                 put(models[name], Matrix.Translation((
                     (number + 0.5) * SPREAD_M - span / 2, (0.5 - line) * SPREAD_M, -distance))
@@ -253,8 +253,8 @@ def main():
     args = parser.parse_args(tools.script_args())
     style, manifest = asset_config.load()
     asset_config.require_blender(manifest)
-    if min(args.distances) < 8:
-        parser.error("--distances must be at least 8, or a row is wider than the screen")
+    if min(args.distances) < 10:
+        parser.error("--distances must be at least 10, or a row is wider than the screen")
     args.out.mkdir(parents=True, exist_ok=True)
     world = style["openWorlds"]["worlds"][args.world]
     rim = looks.open_rim(style, world)
