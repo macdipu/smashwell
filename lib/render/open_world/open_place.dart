@@ -374,7 +374,7 @@ class OpenPlace {
           // On both sides in turn.
           ? (number.isEven ? 0 : math.pi) + 0.9 * (random.nextDouble() - 0.5)
           : column.direction;
-      turn = KitPiece.turnOf(random.nextInt(KitPiece.turns));
+      turn = random.nextInt(8) * math.pi / 4;
     }
     _stand(
       spot,
@@ -425,7 +425,7 @@ class OpenPlace {
       kit.things[random.nextInt(kit.things.length)],
       // The golden angle keeps neighbours apart.
       direction: number * 2.4 + random.nextDouble() * 0.6,
-      turn: KitPiece.turnOf(random.nextInt(KitPiece.turns)),
+      turn: random.nextInt(8) * math.pi / 4,
       extra: _thingSpread * random.nextDouble(),
       depth: depth,
     );

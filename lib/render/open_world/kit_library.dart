@@ -119,7 +119,6 @@ class KitLibrary {
     if (world == null) return;
     final (kit, next) = _uploading[world]!;
     renderer.upload(kit.all[next]);
-    kit.pieceAt(next)?.measure();
     if (next + 1 < kit.all.length) {
       _uploading[world] = (kit, next + 1);
     } else {
