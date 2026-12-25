@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -19,9 +20,6 @@ import '../well/watched_renderer.dart';
 import 'harness.dart';
 
 const _pictures = String.fromEnvironment('PICTURES');
-
-/// Makes pictures as large as those of a phone, to look at them.
-const bool _large = _pictures != '';
 
 /// The well on a small phone screen, with worlds that are open.
 class OpenStage {
@@ -38,6 +36,12 @@ class OpenStage {
   late final KitLibrary kits = KitLibrary(source);
   late final WellModels models;
   late final WellScene scene;
+
+  /// Makes pictures as large as those of a phone, to look at them.
+  static const bool large = _pictures != '';
+
+  /// Pixels of the picture for each of the 360 across the screen.
+  int density = 1;
 
   static const width = 360;
   static const height = 780;
@@ -86,13 +90,14 @@ class OpenStage {
     final data = await _tester.runAsync(() async {
       final boundary =
           _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      if (_large && name != null) {
+      if (large && name != null) {
         final large = await boundary.toImage(pixelRatio: 3);
         final png = await large.toByteData(format: ui.ImageByteFormat.png);
         File('$_pictures/$name.png')
             .writeAsBytesSync(png!.buffer.asUint8List());
       }
-      return await (await boundary.toImage()).toByteData();
+      final image = await boundary.toImage(pixelRatio: density.toDouble());
+      return await image.toByteData();
     });
     return data!;
   }
@@ -101,6 +106,12 @@ class OpenStage {
   void showLarge() => _tester.view
     ..physicalSize = const Size(width * 3.0, height * 3.0)
     ..devicePixelRatio = 3;
+
+  /// From now on [draw] gives what a phone 1080 pixels wide shows.
+  void lookClosely() {
+    showLarge();
+    density = 3;
+  }
 
   int get calls => renderer.stats.drawCalls;
   int get triangles => renderer.stats.triangles;
@@ -126,20 +137,88 @@ class OpenStage {
     return cost;
   }
 
+  /// Three panes break in this step, with more shards and glints than fit.
+  void breakThree(FakeState state) {
+    final panes = [
+      for (var i = 0; i < 3; i++)
+        FakePane(id: 1 + i, depth: state.cameraDepth + 5 + i, pattern: 3),
+    ];
+    state.panes.addAll(panes);
+    scene.afterStep(state, [
+      for (final pane in panes)
+        PaneBroken(
+          paneId: pane.id,
+          type: pane.type,
+          cause: BreakCause.ball,
+          releasedShards: [for (var shard = 0; shard < 20; shard++) shard],
+          x: 0,
+          depth: pane.depth,
+          z: 0,
+        ),
+    ]);
+    for (final pane in panes) {
+      pane.released.addAll([for (var shard = 0; shard < 20; shard++) shard]);
+    }
+  }
+
+  /// How far the pixels that differ are from what is [behind] them, on average.
+  /// Looks only near a gem, ball or power-up [down] metres below, or at the
+  /// [rim] of a pane there.
+  double contrast(
+    ByteData behind,
+    ByteData image,
+    double down, {
+    bool rim = false,
+  }) {
+    final scale = scaleAt(down) * density;
+    final (across, along) = (width * density, height * density);
+    var sum = 0.0;
+    var count = 0;
+    Color colour(List<int> p) => Color.fromARGB(255, p[0], p[1], p[2]);
+    // Only the square around the pane or thing, as far as it is on screen.
+    final reach = ((rim ? 3.1 : 2.3) * scale).ceil();
+    for (
+      var y = math.max(0, along ~/ 2 - reach);
+      y < math.min(along, along ~/ 2 + reach);
+      y++
+    ) {
+      for (
+        var x = math.max(0, across ~/ 2 - reach);
+        x < math.min(across, across ~/ 2 + reach);
+        x++
+      ) {
+        final (dx, dy) = (
+          (x - (across - 1) / 2) / scale,
+          (y - (along - 1) / 2) / scale,
+        );
+        final away = math.sqrt(dx * dx + dy * dy);
+        // The bright band is at most 0.06 m wide, but never under a pixel.
+        final inside = rim
+            ? (away - 2.97).abs() < math.max(0.03, 0.6 / scale)
+            : away < 2.3;
+        if (!inside) continue;
+        final p = pixel(behind, x, y, across);
+        final q = pixel(image, x, y, across);
+        if (!rim &&
+            (p[0] - q[0]).abs() < 6 &&
+            (p[1] - q[1]).abs() < 6 &&
+            (p[2] - q[2]).abs() < 6) {
+          continue;
+        }
+        sum += colourDistance(colour(p), colour(q));
+        count++;
+      }
+    }
+    expect(count, greaterThan(0));
+    return sum / count;
+  }
+
   /// Pixels for a metre this far down.
   double scaleAt(double down) =>
       height /
       2 /
       math.tan(balance.physics.verticalFovDegrees * math.pi / 360) /
       down;
-
-  ({double x, double y}) spot(double x, double down, double z) => (
-    x: (width - 1) / 2 + x * scaleAt(down),
-    y: (height - 1) / 2 + z * scaleAt(down),
-  );
-
-  static List<int> at(ByteData image, double x, double y) =>
-      pixel(image, x.round(), y.round(), width);
 }
 
 /// The camera [into] metres into a room of a world, with nothing in it.

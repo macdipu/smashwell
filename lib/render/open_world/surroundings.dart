@@ -63,8 +63,7 @@ class Surroundings {
   /// The halos on screen, for tests and pictures.
   List<String> get shownHalos => [
     for (final h in _halos?.shown ?? const <HaloWish>[])
-      '${h.isFrame ? 'frame' : 'piece'} at ${h.depth.round()} m: '
-          '${h.strength.toStringAsFixed(2)}',
+      '${h.isFrame ? 'frame' : 'piece'} ${h.strength.toStringAsFixed(2)}',
   ];
 
   /// The look of the room that the camera of [state] is in.

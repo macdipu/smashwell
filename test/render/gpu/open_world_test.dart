@@ -1,10 +1,27 @@
+// The open worlds in the real scene, with the kit of world 2. Pictures of them
+// come with --dart-define=PICTURES=<folder>.
+import 'dart:math' as math;
+
+import 'package:flame_3d/core.dart' show Vector3;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit.dart';
+import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../well/fake_sim.dart';
+import '../well/obstacle_room.dart';
+import '../well/watched_renderer.dart';
 import 'harness.dart';
+import 'in_world.dart';
 import 'open_stage.dart';
+
+/// The limits of `docs/decisions.md` and `docs/assets.md`.
+const _mostCalls = 200;
+const _mostLandCalls = 70;
+const _mostLandTriangles = 30000;
+const _mostTriangles = 60000;
 
 void main() {
   if (!setUpGpuTests('open worlds')) return;
@@ -19,33 +36,386 @@ void main() {
     await body(stage);
   });
 
-  openTest('looks', {2}, (stage) async {
-    stage.showLarge();
-    for (final (room, into) in [(1, 45.0), (3, 60.0), (6, 100.0)]) {
-      final state = openState(room: room, into: into);
-      final camera = state.cameraDepth;
-      state.panes.addAll([
-        FakePane(id: 1, depth: camera + 5.5, pattern: 2)..released.add(3),
-        FakePane(id: 2, depth: camera + 11.5),
-        FakePane(id: 3, depth: camera + 20, type: PaneType.gap),
-        FakePane(id: 4, depth: camera + 30),
-      ]);
-      state.gems.addAll([
-        FakeGem(id: 1, depth: camera + 4.5, x: -0.9, z: 1.3),
-        FakeGem(id: 2, depth: camera + 4.5, x: 0.9, z: -1, kind: GemKind.jade),
-        FakeGem(
-          id: 3,
-          depth: camera + 4.5,
-          x: -0.9,
-          z: -1.3,
-          kind: GemKind.star,
-        ),
-        FakeGem(id: 4, depth: camera + 16, x: 1, z: 0.5),
-      ]);
-      await stage.draw(state, 'look_${room}_${into.round()}');
-      debugPrint(
-        '${stage.scene.surroundings.shownHalos} ${stage.calls} calls ${stage.triangles} triangles',
+  openTest('every room of world 2 in play', {2}, (stage) async {
+    if (OpenStage.large) stage.showLarge();
+    for (final (room, into) in [
+      (1, 6.0),
+      (1, 45.0),
+      (2, 90.0),
+      (3, 60.0),
+      (4, 30.0),
+      (5, 110.0),
+      // The well after it is not in view yet.
+      (6, 60.0),
+    ]) {
+      final state = openState(
+        room: room,
+        into: into,
+        start: 720 + 138.0 * (room - 1),
       );
+      _fill(state);
+      await stage.draw(state, 'w02_room${room}_${into.round()}');
+      final cost = await stage.costOf(stage.renderer.land);
+      debugPrint(
+        'room $room, ${into.round()} m: ${stage.calls + cost.calls} calls, '
+        'of the world ${cost.calls} and ${cost.triangles} triangles; '
+        '${stage.scene.surroundings.shownHalos}',
+      );
+      expect(cost.calls, inInclusiveRange(10, _mostLandCalls));
+      expect(cost.triangles, inInclusiveRange(8000, _mostLandTriangles));
+      expect(stage.renderer.walls(stage.models), isEmpty);
     }
   });
+
+  openTest('the border between two worlds', {2, 3}, (stage) async {
+    if (OpenStage.large) stage.showLarge();
+    for (final (name, world, end) in [
+      ('well_to_open', 1, 720.0),
+      ('open_to_open', 2, 1548.0),
+      ('open_to_well', 3, 2484.0),
+    ]) {
+      for (final off in [-45.0, -20.0, -6.0, 1.0, 8.0, 16.0]) {
+        final before = off < 0;
+        final state = openState(
+          world: before ? world : world + 1,
+          room: before ? 6 : 1,
+          start: before ? end - 138 : end,
+          into: before ? 138 + off : off,
+        );
+        _fill(state);
+        await stage.draw(state, '${name}_${off.round()}');
+        final calls = stage.calls;
+        final land = stage.renderer.land;
+        final cost = await stage.costOf(land);
+        debugPrint(
+          '$name, $off m: $calls calls, of the open worlds ${cost.calls} and '
+          '${cost.triangles} triangles',
+        );
+        expect(calls, lessThanOrEqualTo(_mostCalls));
+        expect(cost.calls, lessThanOrEqualTo(_mostLandCalls));
+        expect(cost.triangles, lessThanOrEqualTo(_mostLandTriangles));
+        // Walls never reach into an open world, by more than half a section.
+        for (final wall in stage.renderer.walls(stage.models)) {
+          // The scene is moved back to its origin every 1,000 m.
+          var depth = placeOf(wall).y;
+          while (depth < state.cameraDepth - 500) {
+            depth += 1000;
+          }
+          expect(
+            stage.scene.surroundings.isOpenAt(depth),
+            isFalse,
+            reason: '$name $off: a wall at $depth',
+          );
+        }
+      }
+    }
+  });
+
+  openTest('the fullest Calm room is inside the limits', {2}, (stage) async {
+    if (OpenStage.large) stage.showLarge();
+    const start = 720 + 2 * 138.0;
+    var most = (calls: 0, triangles: 0);
+    var land = (calls: 0, triangles: 0);
+    for (var into = 0.0; into < 138; into += 6) {
+      stage.scene.restart();
+      final state = openState(room: 3, start: start, into: into);
+      _fillAll(state);
+      stage.breakThree(state);
+      await stage.draw(state, into == 60 ? 'calm_full' : null);
+      expect(stage.scene.liveShards, FlyingShards.capacity);
+      final all = (calls: stage.calls, triangles: stage.triangles);
+      final cost = await stage.costOf(stage.renderer.land);
+      most = _larger(most, all);
+      land = _larger(land, cost);
+    }
+    debugPrint('fullest Calm room: at most $most, of the world $land');
+    expect(most.calls, lessThanOrEqualTo(_mostCalls));
+    expect(most.triangles, lessThanOrEqualTo(_mostTriangles));
+    expect(land.calls, inInclusiveRange(20, _mostLandCalls));
+    expect(land.triangles, inInclusiveRange(20000, _mostLandTriangles));
+  });
+
+  for (final late in [false, true]) {
+    final name = late ? 'late' : 'early';
+    openTest('all $name obstacles in an open world', {2}, (stage) async {
+      if (OpenStage.large) stage.showLarge();
+      final plans = [
+        ('test', late ? stage.rooms.lateRoom() : stage.rooms.testRoom()),
+        ('full', late ? stage.rooms.fullLateRoom() : stage.rooms.fullRoom()),
+      ];
+      for (final (kind, plan) in plans) {
+        stage.scene.restart();
+        final sim = stage.rooms.start(plan);
+        final random = SeededRandom(4);
+        var most = (calls: 0, triangles: 0);
+        var land = (calls: 0, triangles: 0);
+        while (sim.state.phase == RunPhase.playing && sim.state.step < 720) {
+          stage.scene.afterStep(sim.state, sim.step());
+          final step = sim.state.step;
+          if (kind == 'full' && step % 9 == 0) {
+            sim.throwBall(
+              Aim(
+                x: random.nextDouble() * 4 - 2,
+                depth: 8,
+                z: random.nextDouble() * 4 - 2,
+              ),
+            );
+          }
+          // The button of the door at 46 m, so that it slides open.
+          if (kind == 'test' && !late && step == 330) {
+            throwAt(sim, 1, 38, 1.5);
+          }
+          if (step % 60 != 1 && !(step > 350 && step % 20 == 1)) continue;
+          await stage.draw(
+            InWorld(2, sim.state, room: 3),
+            '${name}_${kind}_$step',
+          );
+          most = _larger(most, (
+            calls: stage.calls,
+            triangles: stage.triangles,
+          ));
+          land = _larger(land, await stage.costOf(stage.renderer.land));
+        }
+        debugPrint('$name $kind: at most $most, of the world $land');
+        expect(most.calls, lessThanOrEqualTo(_mostCalls));
+        expect(most.triangles, lessThanOrEqualTo(_mostTriangles));
+        expect(land.calls, lessThanOrEqualTo(_mostLandCalls));
+        expect(land.triangles, lessThanOrEqualTo(_mostLandTriangles));
+      }
+    });
+  }
+
+  openTest('nothing but frames is near the play zone', {2}, (stage) async {
+    for (var into = 0.0; into < 138; into += 23) {
+      for (final room in [3, 6]) {
+        final state = openState(room: room, into: into);
+        _fill(state);
+        await stage.draw(state);
+        final kit = stage.kits[2]!;
+        for (final part in stage.renderer.land) {
+          final shape = part.shape;
+          final least = _fromAxis(part);
+          if (shape == _shapeOf(kit.frame)) {
+            expect(least, greaterThan(3.0));
+          } else if (kit.marks.any((m) => _shapeOf(m.model) == shape) ||
+              kit.things.any((m) => _shapeOf(m.model) == shape)) {
+            expect(least, greaterThan(KitPiece.freeMetres - 0.001));
+          }
+        }
+      }
+    }
+  });
+
+  for (final (world, rooms) in [
+    (2, [3, 6]),
+    (12, [1, 6]),
+  ]) {
+    openTest('everything stands out in world $world', {world}, (stage) async {
+      await _expectContrast(stage, world, rooms);
+    });
+  }
+}
+
+/// What a player usually sees.
+void _fill(FakeState state) {
+  final camera = state.cameraDepth;
+  state.panes.addAll([
+    FakePane(id: 1, depth: camera + 5.5, pattern: 2)..released.add(3),
+    FakePane(id: 2, depth: camera + 11.5),
+    FakePane(id: 3, depth: camera + 20, type: PaneType.gap),
+    FakePane(id: 4, depth: camera + 30),
+    FakePane(id: 5, depth: camera + 40, type: PaneType.gap),
+  ]);
+  state.gems.addAll([
+    FakeGem(id: 1, depth: camera + 4.5, x: -0.9, z: 1.3),
+    FakeGem(id: 2, depth: camera + 4.5, x: 0.9, z: -1, kind: GemKind.jade),
+    FakeGem(id: 3, depth: camera + 4.5, x: -0.9, z: -1.3, kind: GemKind.star),
+    FakeGem(id: 4, depth: camera + 16, x: 1, z: 0.5),
+  ]);
+}
+
+/// As much as the pools hold, and more than any room has: 12 whole panes with
+/// an opening and 4 broken ones, 20 gems, 4 power-ups and 24 balls.
+void _fillAll(FakeState state) {
+  final camera = state.cameraDepth;
+  for (var i = 0; i < 16; i++) {
+    final pane = FakePane(
+      id: 10 + i,
+      depth: camera + 4 + 3.5 * i,
+      type: PaneType.gap,
+      pattern: 1 + i % 3,
+    );
+    if (i % 4 == 3) pane.released.add(0);
+    state.panes.add(pane);
+  }
+  for (var i = 0; i < 20; i++) {
+    state.gems.add(
+      FakeGem(
+        id: i,
+        depth: camera + 3 + 2.5 * i,
+        x: 1.8 * math.cos(i * 2),
+        z: 1.8 * math.sin(i * 2),
+        kind: GemKind.values[i % 3],
+      ),
+    );
+  }
+  for (var i = 0; i < 4; i++) {
+    state.powerUps.add(
+      FakePowerUp(
+        id: i,
+        depth: camera + 7 + 9 * i,
+        kind: PowerUpKind.values[i % 3],
+      ),
+    );
+  }
+  for (final (i, ball) in state.balls.cast<FakeBall>().indexed) {
+    final (x, z) = (1.4 * math.cos(i * 1.7), 2.2 * math.sin(i * 1.7));
+    final depth = camera + 3 + 1.6 * i;
+    ball
+      ..active = true
+      ..id = i
+      ..x = x
+      ..previousX = x
+      ..z = z
+      ..previousZ = z
+      ..depth = depth
+      ..previousDepth = depth;
+  }
+}
+
+typedef _Cost = ({int calls, int triangles});
+
+_Cost _larger(_Cost a, _Cost b) => (
+  calls: math.max(a.calls, b.calls),
+  triangles: math.max(a.triangles, b.triangles),
+);
+
+Object _shapeOf(Object model) => (model as LoadedModel).shapes.single;
+
+/// The distance of the nearest corner of [part] from the axis.
+double _fromAxis(PlacedPart part) {
+  final at = part.shape.surface.positions;
+  var least = double.infinity;
+  final corner = Vector3.zero();
+  for (var i = 0; i < at.length; i += 3) {
+    corner.setValues(at[i], at[i + 1], at[i + 2]);
+    part.matrix.transform3(corner);
+    least = math.min(
+      least,
+      math.sqrt(corner.x * corner.x + corner.z * corner.z),
+    );
+  }
+  return least;
+}
+
+/// Draws each thing at 7, 15 and 30 m with several backgrounds, and compares
+/// its pixels with what is behind it.
+Future<void> _expectContrast(
+  OpenStage stage,
+  int world,
+  List<int> rooms,
+) async {
+  final start = world == 2 ? 720.0 : 13320.0;
+  stage.lookClosely();
+  final length = stage.balance.roomDepth(world);
+  final found = <String, double>{};
+  for (final room in rooms) {
+    for (final part in [0.15, 0.4, 0.65, 0.9]) {
+      final camera = start + (room - 1 + part) * length;
+      FakeState state() => openState(
+        world: world,
+        room: room,
+        start: start + (room - 1) * length,
+        depth: length,
+        into: camera - start - (room - 1) * length,
+      );
+      final empty = await stage.draw(state());
+      for (final depth in [7.0, 15.0, 30.0]) {
+        Future<void> measure(
+          String what,
+          void Function(FakeState state) put, {
+          ByteData? behind,
+          bool rim = false,
+        }) async {
+          final now = state();
+          put(now);
+          final value = stage.contrast(
+            behind ?? empty,
+            await stage.draw(now),
+            depth,
+            rim: rim,
+          );
+          final key = '$what at ${depth.round()} m';
+          found[key] = math.min(found[key] ?? 1, value);
+        }
+
+        for (final kind in GemKind.values) {
+          await measure(
+            kind.name,
+            (s) => s.gems.add(
+              FakeGem(id: 1, depth: camera + depth, x: 0.8, z: 1, kind: kind),
+            ),
+          );
+        }
+        for (final kind in PowerUpKind.values) {
+          await measure(
+            kind.name,
+            (s) => s.powerUps.add(
+              FakePowerUp(id: 1, depth: camera + depth, kind: kind),
+            ),
+          );
+        }
+        void ball(FakeState s) => s.balls.first
+          ..active = true
+          ..x = 0.8
+          ..previousX = 0.8
+          ..z = -1
+          ..previousZ = -1
+          ..depth = camera + depth
+          ..previousDepth = camera + depth;
+        await measure('ball', ball);
+        final type = world == 12 ? PaneType.heart : PaneType.flat;
+        void pane(FakeState s) => s.panes.add(
+          FakePane(
+            id: 1,
+            depth: camera + depth,
+            type: type,
+            hitsLeft: type == PaneType.heart ? 4 : 1,
+          ),
+        );
+        // The frame comes with the pane, so only the rim is compared.
+        await measure('edge of ${type.name} glass', pane, rim: true);
+        if (type != PaneType.heart) continue;
+        // Things in front of the Heart pane, 1.5 m above it.
+        final now = state();
+        now.panes.add(
+          FakePane(id: 1, depth: camera + depth + 1.5, type: type, hitsLeft: 4),
+        );
+        final glass = await stage.draw(now);
+        for (final kind in GemKind.values) {
+          await measure('${kind.name} on Heart glass', behind: glass, (s) {
+            s.panes.addAll(now.panes);
+            s.gems.add(
+              FakeGem(id: 1, depth: camera + depth, x: 0.8, z: 1, kind: kind),
+            );
+          });
+        }
+        await measure('ball on Heart glass', behind: glass, (s) {
+          s.panes.addAll(now.panes);
+          ball(s);
+        });
+      }
+    }
+  }
+  for (final MapEntry(:key, :value) in found.entries) {
+    debugPrint('world $world, $key: ${value.toStringAsFixed(3)}');
+  }
+  for (final MapEntry(:key, :value) in found.entries) {
+    final least = key.startsWith('edge')
+        ? 0.25
+        : key.startsWith('ball')
+        ? 0.22
+        : 0.14;
+    expect(value, greaterThanOrEqualTo(least), reason: 'world $world, $key');
+  }
 }

@@ -1,11 +1,12 @@
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// The same state in another world, for its colours. The script knows only
-/// world 1.
+/// The same state in another world, and room if given, for its looks. The
+/// script knows only world 1.
 class InWorld implements GameState {
-  InWorld(this.world, this._state);
+  InWorld(this.world, this._state, {this._room});
 
   final GameState _state;
+  final int? _room;
 
   @override
   final int world;
@@ -30,7 +31,7 @@ class InWorld implements GameState {
   @override
   int get ballsPerThrow => _state.ballsPerThrow;
   @override
-  int get room => _state.room;
+  int get room => _room ?? _state.room;
   @override
   double get roomStartDepth => _state.roomStartDepth;
   @override

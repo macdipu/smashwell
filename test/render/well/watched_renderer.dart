@@ -10,6 +10,8 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   final List<PlacedPart> batched = [];
   final Map<PlacedPart, SceneLook> batchedLooks = {};
 
+  final List<SceneGroup> groups = [];
+
   double cameraDepth = 0;
   double tiltX = 0;
   double tiltZ = 0;
@@ -34,6 +36,33 @@ class WatchedRenderer extends Flame3dSceneRenderer {
     }
     return added;
   }
+
+  @override
+  SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
+    final added = super.addGroup(model, look, copies: copies);
+    groups.add(added);
+    return added;
+  }
+
+  @override
+  void remove(Iterable<ScenePart> parts) {
+    super.remove(parts);
+    final gone = Set<ScenePart>.identity()..addAll(parts);
+    slots.removeWhere(gone.contains);
+    groups.removeWhere((group) => group.parts.any(gone.contains));
+  }
+
+  /// All parts on screen of the open worlds.
+  List<PlacedPart> get land => [
+    for (final slot in slots)
+      if (slot.visible &&
+          (slot.look.finish == SceneFinish.land ||
+              slot.look.finish == SceneFinish.halo))
+        slot,
+    for (final group in groups)
+      for (final part in group.parts)
+        if (part.visible) part as PlacedPart,
+  ];
 
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) {

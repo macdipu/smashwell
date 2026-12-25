@@ -5,7 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
+  double x = 0;
   double depth = 0;
+  double z = 0;
+  SceneModel? model;
+  SceneLook? look;
 
   @override
   String get name => '';
@@ -14,21 +18,30 @@ class FakePart implements SceneSlot {
   @override
   double fade = 1;
   @override
-  void moveTo({required double x, required double depth, required double z}) =>
-      this.depth = depth;
+  void moveTo({required double x, required double depth, required double z}) {
+    this
+      ..x = x
+      ..depth = depth
+      ..z = z;
+  }
+
   @override
   void turnTo({required double x, required double y, required double z}) {}
   @override
-  void show(SceneModel model, SceneLook look, {int part = 0}) {}
+  void show(SceneModel model, SceneLook look, {int part = 0}) {
+    this
+      ..model = model
+      ..look = look;
+  }
 }
 
 class FakeModel implements SceneModel {
-  FakeModel([this.partNames = const []]);
+  FakeModel([this.partNames = const [], this.triangleCount = 0]);
 
   @override
   final List<String> partNames;
   @override
-  int get triangleCount => 0;
+  final int triangleCount;
   @override
   ({double x, double z}) originOf(int part) => (x: 0, z: 0);
   @override
@@ -137,9 +150,12 @@ class FakeRenderer implements SceneRenderer {
     return added;
   }
 
+  /// Of each model of an open world.
+  int landTriangles = 1000;
+
   @override
   Future<List<SceneModel>> readLand(List<Uint8List> files) async => [
-    for (final _ in files) FakeModel(const ['land']),
+    for (final _ in files) FakeModel(const ['land'], landTriangles),
   ];
   @override
   void upload(SceneModel model) {}
@@ -169,5 +185,7 @@ class FakeRenderer implements SceneRenderer {
     required Color color,
     required double start,
     required double end,
-  }) {}
+  }) => fog = color;
+
+  Color? fog;
 }
