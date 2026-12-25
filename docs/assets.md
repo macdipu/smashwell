@@ -132,6 +132,7 @@ tools/assets/
 build/assets/      output being tested, not committed
 build/previews/    preview images, not committed
 assets/models/ assets/textures/ assets/ui/ assets/audio/   approved files
+assets/home/       approved pictures of Home. The rest of a kit, with its JSON, is in assets/models/
 ```
 
 Scripts read both JSON files through `tools/assets/lib/asset_config.py`, which stops with the file and field name on a bad value. Status is `planned`, `built`, `rejected`, `approved` or `fallback`. Check both files after every edit:
