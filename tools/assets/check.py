@@ -17,6 +17,9 @@ Sounds work the same way, with a Sound instead of an Asset. Every one gets the c
 which measure the decoded file. Music has its rules in lib/music.py. No check can say whether a
 sound is pleasant: a person must listen.
 
+The kits of open worlds have their rules in lib/kit_rules.py. Each world in lib/kits gets them. The
+picture of Home needs Blender itself to be read.
+
 Every asset, whatever its rules, must have finite numbers, a different name for each object,
 a material on every face, and no
 textures, vertex colours, extensions or animation, because those can change what the player
@@ -39,6 +42,8 @@ import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
 import items  # noqa: E402
+import kit_rules  # noqa: E402
+import kits  # noqa: E402
 import mech  # noqa: E402
 import music  # noqa: E402
 import shards  # noqa: E402
@@ -1897,6 +1902,16 @@ def piece_rules(kind):
             one_material, style_material, flat_normals, box(gem_size(kind)), whole_again(kind)]
 
 
+def kit_model_rules(name):
+    """The rules for a model of an open kit, by its part."""
+    part = name.split("_")[1]
+    own = {"ground": [], "mark": [kit_rules.joins_itself], "thing": [],
+           "frame": [kit_rules.frame_place]}[part]
+    return [one_object, triangles(kit_rules.TRIANGLES[part]), kit_rules.open_surface, moved(),
+            one_material, style_material, allow("COLOR_0"), kit_rules.corner_colours,
+            kit_rules.small_glow, kit_rules.seen_from_above, kit_rules.kit_size, *own]
+
+
 ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
@@ -1905,6 +1920,10 @@ RULES = {
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
+    **{f"{world}_{part}": kit_model_rules(f"{world}_{part}")
+       for world in kits.KITS for part in kits.models(world)},
+    # The picture and the list of a kit are no models: see check_kit_file.
+    **{f"{world}_{part}": [] for world in kits.KITS for part in (kits.HOME, kits.FACTS)},
     **{name: rules for pane_type in asset_config.PANES
        for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
@@ -1978,6 +1997,28 @@ def check_icon(name, folder, style, entry):
     return run([icon_sizes], icon) or run(RULES[name], icon), icon
 
 
+@dataclass
+class KitFile:
+    """The picture of Home or the list of facts of an open kit."""
+    summary: str
+
+
+def check_kit_file(name, folder, style):
+    world, _, part = name.partition("_")
+    if part == kits.FACTS:
+        path = folder / f"{name}.json"
+        return (kit_rules.facts_problems(folder, world, style),
+                KitFile(f"{path.stat().st_size} bytes"))
+    path = folder / f"{name}.webp"
+    size = path.stat().st_size
+    try:
+        pixels = kit_rules.read_picture(path)
+    except (ImportError, RuntimeError, ValueError) as error:
+        return [str(error)], None
+    return (kit_rules.home_problems(pixels, size),
+            KitFile(f"{pixels.shape[1]} x {pixels.shape[0]}, {size} bytes"))
+
+
 def check_asset(name, folder, style, manifest):
     """Returns (list of problems, model or sound clip or None)."""
     entry = next((a for a in manifest["assets"] if a["name"] == name), None)
@@ -1995,6 +2036,8 @@ def check_asset(name, folder, style, manifest):
         return check_texture(name, folder, style)
     if name == "store_icon":
         return check_icon(name, folder, style, entry)
+    if name.partition("_")[2] in (kits.HOME, kits.FACTS):
+        return check_kit_file(name, folder, style)
     try:
         model = glb.read(folder / f"{name}.glb")
     except glb.GlbError as error:
@@ -2014,6 +2057,8 @@ def check_asset(name, folder, style, manifest):
 
 
 def describe(model):
+    if isinstance(model, KitFile):
+        return model.summary
     if isinstance(model, sounds.Clip) and model.channels == music.CHANNELS:
         return music.describe(model)
     if isinstance(model, sounds.Clip):

@@ -28,7 +28,7 @@ Pane types: flat, gap, rotating, thick, frosted, iris, linked, heart. What is sp
 
 Each broken pane has a JSON file listing every shard's ID, centre, outline, neighbours and whether it touches the rim. The game rules use it.
 
-`manifest.json` still has the planned walls and props of worlds 2 to 24. They are not made any more. The task that writes the first script for an open kit replaces those entries, with the rules in `asset_config.py` and `check.py`.
+The kit of a world also has a list of facts for the renderer, such as `w07_kit.json`. `manifest.json` only names the kits that have a script, so far w02.
 
 ## Kit of an open world
 
@@ -39,19 +39,55 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 | Far ground | 1,900 | 1 | A disc 660 m wide, finer in the middle, 330 to 150 m below the camera |
 | Landmark | 1,500 | 10 | 12 to 24 m high. If it goes on through the world, such as a stem, it is a piece of exactly 24 m that joins itself |
 | Prop | 280 | 26 | 1 to 6 m wide |
-| Frame | 300 | 10 | From 3.005 m outwards, at most 0.5 m wide, 0.12 m below the pane |
+| Frame | 300 | 10 | From 3.005 m to 3.505 m from the middle, 0.12 m below the pane |
 | Halos | 20 | 8 | Made by the renderer, no file |
 | Points | 10 | 64, in at most 14 pieces | Made by the renderer, no file |
 | Together | 27,980 | 69 draw calls | Under 30,000 and 70 |
 
 - **Free middle:** only frames may be nearer to the middle than 3.3 m, and never nearer than 3.005 m. A frame never covers the bright edge of its pane.
 - **One frame for every pane.** The opening of a gap pane has a radius of 0.3 and its middle 0.55 from the axis, as shares of the shaft radius. That leaves 0.45 m of glass to the rim, so no frame reaches into it. The renderer adds a thin glowing ring at the opening. Nothing else in a kit may look like it: no closed thin glowing ring between 1 and 3 m wide. Rims of that size have gaps.
-- **What holds a frame** may reach further out than the frame. It covers at most two thirds of the way around, so that rims behind each other do not become a tube.
+- **What holds a frame** may reach further out than the frame. It goes on to at least 4 m, and where it leaves the frame it covers at most 10% of the way around. A leaf that ends at 3.55 m holds nothing and is too wide. Up to 3.505 m the frame covers at least a quarter of the way around. At all distances together it covers at most two thirds, so that rims behind each other do not become a tube.
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
 - **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
-- **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
+- **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Behind the buttons this holds for every pixel. Behind the name 0.2% of the pixels may be stars, up to 0.5. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
+- **Limits that `check.py` adds:** the far ground is at most 20 m from its lowest to its highest point. The radius of a halo is at most 8 m. At most 5% of the area of a model may face down so steeply that no camera angle shows it.
+- **Checked by eye only:** that nothing important is in the outer 12% of Home, and that no single closed glowing shape in play is 0.6 to 1.2 m wide, because it would look like a gem.
+- **Two files say the rest.** `openWorlds.worlds.<world>.kitColours` in `style.json` holds the own colours for the slots 0, 1 and 2: `ground` for the far ground and `near` for everything else. A GLB only has the first of them, as the colour of its material. The glowing slot has the main light of the world. `w02_kit.json` has the number of `landmarks` and `props`, the landmarks that go on through the world (`goesOn`), and `halos`: for each model where a soft light belongs, with `x`, `y`, `z` and `radius` in metres.
+
+### Adding a world
+
+A kit needs one module, colours, and entries in the manifest. The scripts and rules stay as they are.
+
+1. Read the world's row in `docs/style.md` and its entry in `style.json`: landmarks, props, frame, `glowParts`.
+2. Add `kitColours` to its entry in `style.json`, three colours for `ground` and three for `near`. The loader stops if a gem, power-up, the ball or glass does not stand out in front of one of them.
+3. Add a line to `KITS` in `tools/assets/lib/kits/__init__.py` with the numbers of landmarks and props. The names, the rules in `check.py` and the entries that the manifest needs all follow from it.
+4. Write `tools/assets/lib/kits/<world>.py`, like `w02.py`. It has:
+   - `PARTS`: a function for each model, which draws on a `Shape` of `lib/kit_shapes.py` in the coordinates of the game
+   - `SHADOW_M`: how far the parts of a model shade each other, where 0.75 m is not right
+   - `GOES_ON` and `HALOS`, as in the JSON
+   - `home(scene)`: the picture of Home, with the `Scene` of `lib/kit_home.py`
+5. Add the entries to `manifest.json`: script `make_kit.py`, `--world` and `--part`, and seeds of their own, 20 and the number of the world and 01 to 13, such as 20201 for the ground of w02. Correct the count in `test_asset_config.py`.
+6. Build, check, and look at every picture. `--part all` makes the whole kit:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_kit.py -- --world w02 --part all --out build/assets
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/check.py -- w02_ground_01 w02_mark_01 w02_home_01 w02_kit
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_kit.py -- --world w02
+```
+
+`preview_kit.py` draws each model from three sides, Home, and three moments of a fall. `--compare` puts the kit of another folder beside it, `--parts` picks some. Its light is only like that of the game, so judge the finished look in the engine.
+
+What to know when drawing:
+
+- `Shape.build` leaves out faces that point down, bakes the shadow, adds the light of every `shape.glow`, and stops on a broken surface. Spots on a cap throw no shadow.
+- A stem that goes on needs `flat_ends=True`, the same radius, place, light and shade at both ends, and `shape.same` for the normals.
+- Put triangles where the outline is: a cap has more points on its rim than in its middle.
+- Nothing in the picture of Home may be bright where the name and buttons go. Keep fireflies out of both, with `scene.down`. Stars may only be behind the name.
 
 ## Old walls and props, world 1 only
 
@@ -87,6 +123,7 @@ tools/assets/
   style.json       colours, shapes, sizes
   manifest.json    every asset: script, args, seed, status
   lib/             shared helpers
+  lib/kits/        one module for each open world
   make_*.py        one script per asset group
   check.py         automatic checks
   preview.py       preview renders
@@ -95,6 +132,7 @@ tools/assets/
 build/assets/      output being tested, not committed
 build/previews/    preview images, not committed
 assets/models/ assets/textures/ assets/ui/ assets/audio/   approved files
+assets/home/       approved pictures of Home. The rest of a kit, with its JSON, is in assets/models/
 ```
 
 Scripts read both JSON files through `tools/assets/lib/asset_config.py`, which stops with the file and field name on a bad value. Status is `planned`, `built`, `rejected`, `approved` or `fallback`. Check both files after every edit:
@@ -295,7 +333,7 @@ blender --background --factory-startup --python-exit-code 1 \
 
 | Check | Limit |
 | --- | --- |
-| Open kit | The limits in "Kit of an open world". No rules in `check.py` yet: they come with the first script |
+| Open kit | The limits in "Kit of an open world", and 330 KB for the models of a world. A landmark that goes on ends as it begins, also in its light. The calm parts of Home are measured. Rules: `lib/kit_rules.py`, tests: `test_kits.py` |
 | Old wall section | 2,800 triangles, with no outside or flat ends |
 | Old prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
@@ -360,7 +398,7 @@ A broken pane adds up to 714. Doors and rods count as panes in the budget of a r
 
 **Power-up models must stay under 320 triangles.** With that the total is at most 50,372, which leaves room for 13 broken flat panes.
 
-**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. The music is an estimate too.
+**Size of all assets.** The size of open kits is worked out from the most triangles they may have, at 41 bytes each. The first one, w02, has 270 KB and a picture of 100 KB. The music is an estimate too.
 
 | Part | Files | MB |
 | --- | --- | --- |

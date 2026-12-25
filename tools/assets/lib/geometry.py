@@ -91,8 +91,9 @@ def pieces(triangles):
     return list(groups.values())
 
 
-def surface_problems(points, triangles):
-    """Returns a list of reasons the mesh is not closed with all faces outward."""
+def surface_problems(points, triangles, is_open=False):
+    """Returns a list of reasons the mesh is not closed with all faces outward. With is_open=True it
+    may have holes, where faces are left out that nobody sees, and only broken faces count."""
     if not triangles:
         return ["has no triangles"]
     bad = bad_points(points)
@@ -113,13 +114,13 @@ def surface_problems(points, triangles):
     holes = sum(sum(uses) == 1 for uses in edges.values())
     crowded = sum(sum(uses) > 2 for uses in edges.values())
     flipped = sum(uses in ([2, 0], [0, 2]) for uses in edges.values())
-    if holes:
+    if holes and not is_open:
         problems.append(f"not closed: {holes} edges belong to only one face")
     if crowded:
         problems.append(f"{crowded} edges belong to more than two faces")
     if flipped:
         problems.append(f"inside-out faces: they disagree across {flipped} edges")
-    if not (holes or crowded or flipped):
+    if not (is_open or holes or crowded or flipped):
         inside_out = sum(volume_and_centre(points, piece)[0] <= 0 for piece in pieces(triangles))
         if inside_out:
             problems.append(f"inside-out faces: {inside_out} whole pieces face inwards")

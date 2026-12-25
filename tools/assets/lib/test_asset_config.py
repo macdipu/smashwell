@@ -34,7 +34,7 @@ class RealFiles(unittest.TestCase):
     def test_load(self):
         _, manifest = config.load()
         config.require_blender(manifest)
-        self.assertEqual(len(manifest["assets"]), 310)
+        self.assertEqual(len(manifest["assets"]), 160)
 
     def test_only_the_glass_of_the_button_is_glass(self):
         glass = config.material_values(STYLE, "glass_flat_whole")
@@ -180,9 +180,9 @@ class BrokenCopies(unittest.TestCase):
     def asset(self, field, value, message):
         data = copy.deepcopy(MANIFEST)
         if value is None:
-            del data["assets"][5][field]
+            del data["assets"][1][field]
         else:
-            data["assets"][5][field] = value
+            data["assets"][1][field] = value
         self.fails(message, manifest=data)
 
     def test_style(self):
@@ -287,16 +287,36 @@ class BrokenCopies(unittest.TestCase):
         self.asset("args", first["args"], "script and args: duplicate of assets[0]")
         self.asset("name", "w25_wall_01", "name: unknown world key 'w25'")
         self.asset("args", ["--world", "w00"], "args: unknown world key 'w00'")
-        self.asset("args", ["--world", "w02", "--variant", "9"], "args: --variant must be '2'")
-        self.asset("args", ["--world", "w05", "--variant", "2", "x"], "args: --world must be 'w02'")
-        self.asset("args", ["--world", "w02", "--variant"], "args: --variant must be '2'")
+        self.asset("args", ["--world", "w01", "--variant", "9"], "args: --variant must be '2'")
+        self.asset("args", ["--world", "w05", "--variant", "2", "x"], "args: --world must be 'w01'")
+        self.asset("args", ["--world", "w01", "--variant"], "args: --variant must be '2'")
         self.asset("seed", None, "seed: missing")
         self.asset("status", "done", "status: 'done'")
         self.asset("outputs", ["x.glb"], "outputs: expected")
         self.asset("script", "wall.py", "script: 'wall.py'")
 
+    def test_manifest_of_a_kit(self):
+        index = next(n for n, a in enumerate(MANIFEST["assets"]) if a["name"] == "w02_mark_01")
+        for args, message in ((["--world", "w02", "--part", "mark_09"], "--part must be 'mark_01'"),
+                              (["--world", "w03", "--part", "mark_01"], "--world must be 'w02'")):
+            data = copy.deepcopy(MANIFEST)
+            data["assets"][index]["args"] = args
+            self.fails(message, manifest=data)
+
+    def test_colours_of_a_kit(self):
+        path = "openWorlds.worlds.w02"
+        own = STYLE["openWorlds"]["worlds"]["w02"]["kitColours"]
+        self.style(f"{path}.kitColours", None, f"{path}.kitColours")
+        self.style(f"{path}.kitColours.near", own["near"][:2], "kitColours.near: needs 3 colours")
+        self.style(f"{path}.kitColours.near", [*own["near"][:2], "brown"], "is not a #RRGGBB colour")
+        self.style(f"{path}.kitColours.ground", [*own["ground"][:2], STYLE["gems"]["jade"]["colour"]],
+                   "glass is only 0.355 from colour 2")
+        self.style(f"{path}.landmarks", STYLE["openWorlds"]["worlds"]["w02"]["landmarks"][:2],
+                   "landmarks and props, but lib/kits has")
+
     def test_wrong_counts(self):
-        for name in ("w07_wall_03", "w24_prop_02", "music_w13", "ui_pause_01", "sfx_break_04"):
+        for name in ("w01_wall_03", "w01_prop_02", "w02_mark_03", "w02_home_01", "w02_kit",
+                     "music_w13", "ui_pause_01", "sfx_break_04"):
             data = copy.deepcopy(MANIFEST)
             data["assets"] = [a for a in data["assets"] if a["name"] != name]
             self.fails("manifest.json: assets: expected", manifest=data)

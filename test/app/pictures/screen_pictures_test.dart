@@ -38,7 +38,14 @@ void main() {
         final folder = Directory('build/screens')..createSync(recursive: true);
         final shown = <ui.Image>[];
         for (var world = 1; world <= ScreenLook.worldCount; world++) {
-          await showWorldScreen(tester, screen, ScreenLook.of(world));
+          final look = ScreenLook.of(world);
+          await showWorldScreen(tester, screen, look);
+          if (look.homePicture case final picture?) {
+            final context = tester.element(find.byKey(worldScreenKey));
+            await tester.runAsync(() => precacheImage(picture, context));
+            await tester.pump();
+            await tester.pump();
+          }
           final boundary = tester.renderObject<RenderRepaintBoundary>(
             find.byKey(worldScreenKey),
           );

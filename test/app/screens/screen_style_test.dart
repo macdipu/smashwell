@@ -167,7 +167,11 @@ void main() {
     final drawing = find.byWidgetPredicate(
       (widget) => widget is PreparedPicture && widget.painter is SketchPainter,
     );
-    await showWorldScreen(tester, WorldScreen.home, ScreenLook.of(2));
+    await showWorldScreen(
+      tester,
+      WorldScreen.home,
+      ScreenLook.of(2).withHomePicture(null),
+    );
     expect(drawing, findsOneWidget);
     final white = (await tester.runAsync(_whitePicture))!;
     for (final (picture, isDrawn) in [
@@ -198,7 +202,7 @@ void main() {
   ) async {
     usePhone(tester);
     for (var world = 1; world <= ScreenLook.worldCount; world++) {
-      final look = ScreenLook.of(world);
+      final look = ScreenLook.of(world).withHomePicture(null);
       await showWorldScreen(tester, WorldScreen.home, look);
       final name = tester.getRect(find.byType(GameName));
       await tester.pumpWidget(

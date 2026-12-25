@@ -315,7 +315,7 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | --- | --- | --- |
 | Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
-| Frosted glass | #F2F8FB at 98% opacity | 0.05 m thick |
+| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
 | Iris glass | #E6F7FF at 25% opacity | 0.05 m thick |
 | Linked glass | #E6F7FF at 25% opacity | 0.05 m thick |
 | Heart glass | #FFC2C3 at 40% opacity | 0.24 m thick, in 4 layers |

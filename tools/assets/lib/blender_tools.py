@@ -143,14 +143,14 @@ def points_and_triangles(obj):
     return [tuple(v.co) for v in obj.data.vertices], [tuple(p.vertices) for p in obj.data.polygons]
 
 
-def finish(obj, centre=None, stay=False, shell=None):
+def finish(obj, centre=None, stay=False, shell=None, is_open=False):
     """Makes an object ready for export, or stops with its name and the reason.
 
     Applies rotation and scale, turns faces into triangles, then puts the centre point at
     `centre`, or at the centre of its volume if None. The object ends at the world origin.
     With stay=True it stays in place instead, for shards that must fit together.
     shell is (points, triangles) that close a shape with a side nobody sees. It is only used to
-    look for holes, and is not added to the object.
+    look for holes, and is not added to the object. is_open=True allows holes: see geometry.py.
     """
     obj.data.transform(obj.matrix_basis)
     obj.matrix_basis = Matrix()
@@ -161,7 +161,7 @@ def finish(obj, centre=None, stay=False, shell=None):
     shape.to_mesh(obj.data)
     shape.free()
 
-    problems = geometry.surface_problems(*geometry.joined(points_and_triangles(obj), shell))
+    problems = geometry.surface_problems(*geometry.joined(points_and_triangles(obj), shell), is_open)
     if problems:
         sys.exit(f"ERROR: {obj.name}: {'; '.join(problems)}")
     if centre is None:
@@ -193,9 +193,14 @@ def set_surface(obj, triangles, normals, uvs, shades=None):
 
 def set_shades(obj, shades):
     """Stores how open each corner is, from 0 to 1, as a grey vertex colour. Its alpha is 1."""
+    set_colours(obj, [(shade, shade, shade, 1.0) for shade in shades])
+
+
+def set_colours(obj, colours):
+    """Stores (red, green, blue, alpha) for each corner of each triangle, after finish()."""
     layer = obj.data.color_attributes.new("Shade", "FLOAT_COLOR", "CORNER")
-    for loop, shade in zip(layer.data, shades, strict=True):
-        loop.color = (shade, shade, shade, 1.0)
+    for loop, colour in zip(layer.data, colours, strict=True):
+        loop.color = colour
     obj.data.color_attributes.active_color = layer
     obj.data.color_attributes.render_color_index = 0
 
