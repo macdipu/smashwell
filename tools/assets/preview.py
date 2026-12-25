@@ -55,6 +55,7 @@ STRIPE_STRENGTH = 0.2
 EDGE_BELOW = 0.99  # A face is an edge if its normal in the model points up or down less than this.
 EDGE_HIGH_M = 0.025  # Of a bevel, and of a side below it, in all but thick glass.
 EDGE_INSIDE = (0.3, 0.62, 0.72)
+MIXED = ("mech_button_01",)  # Models with a glass part among solid ones.
 
 
 def set_up_render(samples, see_through):
@@ -163,8 +164,12 @@ def node_maths(nodes, links):
     return calculate, vector, dot
 
 
-def game_glass(name, colour, opacity, edge_colour, high=EDGE_HIGH_M, deep=EDGE_HIGH_M):
+def game_glass(name, colour, opacity, edge_colour, high=EDGE_HIGH_M, deep=EDGE_HIGH_M,
+               edges=True):
     """The game's own glass, only for looking at. Needs the Raw view, which blends as games do.
+
+    edges=False is glass whose look has no edgeStrength: `edge` below is then 0 everywhere. A round
+    thing needs it, or all of it would count as an edge.
 
         light = 0.55 + 0.45 * max(normal . light, 0), with the normal turned to the camera
         far = distance * 0.1 - 0.4, from 0 to 1
@@ -273,10 +278,12 @@ def game_glass(name, colour, opacity, edge_colour, high=EDGE_HIGH_M, deep=EDGE_H
         links.new(share, node.inputs["Factor"])
         return node.outputs["Result"]
 
-    final = blend(blend(body, white, shine), blend(inside, white, line), edge)
-    hides = mix(mix(clear, 1.0, shine), calculate("MULTIPLY_ADD", line, 0.35, 0.65), edge)
-    gleam = calculate("MULTIPLY", calculate("MULTIPLY", stripe, STRIPE_STRENGTH),
-                      calculate("SUBTRACT", 1.0, edge))
+    final, hides = blend(body, white, shine), mix(clear, 1.0, shine)
+    gleam = calculate("MULTIPLY", stripe, STRIPE_STRENGTH)
+    if edges:
+        final = blend(final, blend(inside, white, line), edge)
+        hides = mix(hides, calculate("MULTIPLY_ADD", line, 0.35, 0.65), edge)
+        gleam = calculate("MULTIPLY", gleam, calculate("SUBTRACT", 1.0, edge))
 
     surface, blended = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeMixShader")
     links.new(final, surface.inputs["Color"])
@@ -330,6 +337,17 @@ def draw_as_game(objects, style, values):
             tools.set_material(obj, glass)
 
 
+def see_through_parts(style, name, objects):
+    """The objects that are glass in a model whose other objects are not, with their values."""
+    values = [(o, asset_config.material_values(style, name, o.name)) for o in objects]
+    return [(o, v) for o, v in values if v["opacity"] < 1]
+
+
+def round_glass(style, values):
+    return game_glass("round glass", values["colour"], values["opacity"],
+                      style["glass"]["glass"]["edgeColour"], edges=False)
+
+
 def render(path, size):
     render_settings = bpy.context.scene.render
     render_settings.resolution_x, render_settings.resolution_y = size
@@ -358,10 +376,13 @@ def require_colour(path, x, y, colour):
 
 def angle_views(name, source, out, style, values, samples):
     tools.clear_scene()
-    set_up_render(samples, values["opacity"] < 1)
+    set_up_render(samples, values["opacity"] < 1 or name in MIXED)
     set_up_light(values["glow"], (0.4, 0.6, -1))
     objects, radius = add_asset(source)
     draw_as_game(objects, style, values)
+    if name in MIXED:
+        for obj, own in see_through_parts(style, name, objects):
+            tools.set_material(obj, round_glass(style, own))
 
     camera = add_camera()
     camera.data.lens_unit, camera.data.angle = "FOV", math.radians(30)
@@ -427,11 +448,14 @@ def add_shaft(style, world):
 
 def shaft_view(name, source, out, style, values, world, distance, samples):
     tools.clear_scene()
-    set_up_render(samples, values["opacity"] < 1)
+    set_up_render(samples, values["opacity"] < 1 or name in MIXED)
     set_up_light(values["glow"], (0.3, 0.5, -1))
     shaft_radius = add_shaft(style, world)
     objects, radius = add_asset(source)
     draw_as_game(objects, style, values)
+    if name in MIXED:
+        for obj, own in see_through_parts(style, name, objects):
+            tools.set_material(obj, round_glass(style, own))
     beside = SMALL_ASSET_OFFSET_M if radius < shaft_radius / 2 else 0
     for obj in objects:
         obj.location += Vector((beside, 0, -distance))

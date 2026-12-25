@@ -228,8 +228,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [ ] **T033b Iris, linked and Heart panes** · glass-maker · needs GATE 3 · assets
   - Accept: 3 pane types with 4 breaks each approved or replaced by a listed fallback.
   - `shards.py` lets every pane with an opening have a crack that ends beside a corner of the rim. Only gap pattern 4 needs that, so narrow it to gap panes.
-- [~] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
+- [x] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
   - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
+  - Result: five models, no fallback used. `asset-checker` passed button, rods and Rain at once, and door and Burst after one change each. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035c). `check.py` still accepts a flattened rod, flat door panels and an octahedron as the glass of the button.
 - [ ] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034b Open kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
@@ -242,7 +243,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
 - [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
   - Accept: a side-by-side image shows 24 distinct worlds.
-- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels
+- [ ] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
 - [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels

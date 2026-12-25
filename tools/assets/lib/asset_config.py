@@ -35,6 +35,7 @@ ENDLESS = "w00"  # Key from docs/levels.md. It has music, and its look comes fro
 PANES = ["flat", "gap", "rotating", "thick", "frosted", "iris", "linked", "heart"]
 GEMS = ["amber", "jade", "star"]
 ITEMS = ["ball", "feather", "burst", "rain"]
+MECHANICAL = ["door", "button", "rods"]
 # Files per event, from docs/audio.md.
 SOUNDS = {"throw": 2, "break": 6, "crack": 2, "gem": 8, "streak": 3,
           "crash": 2, "power": 3, "low": 1, "menu": 3}
@@ -71,7 +72,7 @@ GROUPS = {
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
     "broken pane": ([n for p in PANES for n in _numbered(f"glass_{p}_break", 4)],
                     [".glb", ".json"]),
-    "mechanical": ([f"mech_{m}_01" for m in ("door", "button", "rods")], [".glb"]),
+    "mechanical": ([f"mech_{m}_01" for m in MECHANICAL], [".glb"]),
     "gem": ([f"gem_{g}_{state}" for g in GEMS for state in ("whole", "break")], [".glb"]),
     "item": ([f"item_{i}_01" for i in ITEMS], [".glb"]),
     "store icon": (["store_icon"], [".png", "_foreground.png", "_background.png"]),
@@ -182,9 +183,11 @@ def lightness(colour):
 linear = colours.linear
 
 
-def material_values(style, name):
-    """The style's material values for a gem, item, pane, wall or prop, from its asset name.
+def material_values(style, name, part=""):
+    """The style's material values for a gem, item, pane, wall, prop or mechanical part, from its
+    asset name.
 
+    `part` is the name of an object in the file. Only the glass of the button differs from the rest.
     Returns colour, opacity, metallic, roughness and glow. Props have the colour of the walls,
     so that they never look like something to hit.
     """
@@ -200,6 +203,10 @@ def material_values(style, name):
         if style["items"][kind].get("material") == "metal":
             values["metallic"] = 1.0
             values["roughness"] = style["choices"]["ballRoughness"]
+    elif group == "mech" and kind == "button" and part == "glass":
+        return material_values(style, "glass_flat")
+    elif group == "mech" and kind in style["mechanical"]:
+        values["colour"] = style["mechanical"][kind]["colour"]
     elif group == "glass" and kind in PANES:
         glass = style["glass"][kind if kind in style["glass"] else "glass"]
         values["colour"], values["opacity"] = glass["colour"], glass["opacity"]
@@ -246,6 +253,11 @@ def check_style(style, file="style.json"):
         for name in names:
             f.colour(f"{group}.{name}.colour")
             f.text(f"{group}.{name}.shape")
+    f.keys("mechanical", ["about", *MECHANICAL])
+    f.text("mechanical.about")
+    for name in MECHANICAL:
+        f.colour(f"mechanical.{name}.colour")
+        f.text(f"mechanical.{name}.shape")
     f.positive("gems.amber.sides")
     f.positive("gems.jade.sides")
     f.positive("gems.star.points")
@@ -288,7 +300,8 @@ def check_style(style, file="style.json"):
                 f.positive(path)
     for path in ("sharedSizes.shaftRadiusM", "sharedSizes.ballRadiusM",
                  "sharedSizes.cameraRadiusM", "sharedSizes.breakRadiusM",
-                 "sharedSizes.gemRadiusM", "sharedSizes.doorThicknessM",
+                 "sharedSizes.gemRadiusM", "sharedSizes.powerUpRadiusM",
+                 "sharedSizes.doorThicknessM",
                  "sharedSizes.buttonRadiusM", "sharedSizes.rodRadiusM",
                  "sharedSizes.rodLengthM", "sharedSizes.verticalFovDegrees"):
         f.get(path, dict)
@@ -297,7 +310,7 @@ def check_style(style, file="style.json"):
                  "imageSizes.adaptiveIconCirclePx", "imageSizes.storeFeatureWidthPx",
                  "imageSizes.storeFeatureHeightPx", "choices.wallSectionHeightM",
                  "choices.wallThicknessM", "choices.bevelWidthM", "choices.propMaxSizeM",
-                 "choices.powerUpRadiusM", "choices.gemGlowStrength",
+                 "choices.gemGlowStrength",
                  "choices.ballRoughness", "choices.uiIconPx"):
         f.positive(path)
     f.colour("choices.uiIconColour")
@@ -453,6 +466,11 @@ def _check_open_worlds(f):
         f.text(f"{top}.{group}.about")
         for name in names:
             f.positive(f"{top}.{group}.{name}")
+
+    for name, group, away in looks.before_door(f.data):
+        least = f.data["openWorlds"]["standOut"][group]
+        if away < least:
+            f.fail("mechanical.door.colour", f"{name} is only {away:.3f} from it, at least {least}")
 
     glow = f"{top}.glow"
     numbers = ["largeLight", "smallLight", "strength", "nearGem", "yellowTurn", "haloCovered",

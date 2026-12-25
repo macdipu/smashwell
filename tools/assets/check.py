@@ -39,6 +39,7 @@ import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
 import items  # noqa: E402
+import mech  # noqa: E402
 import music  # noqa: E402
 import shards  # noqa: E402
 import sounds  # noqa: E402
@@ -70,6 +71,15 @@ ICON_BYTES = 1_000_000  # The store takes up to 1 MB.
 OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded differently.
 BEVEL_TOLERANCE_M = 0.0002
 GAP_TOLERANCE_M2 = 0.001  # Between the shards of a pane. A gap of 0.5 mm along one long crack is more.
+OUTLINE_STEPS = 360  # Directions in which the outline of a power-up is measured.
+SIGN_RING = 0.85  # Shares of the radius of the button. The ring is outside this, the arrows inside.
+SIGN_TIP = 0.6
+SPIKE_TIP = 0.68  # Share of the radius that a spike must reach, seen from above.
+SPIKE_LONG = 0.8  # Share of the radius. Corners further out than this are tips of spikes.
+SPIKE_LEAN = 60  # Degrees from pointing at the camera. Its foot then covers only the core's edge.
+ROCKS = (-0.6, -0.3, 0, 0.3, 0.6)  # Radians around x, from _drawPowerUps in well_scene.dart.
+LEAST_SPIKES = 6
+WIDEST_BETWEEN_SPIKES = 75  # Degrees. Even gaps between six are 60.
 HAIR_M = 0.00005  # Corners are rounded to 0.01 mm, so one on a straight edge can stick out a bit.
 VOLUME_TOLERANCE = 0.01  # Share of the glass a pane or shard should hold.
 COLOUR_TOLERANCE = 0.002  # Linear colour from 0 to 1, to allow for rounding.
@@ -273,10 +283,26 @@ def one_material(asset):
 
 def style_material(asset):
     """Every material has the values style.json gives for this asset, and shows one side."""
-    want = asset_config.material_values(asset.style, asset.name)
+    return material_problems(asset_config.material_values(asset.style, asset.name),
+                             asset.model.materials)
+
+
+def part_materials(asset):
+    """The same for models whose objects differ. No object may have two materials."""
+    problems = []
+    for part in asset.model.parts:
+        if len(part.materials) != 1:
+            problems.append(f"{part.name}: uses {len(part.materials)} materials, expected 1")
+        want = asset_config.material_values(asset.style, asset.name, part.name)
+        problems += [f"{part.name}: {problem}" for problem in material_problems(
+            want, [asset.model.materials[i] for i in part.materials if i is not None])]
+    return problems
+
+
+def material_problems(want, materials):
     colour = asset_config.linear(want["colour"])
     problems = []
-    for material in asset.model.materials:
+    for material in materials:
         surface = material.get("pbrMetallicRoughness", {})
         base = surface.get("baseColorFactor", [1, 1, 1, 1])
         strength = material.get("extensions", {}).get(
@@ -349,15 +375,213 @@ def gem_radius(style):
     return style["sharedSizes"]["gemRadiusM"]["value"]
 
 
-def feather_size(style):
-    return size_of(items.feather(gem_radius(style))[0])
+def power_up_radius(style):
+    return style["sharedSizes"]["powerUpRadiusM"]["value"]
+
+
+def power_up_size(shape):
+    return lambda style: size_of(shape(power_up_radius(style))[0])
 
 
 def arches_up(asset):
     """The quill of the Feather is highest near the middle, so that the camera sees it."""
     top = max((p for part in asset.model.parts for p in part.points), key=lambda p: p[1])
-    return ([] if math.hypot(top[0], top[2]) < gem_radius(asset.style) / 2
+    return ([] if math.hypot(top[0], top[2]) < power_up_radius(asset.style) / 2
             else ["the quill does not arch up (+Y)"])
+
+
+def rocked(asset, radians):
+    """The triangles of the model as the camera sees them while the game rocks a power-up."""
+    cos, sin = math.cos(radians), math.sin(radians)
+    for part in asset.model.parts:
+        points = [(x, y * cos - z * sin, y * sin + z * cos) for x, y, z in part.points]
+        for triangle in part.triangles:
+            yield [points[i] for i in triangle]
+
+
+def outline_reach(triangles):
+    """How far a model reaches from its middle in each direction, seen from above, in metres."""
+    reach = [0.0] * OUTLINE_STEPS
+    turns = [(math.cos(math.tau * i / OUTLINE_STEPS), math.sin(math.tau * i / OUTLINE_STEPS))
+             for i in range(OUTLINE_STEPS)]
+    for corners in triangles:
+        for (ax, _, az), (bx, _, bz) in zip(corners, corners[1:] + corners[:1]):
+            for step, (x, z) in enumerate(turns):
+                across, other = ax * z - az * x, bx * z - bz * x
+                if across * other > 0 or across == other:
+                    continue
+                share = across / (across - other)
+                reach[step] = max(reach[step], (ax + (bx - ax) * share) * x
+                                  + (az + (bz - az) * share) * z)
+    return reach
+
+
+def spiked(asset):
+    """Seen from above, spikes stand out around a round core, and none points at the camera, where
+    it would look like a hole. Both hold however far the game rocks it. A star has five arms."""
+    want, problems = power_up_radius(asset.style), []
+    for rock in ROCKS:
+        triangles = list(rocked(asset, rock))
+        where = f" when rocked by {rock:+.1f}" if rock else ""
+        far = [r > SPIKE_TIP * want for r in outline_reach(triangles)]
+        # A spike is a run of far directions with near ones on both sides, so a round thing has none.
+        starts = [i for i in range(OUTLINE_STEPS) if far[i] and not far[i - 1]]
+        tips = []
+        for start in starts:
+            length = next(n for n in range(OUTLINE_STEPS) if not far[(start + n) % OUTLINE_STEPS])
+            tips.append(start + length / 2)
+        widest = max(((b - a) % OUTLINE_STEPS for a, b in zip(tips, tips[1:] + tips[:1])),
+                     default=0) * 360 / OUTLINE_STEPS
+        if len(tips) < LEAST_SPIKES:
+            problems.append(f"{len(tips)} spikes stand out seen from above{where}, "
+                            f"needs {LEAST_SPIKES}")
+        elif widest > WIDEST_BETWEEN_SPIKES:
+            problems.append(f"no spike in {widest:.0f} degrees of the outline{where}")
+        least = min((degrees_between(p, (0, 1, 0)) for corners in triangles for p in corners
+                     if math.hypot(*p) > SPIKE_LONG * want), default=180)
+        if least < SPIKE_LEAN:
+            problems.append(f"a spike is {least:.0f} degrees from pointing at the camera{where}, "
+                            f"needs {SPIKE_LEAN}")
+    return problems
+
+
+def drop_shaped(asset):
+    """Seen from above, one pointed end up the screen (-z) and one round end. Jade has two."""
+    points = [p for part in asset.model.parts for p in part.points]
+    (_, _, tip), (_, _, end) = geometry.bounds(points)
+    high = end - tip
+
+    def wide(share):
+        """The width at a share of the way from the tip to the round end."""
+        at, sides = tip + share * high, []
+        for part in asset.model.parts:
+            for triangle in part.triangles:
+                corners = [part.points[i] for i in triangle]
+                for a, b in zip(corners, corners[1:] + corners[:1]):
+                    if (a[2] - at) * (b[2] - at) < 0:
+                        sides.append(a[0] + (b[0] - a[0]) * (at - a[2]) / (b[2] - a[2]))
+        return max(sides) - min(sides) if sides else 0.0
+    widest = max(wide(i / 20 + 0.001) for i in range(1, 20))
+    problems = []
+    if wide(0.101) > 0.3 * widest:
+        problems.append("the drop has no pointed end up the screen (-z)")
+    if wide(0.901) < 0.6 * widest:
+        problems.append("the drop has no round end down the screen (+z)")
+    return problems
+
+
+# --- Door, button and rods -----------------------------------------------------
+
+def only_parts(names):
+    """The renderer finds what it moves by name and by number, so names and order must hold."""
+    def check(asset):
+        found = [part.name for part in asset.model.parts]
+        return [] if found == list(names) else [f"objects are {found}, expected {list(names)}"]
+    return check
+
+
+def all_rods(asset):
+    count = asset_config.load_balance()[0]["rods"]["count"]
+    return only_parts([f"rod_{i}" for i in range(count)])(asset)
+
+
+def door_size(style):
+    wide = 2 * style["sharedSizes"]["shaftRadiusM"]["value"]
+    return [wide, style["sharedSizes"]["doorThicknessM"]["value"], wide]
+
+
+def door_halves(asset):
+    """Each half fills its side of the shaft, up to a straight edge where it touches the other."""
+    radius = asset.style["sharedSizes"]["shaftRadiusM"]["value"]
+    problems = []
+    for part in asset.model.parts:
+        side = 1 if part.name == "half_right" else -1
+        high = asset.style["sharedSizes"]["doorThicknessM"]["value"] / 2
+        low, top = (f(p[1] for p in part.points) for f in (min, max))
+        if abs(low + high) > HAIR_M or abs(top - high) > HAIR_M:
+            problems.append(f"{part.name}: is from {low:.3f} to {top:.3f} m high, "
+                            f"expected {-high:.3f} to {high:.3f}")
+        across = min(side * p[0] for p in part.points)
+        if abs(across) > HAIR_M:
+            problems.append(f"{part.name}: its straight edge is at {across:.3f} m, expected 0")
+        for degrees in range(-90, 91, mech.RIM_STEP):
+            place = (side * radius * math.cos(math.radians(degrees)),
+                     radius * math.sin(math.radians(degrees)))
+            if not any(math.dist(place, (p[0], p[2])) < HAIR_M * 2 for p in part.points):
+                problems.append(f"{part.name}: has no corner on the rim at {degrees} degrees")
+                break
+        area = sum(max(geometry.face_normal(part.points, t)[1], 0) for t in part.triangles) / 2
+        want = 36 * radius ** 2 * math.sin(math.radians(mech.RIM_STEP)) / 2
+        if abs(area - want) > want * 0.001:
+            problems.append(f"{part.name}: covers {area / want:.1%} of its side seen from above")
+        flat = sum(-geometry.face_normal(part.points, t)[1] for t in part.triangles
+                   if all(abs(part.points[i][1] + high) < HAIR_M for i in t)) / 2
+        if abs(flat - want) > want * 0.001:
+            problems.append(f"{part.name}: its flat side is not below, away from the camera")
+    return problems
+
+
+def button_glass(asset):
+    """The glass is the ball that the rules hit, and the sign stays inside it."""
+    want = asset.style["sharedSizes"]["buttonRadiusM"]["value"]
+    problems = []
+    for part in asset.model.parts:
+        reach = [math.hypot(*p) for p in part.points]
+        off = sum(abs(r - want) > want * SIZE_TOLERANCE for r in reach)
+        if part.name == "glass" and off:
+            problems.append(f"glass: {off} points are off the ball of {want} m")
+        elif part.name != "glass" and max(reach) > want + HAIR_M:
+            problems.append(f"{part.name}: reaches {max(reach):.3f} m, out of the ball")
+        if part.name != "glass":
+            problems += [f"{part.name}: {problem}" for problem in sign_problems(part, want)]
+    return problems
+
+
+def sign_problems(part, ball):
+    """A ring at the widest place of the ball, and in it arrows to -x and +x, the way the halves
+    of the door go. Their smaller side is on top, so that the light shows their edges."""
+    ring = [p for p in part.points if math.hypot(p[0], p[2]) > SIGN_RING * ball]
+    arrows = [p for p in part.points if math.hypot(p[0], p[2]) <= SIGN_RING * ball]
+    if not ring or max(math.hypot(p[0], p[2]) for p in ring) < 0.98 * ball:
+        return ["has no ring at the widest place of the ball"]
+    problems = []
+    for side in (1, -1):
+        arrow = [p for p in arrows if side * p[0] > 0]
+        tip = max((side * p[0] for p in arrow), default=0)
+        at_tip = [abs(p[2]) for p in arrow if side * p[0] > tip - HAIR_M]
+        foot = max((abs(p[2]) for p in arrow if side * p[0] < tip / 2), default=0)
+        if tip < SIGN_TIP * ball or max(at_tip) > 0.1 * foot or foot < tip / 3:
+            problems.append(f"has no arrow to {'+' if side > 0 else '-'}x")
+            continue
+        top = max(p[1] for p in arrow)
+        if max(side * p[0] for p in arrow if p[1] > top - HAIR_M) > tip - 0.01 * ball:
+            problems.append("is upside down: the smaller side of the arrows is not on top")
+    return problems
+
+
+def rods_in_place(asset):
+    """Every rod has its origin at its hinge, and is as long and thick as in the rules."""
+    sizes = asset.style["sharedSizes"]
+    radius, length = sizes["rodRadiusM"]["value"], sizes["rodLengthM"]["value"]
+    hinge, count = asset.style["sharedSizes"]["shaftRadiusM"]["value"], len(asset.model.parts)
+    problems = []
+    for number, part in enumerate(asset.model.parts):
+        turn = math.tau * number / count  # From +x towards +z.
+        x, z = math.cos(turn), math.sin(turn)
+        if math.dist(part.position, (hinge * x, 0, hinge * z)) > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: its origin is not at its hinge")
+        along = [-(p[0] * x + p[2] * z) for p in part.points]
+        if (abs(min(along) + radius) > OUTLINE_TOLERANCE_M
+                or abs(max(along) - length - radius) > OUTLINE_TOLERANCE_M):
+            problems.append(f"{part.name}: runs from {min(along):.3f} to {max(along):.3f} m from "
+                            f"its hinge, expected {-radius:.3f} to {length + radius:.3f}")
+        # The round ends reach as far from the middle line, so they would hide a thin rod.
+        away = max((math.dist(p, [-x * a, 0, -z * a]) for p, a in zip(part.points, along)
+                    if -OUTLINE_TOLERANCE_M <= a <= length + OUTLINE_TOLERANCE_M), default=0)
+        if abs(away - radius) > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: has a radius of {away:.3f} m between its hinge and its "
+                            f"end, expected {radius:.3f}")
+    return problems
 
 
 def piece_sizes(asset):
@@ -1620,8 +1844,18 @@ RULES = {
        for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
     **{f"gem_{kind}_break": piece_rules(kind) for kind in asset_config.GEMS},
-    "item_feather_01": [one_object, triangles(319), *COMMON, radius(gem_radius),
-                        box(feather_size), flat_normals, arches_up],
+    "item_feather_01": [one_object, triangles(319), *COMMON, radius(power_up_radius),
+                        box(power_up_size(items.feather)), flat_normals, arches_up],
+    "item_burst_01": [one_object, triangles(319), *COMMON, radius(power_up_radius),
+                      box(power_up_size(items.burst)), spiked],
+    "item_rain_01": [one_object, triangles(319), *COMMON, radius(power_up_radius),
+                     box(power_up_size(items.rain)), drop_shaped],
+    "mech_door_01": [only_parts(mech.DOOR_PARTS), triangles(800), solid, moved(), part_materials,
+                     flat_normals, box(door_size), door_halves],
+    "mech_button_01": [only_parts(mech.BUTTON_PARTS), triangles(800), solid, moved(),
+                       part_materials, button_glass],
+    "mech_rods_01": [all_rods, triangles(800), solid,
+                     moved(allowed=True), part_materials, rods_in_place],
     "item_ball_01": [one_object, triangles(432), *COMMON,
                      radius(lambda style: style["sharedSizes"]["ballRadiusM"]["value"]),
                      box(ball_size, BALL_SIZE_TOLERANCE), round_ball, round_normals, full_ball],

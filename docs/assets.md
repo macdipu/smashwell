@@ -145,7 +145,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_well.py -- --world w01 --mix 2 --panes 10 20 30
 ```
 
-`preview_gems.py` draws all gems and the Feather side by side at 10, 20 and 35 m, in the light of the game and in front of the colours of an open world, and each gem breaking:
+`preview_gems.py` draws all gems and power-ups side by side at 10, 20 and 35 m, in the light of the game and in front of the colours of an open world, and each gem breaking:
 
 ```bash
 blender --background --factory-startup --python-exit-code 1 \
@@ -200,12 +200,42 @@ cd packages/smashwell_core
 GLASS_FOLDER=../../build/assets bash ../../tools/dart.sh test test/rotating_files_test.dart
 ```
 
-## Gems and the Feather
+## Door, button and rods
+
+The rules decide these shapes, so `lib/mech.py` takes every size from `sharedSizes` and the balance. Colours are under `mechanical` in `style.json`: steel for the door and the rods, the darker one for the door, and nearly white for the sign in the button. Each file has several objects, in this order, with these origins:
+
+| File | Objects | Origin of each | The game moves it like this |
+| --- | --- | --- | --- |
+| `mech_door_01` | `half_left` (-x), `half_right` (+x) | On the axis, in the middle of the thickness | To `x` = -`slide` and +`slide`, at the depth of the door. No turn |
+| `mech_button_01` | `glass`, `sign` | The middle of the ball | To `buttonX`, `buttonDepth`, `buttonZ`. No turn |
+| `mech_rods_01` | `rod_0`, `rod_1`, `rod_2` | At its hinge, 3 m from the axis, for `turn` 0 | To its hinge for this `turn`, then around +y by -(`turn` + `swing`) |
+
+- **Rods:** `moveTo` adds the place from the file, so take `originOf` off first, as `flying_shards.dart` does. The hinge of rod i is at 3 m in the direction `turn` + i x 120 degrees, from +x towards +z.
+- **Door:** 6 m wide and 0.2 m thick, with the 72 sides of a pane. The halves touch along z with nothing between them. The beams end at the full thickness. The panels lie up to 0.13 m deeper and rise to 0.03 m below it in their middle, so that their sides differ in light. A ball bounces off up to 0.13 m above a panel. The groove along the seam goes down to the middle of the thickness.
+- **The glass of the button** is the ball of 0.6 m that the rules hit. Draw it with `SceneFinish.glass`, the colour of flat glass and `edgeStrength` 0. With edges on, every slanted face counts as an edge and the ball turns white. `preview.py` does the same with `edges=False`.
+- **The sign** is matte: two arrows for the way the halves go, and an open ring at the widest place of the ball. It is solid, so it is drawn before the glass.
+- **After a hit** hide both objects of the button, because a ball then flies through. Glints are enough: there are no shards.
+- **Broken rods** have no model. Let the three whole rods drop from their hinges and fade like shards. The halves of a door that the camera bursts through can fly apart the same way.
+- **Flying apart** needs its own way in: `FlyingShards.release` takes a `PaneState`, which doors and rods do not have. A part turns around its own origin. That is the hinge for a rod, and the straight edge for a half, so a half swings around the seam instead of spinning around its middle. Turn it little, or move it to make up for that.
+- **Halves slide far out:** when `slide` ends at 3 m, a half reaches from 3 to 6 m from the axis. On its way it goes through frames, which start at 3.005 m, and landmarks and props, which start at 3.3 m. Fade it out past the edge of the play zone, or keep that place free.
+- **Pools and draw calls:** 2 for a door, 2 for a button and 3 for a set of rods. Three doors with buttons and four sets of rods in view are 24.
+
+`preview_play.py` draws all of this as the camera sees it at 4, 10 and 20 m, with the power-ups beside it:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_play.py -- --worlds w05 w19
+```
+
+## Gems and power-ups
 
 - **Outline first:** 30 m away only the outline tells gems apart. Amber is a square, jade a pointed diamond of 0.9 x 0.59 m and star has five arms.
 - **Furthest point at 0.45 m**, the size that the rules hit. Other parts are nearer to the middle, so a ball can hit up to 0.18 m beside the jade that is seen, 0.24 m in a notch of the star and 0.39 m beside the narrow side of the Feather.
 - **A broken gem** has 8 objects, `shard_00` to `shard_07`, like the shards of a pane. In place they are exactly the whole gem, at the same turn. Each has its centre point at the centre of its volume, so at a height of its own, unlike shards of glass. It has no JSON, because a gem breaks as a whole in the rules. The game does not draw broken gems yet.
+- **Power-ups** have their furthest point at `powerUpRadiusM` in `sharedSizes`, the size that the rules hit.
 - **The Feather** lies flat, facing the camera, with a bent quill and a wide and a narrow side, so that it does not look like a leaf.
+- **Burst** is a round core with 12 spikes. From above at least 6 stand out all around, while the star gem has five arms and no core. Seen from straight above, no spike is within 60 degrees of pointing at the camera, also when the game rocks it by 0.6 radians, because it would look like a hole in the core. So all spikes are around the core or below it.
+- **Rain** is a smooth drop that lies flat, with its tip up the screen (-z). Jade has two points and facets. Its round end is 0.26 m from the middle, so a ball can hit up to 0.19 m beside it there, and 0.22 m beside its sides.
 
 ## Automatic checks
 
@@ -220,6 +250,11 @@ GLASS_FOLDER=../../build/assets bash ../../tools/dart.sh test test/rotating_file
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
 | Broken gem | 8 pieces of 6% to 22% of the gem, 32 triangles each. Together they are the whole gem, with no gap |
 | Feather | Under 320 triangles, arching up |
+| Burst | Under 320 triangles. Lying flat and rocked by up to 0.6 radians: at least 6 spikes in the outline, no gap over 75 degrees, none within 60 degrees of pointing at the camera |
+| Rain | Under 320 triangles, one pointed end up the screen and one round end |
+| Door | 800 triangles, two halves that fill the shaft and touch at the seam, each at the full thickness, flat side down. Its colour is far enough from what is in front of it (loader) |
+| Button | 800 triangles, the glass a ball of 0.6 m, the sign inside it with its ring at the widest place, arrows to -x and +x, and the right way up |
+| Rods | 800 triangles, each with its origin at its hinge, and the length and radius of the rules |
 | Ball | 432 triangles |
 | Baked shadow | On every wall and prop. On a prop it changes by at most 0.3 inside a triangle. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
 | App icon | 1 MB, foreground inside the circle, light and dark parts far apart at 48 px |
@@ -250,6 +285,19 @@ A broken pane has 620 to 928 triangles instead of 214. It counts in full while a
 **Gap panes.** A whole one has 416 triangles, 202 more than a flat one, and a broken one 956 to 1,130. If all 16 panes are gap panes the total is 56,002, counting 3,234 for 60 flying shards of pattern 3. With power-ups under 320 triangles it is 54,210, and 8 broken ones fit, each adding up to 714.
 
 **Rotating, thick and frosted panes** cost no more than gap and flat ones. A whole rotating pane has 416 triangles and a broken one 898 to 1,112. Whole thick and frosted ones have 214, and broken ones 618 to 900.
+
+**Door, button and rods** have 736, 732 and 792 triangles and are not in the table. With real power-ups, of 288 at most, the table comes to 50,244. The view is 64 m deep. Doors are 4 s apart, so up to three are in view while the fall is slower than 8 m/s, in worlds 4 to 8. Rods have no such rule: segments are at least 8 m deep, so a few sets can be in view. On top of 16 whole panes:
+
+| In view | Triangles | Broken panes that still fit |
+| --- | --- | --- |
+| 3 doors with buttons | 54,648 | 7 |
+| 4 sets of rods | 53,412 | 9 |
+| 3 doors with buttons and 4 sets of rods | 57,816 | 3 |
+| All 16 are gap panes, 3 doors with buttons | 58,486 | 2 |
+| The same and 1 set of rods | 59,278 | 1 |
+| The same and 2 sets of rods | 60,070, over the limit | None |
+
+A broken pane adds up to 714. Doors and rods count as panes in the budget of a room, so 16 panes beside them are more than a real room has. Check the fullest rooms once levels with rods exist.
 
 **Power-up models must stay under 320 triangles.** With that the total is at most 50,372, which leaves room for 13 broken flat panes.
 
