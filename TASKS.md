@@ -248,7 +248,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
   - Result: all four are drawn and follow the rules in a test room that only tests can open. Reviewed: no picture disagrees with the rules, and 16 of 17 faults made on purpose were found; the last has a test now. At most 119 draw calls and 51,692 triangles. No frame rate was measured, and nothing ran on a phone. Frames, landmarks and the door in the open w04 wait for T029c.
-- [ ] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
+- [~] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
   - Find blades by name and draw all 8 with one draw call. Place the Heart model 0.06 m above the middle of its glass. Show its cracked layers and the line between linked panes. See `docs/assets.md` and the open entries in `docs/decisions.md`.
   - The blades of an iris slide by `Balance.irisBlades`, and need 0.49 m beyond the shaft. The glowing line of linked panes and the dust of wind have no rules yet.
