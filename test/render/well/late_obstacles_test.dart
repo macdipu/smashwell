@@ -158,6 +158,7 @@ void main() {
     for (final line in models.obstacles.heartLines) ...renderer.showing(line),
   ];
   List<SlotPart> links() => renderer.showing(models.obstacles.linkLines);
+  List<SlotPart> marks() => renderer.showing(models.obstacles.linkMarks);
   List<PlacedPart> dust() {
     final shapes = (models.obstacles.dust as LoadedModel).shapes;
     return [
@@ -424,6 +425,75 @@ void main() {
       }
     });
 
+    test('each pane has marks on its rim, and no other pane has', () {
+      final sim = only(
+        panes: [
+          ...ObstacleRooms.linked(20, count: 2, gap: 1),
+          ObstacleRooms.frosted(24),
+          ...ObstacleRooms.linked(30, count: 4, gap: 9, group: 1),
+        ],
+      );
+      void expectMarks(List<double> depths) {
+        final parts = marks()
+          ..sort((a, b) => placeOf(a).y.compareTo(placeOf(b).y));
+        expect(parts, hasLength(depths.length));
+        for (final (i, part) in parts.indexed) {
+          // Just above the glass.
+          expect(placeOf(part).y, inInclusiveRange(depths[i] - 0.1, depths[i]));
+          expect(part.look, ObstacleLooks.linkLine(_look(12)));
+          final covered = <int>{};
+          for (final corner in _cornersOf(part)) {
+            expect(_length(corner.x, corner.z), inInclusiveRange(2.5, 2.95));
+            covered.add(
+              (math.atan2(corner.z, corner.x) * 180 / math.pi / 5).round(),
+            );
+          }
+          // Four pieces and no ring: most of the 72 parts of a circle are free.
+          expect(covered, hasLength(inInclusiveRange(12, 24)));
+        }
+      }
+
+      scene.draw(sim.state, 1);
+      expectMarks([20, 21, 30, 39, 48, 57]);
+      final state = FakeState();
+      for (final (i, depth) in [50.0, 60.0, 70.0].indexed) {
+        state.panes.add(_LinkedPane(id: i, depth: depth, link: 0));
+      }
+      scene.draw(state, 1);
+      expect(marks(), hasLength(2), reason: 'one is beyond the fog');
+    });
+
+    test(
+      'the marks and lines are gone in the step in which a group breaks',
+      () {
+        for (final crash in [false, true]) {
+          scene.restart();
+          final sim = only(
+            panes: [
+              ...ObstacleRooms.linked(12, count: 2, gap: 1),
+              ...ObstacleRooms.linked(30, gap: 1, group: 1),
+            ],
+          );
+          playTo(sim, 5);
+          if (!crash) throwAt(sim, 0.4, 12, 0.3);
+          final first = sim.state.panes.first;
+          while (first.isWhole) {
+            scene.draw(sim.state, 1);
+            expect(marks(), hasLength(5));
+            expect(links(), isNotEmpty);
+            step(sim);
+          }
+          scene.draw(sim.state, 0);
+          expect(
+            marks().map((part) => placeOf(part).y),
+            everyElement(greaterThan(29)),
+          );
+          expect(marks(), hasLength(3));
+          expect(_depthsOf(links()).reduce(math.min), closeTo(30, 1e-4));
+        }
+      },
+    );
+
     test('two pieces are enough for every group in a segment', () {
       const lengths = ObstacleModels.linkLineLengths;
       for (var i = 0; i + 1 < lengths.length; i++) {
@@ -442,7 +512,6 @@ void main() {
       );
       playTo(sim, 20);
       final group = sim.state.panes.take(4).toList();
-      // The second is hit first if the first is... whole, so aim at that.
       throwAt(sim, 0.4, 16, 0.3);
       playUntil(sim, () => !group.first.isWhole);
       scene.draw(sim.state, 1);
@@ -450,6 +519,7 @@ void main() {
       expect(renderer.showing(models.pane(PaneType.linked)), isEmpty);
       expect(renderer.showing(models.pane(PaneType.frosted)), hasLength(1));
       expect(links(), isEmpty);
+      expect(marks(), isEmpty);
       expect(remains(), isEmpty);
       expect(scene.liveShards, inInclusiveRange(50, FlyingShards.capacity));
       for (final pane in group) {
@@ -493,6 +563,7 @@ void main() {
       scene.draw(state, 1);
       expect(reported, isEmpty, reason: 'exactly full');
       expect(links(), hasLength(24));
+      expect(marks(), hasLength(24));
       add(12);
       scene
         ..draw(state, 1)

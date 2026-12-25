@@ -89,6 +89,13 @@ class FakeRenderer implements SceneRenderer {
   SceneModel ring({required double radius, required double width}) =>
       FakeModel(const ['ring']);
   @override
+  SceneModel arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) => FakeModel(const ['arcs']);
+  @override
   SceneModel hangingLines(
     List<double> lengths, {
     required double radius,

@@ -256,7 +256,7 @@ No blur, no bloom and no second picture. Each kind of glow has its own cheap way
 
 - is not a single closed shape between 0.6 and 1.2 m wide.
 - has no facets that flash, no white rim and no turning. Only gems and power-ups have those.
-- is not inside the play zone, except the ring of a gap pane.
+- is not inside the play zone, except the ring of a gap pane and the lines and marks of linked panes.
 
 ### What the renderer has and what is missing
 
@@ -315,7 +315,7 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | --- | --- | --- |
 | Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
 | Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
-| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
+| Frosted glass | #F2F8FB at 98% opacity | 0.05 m thick |
 | Iris glass | #E6F7FF at 25% opacity | 0.05 m thick |
 | Linked glass | #E6F7FF at 25% opacity | 0.05 m thick |
 | Heart glass | #FFC2C3 at 40% opacity | 0.24 m thick, in 4 layers |
@@ -327,7 +327,7 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 
 The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
 
-Iris and linked glass look like plain glass: the blades and the glowing line tell them apart. The Heart pane is only in world 12, so it has the main light of that world. Its bevel is as wide as one of its layers, 0.06 m, so its edges and cracks are the boldest of all glass. Over both ground colours it is about 0.23 or more (OKLab) from the ball and every gem and power-up, more than the 0.15 they need. Over the glowing areas of world 12 it is less: calculated, down to 0.133 for Burst and 0.148 for the star gem over the main light at full strength. Room 6 halves that light, so measure it there in T035b.
+Iris and linked glass look like plain glass: the blades and the glowing line tell them apart. Each pane of a linked group also has four marks at its rim, 0.37 m by about 1 m, where the lines meet it. They and the lines have the colour of the ring of a gap pane. They are four separate pieces and never a closed ring, so they do not look like that ring or like the lines of thick and Heart glass. Frosted glass has 85% in `style.json`, which the previews use, and the shader of the game raises that to 98%, because lines behind it could be read at 85%. The Heart pane is only in world 12, so it has the main light of that world. Its bevel is as wide as one of its layers, 0.06 m, so its edges and cracks are the boldest of all glass. Over both ground colours it is about 0.23 or more (OKLab) from the ball and every gem and power-up, more than the 0.15 they need. Over the glowing areas of world 12 it is less: calculated, down to 0.133 for Burst and 0.148 for the star gem over the main light at full strength. Room 6 halves that light, so measure it there in T029c.
 
 Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the world.
 

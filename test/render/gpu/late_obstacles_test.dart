@@ -298,23 +298,68 @@ void main() {
     expect(stage.named('ring'), isEmpty);
   });
 
+  stageTest('two linked panes 1 m apart are known from 24 m away', (
+    stage,
+  ) async {
+    for (final world in [11, 12]) {
+      for (final away in [24.0, 16.0, 8.0]) {
+        stage
+          ..play(
+            world,
+            panes: ObstacleRooms.linked(away + 0.1, count: 2, gap: 1),
+          )
+          ..playTo(1);
+        final linked = await stage.draw();
+        stage
+          ..play(
+            world,
+            panes: [
+              PanePlacement(type: PaneType.flat, depth: away + 0.1),
+              PanePlacement(type: PaneType.flat, depth: away + 1.1),
+            ],
+          )
+          ..playTo(1);
+        final plain = await stage.draw();
+        // How large the difference in each quarter of the screen is.
+        final changed = List.filled(4, 0);
+        for (var y = 0; y < _height; y++) {
+          for (var x = 0; x < _width; x++) {
+            if (_change(linked, plain, x, y) > 40) {
+              changed[(x < _width / 2 ? 0 : 1) + (y < _height / 2 ? 0 : 2)]++;
+            }
+          }
+        }
+        final metre = stage.scaleAt(away + 0.1);
+        expect(
+          changed,
+          everyElement(greaterThan(0.3 * metre * metre)),
+          reason: 'world $world, $away m',
+        );
+        // At least as large as this many pixels at the farthest.
+        expect(changed, everyElement(greaterThan(70)));
+      }
+    }
+  });
+
   stageTest('the lines between linked panes are seen from above', (
     stage,
   ) async {
     for (final world in [8, 11, 24]) {
       if (world > worldCount) continue;
       stage
-        ..play(world, panes: ObstacleRooms.linked(14, count: 4))
+        ..play(world, panes: ObstacleRooms.linked(14, gap: 4))
         ..playTo(10);
       final image = await stage.draw();
       final wanted = ObstacleLooks.linkLine(WorldLook.of(world: world, room: 1))
           .color;
       final none = await stage.without(stage.named('line'));
+      expect(stage.named('arcs'), hasLength(3));
       var seen = 0;
       for (final degrees in [60, 120, 240, 300]) {
         final direction = degrees * math.pi / 180;
-        // Above the second pane only one pane is in front of it.
-        for (final depth in [14.4, 15.0, 15.6, 17.0, 19.0]) {
+        // Where no mark is in front of the line or behind it. Above the second
+        // pane only one pane is in front of it.
+        for (final depth in [15.6, 16.2, 16.8, 20.0, 20.6]) {
           final at = stage.spot(
             2.8 * math.cos(direction),
             depth,
@@ -322,7 +367,7 @@ void main() {
           );
           expect(_Stage.isOnScreen(at), isTrue);
           if (_change(image, none, at.x.round(), at.y.round()) > 25) seen++;
-          if (depth != 15.0) continue;
+          if (depth != 16.2) continue;
           final p = pixel(image, at.x.round(), at.y.round(), _width);
           // Under a quarter of pale glass.
           final paler = [
@@ -404,6 +449,19 @@ void main() {
       for (final after in [0, 6, 15, 30]) {
         stage.playTo(hit + after);
         await stage.draw('linked_broken_+$after');
+      }
+      for (final world in [11, 12]) {
+        for (final (count, gap) in [(2, 1.0), (4, 1.5), (2, 9.0)]) {
+          for (final away in [32, 24, 16, 8, 4]) {
+            stage
+              ..play(
+                world,
+                panes: ObstacleRooms.linked(away + 0.1, count: count, gap: gap),
+              )
+              ..playTo(1);
+            await stage.draw('link_w${world}_${gap}m_at_${away}m');
+          }
+        }
       }
       // Heart.
       stage

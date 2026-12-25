@@ -39,6 +39,15 @@ abstract interface class SceneRenderer {
   /// from above. It begins [radius] metres from there and is [width] wide.
   SceneModel ring({required double radius, required double width});
 
+  /// Makes level pieces of such a ring, one around each of the [directions], in
+  /// radians from +x towards +z. Each covers an angle of [span].
+  SceneModel arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  });
+
   /// Makes glowing lines that run straight down from the depth where they are
   /// placed, [radius] metres from the axis in each of the [directions], in
   /// radians from +x towards +z. There is one part for each of [lengths], in

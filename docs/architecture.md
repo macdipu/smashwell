@@ -115,15 +115,15 @@ The fullest test room has 16 rotating panes, 3 doors, 4 sets of rods and 9 gems 
 
 **Obstacles (T035b).** The same, for worlds 7 to 12. New code is in `iris_panes.dart`, `link_lines.dart` and `wind_dust.dart` beside `obstacles.dart`.
 
-- **Frosted glass:** `SceneLook.isFrosted` reaches the shader as `detail.x`. Such glass does not get clearer from 14 m on, and it is about 98% opaque. At the 85% in `style.md`, an opening ring below it could still be made out. In the pixel test, what is below changes no colour by more than 5 of 255. All other glass keeps its exact look.
+- **Frosted glass:** `SceneLook.isFrosted` reaches the shader as `detail.x`. Such glass does not get clearer from 14 m on, and it is about 98% opaque. At the 85% in `style.json`, an opening ring below it could still be made out. In the pixel test, what is below changes no colour by more than 5 of 255. All other glass keeps its exact look.
 - **Iris:** `IrisPanes` finds the blades by name, puts each where `Balance.irisBlades` has it for the opening between two steps, and draws all 8 with one draw call. Remains and flying shards keep the shift that their blade had at the break. `shardPlace` in `glass_place.dart` works this out for both.
 - **Heart pane:** its file goes 0.06 m above the middle of the glass. It shows one line for each hit that it still takes, as thick glass does: the bright rim, and 3 rings, 0.45 m apart. Each hit takes the innermost ring away. From the first hit on, its shards are drawn in place.
-- **Linked panes:** 4 upright strips near the rim join the first pane of a group to its last, in the colour that opening rings have in that world. A line on the axis would be a dot when seen from above. They go in the step in which the group breaks. If a group has more shards than the pool of 60, each pane throws the same share of its shards. Only the first panes of a group throw glints.
+- **Linked panes:** 4 upright strips near the rim join the first pane of a group to its last, in the colour that opening rings have in that world. A line on the axis would be a dot when seen from above. Most groups are only 1 to 2 m deep, so from afar these strips are a few pixels long. So each pane also has 4 broad marks at its rim in the same colour, in one draw call of 48 triangles from `SceneRenderer.arcs`. All of it goes in the step in which the group breaks. If a group has more shards than the pool of 60, each pane throws the same share of its shards. Only the first panes of a group throw glints.
 - **Circling gems:** drawn between their last two places, like balls.
 - **Wind:** pale streaks lie in each zone, one for each 0.5 m of depth. They point and drift the way the wind blows, at 4 m/s. The place of a streak depends only on its depth and the time, so nothing is stored. They fade within 3 m of the camera. They stay with reduced motion, because they say where the wind blows.
-- **Pools:** 48 whole panes (a group of 4 counts as 4), 12 iris panes at the start and more if needed, 12 groups of linked panes and 128 streaks. The builder puts at most 12 obstacles in 64 m in worlds 3 to 6. If more are in view, an error says so.
+- **Pools:** 48 whole panes (a group of 4 counts as 4), 12 iris panes at the start and more if needed, 12 groups of linked panes with marks for 48 panes, and 128 streaks. The builder puts at most 12 obstacles in 64 m in worlds 3 to 6. If more are in view, an error says so.
 
-The fullest test room of these worlds has 5 groups of 4 linked panes, 5 irises, a thick pane, a Heart pane, 9 circling gems and wind everywhere. It takes at most 126 draw calls and 43,268 triangles.
+The fullest test room of these worlds has 5 groups of 4 linked panes, 5 irises, a thick pane, a Heart pane, 9 circling gems and wind everywhere. It takes at most 142 draw calls and 43,460 triangles.
 
 The numbers are in `shaders/smashwell/surface_color.glsl`, and a test checks that the finishes have the same order there and in `SceneFinish`.
 

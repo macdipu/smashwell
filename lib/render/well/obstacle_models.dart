@@ -16,6 +16,7 @@ class ObstacleModels {
     required this.thickLine,
     required this.heartLines,
     required this.linkLines,
+    required this.linkMarks,
     required this.dust,
   });
 
@@ -40,6 +41,13 @@ class ObstacleModels {
     4 * math.pi / 3,
     5 * math.pi / 3,
   ];
+
+  // The marks on the rims of linked panes, where the lines meet them. Most
+  // groups are too short for their lines to be seen from afar. The marks are
+  // broad and far apart, so that they never look like a ring.
+  static const _linkMarkInside = 0.45;
+  static const _linkMarkWidth = 0.37;
+  static const _linkMarkSpan = 0.35;
 
   /// Metres of each part of [linkLines]. Each is twice the one before, so two
   /// of one length reach any height between. Linked panes are over 0.9 m apart.
@@ -82,6 +90,12 @@ class ObstacleModels {
         width: _linkLineWidth,
         directions: _linkLineDirections,
       ),
+      linkMarks: renderer.arcs(
+        radius: shaft - _linkMarkInside,
+        width: _linkMarkWidth,
+        span: _linkMarkSpan,
+        directions: _linkLineDirections,
+      ),
       dust: renderer.sparks(WindDust.lengths),
     );
   }
@@ -108,6 +122,9 @@ class ObstacleModels {
 
   /// The lines between linked panes, one part for each length.
   final SceneModel linkLines;
+
+  /// The marks on the rim of one linked pane, all in one part.
+  final SceneModel linkMarks;
 
   /// One part for each streak of dust that shares a draw call.
   final SceneModel dust;

@@ -136,6 +136,21 @@ class Flame3dSceneRenderer implements SceneRenderer {
       ]);
 
   @override
+  SceneModel arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) => _models['arcs $radius $width $span $directions'] ??= LoadedModel([
+    ModelShape.arcs(
+      radius: radius,
+      width: width,
+      span: span,
+      directions: directions,
+    ),
+  ]);
+
+  @override
   SceneModel hangingLines(
     List<double> lengths, {
     required double radius,

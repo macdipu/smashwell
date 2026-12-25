@@ -205,6 +205,7 @@ void main() {
       models.obstacles.thickLine,
       ...models.obstacles.heartLines,
       models.obstacles.linkLines,
+      models.obstacles.linkMarks,
       models.obstacles.dust,
       models.gem(GemKind.amber),
       models.powerUp(PowerUpKind.rain),

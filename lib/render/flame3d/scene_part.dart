@@ -82,6 +82,41 @@ class ModelShape {
     );
   }
 
+  /// Level pieces of a ring, made here for the same reason.
+  factory ModelShape.arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) {
+    const steps = 6;
+    return ModelShape(
+      name: 'arcs',
+      surface: Surface(
+        vertices: [
+          for (final direction in directions)
+            for (var i = 0; i <= steps; i++)
+              for (final reach in [radius, radius + width])
+                Vertex(
+                  position: Vector3(
+                    reach * math.cos(direction + (i / steps - 0.5) * span),
+                    0,
+                    reach * math.sin(direction + (i / steps - 0.5) * span),
+                  ),
+                  texCoord: Vector2.zero(),
+                ),
+        ],
+        indices: [
+          for (var arc = 0; arc < directions.length; arc++)
+            for (var i = 0; i < steps; i++)
+              for (final corner in [0, 3, 1, 0, 2, 3])
+                2 * (arc * (steps + 1) + i) + corner,
+        ],
+      ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
   /// Upright strips that face the axis, made here for the same reason. They are
   /// lit like something level, so that they glow evenly all the way down.
   factory ModelShape.hangingLines(
