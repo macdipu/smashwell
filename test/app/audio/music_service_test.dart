@@ -254,9 +254,9 @@ void main() {
     for (final (loops, world, file) in [
       (shippedLoops, 1, 'music_w01'),
       (shippedLoops, 2, 'music_w02'),
-      (shippedLoops, 3, 'music_w02'),
-      (shippedLoops, 24, 'music_w02'),
-      (shippedLoops, 0, 'music_w02'),
+      (shippedLoops, 3, 'music_w03'),
+      (shippedLoops, 24, 'music_w07'),
+      (shippedLoops, 0, 'music_w07'),
       ({0, 1, 2}, 0, 'music_w00'),
       ({0, 1, 2}, 9, 'music_w02'),
       ({0, 4}, 3, 'music_w00'),

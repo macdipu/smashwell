@@ -88,6 +88,49 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - An ordinary Vorbis file of a loop clicks quietly where it joins, because its two ends are in different blocks. `lib/music.py` cuts the file so that it starts and ends in the middle of the same block. Never save a loop again with another program: that brings the click back.
 - Calm rooms lower the percussion by lowering the volume of the whole track by 4 dB, within 1 s. The app does not do it yet, because its one room is never calm: `main.dart` must give `MusicService` an `isCalm` when the real rooms come.
 
+### The loops so far
+
+| World | Idea | Lead | Rhythm |
+| --- | --- | --- | --- |
+| w01 Dawn Well | Warm, rises once and sinks back | Harp, strings | Loose half beats, soft drum |
+| w02 Moss Valley | Dark drone, a clearing in the middle | Thumb piano, wooden flute | Steps of 3, 3 and 2 half beats |
+| w03 Lantern Deep | A boat that rocks by a village | Concertina over a gut guitar | Low on beats 1 and 3, chord on 2 and 4 |
+| w04 Tide Lights | Chords and waves that come in and draw back every 2 bars. The emptiest | Vibes | No drum. Single notes, far apart |
+| w05 Ember Core | Dry, low and driving over a pulsing drone | Dark lute that repeats notes fast | Quarter beats on tuned drums |
+| w06 Star Floor | Floats over a very low tone | Theremin | Electric quarter beats that turn in threes over the bars |
+| w07 Frost Vault | High, clear and brisk, with almost nothing low | Hammered dulcimer over plucked fiddles | Quick half beats, rolls |
+
+### What the checks refuse
+
+`check.py` measures the decoded file. Besides length, loudness, peaks, size, the loop point, repeats, the scale, the level above 2 kHz and likeness to other loops, these faults are refused anywhere in a loop:
+
+| Fault | Limit | Worst of the 7 loops |
+| --- | --- | --- |
+| Click | A corner in the wave at most 6 times as sharp as the sharpest within 5 ms | 4.1 (w05) |
+| Crackle, clicks that hide each other | A corner at most 8 times as sharp as the usual one within 10 ms | 6.0 (w05) |
+| Short gap | One channel at most 20 dB under the sound on both sides, in 5 ms | 15.3 (w03) |
+| Long gap | One channel at most 35 dB under the mean of the loop, in 5 ms | 28.3 (w05) |
+| Off the beat | At least 50% of the attacks on a quarter beat at 96 BPM (from 10 ms before to 26 ms after it), and 40% in every 4 bars. Chance gives 27% | 61%, 53% (w04) |
+| Wrong start | The strongest attacks of the bar are on beat 1 | Beat 1 |
+| Lost in mono | At most 2 dB less on one speaker, and 6 dB in any third of an octave | 1.6, 4.5 (w04) |
+| Wrong note | A tone out of the scale at most -17 dB compared with the loop within 0.6 s, and -28 dB held for 10 s. Tones between two notes count only when held | -21.5 (w02), -31.6 (w07) |
+
+The loop is measured as a ring, so clicks and gaps at the loop point count too. The worst values hold wherever the loop starts.
+
+What they cannot find:
+
+- A shift of less than about 25 ms, of only 1 or 2 bars by 80 ms, or of 4 calm bars that have hardly any attacks.
+- A dip that is no silence, such as 15 dB for 200 ms or 25 dB for 300 ms.
+- A gap of less than about 15 ms, unless its ends click.
+- Clicks of 0.01 to 0.02 of full scale in loops with many hard attacks or a full sound (w02, w04, w06, w07).
+- Clicks about every 2.5 ms or faster. They are a buzz, and no longer stand out from each other.
+- A short wrong note under 300 Hz without partials.
+- A tone between two notes that lasts less than about 5 s, is more than 18 dB under the loop, or is less than about 30 cents off its note.
+- A wrong note that is also the third or fifth partial of a louder note of the scale, such as B over E.
+- Whether the music is pleasant.
+
+Deep drums must keep their pitch and ring for about a second. A short or sliding low beat spreads over the notes beside its own, and then too little of the loop is in the scale.
+
 ### Playing it
 
 `MusicService` in `lib/app/audio/` decides what plays, and `MusicTrack.kt` plays it.
@@ -95,7 +138,7 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - **When:** only while a run goes on. Home, Settings, Paused, the countdown and game over have no music. At the end of a run it fades out in 2 s, over game over too. It is silent at once when the run is paused, given up or breaks down, or the app is left.
 - **Where in the loop:** the first beat is the first step of a run, so a new run starts at the beginning, and after a pause the music goes on where the run does. A new world goes on at the same beat in its own loop.
 - **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of a new world loads when the world begins, and the old one plays until all of it is ready, also after a pause.
-- **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s at -24 (world 1) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
+- **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s between -24.5 (world 6) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
 - **Other apps:** a call or a short interruption makes music silent, like the sounds. If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The sounds go on.
 - **Memory:** a loop is decoded once, 11.5 MB. Two are held only while the world changes, or while the last one fades out after a run. One is 4% of the limit of 300 MB, two are 7.7%. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing, and a load that is no longer needed is given up.
 - **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run.

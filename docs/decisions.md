@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | The strongest attacks of a bar of music must be on beat 1. Four bars with attacks less than half as strong as usual are not checked by themselves | A loop that is one beat late fits the grid, but not the moving panes. The clearing in w02 has no beat |
+| 2026-12-25 | The third and fifth partial of a louder note of the scale do not count as wrong notes | Every string has them, such as B over E |
+| 2026-12-25 | Clicks, gaps and crackle are measured round the whole loop. What the rules still miss is listed in `docs/audio.md` | Clicks near the loop point, and clicks that hide each other, passed the first version |
+| 2026-12-25 | The leads of worlds 3 to 7 are concertina, vibes, lute, theremin and dulcimer | The lead tones listed for worlds 13 to 24 stay free |
+| 2026-12-25 | Open, judge by ear: the first 4 bars of `music_w03` are quiet on a small speaker (-26.3 LUFS, against -22.7 for w01), and the sound of a throw can be lost at the loudest moments, most of all in w07 | Measured by `asset-checker`. Nobody has listened to any loop |
 | 2026-12-25 | Whole thick glass has a second white line, 0.45 m inside its rim. It goes when the glass is cracked | One line for each hit that it takes. It can be seen at 38 m and needs no change of the shader |
 | 2026-12-25 | The ring at the opening of a rotating pane has the colour of `gap_ring` and shows only while the pane is whole | A ring could float where glass has fallen. The remains have white edges |
 | 2026-12-25 | Proposal for T029c: in open worlds, the frame of a rotating pane hangs at the `x` and `z` of the pane and does not turn. Landmarks stay clear of it up to 3.95 m on that side | The middle of the pane never moves. A frame of 0.5 m also covers the strip without glass. T029c draws rings on gap panes too: keep one of the two ring codes |
