@@ -80,8 +80,16 @@ class Shaft {
     return (prop: random.nextInt(props), spot: random.nextInt(spots));
   }
 
-  /// Shows what is ahead of a camera at depth [camera].
-  void draw(double camera, SceneLook look) {
+  /// Shows what is ahead of a camera at depth [camera]. A section stands only
+  /// where [isWalled] says so of its middle, if it is given.
+  void draw(
+    double camera,
+    SceneLook look, {
+    bool Function(double depth)? isWalled,
+  }) {
+    // Remembers a section that is left out by another number.
+    int keyOf(int number) =>
+        isWalled?.call(_middleOf(number)) ?? true ? number : -2 - number;
     if (!identical(look, _look)) {
       _look = look;
       _wallNumbers.fillRange(0, sections, -1);
@@ -90,14 +98,24 @@ class Shaft {
     final first = camera ~/ sectionMetres;
     for (var number = first; number < first + sections; number++) {
       final slot = number % sections;
-      if (_wallNumbers[slot] == number) continue;
-      _wallNumbers[slot] = number;
+      final key = keyOf(number);
+      if (_wallNumbers[slot] == key) continue;
+      _wallNumbers[slot] = key;
+      if (key < 0) {
+        _walls[slot].visible = false;
+        continue;
+      }
       _placeWall(_walls[slot], number, look);
     }
     for (var number = first; number < first + propSections; number++) {
       final slot = number % propSections;
-      if (_propNumbers[slot] == number) continue;
-      _propNumbers[slot] = number;
+      final key = keyOf(number);
+      if (_propNumbers[slot] == key) continue;
+      _propNumbers[slot] = key;
+      if (key < 0) {
+        _props[slot].visible = false;
+        continue;
+      }
       _placeProp(_props[slot], number, look);
     }
   }

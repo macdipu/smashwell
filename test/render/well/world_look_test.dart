@@ -21,7 +21,8 @@ void main() {
       (style[group] as _Json)[name] as _Json;
 
   test('worlds match the style file, with a rim on the right gems', () {
-    for (var world = 1; world <= worldCount; world++) {
+    expect(WorldLook.worldCount, 24);
+    for (var world = 1; world <= WorldLook.worldCount; world++) {
       final key = 'w${'$world'.padLeft(2, '0')}';
       final wanted = entry('worlds', key);
       final look = WorldLook.of(world: world, room: 1);
@@ -79,9 +80,14 @@ void main() {
     }
   });
 
-  test('12 rooms of Endless show every world once', () {
+  test('24 rooms of Endless show every world once', () {
     expect({
-      for (var room = 1; room <= 12; room++) WorldLook.of(world: 0, room: room),
-    }, hasLength(12));
+      for (var room = 1; room <= 24; room++) WorldLook.of(world: 0, room: room),
+    }, hasLength(24));
+  });
+
+  test('a world after the last looks like the last', () {
+    final last = WorldLook.of(world: 24, room: 1);
+    expect(WorldLook.of(world: 25, room: 1), same(last));
   });
 }

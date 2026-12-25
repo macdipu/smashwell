@@ -5,13 +5,14 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/throw_area.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Plays [sim] at 60 steps a second and draws it.
@@ -29,6 +30,7 @@ class WellView extends StatefulWidget {
     required this.onEvents,
     this.onFailed,
     this.renderer,
+    this.kits,
     this.onFrame,
     this.log,
     super.key,
@@ -69,6 +71,9 @@ class WellView extends StatefulWidget {
   /// Only read once. The view makes its own if this is null.
   final SceneRenderer? renderer;
 
+  /// Only read once. Those of the app if this is null.
+  final KitLibrary? kits;
+
   /// Called after each frame is placed, with the number of flying shards.
   final void Function(int liveShards)? onFrame;
 
@@ -82,6 +87,7 @@ class _WellViewState extends State<WellView>
   late final AppLifecycleListener _lifecycle;
   late final SceneRenderer _renderer =
       widget.renderer ?? Flame3dSceneRenderer();
+  late final KitLibrary _kits = widget.kits ?? KitLibrary.shared;
   final FrameClock _clock = FrameClock();
 
   WellScene? _scene;
@@ -92,6 +98,12 @@ class _WellViewState extends State<WellView>
   /// Whether this run met an error. It stays still until there is a new sim.
   bool _broken = false;
   bool _loadFailed = false;
+
+  /// How long the first run of this view may wait for the kit of its world.
+  late final Duration _firstLimit;
+
+  /// Whether this run waits for the kit of its world.
+  bool _waiting = false;
 
   @override
   void initState() {
@@ -104,6 +116,7 @@ class _WellViewState extends State<WellView>
       },
     );
     _renderer.onDrawFailed = _onDrawFailed;
+    _firstLimit = _kits.enter(this);
     unawaited(_load());
   }
 
@@ -126,10 +139,10 @@ class _WellViewState extends State<WellView>
           .timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
-        _scene = WellScene(_renderer, models, balance)
+        _scene = WellScene(_renderer, models, balance, kits: _kits)
           ..reducedMotion = MediaQuery.disableAnimationsOf(context);
       });
-      _begin();
+      _begin(limit: _firstLimit);
     } on Object catch (error, stack) {
       _loadFailed = true;
       if (error is TimeoutException) _renderer.abandonLoading();
@@ -138,8 +151,9 @@ class _WellViewState extends State<WellView>
     }
   }
 
-  /// Starts the current sim, whatever happened to the one before.
-  void _begin() {
+  /// Starts the current sim, whatever happened to the one before. If its world
+  /// is open and not in memory, only the haze is shown for at most [limit].
+  void _begin({Duration limit = KitLibrary.againLimit}) {
     final scene = _scene;
     if (scene == null) {
       if (_loadFailed) unawaited(_load());
@@ -148,6 +162,24 @@ class _WellViewState extends State<WellView>
     _clock.reset();
     _lastTick = null;
     _broken = false;
+    final sim = widget.sim;
+    final ready = scene.prepare(sim.state, limit: limit);
+    _waiting = ready != null;
+    if (ready == null) {
+      _play(scene);
+      return;
+    }
+    _update();
+    unawaited(
+      ready.then((_) {
+        if (!mounted || !identical(sim, widget.sim)) return;
+        setState(() => _waiting = false);
+        _play(scene);
+      }),
+    );
+  }
+
+  void _play(WellScene scene) {
     try {
       scene
         ..restart()
@@ -206,12 +238,14 @@ class _WellViewState extends State<WellView>
   void dispose() {
     _ticker.dispose();
     _lifecycle.dispose();
+    _kits.leave(this);
     super.dispose();
   }
 
   /// Runs or stops, whichever fits now.
   void _update() {
-    final run = _scene != null && !_broken && !_unfocused && _tickerMode;
+    final run =
+        _scene != null && !_waiting && !_broken && !_unfocused && _tickerMode;
     // Flame's own loop ignores TickerMode, so it must be stopped as well.
     if (_scene != null) _renderer.paused = !run;
     if (run == _ticker.isActive) return;
@@ -271,16 +305,24 @@ class _WellViewState extends State<WellView>
 
   @override
   Widget build(BuildContext context) {
-    if (_scene == null) {
-      final state = widget.sim.state;
-      return ColoredBox(
-        color: WorldLook.of(world: state.world, room: state.room).fog,
-        child: const SizedBox.expand(),
-      );
-    }
-    return ThrowArea(
-      onThrow: _throwAt,
-      child: RepaintBoundary(child: _renderer.buildView()),
+    final haze = _scene == null || _waiting
+        ? ColoredBox(
+            color: Surroundings.lookOf(widget.sim.state, _kits).fog,
+            child: const SizedBox.expand(),
+          )
+        : null;
+    if (_scene == null) return haze!;
+    return Stack(
+      alignment: Alignment.topLeft,
+      fit: StackFit.expand,
+      children: [
+        ThrowArea(
+          onThrow: _throwAt,
+          child: RepaintBoundary(child: _renderer.buildView()),
+        ),
+        // Over the last picture of the run before.
+        ?haze,
+      ],
     );
   }
 }

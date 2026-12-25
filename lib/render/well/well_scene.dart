@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
@@ -8,7 +10,6 @@ import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/iris_panes.dart';
 import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
-import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -18,12 +19,19 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// What is in the state is drawn from the state alone. Events only start what
 /// the state does not hold: flying shards, glints and the shake of a crash.
 class WellScene {
-  WellScene(this._renderer, this._models, this._balance) {
+  WellScene(this._renderer, this._models, this._balance, {KitLibrary? kits}) {
     _renderer.clear();
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
         _renderer.addSlots(count, _models.ball, hidden);
-    _shaft = Shaft(_renderer, _models, hidden);
+    surroundings = Surroundings(
+      _renderer,
+      _models,
+      _balance,
+      kits ?? KitLibrary.shared,
+      fogStart: fogStart,
+      fogEnd: fogEnd,
+    );
     _panes = slots(48);
     _irises = IrisPanes(
       _renderer,
@@ -73,7 +81,7 @@ class WellScene {
   final WellModels _models;
   final Balance _balance;
 
-  late final Shaft _shaft;
+  late final Surroundings surroundings;
 
   /// The densest rooms have about 11 obstacles in view, and each can be a group
   /// of four linked panes.
@@ -86,8 +94,6 @@ class WellScene {
   late final Obstacles _obstacles;
   late final FlyingShards _shards;
   late final Glints _glints;
-
-  WorldLook? _look;
 
   /// Steps since [restart]. The run's own count stops when the run ends, but
   /// shards still fall then.
@@ -121,6 +127,11 @@ class WellScene {
   int get liveShards => _shards.live;
 
   int get liveGlints => _glints.live;
+
+  /// Makes the world ready in which the run of [state] begins, for at most
+  /// [limit]. Null if there is nothing to wait for. Call it before [restart].
+  Future<void>? prepare(GameState state, {required Duration limit}) =>
+      surroundings.prepare(state, limit: limit);
 
   /// Forgets everything about the last run.
   void restart() {
@@ -233,9 +244,15 @@ class WellScene {
       fieldOfView: _balance.physics.verticalFovDegrees,
     );
     _shake(now);
-    _drawWalls(state, camera);
+    surroundings.draw(state, camera, now: now);
     _drawPanes(state, camera, mix);
-    _obstacles.draw(state, camera: camera, mix: mix, now: now, look: _look!);
+    _obstacles.draw(
+      state,
+      camera: camera,
+      mix: mix,
+      now: now,
+      isOpen: surroundings.isOpenAt,
+    );
     _drawGems(state, camera, mix, now);
     _drawPowerUps(state, camera, now);
     _drawBalls(state, camera, mix);
@@ -260,15 +277,6 @@ class WellScene {
       // Starts at its strongest, so that the first picture shows it.
       z: tilt * math.cos(age * 55),
     );
-  }
-
-  void _drawWalls(GameState state, double camera) {
-    final look = WorldLook.of(world: state.world, room: state.room);
-    if (!identical(look, _look)) {
-      _look = look;
-      _renderer.setFog(color: look.fog, start: fogStart, end: fogEnd);
-    }
-    _shaft.draw(camera, look.wall);
   }
 
   void _drawPanes(GameState state, double camera, double mix) {
@@ -324,7 +332,7 @@ class WellScene {
         break;
       }
       _gems[used++]
-        ..show(_models.gem(gem.kind), _look!.gems[gem.kind.index])
+        ..show(_models.gem(gem.kind), surroundings.look.gems[gem.kind.index])
         ..visible = true
         ..moveTo(
           x: _mix(gem.previousX, gem.x, mix),
@@ -371,7 +379,7 @@ class WellScene {
       slot.visible = ball.active && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
-        ..show(_models.ball, _look!.ball)
+        ..show(_models.ball, surroundings.look.ball)
         ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),

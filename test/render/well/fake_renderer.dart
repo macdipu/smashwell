@@ -1,10 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
+  double x = 0;
   double depth = 0;
+  double z = 0;
+
+  /// Around the axis.
+  double turn = 0;
+  SceneModel? model;
+  SceneLook? look;
 
   @override
   String get name => '';
@@ -13,23 +21,46 @@ class FakePart implements SceneSlot {
   @override
   double fade = 1;
   @override
-  void moveTo({required double x, required double depth, required double z}) =>
-      this.depth = depth;
+  void moveTo({required double x, required double depth, required double z}) {
+    this
+      ..x = x
+      ..depth = depth
+      ..z = z;
+  }
+
   @override
-  void turnTo({required double x, required double y, required double z}) {}
+  void turnTo({required double x, required double y, required double z}) =>
+      turn = y;
   @override
-  void show(SceneModel model, SceneLook look, {int part = 0}) {}
+  void show(SceneModel model, SceneLook look, {int part = 0}) {
+    this
+      ..model = model
+      ..look = look;
+  }
 }
 
 class FakeModel implements SceneModel {
-  FakeModel([this.partNames = const []]);
+  FakeModel([this.partNames = const [], this.triangleCount = 0]);
 
   @override
   final List<String> partNames;
   @override
-  int get triangleCount => 0;
+  final int triangleCount;
   @override
   ({double x, double z}) originOf(int part) => (x: 0, z: 0);
+  @override
+  double standOff({required double turn, required double free}) => free;
+}
+
+class FakeGroup implements SceneGroup {
+  FakeGroup(this.model, this.parts, this.look);
+
+  final SceneModel model;
+
+  @override
+  final List<FakePart> parts;
+  @override
+  SceneLook look;
 }
 
 /// Draws nothing. Remembers what it was told.
@@ -125,8 +156,45 @@ class FakeRenderer implements SceneRenderer {
     return added;
   }
 
+  /// Of each model of an open world.
+  int landTriangles = 1000;
+
   @override
-  void clear() => cleared++;
+  Future<List<SceneModel>> readLand(List<Uint8List> files) async => [
+    for (final _ in files) FakeModel(const ['land'], landTriangles),
+  ];
+  @override
+  void upload(SceneModel model, {int copies = 1}) {}
+  @override
+  SceneModel halo(double radius) => FakeModel(const ['halo']);
+  @override
+  SceneModel grain(double width) => FakeModel(const ['grain']);
+  @override
+  SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
+    final group = FakeGroup(
+      model,
+      List.generate(copies, (_) => FakePart()),
+      look,
+    );
+    groups.add(group);
+    return group;
+  }
+
+  final List<FakeGroup> groups = [];
+
+  @override
+  void remove(Iterable<ScenePart> parts) {
+    slots.removeWhere(parts.contains);
+    groups.removeWhere((group) => group.parts.any(parts.contains));
+  }
+
+  @override
+  void clear() {
+    cleared++;
+    slots.clear();
+    groups.clear();
+  }
+
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) =>
       camera = depth;
@@ -138,5 +206,7 @@ class FakeRenderer implements SceneRenderer {
     required Color color,
     required double start,
     required double end,
-  }) {}
+  }) => fog = color;
+
+  Color? fog;
 }

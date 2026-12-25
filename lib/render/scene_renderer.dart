@@ -1,3 +1,4 @@
+import 'dart:typed_data' show Uint8List;
 import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/widgets.dart' show Widget;
@@ -29,6 +30,26 @@ abstract interface class SceneRenderer {
   /// faces that lie flat on the top and bottom of each shape are left out, for
   /// sections that stand on each other.
   Future<SceneModel> loadModel(String assetPath, {bool openEnds});
+
+  /// Reads GLB files of open worlds from their bytes. Nearly all of the work is
+  /// done beside the app, so no frame waits for it. All shapes of a file become
+  /// one part, with the paint of its corners. The renderer does not keep these
+  /// models: they are gone when nobody holds them. Give them
+  /// [SceneFinish.land].
+  Future<List<SceneModel>> readLand(List<Uint8List> files);
+
+  /// Sends the shape of [model] to the GPU now instead of when it is first
+  /// drawn. With more than one of [copies], what [addGroup] needs for that many
+  /// goes there too. Throws if they are too large for one draw call.
+  void upload(SceneModel model, {int copies = 1});
+
+  /// Makes a level disc of soft light with this [radius]. Give it
+  /// [SceneFinish.halo].
+  SceneModel halo(double radius);
+
+  /// Makes a small solid grain of 8 triangles that glows, [width] metres wide.
+  /// Give it [SceneFinish.land].
+  SceneModel grain(double width);
 
   /// Makes sparks for glints: one thin dart of 8 triangles for each of
   /// [lengths], in metres. It lies flat and points to +x, with its thickest
@@ -67,6 +88,14 @@ abstract interface class SceneRenderer {
   /// fading parts of the same call can hide each other where they overlap.
   List<ScenePart> addBatched(SceneModel model, SceneLook look, {int copies});
 
+  /// Like [addBatched] with this many [copies], up to 32, in one draw call. Its
+  /// look can change, and [remove] takes it away again.
+  SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies});
+
+  /// Takes parts out of the scene, together with all that share their draw
+  /// call.
+  void remove(Iterable<ScenePart> parts);
+
   /// Adds [count] hidden parts whose shape and look can change at any time,
   /// so one pool serves every kind of thing. They start out as [model] and
   /// [look]. Each has its own draw call.
@@ -104,6 +133,11 @@ abstract interface class SceneModel {
 
   int get triangleCount;
 
+  /// How far from the axis the origin must be, so that nothing of it is nearer
+  /// to the axis than [free] metres, if it stands in the direction +x from
+  /// there and is turned by [turn] around +y.
+  double standOff({required double turn, required double free});
+
   /// Where the file puts a part's own origin, which is what it turns around.
   ({double x, double z}) originOf(int part);
 }
@@ -131,6 +165,13 @@ abstract interface class SceneSlot implements ScenePart {
   void show(SceneModel model, SceneLook look, {int part = 0});
 }
 
+/// Parts that share one draw call and one look.
+abstract interface class SceneGroup {
+  List<ScenePart> get parts;
+  SceneLook get look;
+  set look(SceneLook value);
+}
+
 /// What a surface is made of, which decides how it catches the light.
 enum SceneFinish {
   /// Dull, in its own colour. The fog reaches it late.
@@ -155,6 +196,15 @@ enum SceneFinish {
   /// Glows in [SceneLook.edgeColor] and is white in the middle. Only for
   /// [SceneRenderer.sparks].
   spark,
+
+  /// The ground and the things around an open world. Each corner of the model
+  /// says which colour of [SceneLook.land] it has, how much shadow and how much
+  /// light. The haze reaches it before other things.
+  land,
+
+  /// Soft light that is added to what is behind it. Its strength is the fade of
+  /// the part. Only for [SceneRenderer.halo].
+  halo,
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because
@@ -169,6 +219,8 @@ class SceneLook {
     this.edgeStrength = 0,
     this.rimWidth = 0,
     this.isFrosted = false,
+    this.haloRing = 0,
+    this.land,
   }) : finish =
            finish ?? (edgeStrength > 0 ? SceneFinish.glass : SceneFinish.matte);
 
@@ -202,7 +254,39 @@ class SceneLook {
   /// glass gets clearer with depth. Only for [SceneFinish.glass].
   final bool isFrosted;
 
+  /// Where a halo is brightest: 0 in its middle, or a ring at this share of its
+  /// radius. Only for [SceneFinish.halo].
+  final double haloRing;
+
+  /// The other colours of [SceneFinish.land]. [color] is the first.
+  final LandColours? land;
+
   bool get isSeeThrough => color.a < 1;
+}
+
+/// What the corners of an open world's models can choose from. See "Kits of
+/// open worlds" in `docs/architecture.md`.
+class LandColours {
+  const LandColours({
+    required this.second,
+    required this.third,
+    required this.glow,
+    required this.received,
+    this.hazeShare,
+  });
+
+  final Color second;
+  final Color third;
+
+  /// Of the parts that glow. They have no shade, and half of the haze.
+  final Color glow;
+
+  /// The light that falls on things near a part that glows.
+  final Color received;
+
+  /// How much haze lies over the far ground, from 0 to 1. Null for things that
+  /// get more of it with their distance.
+  final double? hazeShare;
 }
 
 /// What the last frame drew.

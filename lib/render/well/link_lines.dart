@@ -2,7 +2,6 @@ import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/obstacle_models.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Draws the glowing lines that join linked panes, from the first pane of a
@@ -44,7 +43,7 @@ class LinkLines {
   final List<SceneSlot> _slots;
   final List<SceneSlot> _marks;
 
-  void draw(GameState state, double camera, WorldLook look) {
+  void draw(GameState state, double camera, SceneLook look) {
     var used = 0;
     var marked = 0;
     final panes = state.panes;
@@ -67,7 +66,7 @@ class LinkLines {
           break;
         }
         _marks[marked++]
-          ..show(_models.linkMarks, ObstacleLooks.linkLine(look))
+          ..show(_models.linkMarks, look)
           ..visible = true
           ..moveTo(
             x: 0,
@@ -94,7 +93,7 @@ class LinkLines {
       for (var piece = 0; piece < pieces; piece++) {
         final down = pieces == 1 ? 0 : piece / (pieces - 1);
         _slots[used++]
-          ..show(_models.linkLines, ObstacleLooks.linkLine(look), part: part)
+          ..show(_models.linkLines, look, part: part)
           ..visible = true
           ..moveTo(x: 0, depth: top + (height - length) * down, z: 0);
       }

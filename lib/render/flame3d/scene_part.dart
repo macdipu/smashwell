@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/flame3d/raw_surface.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -44,6 +45,55 @@ class ModelShape {
         ],
         indices: [for (var i = 0; i < corners.length; i++) i],
       ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
+  /// A level disc around light that ends at [radius].
+  factory ModelShape.halo(double radius) => ModelShape(
+    name: 'halo',
+    surface: Surface(
+      vertices: [
+        for (var i = 0; i < _haloCorners; i++)
+          Vertex(
+            position: Vector3(
+              radius * haloReach * math.cos(i * 2 * math.pi / _haloCorners),
+              0,
+              -radius * haloReach * math.sin(i * 2 * math.pi / _haloCorners),
+            ),
+            texCoord: Vector2.zero(),
+          ),
+      ],
+      indices: [
+        for (var i = 1; i < _haloCorners - 1; i++) ...[0, i, i + 1],
+      ],
+    ),
+    restTransform: Matrix4.identity(),
+  );
+
+  /// Eight faces around a point, all of them glowing.
+  factory ModelShape.grain(double width) {
+    final reach = width / 2;
+    final corners = [
+      for (final x in [reach, -reach])
+        for (final y in [reach, -reach])
+          for (final z in [reach, -reach])
+            ...(x * y * z > 0)
+                ? [Vector3(x, 0, 0), Vector3(0, y, 0), Vector3(0, 0, z)]
+                : [Vector3(x, 0, 0), Vector3(0, 0, z), Vector3(0, y, 0)],
+    ];
+    return ModelShape(
+      name: 'grain',
+      surface: RawSurface.of([
+        for (final corner in corners)
+          Vertex(
+            position: corner,
+            texCoord: Vector2.zero(),
+            normal: Vector3(0, 1, 0),
+            // In the open, no light on it, and the slot of what glows.
+            color: const Color(0xFFFF00FF),
+          ),
+      ]),
       restTransform: Matrix4.identity(),
     );
   }
@@ -155,6 +205,10 @@ class ModelShape {
     restTransform: Matrix4.identity(),
   );
 
+  /// How much further than its light the corners of a [ModelShape.halo] are.
+  static final double haloReach = 1 / math.cos(math.pi / _haloCorners);
+  static const _haloCorners = 8;
+
   final String name;
   final Surface surface;
   final Matrix4 restTransform;
@@ -200,6 +254,25 @@ class LoadedModel implements SceneModel {
   /// All shapes as one surface, once it was needed. Every batch that holds the
   /// model once can use the same one.
   Surface? joined;
+
+  /// Many copies as one surface, by their number. See [joined].
+  final Map<int, Surface> repeated = {};
+
+  @override
+  double standOff({required double turn, required double free}) {
+    final (sin, cos) = (math.sin(turn), math.cos(turn));
+    var most = 0.0;
+    for (final shape in shapes) {
+      final at = shape.surface.positions;
+      for (var i = 0; i < at.length; i += 3) {
+        final out = at[i] * cos + at[i + 2] * sin;
+        final beside = at[i + 2] * cos - at[i] * sin;
+        final square = free * free - beside * beside;
+        if (square > 0) most = math.max(most, math.sqrt(square) - out);
+      }
+    }
+    return most;
+  }
 
   /// Whether every surface has been drawn before a run needed it.
   bool warm = false;

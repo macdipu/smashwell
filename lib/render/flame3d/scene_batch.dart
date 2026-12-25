@@ -5,6 +5,7 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/resources.dart';
+import 'package:smashwell/render/flame3d/raw_surface.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -80,7 +81,7 @@ class SlotUnit extends SingleUnit {
 }
 
 /// Up to [SceneMaterial.maxParts] parts merged into one surface.
-class MergedUnit extends DrawUnit {
+class MergedUnit extends DrawUnit implements SceneGroup {
   /// Give [surface] if [merge] was already called for the same shapes.
   MergedUnit(this.parts, this.look, {Surface? surface})
     : surface = surface ?? merge(parts),
@@ -90,10 +91,11 @@ class MergedUnit extends DrawUnit {
         'the glow of a gem needs the middle of each part',
       );
 
+  @override
   final List<PlacedPart> parts;
 
   @override
-  final SceneLook look;
+  SceneLook look;
 
   @override
   final Surface surface;
@@ -118,6 +120,14 @@ class MergedUnit extends DrawUnit {
   }
 
   static Surface merge(List<PlacedPart> parts) {
+    final raw = [
+      for (final part in parts)
+        if (part.shape.surface case final RawSurface surface) surface,
+    ];
+    if (raw.isNotEmpty) {
+      assert(raw.length == parts.length, 'no mix of both kinds');
+      return RawSurface.merge(raw);
+    }
     final vertices = <Vertex>[];
     final indices = <int>[];
     for (final (number, part) in parts.indexed) {
@@ -189,6 +199,11 @@ class SceneBatch extends Object3D {
   /// Every unit once.
   Iterable<DrawUnit> get units => _seeThrough.map((entry) => entry.unit);
 
+  void removeUnits(bool Function(DrawUnit unit) test) {
+    _solid.removeWhere((entry) => test(entry.unit));
+    _seeThrough.removeWhere((entry) => test(entry.unit));
+  }
+
   void clearUnits() {
     _solid.clear();
     _seeThrough.clear();
@@ -240,10 +255,11 @@ class SceneBatch extends Object3D {
 
   /// Glass shows only its near side. The far side would hide more of what is
   /// behind it, and draw every pixel twice. A ball coming into view must not
-  /// show two reflections, and sparks have no far side to see.
+  /// show two reflections, and sparks and halos have no far side to see.
   static bool _nearSideOnly(SceneFinish finish) =>
       finish == SceneFinish.glass ||
       finish == SceneFinish.metal ||
+      finish == SceneFinish.halo ||
       finish == SceneFinish.spark;
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
@@ -268,7 +284,12 @@ class SceneBatch extends Object3D {
   }) {
     for (final entry in entries) {
       final unit = entry.unit..measure(seeThrough: seeThrough);
-      entry.distance = unit.center.distanceToSquared(camera);
+      // A halo is wide and lies beside the axis. By the way to its middle it
+      // would be drawn before glass that is below it, and then hide that,
+      // because it writes depth. So only its height counts.
+      entry.distance = unit.look.finish == SceneFinish.halo
+          ? (unit.center.y - camera.y) * (unit.center.y - camera.y)
+          : unit.center.distanceToSquared(camera);
     }
   }
 
@@ -325,6 +346,24 @@ class SceneBatch extends Object3D {
         material.detail.setColor(unit.look.shadeColor, 0);
       case SceneFinish.glass:
         material.detail.setValues(unit.look.isFrosted ? 1 : 0, 0, 0, 0);
+      case SceneFinish.land:
+        final land = unit.look.land!;
+        material
+          ..detail.setColor(land.second, land.hazeShare ?? -1)
+          ..edgeColor.setColor(land.glow, 0)
+          ..landThird.setColor(land.third, 0)
+          ..landReceived.setColor(land.received, 0);
+      case SceneFinish.halo:
+        final middle = unit.center;
+        material
+          ..edgeColor.w = unit.look.haloRing
+          // Its shape is a little wider than the disc, to hold all of it.
+          ..detail.setValues(
+            middle.x,
+            middle.y,
+            middle.z,
+            ModelShape.haloReach / unit.radius,
+          );
       case SceneFinish.matte || SceneFinish.spark:
     }
     _send(context, material, unit.surface);

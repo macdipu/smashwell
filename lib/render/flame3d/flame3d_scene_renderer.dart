@@ -7,8 +7,10 @@ import 'package:flame_3d/camera.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/graphics.dart';
 import 'package:flame_3d/model.dart';
+import 'package:flame_3d/resources.dart' show Surface;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Builder, MediaQuery, Widget;
+import 'package:smashwell/render/flame3d/land_reader.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_material.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
@@ -167,10 +169,40 @@ class Flame3dSceneRenderer implements SceneRenderer {
   ]);
 
   @override
+  Future<List<SceneModel>> readLand(List<Uint8List> files) =>
+      LandReader.read(files);
+
+  @override
+  void upload(SceneModel model, {int copies = 1}) {
+    for (final shape in (model as LoadedModel).shapes) {
+      // Makes its buffer.
+      shape.surface.resource;
+    }
+    if (copies > 1) {
+      _repeat(model, _place(model, copies), copies).resource;
+    }
+  }
+
+  @override
+  SceneModel halo(double radius) =>
+      _models['halo $radius'] ??= LoadedModel([ModelShape.halo(radius)]);
+
+  @override
+  SceneModel grain(double width) =>
+      _models['grain $width'] ??= LoadedModel([ModelShape.grain(width)]);
+
+  @override
   void abandonLoading() {
     if (!_ready) _started = null;
     _loading.clear();
   }
+
+  static const _anyLand = LandColours(
+    second: Color(0xFFFFFFFF),
+    third: Color(0xFFFFFFFF),
+    glow: Color(0xFFFFFFFF),
+    received: Color(0xFFFFFFFF),
+  );
 
   /// Draw calls of the last [warmUp] that drew something.
   @visibleForTesting
@@ -209,19 +241,27 @@ class Flame3dSceneRenderer implements SceneRenderer {
       // Side by side and in front, so that none of them is hidden. All are
       // inside the view, or they would be skipped.
       final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 1.6 * finish.index - 4, depth: metresAway / 2, z: 0);
+        ..moveTo(x: 1.2 * finish.index - 4.2, depth: metresAway / 2, z: 0);
       batch
         ..addUnit(
           SingleUnit(
             sample,
-            SceneLook(color: const Color(0xFFFFFFFF), finish: finish),
+            SceneLook(
+              color: const Color(0xFFFFFFFF),
+              finish: finish,
+              land: _anyLand,
+            ),
           ),
         )
         // Things that fade are drawn in the see-through pass.
         ..addUnit(
           SingleUnit(
             sample,
-            SceneLook(color: const Color(0x80FFFFFF), finish: finish),
+            SceneLook(
+              color: const Color(0x80FFFFFF),
+              finish: finish,
+              land: _anyLand,
+            ),
           ),
         );
     }
@@ -280,6 +320,34 @@ class Flame3dSceneRenderer implements SceneRenderer {
       );
     }
     return parts;
+  }
+
+  @override
+  SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
+    final parts = _place(model, copies);
+    final joined = _repeat(model as LoadedModel, parts, copies);
+    final unit = MergedUnit(parts, look, surface: joined);
+    _batch.addUnit(unit);
+    // Now, and not when it is first drawn.
+    joined.resource;
+    return unit;
+  }
+
+  static Surface _repeat(
+    LoadedModel model,
+    List<PlacedPart> parts,
+    int copies,
+  ) => model.repeated[copies] ??= MergedUnit.merge(parts);
+
+  @override
+  void remove(Iterable<ScenePart> parts) {
+    final gone = Set<ScenePart>.identity()..addAll(parts);
+    _batch.removeUnits(
+      (unit) => switch (unit) {
+        SingleUnit(:final part) => gone.contains(part),
+        MergedUnit(:final parts) => parts.any(gone.contains),
+      },
+    );
   }
 
   List<PlacedPart> _place(SceneModel model, int copies) => [

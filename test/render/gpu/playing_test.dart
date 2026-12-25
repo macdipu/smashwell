@@ -247,8 +247,8 @@ void main() {
         await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
     ];
     // Every finish as a solid, and see-through from both sides, but glass,
-    // metal and sparks only from the near one.
-    var draws = SceneFinish.values.length * 3 - 3;
+    // metal, sparks and halos only from the near one.
+    var draws = SceneFinish.values.length * 3 - 4;
     for (final model in models) {
       model.warm = false;
       // Each shape with its rim, and all together as glass.

@@ -12,6 +12,7 @@ class ObstacleModels {
     required this.door,
     required this.button,
     required this.rods,
+    required this.gapRing,
     required this.openingRing,
     required this.thickLine,
     required this.heartLines,
@@ -69,6 +70,10 @@ class ObstacleModels {
       door: await model('mech_door_01'),
       button: await model('mech_button_01'),
       rods: await model('mech_rods_01'),
+      gapRing: renderer.ring(
+        radius: balance.gapSize * shaft,
+        width: _ringWidth,
+      ),
       openingRing: renderer.ring(
         radius: balance.rotatingSize * shaft,
         width: _ringWidth,
@@ -109,6 +114,9 @@ class ObstacleModels {
   /// Every rod is the same shape, so the first serves for all. In the file it
   /// has its hinge on +x and runs towards -x.
   final SceneModel rods;
+
+  /// The ring at the opening of a gap pane.
+  final SceneModel gapRing;
 
   /// The ring at the opening of a rotating pane.
   final SceneModel openingRing;

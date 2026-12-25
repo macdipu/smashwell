@@ -47,9 +47,15 @@ class SceneMaterial extends Material {
   /// Direction towards the light, then fog end.
   final Vector4 light = Vector4.zero();
 
-  /// The shade of a wall, the colour that metal mirrors, the heart of a gem and
-  /// its size, or whether glass is frosted.
+  /// The shade of a wall, the colour that metal mirrors, the heart of a gem or
+  /// halo and its size, or whether glass is frosted.
   final Vector4 detail = Vector4.zero();
+
+  /// Of an open world: its third colour, and the light on things near a part
+  /// that glows. The second colour is in [detail], with the share of the haze
+  /// over the far ground, or -1.
+  final Vector4 landThird = Vector4.zero();
+  final Vector4 landReceived = Vector4.zero();
 
   @override
   void apply(RenderContext context) {
@@ -59,7 +65,9 @@ class SceneMaterial extends Material {
       ..setVector4('SurfaceLook.fog_color', fogColor)
       ..setVector4('SurfaceLook.camera', camera)
       ..setVector4('SurfaceLook.light', light)
-      ..setVector4('SurfaceLook.detail', detail);
+      ..setVector4('SurfaceLook.detail', detail)
+      ..setVector4('SurfaceLook.land_third', landThird)
+      ..setVector4('SurfaceLook.land_received', landReceived);
   }
 }
 

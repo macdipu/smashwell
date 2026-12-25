@@ -1,5 +1,6 @@
 import 'dart:ui' show Color;
 
+import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/world_look.dart';
 
@@ -26,33 +27,16 @@ abstract final class ObstacleLooks {
   /// world, because parts that share a draw call cannot change their look.
   static const dust = SceneLook(color: Color(0xFF8FA3B3));
 
-  /// The lines between linked panes glow like the ring at an opening.
-  static SceneLook linkLine(WorldLook world) => openingRing(world);
+  /// The ring at the opening of a gap or rotating pane, and the lines and marks
+  /// of linked panes, in each world: a light of it that does not look like a
+  /// gem. See [OpenColours.openingRing].
+  static SceneLook openingRing({required int world, required int room}) {
+    // As WorldLook.of does, so that a room of Endless fits its walls.
+    final number = world == 0 ? room * 5 % OpenColours.worldCount + 1 : world;
+    return _rings[number] ??= SceneLook(
+      color: OpenColours.of(number).openingRing,
+    );
+  }
 
-  /// The ring at the opening of a rotating pane in this world.
-  static SceneLook openingRing(WorldLook world) => _rings[world]!;
-
-  /// `gap_ring` in `tools/assets/lib/looks.py` for each world, from world 1 on:
-  /// a light of the world that does not look like a gem.
-  static const _ringColors = [
-    Color(0xFF9BC4E1),
-    Color(0xFF50D9B4),
-    Color(0xFFE08256),
-    Color(0xFF69CEE6),
-    Color(0xFFFFCDB9),
-    Color(0xFFB89EFF),
-    Color(0xFF99C7CD),
-    Color(0xFF69D3C6),
-    Color(0xFFEDA4CC),
-    Color(0xFF92B3CB),
-    Color(0xFFDB8EF2),
-    Color(0xFFE8ACAD),
-  ];
-
-  static final Map<WorldLook, SceneLook> _rings = {
-    for (var world = 1; world <= _ringColors.length; world++)
-      WorldLook.of(world: world, room: 1): SceneLook(
-        color: _ringColors[world - 1],
-      ),
-  };
+  static final Map<int, SceneLook> _rings = {};
 }
