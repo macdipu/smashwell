@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_jade_first",
+  "depth": 14,
+  "minWorld": 6,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.72, "y": 2.5, "z": 0.26 },
+    { "type": "rods", "y": 10, "turn": 0 }
+  ]
+}

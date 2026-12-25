@@ -1,0 +1,17 @@
+{
+  "world": 3,
+  "room": 6,
+  "segments": [
+    "w03_spark_then_gap",
+    "w03_flat_plain",
+    "w03_turn_burst",
+    "w03_gems_arc",
+    "w03_gap_then_flat",
+    "w03_turn_after_gem",
+    "w03_turn_over_gap",
+    "w03_turn_jade_behind",
+    "w03_gems_across",
+    "w03_gem_at_rim",
+    "w03_turn_under_flat"
+  ]
+}

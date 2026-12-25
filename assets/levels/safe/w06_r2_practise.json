@@ -1,0 +1,20 @@
+{
+  "world": 6,
+  "room": 2,
+  "segments": [
+    "w03_gem_low_side",
+    "w05_thick_flat",
+    "w06_gems_spiral",
+    "w04_door_high_button",
+    "w05_thick_alone",
+    "w06_rods_two",
+    "w06_rods_after_door",
+    "w06_rods_over_flat",
+    "w03_flat_after_side",
+    "w04_door_or_gem",
+    "w06_rods_jade_first",
+    "w03_flat_plain",
+    "w06_rods_thick",
+    "w05_star_wide"
+  ]
+}

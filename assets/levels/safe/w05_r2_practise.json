@@ -1,0 +1,19 @@
+{
+  "world": 5,
+  "room": 2,
+  "segments": [
+    "w04_door_behind_turn",
+    "w03_flat_after_side",
+    "w03_turn_under_flat",
+    "w03_gems_across",
+    "w05_thick_alone",
+    "w04_door_high_button",
+    "w04_jade_flat_open",
+    "w03_spark_then_turn",
+    "w05_thick_flat",
+    "w05_thick_jade_guard",
+    "w05_thick_under_turn",
+    "w03_gem_low_side",
+    "w05_star_wide"
+  ]
+}

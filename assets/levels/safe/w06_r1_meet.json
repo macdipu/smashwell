@@ -1,0 +1,19 @@
+{
+  "world": 6,
+  "room": 1,
+  "segments": [
+    "w06_rods_alone",
+    "w03_turn_trail",
+    "w04_door_wide_button",
+    "w06_gem_rest",
+    "w05_thick_flat",
+    "w06_flat_turn_gap",
+    "w06_thick_quick",
+    "w06_rods_then_amber",
+    "w04_door_alone",
+    "w06_long_breath",
+    "w06_jade_rods_flat",
+    "w05_thick_jade_guard",
+    "w06_rods_star"
+  ]
+}

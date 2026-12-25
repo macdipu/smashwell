@@ -1,0 +1,20 @@
+{
+  "world": 6,
+  "room": 4,
+  "segments": [
+    "w03_turn_alone",
+    "w06_rods_under_turn",
+    "w04_door_jade_hall",
+    "w05_thick_under_turn",
+    "w03_turn_between_gems",
+    "w03_spark_then_turn",
+    "w04_door_thread",
+    "w03_gem_breather",
+    "w05_thick_alone",
+    "w03_turn_jade_behind",
+    "w06_rods_after_door",
+    "w06_amber_after_wait",
+    "w05_star_vault",
+    "w04_jade_over_flat"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_thick",
+  "depth": 14,
+  "minWorld": 6,
+  "weight": 4,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rods", "y": 3, "turn": 15 },
+    { "type": "thickPane", "y": 11.5 }
+  ]
+}

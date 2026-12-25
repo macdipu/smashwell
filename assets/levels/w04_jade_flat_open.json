@@ -1,0 +1,12 @@
+{
+  "id": "w04_jade_flat_open",
+  "depth": 15,
+  "minWorld": 4,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.66, "y": 4, "z": 0.38 },
+    { "type": "flatPane", "y": 9.5 },
+    { "type": "gem", "kind": "amber", "x": 0.64, "y": 13.5, "z": 0.37 }
+  ]
+}

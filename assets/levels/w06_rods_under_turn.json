@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_under_turn",
+  "depth": 14,
+  "minWorld": 6,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2, "gapX": 0.0, "gapZ": -0.3, "gapSize": 0.3 },
+    { "type": "rods", "y": 10, "turn": 75 }
+  ]
+}

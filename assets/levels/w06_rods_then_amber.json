@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_then_amber",
+  "depth": 14,
+  "minWorld": 6,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rods", "y": 4, "turn": 90 },
+    { "type": "gem", "kind": "amber", "x": -0.64, "y": 11, "z": 0.37 }
+  ]
+}

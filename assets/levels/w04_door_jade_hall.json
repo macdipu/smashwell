@@ -1,0 +1,11 @@
+{
+  "id": "w04_door_jade_hall",
+  "depth": 16,
+  "minWorld": 4,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "door", "y": 6, "buttonX": 0.23, "buttonY": 1, "buttonZ": -0.4 },
+    { "type": "gem", "kind": "jade", "x": -0.26, "y": 14.5, "z": 0.72 }
+  ]
+}

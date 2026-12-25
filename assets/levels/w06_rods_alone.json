@@ -1,0 +1,10 @@
+{
+  "id": "w06_rods_alone",
+  "depth": 15,
+  "minWorld": 6,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 8, "turn": 30 }
+  ]
+}

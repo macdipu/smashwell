@@ -1,0 +1,10 @@
+{
+  "id": "w06_amber_after_wait",
+  "depth": 14,
+  "minWorld": 6,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.59, "y": 11.5, "z": 0.49 }
+  ]
+}

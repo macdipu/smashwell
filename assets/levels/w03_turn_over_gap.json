@@ -1,0 +1,12 @@
+{
+  "id": "w03_turn_over_gap",
+  "depth": 14,
+  "minWorld": 3,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2.5, "gapX": 0.0, "gapZ": -0.3, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.33, "y": 6.5, "z": 0.58 },
+    { "type": "gapPane", "y": 10.5, "gapX": 0.0, "gapZ": 0.55, "gapSize": 0.3 }
+  ]
+}

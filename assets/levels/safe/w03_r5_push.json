@@ -1,0 +1,16 @@
+{
+  "world": 3,
+  "room": 5,
+  "segments": [
+    "w03_flat_jade_far",
+    "w03_turn_over_gap",
+    "w03_turn_between_gems",
+    "w03_gem_low_side",
+    "w03_gems_arc",
+    "w03_gem_late",
+    "w03_gap_opposites",
+    "w03_turn_three_steps",
+    "w03_turn_jade_behind",
+    "w03_turn_under_flat"
+  ]
+}

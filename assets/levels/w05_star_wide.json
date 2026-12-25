@@ -1,0 +1,10 @@
+{
+  "id": "w05_star_wide",
+  "depth": 10,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.27, "y": 6, "z": 0.75 }
+  ]
+}

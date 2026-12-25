@@ -1,0 +1,11 @@
+{
+  "id": "w03_turn_opposites",
+  "depth": 14,
+  "minWorld": 3,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rotatingPane", "y": 3, "gapX": 0.3, "gapZ": 0.0, "gapSize": 0.3 },
+    { "type": "rotatingPane", "y": 11, "gapX": -0.3, "gapZ": 0.0, "gapSize": 0.3 }
+  ]
+}

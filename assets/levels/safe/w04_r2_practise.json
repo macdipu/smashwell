@@ -1,0 +1,18 @@
+{
+  "world": 4,
+  "room": 2,
+  "segments": [
+    "w04_door_jade_hall",
+    "w03_flat_two",
+    "w04_door_behind_flat",
+    "w03_turn_trail",
+    "w03_flat_plain",
+    "w03_spark_then_turn",
+    "w04_door_or_gem",
+    "w03_gem_late",
+    "w03_gems_jade_arc",
+    "w04_door_thread",
+    "w03_turn_alone",
+    "w03_gem_low_side"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "w03_turn_two_sparks",
+  "depth": 15,
+  "minWorld": 3,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2.5, "gapX": 0.26, "gapZ": 0.15, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.38, "y": 7, "z": -0.66 },
+    { "type": "rotatingPane", "y": 12, "gapX": -0.295, "gapZ": -0.052, "gapSize": 0.3 }
+  ]
+}

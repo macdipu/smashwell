@@ -1,0 +1,11 @@
+{
+  "id": "w03_turn_under_flat",
+  "depth": 13,
+  "minWorld": 3,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "rotatingPane", "y": 8.5, "gapX": -0.212, "gapZ": 0.212, "gapSize": 0.3 }
+  ]
+}

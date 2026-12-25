@@ -1,0 +1,11 @@
+{
+  "id": "w03_flat_after_side",
+  "depth": 12,
+  "minWorld": 1,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.64, "y": 3, "z": -0.37 },
+    { "type": "flatPane", "y": 9.5 }
+  ]
+}

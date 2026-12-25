@@ -1,0 +1,12 @@
+{
+  "id": "w03_turn_between_gems",
+  "depth": 16,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.71, "y": 3, "z": 0.19 },
+    { "type": "rotatingPane", "y": 8, "gapX": 0.0, "gapZ": 0.3, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": -0.71, "y": 13, "z": -0.19 }
+  ]
+}

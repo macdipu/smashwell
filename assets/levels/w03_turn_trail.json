@@ -1,0 +1,11 @@
+{
+  "id": "w03_turn_trail",
+  "depth": 11,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rotatingPane", "y": 3.5, "gapX": -0.15, "gapZ": -0.26, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.21, "y": 9, "z": 0.77 }
+  ]
+}

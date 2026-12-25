@@ -1,0 +1,12 @@
+{
+  "id": "w06_jade_rods_flat",
+  "depth": 16,
+  "minWorld": 6,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 2.5, "turn": 70 },
+    { "type": "gem", "kind": "jade", "x": -0.13, "y": 8, "z": 0.76 },
+    { "type": "flatPane", "y": 13.5 }
+  ]
+}

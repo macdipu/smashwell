@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_over_flat",
+  "depth": 13,
+  "minWorld": 6,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rods", "y": 2.5, "turn": 45 },
+    { "type": "flatPane", "y": 10 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "w04_turn_three",
+  "depth": 16,
+  "minWorld": 4,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2.5, "gapX": 0.0, "gapZ": 0.3, "gapSize": 0.3 },
+    { "type": "rotatingPane", "y": 8, "gapX": -0.26, "gapZ": -0.15, "gapSize": 0.3 },
+    { "type": "rotatingPane", "y": 13.5, "gapX": 0.26, "gapZ": -0.15, "gapSize": 0.3 }
+  ]
+}

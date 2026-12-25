@@ -1,0 +1,13 @@
+{
+  "id": "w05_rain_wall",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "rain", "x": -0.25, "y": 2, "z": -0.09 },
+    { "type": "thickPane", "y": 8 },
+    { "type": "flatPane", "y": 11.5 },
+    { "type": "rotatingPane", "y": 15, "gapX": 0.0, "gapZ": 0.3, "gapSize": 0.3 }
+  ]
+}

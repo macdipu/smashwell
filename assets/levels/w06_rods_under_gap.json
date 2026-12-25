@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_under_gap",
+  "depth": 13,
+  "minWorld": 6,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 2, "gapX": -0.275, "gapZ": -0.476, "gapSize": 0.3 },
+    { "type": "rods", "y": 9.5, "turn": 110 }
+  ]
+}

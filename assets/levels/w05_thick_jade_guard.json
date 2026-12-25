@@ -1,0 +1,11 @@
+{
+  "id": "w05_thick_jade_guard",
+  "depth": 14,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.49, "y": 2.5, "z": 0.59 },
+    { "type": "thickPane", "y": 10.5 }
+  ]
+}

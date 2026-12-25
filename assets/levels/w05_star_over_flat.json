@@ -1,0 +1,11 @@
+{
+  "id": "w05_star_over_flat",
+  "depth": 13,
+  "minWorld": 5,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.79, "y": 4, "z": -0.14 },
+    { "type": "flatPane", "y": 10 }
+  ]
+}

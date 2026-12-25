@@ -1,0 +1,12 @@
+{
+  "id": "w03_gems_zigzag",
+  "depth": 15,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.0, "y": 3, "z": 0.5 },
+    { "type": "gem", "kind": "amber", "x": 0.06, "y": 8, "z": -0.7 },
+    { "type": "gem", "kind": "amber", "x": 0.14, "y": 13, "z": 0.79 }
+  ]
+}

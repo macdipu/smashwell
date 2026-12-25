@@ -1,0 +1,11 @@
+{
+  "id": "w03_gems_across",
+  "depth": 13,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.69, "y": 2, "z": 0.12 },
+    { "type": "gem", "kind": "jade", "x": -0.72, "y": 8, "z": 0.13 }
+  ]
+}

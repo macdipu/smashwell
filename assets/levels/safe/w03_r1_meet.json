@@ -1,0 +1,18 @@
+{
+  "world": 3,
+  "room": 1,
+  "segments": [
+    "w03_turn_alone",
+    "w03_turn_after_gem",
+    "w03_gems_jade_arc",
+    "w03_turn_quick",
+    "w03_spark_then_gap",
+    "w03_turn_reward",
+    "w03_gem_early",
+    "w03_gap_opposites",
+    "w03_gem_breather",
+    "w03_flat_plain",
+    "w03_flat_after_side",
+    "w03_gap_plain"
+  ]
+}

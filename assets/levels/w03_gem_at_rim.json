@@ -1,0 +1,10 @@
+{
+  "id": "w03_gem_at_rim",
+  "depth": 9,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.14, "y": 5, "z": 0.79 }
+  ]
+}

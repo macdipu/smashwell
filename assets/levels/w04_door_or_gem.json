@@ -1,0 +1,11 @@
+{
+  "id": "w04_door_or_gem",
+  "depth": 16,
+  "minWorld": 4,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.73, "y": 2, "z": 0.0 },
+    { "type": "door", "y": 9.5, "buttonX": -0.5, "buttonY": 4, "buttonZ": 0.0 }
+  ]
+}

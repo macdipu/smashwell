@@ -1,0 +1,11 @@
+{
+  "id": "w05_star_after_turn",
+  "depth": 14,
+  "minWorld": 5,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 3, "gapX": 0.212, "gapZ": 0.212, "gapSize": 0.3 },
+    { "type": "gem", "kind": "star", "x": -0.14, "y": 10, "z": -0.79 }
+  ]
+}

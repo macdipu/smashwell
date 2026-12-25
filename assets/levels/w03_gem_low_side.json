@@ -1,0 +1,10 @@
+{
+  "id": "w03_gem_low_side",
+  "depth": 10,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.4, "y": 6, "z": -0.69 }
+  ]
+}

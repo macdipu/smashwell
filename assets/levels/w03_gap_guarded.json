@@ -1,0 +1,11 @@
+{
+  "id": "w03_gap_guarded",
+  "depth": 12,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.54, "y": 3.5, "z": 0.54 },
+    { "type": "gapPane", "y": 9, "gapX": -0.389, "gapZ": -0.389, "gapSize": 0.3 }
+  ]
+}
