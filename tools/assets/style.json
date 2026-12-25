@@ -558,7 +558,7 @@
   "glass": {
     "glass": { "colour": "#E6F7FF", "opacity": 0.25, "edgeColour": "#FFFFFF", "thicknessM": 0.05 },
     "thick": { "colour": "#BFE0F2", "opacity": 0.4, "thicknessM": 0.15 },
-    "frosted": { "colour": "#F2F8FB", "opacity": 0.85, "thicknessM": 0.05 },
+    "frosted": { "colour": "#F2F8FB", "opacity": 0.98, "thicknessM": 0.05 },
     "iris": { "colour": "#E6F7FF", "opacity": 0.25, "thicknessM": 0.05 },
     "linked": { "colour": "#E6F7FF", "opacity": 0.25, "thicknessM": 0.05 },
     "heart": { "colour": "#FFC2C3", "opacity": 0.4, "thicknessM": 0.24, "layers": 4 }
