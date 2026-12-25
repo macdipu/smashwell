@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_round_star",
+  "depth": 14,
+  "minWorld": 9,
+  "weight": 12,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.1, "y": 4, "z": 0 },
+    { "type": "circlingGem", "kind": "jade", "x": 0.14, "y": 11, "z": 0.79 }
+  ]
+}

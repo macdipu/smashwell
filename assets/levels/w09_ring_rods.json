@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_rods",
+  "depth": 14,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 3, "turn": 40 },
+    { "type": "circlingGem", "kind": "jade", "x": -0.24, "y": 9, "z": 0.66 }
+  ]
+}

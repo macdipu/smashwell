@@ -1,0 +1,11 @@
+{
+  "id": "w12_jades_far_apart",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 45,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.8, "y": 2, "z": 0 },
+    { "type": "gem", "kind": "jade", "x": 0.35, "y": 13, "z": 0 }
+  ]
+}

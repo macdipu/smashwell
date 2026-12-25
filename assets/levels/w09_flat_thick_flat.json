@@ -1,0 +1,12 @@
+{
+  "id": "w09_flat_thick_flat",
+  "depth": 13,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "thickPane", "y": 6.5 },
+    { "type": "flatPane", "y": 11.5 }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "world": 8,
+  "room": 5,
+  "segments": [
+    "w03_gap_guarded",
+    "w03_spark_then_turn",
+    "w08_iris_after_jade",
+    "w08_iris_then_amber",
+    "w07_frost_after_amber",
+    "w08_star_then_thick",
+    "w06_long_breath",
+    "w08_jade_same_place",
+    "w08_iris_thick_iris",
+    "w08_rods_iris",
+    "w07_thick_late",
+    "w08_flat_then_iris",
+    "w08_iris_before_door",
+    "w03_gem_breather",
+    "w05_thick_alone"
+  ]
+}

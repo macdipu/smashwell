@@ -1,0 +1,12 @@
+{
+  "id": "w10_wind_in_vault",
+  "depth": 13,
+  "minWorld": 10,
+  "weight": 24,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 2 },
+    { "type": "windZone", "y": 3, "height": 6, "turn": 280 },
+    { "type": "flatPane", "y": 11 }
+  ]
+}

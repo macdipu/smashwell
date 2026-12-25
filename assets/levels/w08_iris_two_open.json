@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_two_open",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 6.9 },
+    { "type": "irisPane", "y": 14.75 }
+  ]
+}

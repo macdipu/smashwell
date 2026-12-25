@@ -1,0 +1,10 @@
+{
+  "id": "w09_ring_jade_late",
+  "depth": 16,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "jade", "x": -0.39, "y": 12, "z": -0.23 }
+  ]
+}

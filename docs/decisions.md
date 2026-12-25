@@ -22,6 +22,13 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Open, the owner decides: rooms of worlds 7 to 12 leave the unsteady simulated player with +7.3, +8.9, +10.6, +8.8, +12.5 and +13.2 balls a room more than the budget, and the exact one with +12.0 to +16.6 | One ball breaks several panes, most of all thick and linked ones. When a ball almost stops at its first break, the surplus is -2.9 to +1.6. The numbers were checked in the review |
+| 2026-12-25 | Open, the owner decides, and it replaces the proposal to correct only the table: a player who just meets the budget never runs out of balls, because the budget itself gives about 8 balls a room. From world 7 with 30 balls and over 36 rooms, no run ended with 50% of gems hit and every pane tried. With 20% of obstacles ignored 26 of 40 ended, after 11 rooms in the middle | A correct table makes the test pass, but runs still do not end. Only fewer balls or a rule for balls that break several panes changes that |
+| 2026-12-25 | Open: the Heart pane has lost at least one of its four hits to balls thrown at panes above it in about 85% of runs, and needs no throw of its own in 16 to 26% | The end of world 12 is weaker than planned. A door above helps, a full fix needs a rule |
+| 2026-12-25 | Room 1 of world 9 needs no builder rule: all 1,667 rooms measured have a circling gem, and 94% have four or more. A test checks it | The segments of world 9 bring enough of them |
+| 2026-12-25 | The simulated player throws from 12 m, or from 12/7 s ahead in worlds faster than 7 m/s. It breaks each iris, breaks the first pane of a linked group, throws nothing through frosted glass and throws four times a second at the Heart pane | In fast worlds 12 m left too little time for thick panes. Worlds 3 to 6 do not change |
+| 2026-12-25 | Segments of worlds 7 to 12 have greater weights the later the world. `w05_thick_after_door` and `w06_rods_after_door` cannot appear from world 7 on | Older segments would crowd out the new element. The door hides what is behind it for too long at that speed |
+| 2026-12-25 | Open: 14 to 17% of iris panes meet the camera within 0.1 s of opening or closing | The place of a segment in its room is random. The player can still break the pane. Avoiding it needs a check in the builder |
 | 2026-12-25 | The strongest attacks of a bar of music must be on beat 1. Four bars with attacks less than half as strong as usual are not checked by themselves | A loop that is one beat late fits the grid, but not the moving panes. The clearing in w02 has no beat |
 | 2026-12-25 | The third and fifth partial of a louder note of the scale do not count as wrong notes | Every string has them, such as B over E |
 | 2026-12-25 | Clicks, gaps and crackle are measured round the whole loop. What the rules still miss is listed in `docs/audio.md` | Clicks near the loop point, and clicks that hide each other, passed the first version |
@@ -72,7 +79,7 @@ Agents use the default until the owner answers.
 | 2026-12-25 | Circling gems are `circlingGem` in the files, turn once in 8 beats and keep 1.05 m from other things | They can never pass through glass or a button |
 | 2026-12-25 | Balls are swept against the movement of circling gems. All other moving things stand still for a step | A gem can be faster than a slow ball and would pass through it |
 | 2026-12-25 | Wind, linked and iris panes, circling gems and the Heart pane have the fields in `docs/levels.md`. This replaces "only `y`" for wind and linked panes | T032 gave them rules |
-| 2026-12-25 | Open, settle before T037: the builder does not ask for circling gems, so room 1 of world 9 may have none | They are gems, and room 1 shows only obstacles |
+| 2026-12-25 | Settled in T037, see above: the builder does not ask for circling gems, so room 1 of world 9 may have none | They are gems, and room 1 shows only obstacles |
 | 2026-12-25 | Open, judge in play: wind that presses a ball to the wall soon stops it, because each bounce keeps 40% of its speed | It follows from the rule for bounces |
 | 2026-12-25 | T039d starts before gate 3, like T032 and T033c. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the sounds and screens exist |
 | 2026-12-25 | `run_end` has the world and room, and `crash` names the obstacle as the level files do. The version of the events is 2 | Shows which room ends the most runs. Later obstacles need no change |

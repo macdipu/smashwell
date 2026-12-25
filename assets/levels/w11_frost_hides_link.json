@@ -1,0 +1,11 @@
+{
+  "id": "w11_frost_hides_link",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 25,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 0.5 },
+    { "type": "linkedPanes", "y": 14.7, "count": 2, "gap": 1 }
+  ]
+}

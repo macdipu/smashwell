@@ -1,0 +1,13 @@
+{
+  "id": "w10_wind_long",
+  "depth": 16,
+  "minWorld": 10,
+  "weight": 16,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 0.5, "height": 15, "turn": 65 },
+    { "type": "flatPane", "y": 4 },
+    { "type": "gem", "kind": "jade", "x": -0.3, "y": 9, "z": 0.17 },
+    { "type": "flatPane", "y": 14 }
+  ]
+}

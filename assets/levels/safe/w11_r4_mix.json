@@ -1,0 +1,23 @@
+{
+  "world": 11,
+  "room": 4,
+  "segments": [
+    "w11_link_two_flat",
+    "w07_rods_quick_thick",
+    "w11_link_two",
+    "w11_star_behind_link",
+    "w11_ring_inside_link",
+    "w09_ring_iris",
+    "w11_link_ring",
+    "w10_wind_over_flat",
+    "w09_ring_on_thick",
+    "w11_wind_inside_link",
+    "w11_link_long",
+    "w10_wind_then_thick",
+    "w11_link_turn",
+    "w11_link_far_star",
+    "w09_ring_jade_late",
+    "w07_thick_late",
+    "w09_ring_long_thick"
+  ]
+}

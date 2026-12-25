@@ -1,0 +1,11 @@
+{
+  "id": "w07_flat_frost_quick",
+  "depth": 9,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "frostedPane", "y": 7 }
+  ]
+}

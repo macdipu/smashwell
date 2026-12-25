@@ -1,0 +1,11 @@
+{
+  "id": "w07_frost_hides_rods",
+  "depth": 16,
+  "minWorld": 7,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 1 },
+    { "type": "rods", "y": 15.3, "turn": 20 }
+  ]
+}

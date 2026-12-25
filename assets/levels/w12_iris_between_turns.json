@@ -1,0 +1,12 @@
+{
+  "id": "w12_iris_between_turns",
+  "depth": 15,
+  "minWorld": 12,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 1.5, "gapX": 0.3, "gapZ": 0, "gapSize": 0.3 },
+    { "type": "irisPane", "y": 7.5 },
+    { "type": "rotatingPane", "y": 13.5, "gapX": -0.3, "gapZ": 0, "gapSize": 0.3 }
+  ]
+}

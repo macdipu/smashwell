@@ -1,0 +1,12 @@
+{
+  "id": "w09_ring_two_turns",
+  "depth": 14,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2.5, "gapX": 0.212, "gapZ": 0.212, "gapSize": 0.3 },
+    { "type": "circlingGem", "kind": "amber", "x": -0.53, "y": 7, "z": -0.53 },
+    { "type": "rotatingPane", "y": 12, "gapX": -0.212, "gapZ": -0.212, "gapSize": 0.3 }
+  ]
+}

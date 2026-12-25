@@ -1,0 +1,12 @@
+{
+  "id": "w07_frost_two_ambers",
+  "depth": 16,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 1.5 },
+    { "type": "gem", "kind": "amber", "x": 0.53, "y": 10, "z": 0.53 },
+    { "type": "gem", "kind": "amber", "x": -0.53, "y": 14, "z": -0.53 }
+  ]
+}

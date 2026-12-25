@@ -1,0 +1,11 @@
+{
+  "id": "w10_wind_rods",
+  "depth": 12,
+  "minWorld": 10,
+  "weight": 20,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 7, "turn": 160 },
+    { "type": "rods", "y": 9.5, "turn": 70 }
+  ]
+}

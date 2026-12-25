@@ -1,0 +1,21 @@
+{
+  "world": 7,
+  "room": 3,
+  "segments": [
+    "w07_turn_into_frost",
+    "w07_thick_late",
+    "w03_gems_arc",
+    "w07_frost_alone",
+    "w06_rods_then_amber",
+    "w07_star_over_ice",
+    "w07_frost_hides_jade",
+    "w07_frost_after_amber",
+    "w07_jades_same_side",
+    "w03_turn_alone",
+    "w03_gem_early",
+    "w07_jade_far_down",
+    "w04_door_high_button",
+    "w06_amber_after_wait",
+    "w03_gem_at_rim"
+  ]
+}

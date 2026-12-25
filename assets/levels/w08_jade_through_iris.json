@@ -1,0 +1,11 @@
+{
+  "id": "w08_jade_through_iris",
+  "depth": 10,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 5 },
+    { "type": "gem", "kind": "jade", "x": 0.08, "y": 6.6, "z": 0.08 }
+  ]
+}

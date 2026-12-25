@@ -1,0 +1,12 @@
+{
+  "id": "w07_star_between_flats",
+  "depth": 14,
+  "minWorld": 7,
+  "weight": 3,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "gem", "kind": "star", "x": -0.43, "y": 7, "z": 0.25 },
+    { "type": "flatPane", "y": 12 }
+  ]
+}

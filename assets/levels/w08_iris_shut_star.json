@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_shut_star",
+  "depth": 13,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 2.5 },
+    { "type": "gem", "kind": "star", "x": -0.3, "y": 11, "z": -0.52 }
+  ]
+}

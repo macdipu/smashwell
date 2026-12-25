@@ -264,6 +264,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [~] **T037 Segments, worlds 7 to 12** · level-designer · needs T032, T036 · levels
   - Accept: same as T022.
   - Keep 0.1 s from the edges of the open beats of an iris (`docs/levels.md`). Settle first how room 1 of world 9 gets circling gems.
+  - On `main`: 132 segments and 36 safe rooms. 10,000 rooms per world pass, with safe rooms for at most 0.05%. Reviewed. Not met: the simulated player ends above the budget in every world, so the owner has to choose, as for T022 and T036. The 12 tests are skipped and marked `NOT MET`.
 - [ ] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
 - [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio

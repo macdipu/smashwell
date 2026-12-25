@@ -1,0 +1,11 @@
+{
+  "id": "w11_link_turn",
+  "depth": 13,
+  "minWorld": 11,
+  "weight": 28,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2, "gapX": 0.15, "gapZ": 0.26, "gapSize": 0.3 },
+    { "type": "linkedPanes", "y": 9, "count": 2, "gap": 1.8 }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "world": 8,
+  "room": 2,
+  "segments": [
+    "w08_rods_iris",
+    "w07_thick_late",
+    "w03_gem_late",
+    "w08_iris_alone",
+    "w08_star_then_thick",
+    "w08_iris_then_amber",
+    "w07_frost_hides_flat",
+    "w08_jade_through_iris",
+    "w08_rain_rest",
+    "w08_thick_flat_iris",
+    "w08_thick_far_jade",
+    "w08_iris_thick",
+    "w03_gems_jade_arc",
+    "w07_rods_quick_thick",
+    "w08_jade_same_place"
+  ]
+}

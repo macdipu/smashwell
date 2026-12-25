@@ -1,0 +1,12 @@
+{
+  "id": "w10_iris_thick_quick",
+  "depth": 11,
+  "minWorld": 10,
+  "weight": 24,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "irisPane", "y": 1.5 },
+    { "type": "thickPane", "y": 6 },
+    { "type": "flatPane", "y": 10 }
+  ]
+}

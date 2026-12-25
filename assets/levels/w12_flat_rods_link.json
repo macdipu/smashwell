@@ -1,0 +1,12 @@
+{
+  "id": "w12_flat_rods_link",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "rods", "y": 7, "turn": 60 },
+    { "type": "linkedPanes", "y": 13, "count": 2, "gap": 1.4 }
+  ]
+}

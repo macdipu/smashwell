@@ -1,0 +1,11 @@
+{
+  "id": "w07_frost_hides_flat",
+  "depth": 16,
+  "minWorld": 7,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 1.2 },
+    { "type": "flatPane", "y": 15.5 }
+  ]
+}

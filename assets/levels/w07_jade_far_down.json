@@ -1,0 +1,10 @@
+{
+  "id": "w07_jade_far_down",
+  "depth": 15,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.07, "y": 12, "z": 0.8 }
+  ]
+}

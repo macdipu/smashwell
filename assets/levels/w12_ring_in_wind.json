@@ -1,0 +1,12 @@
+{
+  "id": "w12_ring_in_wind",
+  "depth": 13,
+  "minWorld": 12,
+  "weight": 45,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 9, "turn": 300 },
+    { "type": "circlingGem", "kind": "jade", "x": -0.25, "y": 7, "z": 0.43 },
+    { "type": "flatPane", "y": 11.5 }
+  ]
+}

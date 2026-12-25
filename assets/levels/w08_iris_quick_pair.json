@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_quick_pair",
+  "depth": 10,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 2 },
+    { "type": "irisPane", "y": 7.5 }
+  ]
+}

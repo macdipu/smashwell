@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_and_turn",
+  "depth": 13,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 2.5 },
+    { "type": "rotatingPane", "y": 9, "gapX": -0.282, "gapZ": -0.103, "gapSize": 0.3 }
+  ]
+}

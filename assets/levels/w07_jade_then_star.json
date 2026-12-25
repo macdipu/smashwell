@@ -1,0 +1,11 @@
+{
+  "id": "w07_jade_then_star",
+  "depth": 16,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.53, "y": 3, "z": 0.53 },
+    { "type": "gem", "kind": "star", "x": 0.32, "y": 12.5, "z": -0.32 }
+  ]
+}

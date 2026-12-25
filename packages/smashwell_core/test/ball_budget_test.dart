@@ -20,9 +20,21 @@ const Map<(Hand, int), String> _notMet = {
   (Hand.exact, 4): '5.2',
   (Hand.exact, 5): '8.0',
   (Hand.exact, 6): '8.4',
+  (Hand.exact, 7): '12.0',
+  (Hand.exact, 8): '13.8',
+  (Hand.exact, 9): '16.3',
+  (Hand.exact, 10): '14.5',
+  (Hand.exact, 11): '15.8',
+  (Hand.exact, 12): '16.6',
   (Hand.unsteady, 3): '3.9',
   (Hand.unsteady, 5): '3.7',
   (Hand.unsteady, 6): '3.8',
+  (Hand.unsteady, 7): '7.3',
+  (Hand.unsteady, 8): '8.9',
+  (Hand.unsteady, 9): '10.6',
+  (Hand.unsteady, 10): '8.8',
+  (Hand.unsteady, 11): '12.5',
+  (Hand.unsteady, 12): '13.2',
 };
 
 void main() {
@@ -34,8 +46,54 @@ void main() {
     safeRooms: gameSafeRooms(segments, balance),
   );
 
+  // The budget runs above are skipped, so this is what checks the player and
+  // the new rooms each time. Its few runs say little about the balls.
   for (final hand in Hand.values) {
-    for (final world in [3, 4, 5, 6]) {
+    test(
+      'the simulated player with an ${hand.name} hand gets through the rooms '
+      'of worlds 7 to 12',
+      () {
+        const runs = 15;
+        var gems = 0;
+        var gemsHit = 0;
+        var crashes = 0;
+        var throwsMade = 0;
+        var throwsWaiting = 0;
+        for (var world = 7; world <= 12; world++) {
+          for (var seed = 0; seed < runs; seed++) {
+            final rooms = [
+              for (var number = 1; number <= roomsPerWorld; number++)
+                builder.build(seed: seed, world: world, room: number).room,
+            ];
+            List<RoomTally> play({required bool waits}) => BudgetPlayer(
+              balance,
+              seed: seed,
+              rooms: rooms,
+              hand: hand,
+              waitsAtIris: waits,
+            ).play();
+            for (final tally in play(waits: false)) {
+              gems += tally.gems;
+              gemsHit += tally.gemsHit;
+              crashes += tally.crashes;
+              throwsMade += tally.throwsMade;
+            }
+            for (final tally in play(waits: true)) {
+              throwsWaiting += tally.throwsMade;
+            }
+          }
+        }
+        expect(gemsHit / gems, closeTo(gemHitShare, 0.06));
+        expect(crashes / runs / 6 / roomsPerWorld, lessThan(0.15));
+        // Falling through an open iris pane saves a throw.
+        expect(throwsWaiting, lessThan(throwsMade));
+      },
+      timeout: const Timeout(Duration(minutes: 5)),
+    );
+  }
+
+  for (final hand in Hand.values) {
+    for (final world in [for (var world = 3; world <= 12; world++) world]) {
       final off = _notMet[(hand, world)];
       test(
         'the simulated player with an ${hand.name} hand ends the average room '

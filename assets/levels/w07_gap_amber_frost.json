@@ -1,0 +1,12 @@
+{
+  "id": "w07_gap_amber_frost",
+  "depth": 12,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 1.5, "gapX": -0.517, "gapZ": 0.188, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.56, "y": 5.5, "z": -0.21 },
+    { "type": "frostedPane", "y": 9.5 }
+  ]
+}

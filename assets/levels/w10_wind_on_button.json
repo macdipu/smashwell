@@ -1,0 +1,11 @@
+{
+  "id": "w10_wind_on_button",
+  "depth": 16,
+  "minWorld": 10,
+  "weight": 16,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 5, "turn": 0 },
+    { "type": "door", "y": 14, "buttonX": -0.4, "buttonY": 5, "buttonZ": 0 }
+  ]
+}

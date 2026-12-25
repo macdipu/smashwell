@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_on_thick",
+  "depth": 12,
+  "minWorld": 9,
+  "weight": 18,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "amber", "x": 0.23, "y": 7.8, "z": -0.19 },
+    { "type": "thickPane", "y": 9 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "w07_frost_alone",
+  "depth": 14,
+  "minWorld": 7,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 5 }
+  ]
+}

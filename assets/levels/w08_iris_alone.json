@@ -1,0 +1,10 @@
+{
+  "id": "w08_iris_alone",
+  "depth": 15,
+  "minWorld": 8,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 7 }
+  ]
+}

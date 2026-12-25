@@ -1,0 +1,22 @@
+{
+  "world": 10,
+  "room": 1,
+  "segments": [
+    "w10_wind_then_thick",
+    "w09_ring_gaps",
+    "w10_wind_then_burst",
+    "w07_frost_two_ambers",
+    "w10_wind_then_flat",
+    "w08_thick_far_jade",
+    "w09_ring_door",
+    "w08_iris_deep_amber",
+    "w05_star_over_flat",
+    "w10_iris_thick_quick",
+    "w10_wind_over_flat",
+    "w05_thick_alone",
+    "w10_wind_on_button",
+    "w08_jade_same_place",
+    "w10_thick_turn_thick",
+    "w07_star_over_ice"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "world": 10,
+  "room": 3,
+  "segments": [
+    "w10_wind_rods",
+    "w10_wind_then_flat",
+    "w03_flat_jade_far",
+    "w06_gems_spiral",
+    "w05_thick_under_gap",
+    "w10_wind_on_jade",
+    "w10_wind_then_burst",
+    "w10_wind_then_thick",
+    "w09_ring_on_thick",
+    "w10_wind_then_ring",
+    "w10_wind_then_jade",
+    "w09_ring_round_star",
+    "w10_iris_thick_quick",
+    "w10_wind_alone",
+    "w10_star_in_storm",
+    "w10_wind_two_ways"
+  ]
+}

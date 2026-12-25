@@ -1,0 +1,11 @@
+{
+  "id": "w11_link_door",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 21,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 1.5, "count": 2, "gap": 1.2 },
+    { "type": "door", "y": 14.6, "buttonX": 0.25, "buttonY": 7, "buttonZ": -0.43 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_long_thick",
+  "depth": 16,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "jade", "x": -0.25, "y": 2.5, "z": 0.43 },
+    { "type": "thickPane", "y": 13 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w08_thick_far_jade",
+  "depth": 15,
+  "minWorld": 8,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 2 },
+    { "type": "gem", "kind": "jade", "x": 0.77, "y": 13, "z": -0.14 }
+  ]
+}

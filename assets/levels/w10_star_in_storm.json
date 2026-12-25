@@ -1,0 +1,11 @@
+{
+  "id": "w10_star_in_storm",
+  "depth": 14,
+  "minWorld": 10,
+  "weight": 16,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 2, "height": 10.5, "turn": 110 },
+    { "type": "gem", "kind": "star", "x": 0.38, "y": 10.5, "z": 0.14 }
+  ]
+}

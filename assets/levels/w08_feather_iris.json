@@ -1,0 +1,11 @@
+{
+  "id": "w08_feather_iris",
+  "depth": 15,
+  "minWorld": 8,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "feather", "x": -0.15, "y": 0.7, "z": 0.26 },
+    { "type": "irisPane", "y": 8.8 }
+  ]
+}

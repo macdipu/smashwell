@@ -1,0 +1,12 @@
+{
+  "id": "w11_ring_inside_link",
+  "depth": 14,
+  "minWorld": 11,
+  "weight": 21,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 2, "count": 2, "gap": 9 },
+    { "type": "circlingGem", "kind": "amber", "x": 0.6, "y": 4.5, "z": 0 },
+    { "type": "circlingGem", "kind": "amber", "x": -0.6, "y": 8, "z": 0 }
+  ]
+}

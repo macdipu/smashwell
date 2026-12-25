@@ -1,0 +1,10 @@
+{
+  "id": "w09_feather_rest",
+  "depth": 16,
+  "minWorld": 9,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "feather", "x": -0.25, "y": 5, "z": -0.04 }
+  ]
+}

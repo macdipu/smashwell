@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_behind_door",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 30,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "door", "y": 1.4, "buttonX": 0, "buttonY": 0.5, "buttonZ": 0.35 },
+    { "type": "gem", "kind": "star", "x": -0.52, "y": 8.5, "z": 0.3 },
+    { "type": "heartPane", "y": 15.6 }
+  ]
+}

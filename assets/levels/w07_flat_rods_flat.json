@@ -1,0 +1,12 @@
+{
+  "id": "w07_flat_rods_flat",
+  "depth": 15,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "rods", "y": 8, "turn": 10 },
+    { "type": "flatPane", "y": 14 }
+  ]
+}

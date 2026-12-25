@@ -1,0 +1,12 @@
+{
+  "id": "w12_thick_pair_jade",
+  "depth": 13,
+  "minWorld": 12,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 1.5 },
+    { "type": "gem", "kind": "jade", "x": -0.3, "y": 5.5, "z": -0.52 },
+    { "type": "thickPane", "y": 10 }
+  ]
+}

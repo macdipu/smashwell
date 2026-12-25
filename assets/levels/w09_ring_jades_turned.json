@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_jades_turned",
+  "depth": 15,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "jade", "x": 0.61, "y": 3, "z": -0.35 },
+    { "type": "circlingGem", "kind": "jade", "x": -0.61, "y": 12, "z": 0.35 }
+  ]
+}

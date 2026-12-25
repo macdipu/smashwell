@@ -1,0 +1,20 @@
+{
+  "world": 7,
+  "room": 5,
+  "segments": [
+    "w07_frost_two_ambers",
+    "w07_frost_alone",
+    "w07_jade_far_down",
+    "w07_frost_hides_flat",
+    "w07_star_over_ice",
+    "w07_thick_late",
+    "w06_amber_after_wait",
+    "w05_thick_flat",
+    "w04_door_jade_hall",
+    "w07_flat_rods_flat",
+    "w03_turn_after_gem",
+    "w07_flat_thick_rods",
+    "w07_jades_same_side",
+    "w07_frost_hides_jade"
+  ]
+}
