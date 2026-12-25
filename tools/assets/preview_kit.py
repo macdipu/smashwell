@@ -4,8 +4,8 @@
         --python tools/assets/preview_kit.py -- --world w02 --compare docs/handoff/kit02
 
 Writes kit_<model>.png for each model: from above as the player sees it, from the side and from
-behind, kit_<world>_home.png, and kit_<world>_play.png: three moments of a fall. With --compare each picture
-has the same views of the models in another folder below, in the same places.
+behind, kit_<world>_home.png, and kit_<world>_play.png: three moments of a fall. With --compare each
+picture also has the same views of the models in another folder, below or on the right.
 
 The light is that of kit_render.py, which is only like that of the game. Judge size, outline and
 triangles here, and the finished look in the engine.

@@ -1902,7 +1902,6 @@ def piece_rules(kind):
             one_material, style_material, flat_normals, box(gem_size(kind)), whole_again(kind)]
 
 
-
 def kit_model_rules(name):
     """The rules for a model of an open kit, by its part."""
     part = name.split("_")[1]

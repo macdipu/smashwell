@@ -37,8 +37,6 @@ def ground(shape):
         last = reach == DISC[-1][0]
         points = [(reach * math.cos(math.tau * k / corners), -4.0 if last else rng.uniform(-2.8, 1.2),
                    reach * math.sin(math.tau * k / corners)) for k in range(corners)]
-        if last:
-            points = [(x, y, z) for x, y, z in points]
         rings.append(shape.add(points, 0.75))
     shape.fan(rings[0][0], rings[1], GROUND, towards=(0, 1, 0))
     for inner, outer in zip(rings[1:], rings[2:]):
@@ -116,7 +114,7 @@ STEM = [(0.0, 0.0), (0.03, -0.04), (0.12, -0.09), (0.21, -0.04), (0.21, 0.17), (
 STEM_RADII = (0.86, 0.87, 0.83, 0.9, 0.84, 0.81, 0.96, 0.75, 0.91, 0.88, 0.82, 0.89, 0.85, 0.86)
 STEM_HIGH_M = 24.0
 # What the caps around it light up. The first and last are the same: they lie on each other.
-STEM_LIGHT = (0.16, 0.14, 0.22, 0.27, 0.36, 0.22, 0.24, 0.34, 0.46, 0.5, 0.46, 0.34, 0.24, 0.16)
+STEM_LIGHT = (0.2, 0.2, 0.3, 0.36, 0.46, 0.32, 0.34, 0.46, 0.6, 0.66, 0.6, 0.46, 0.32, 0.2)
 # Three caps on stems of their own: (top, radius, where the top points, sectors, bands of streaks,
 # path of the stem, its radii, where on it the collar sits).
 GREAT_CAPS = (
@@ -492,7 +490,7 @@ def small_mushrooms(shape, spot=GLOW, light=0.0):
 def curled_fern(shape):
     # Two young leaves. The spiral leans, so that it shows from above.
     for foot, turn, tilt, size, rings, sides, thick, stem in (
-            ((-0.55, 0.0, 1.08), (-0.1, -0.99), (0.75, 0.66), 0.82, 19, 4, 0.23,
+            ((-0.55, 0.0, 1.08), (-0.1, -0.99), (0.75, 0.66), 0.82, 19, 4, 0.25,
              [(-0.55, 0.0, 1.08), (-0.2, 1.05, 0.6), (0.82, 1.55, 0.0)]),
             ((0.05, 0.0, 0.92), (0.9, -0.42), (0.6, 0.8), 0.42, 16, 3, 0.1,
              [(0.05, 0.0, 0.92), (0.75, 0.45, 1.25), (1.0, 0.75, 1.1)])):
@@ -516,7 +514,7 @@ def curl(shape, stem, turn, size, rings, sides, thick):
     if face[1] < 0:
         face = scale3(face, -1)
     start, straight = stem[-1], 5
-    hub = add(add(start, right, -size), rise, 0.25 * size)
+    hub = add(add(start, right, -1.2 * size), rise, 0.25 * size)
     path = curve([*stem, add(start, rise, 0.25 * size)], straight + 1)[:-1]
     for n in range(rings - straight):
         share = n / (rings - straight - 1)
@@ -530,7 +528,7 @@ def curl(shape, stem, turn, size, rings, sides, thick):
     ring_ = shape.add([add(add(heart, right, 0.16 * size * math.cos(math.tau * k / 5)), rise,
                            0.16 * size * math.sin(math.tau * k / 5)) for k in range(5)])
     shape.fan(shape.add([add(heart, face, 0.1 * size)])[0], ring_, GLOW, towards=face)
-    for n in range(straight - 1, straight + (9 if size > 0.5 else 6)):
+    for n in range(straight + 1, straight + (10 if size > 0.5 else 7)):
         out = unit(add(path[n], hub, -1))
         step = unit(add(path[n + 1], path[n - 1], -1))
         foot = add(path[n], out, radii[n] * 0.7)
@@ -647,17 +645,17 @@ def whole_mushroom(shape):
     the stem, and its gills are seen from below."""
     main = curve([(0.1, -1.5, 0.0), (0.0, 3.0, 0.0), (-0.3, 7.5, 0.1), (-0.35, 11.5, 0.1),
                   (0.2, 15.0, 0.0), (0.5, 18.0, 0.0)], 18)
-    thick = [0.86 + 0.75 * (1 - n / 17) ** 1.5 for n in range(18)]
-    shape.tube(main, thick, 18, BARK, light=[0.0] * 8 + [0.045 * (n + 1) ** 1.25 for n in range(10)],
-               bumps=0.025)
-    caps = [(shape.cap((0.55, 19.1, 0.0), 4.7, (-0.09, 1, -0.02), 24, CAP, 3, high=0.42), 0.86,
+    thick = [0.68 + 0.65 * (1 - n / 17) ** 1.5 for n in range(18)]
+    shape.tube(main, thick, 18, BARK, light=[0.8 * (n / 17) ** 1.8 for n in range(18)], bumps=0.025)
+    caps = [(shape.cap((0.55, 19.1, 0.0), 4.7, (-0.09, 1, -0.02), 24, CAP, 3, high=0.42), 0.68,
              main, thick, None)]
     for (top, radius, _, sectors, _, path, (wide, thin), collar), up, higher in zip(
             GREAT_CAPS[1:], ((0.2, 1, -0.24), (-0.12, 1, 0.1)), (0.5, 3.2)):
         top = add(top, (0.0, higher, 0.0))
         points = curve([add(p, (0.0, higher, 0.0)) for p in path], 12)
         radii = [thin + (wide - thin) * (1 - n / 11) ** 1.6 for n in range(12)]
-        shape.tube(points, radii, 14, BARK, light=[0.055 * max(0, n - 4) for n in range(12)])
+        shape.tube(points, radii, 14, BARK, light=[0.8 * (n / 11) ** 2.6 for n in range(12)],
+                   shade=[min(1.0, 0.45 + 0.07 * n) for n in range(12)])
         ring(shape, points, radii, collar)
         caps.append((shape.cap(top, radius * 1.1, up, sectors + 4, CAP, 2), thin, points, radii,
                      collar))
@@ -733,7 +731,8 @@ def home(scene):
     for right, y, behind, turn, size, second in (
             (-4.6, -5.0, 24, 2.0, 0.92, False), (6.6, -9.0, 30, 0.4, 1.0, False),
             (-10.5, -4.5, 12, 4.0, 0.9, False), (15.0, -2.0, 24, 1.2, 1.0, False),
-            (-9.0, -10.0, 44, 5.2, 1.1, False), (6.3, 1.0, 6.0, 2.6, 0.42, True), (9.5, 0.5, 12.0, 0.6, 0.62, True)):
+            (-9.0, -10.0, 44, 5.2, 1.1, False), (6.3, 1.6, 6.0, 2.6, 0.42, True),
+            (9.5, 0.5, 12.0, 0.6, 0.62, True)):
         scene.put(whole_mushroom, scene.at(right, y, behind), turn,
                   size, second)
 

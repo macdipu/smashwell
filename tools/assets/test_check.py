@@ -2039,8 +2039,8 @@ class Files(CheckTest):
         self.assertIn("1 passed, 1 failed", output.getvalue())
 
     def test_no_rules_and_unknown_name(self):
-        (self.folder / "w02_prop_01.glb").write_bytes(b"")
-        self.assertIn("no rules", self.check("w02_prop_01")[0])
+        (self.folder / "w02_tex_01.png").write_bytes(b"")
+        self.assertIn("no rules", self.check("w02_tex_01")[0])
         self.assertEqual(self.check("gem_ruby_whole"), ["not in manifest.json"])
 
     def test_exit_code(self):

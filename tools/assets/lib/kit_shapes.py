@@ -78,6 +78,7 @@ class Shape:
         self.random = rng
         self.points, self.shades, self.lights = [], [], []
         self.faces, self.slots = [], []
+        self.flat = set()  # Numbers of the faces of `disc`.
         self.lamps = []  # (place, reach, strength)
         self.same = {}  # Points that count as one for the normals, where a piece joins itself.
 
@@ -293,7 +294,9 @@ class Shape:
         ring = self.add([add(add(middle, first, r * math.cos(turn + math.tau * k / sides)), second,
                              r * math.sin(turn + math.tau * k / sides))
                          for k, r in enumerate(reach)], shade, light)
+        first_face = len(self.faces)
         self.fan(ring[0], ring[1:], slot, closed=False, towards=normal)
+        self.flat.update(range(first_face, len(self.faces)))
 
     def dome(self, middle, reach, high, sides, slot, shades=(1.0, 0.4), light=0.0, bumps=0.12,
              shoulder=(0.6, 0.8), foot=0.0):
@@ -373,7 +376,14 @@ class Shape:
             for i in face:  # At a sharp tip the average can point behind one of its faces.
                 behind = min(0.0, dot(normals[i], flat) - 0.05)
                 each.append(turned(unit(add(normals[i], flat, -behind))))
-        baked = shadow.bake(points, self.faces, each, strength=strength, reach=reach)
+        # What glows and what lies flat on a cap throws no shadow, and is always open.
+        casts = [n for n, slot in enumerate(self.slots) if slot != GLOW and n not in self.flat]
+        baked = [1.0] * len(each)
+        shades = shadow.bake(points, [self.faces[n] for n in casts],
+                             [each[3 * n + k] for n in casts for k in range(3)],
+                             strength=strength, reach=reach)
+        for place, n in enumerate(casts):
+            baked[3 * n:3 * n + 3] = shades[3 * place:3 * place + 3]
         dark = {}  # One shade for each point, so that a face never ends in a hard step.
         for i, shade in zip(corners, baked, strict=True):
             i = self.same.get(i, i)

@@ -57,10 +57,12 @@ def screen(colour):
     return tuple(colours.rgb(colour))
 
 
-def surface(style, world, name, haze=None, light=None, most=HAZE_MOST, over=HAZE_M):
+def surface(style, world, name, haze=None, light=None, most=HAZE_MOST, over=HAZE_M,
+            clear=0.0, gain=LIGHT_GAIN):
     """The material for a model. `haze` is a function that makes a colour socket from
     the nodes and links, or None for the haze of the world.
-    `light` replaces the main light of the world, for Home."""
+    `light` replaces the main light of the world, and the haze only starts `clear` metres away,
+    both for Home, as is a higher `gain` of the light that things receive."""
     own = style["openWorlds"]["worlds"][world]
     light = light or own["light"]
     material = bpy.data.materials.new(f"{name} kit")
@@ -95,10 +97,11 @@ def surface(style, world, name, haze=None, light=None, most=HAZE_MOST, over=HAZE
     lit = calculate("MULTIPLY", shade, calculate("MULTIPLY_ADD", facing, preview.LIGHT_SHARE,
                                                  preview.LIGHT_LEAST))
     glow = vector("SCALE", screen(looks.glow_seen(style, light)),
-                  scale=calculate("MULTIPLY", received, LIGHT_GAIN))
+                  scale=calculate("MULTIPLY", received, gain))
     colour = vector("ADD", vector("SCALE", colour, scale=lit), glow)
     colour = mix(colour, screen(looks.glow_seen(style, light, True)), glows)
     away = nodes.new("ShaderNodeCameraData").outputs["View Distance"]
+    away = calculate("MAXIMUM", calculate("SUBTRACT", away, clear), 0.0)
     far = calculate("SUBTRACT", 1.0, calculate("POWER", 2.718, calculate("DIVIDE", away, -over)))
     far = calculate("MULTIPLY", far, calculate("SUBTRACT", most,
                                                calculate("MULTIPLY", glows, most / 2)))

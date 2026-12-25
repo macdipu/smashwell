@@ -32,8 +32,8 @@ SAMPLES = 64
 QUALITY = 88
 # The sky and the haze, from the top of the picture down: (share of the height, share of the light
 # of the world in its second ground colour). Below zero is a share of its haze colour.
-SKY = ((0.0, -0.9), (0.14, -0.95), (0.23, -0.75), (0.34, 0.04), (0.46, 0.26), (0.53, 0.26), (0.6, 0.1),
-       (0.67, -0.1), (0.75, -0.6), (1.0, -0.8))
+SKY = ((0.0, -0.9), (0.14, -0.95), (0.23, -0.75), (0.34, 0.04), (0.46, 0.26), (0.53, 0.26),
+       (0.6, 0.1), (0.67, -0.1), (0.75, -0.6), (1.0, -0.8))
 
 
 def turned(p):  # Blender's z is up.
@@ -106,7 +106,8 @@ class Scene:
         if second not in self.looks:
             light = self.own["second"] if second else None
             self.looks[second] = kit_render.surface(
-                self.style, self.world, self.job.name, self.haze, light, most=0.86, over=38.0)
+                self.style, self.world, self.job.name, self.haze, light, most=0.86, over=28.0,
+                clear=17.0, gain=1.15)
         tools.set_material(obj, self.looks[second])
         obj.matrix_world = (Matrix.Translation(turned(place)) @ Matrix.Rotation(turn, 4, "Z")
                             @ Matrix.Scale(size, 4))
@@ -149,8 +150,8 @@ class Scene:
         """Faint points in the upper part, none of them bright enough to disturb the name."""
         for _ in range(count):
             place = self.at(self.random.uniform(-190, 190), self.random.uniform(120, 262), 400)
-            self.disc(place, self.random.uniform(0.35, 0.75), colours.between("#FFFFFF", self.own["light"],
-                      0.4), self.random.uniform(0.3, 0.55), 0.6)
+            self.disc(place, self.random.uniform(0.35, 0.75), colours.between("#FFFFFF",
+                      self.own["light"], 0.4), self.random.uniform(0.3, 0.55), 0.6)
 
 
 def make(job, module):
