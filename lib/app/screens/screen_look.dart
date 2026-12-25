@@ -47,7 +47,7 @@ class ScreenLook {
 
   /// The worlds whose picture of Home is in [homePictureFolder]. Add a world
   /// together with its file. All others get a drawing made in code.
-  static const Set<int> worldsWithHomePicture = {};
+  static const Set<int> worldsWithHomePicture = {2};
   static const homePictureFolder = 'assets/home/';
 
   static String homePicturePath(int world) =>
