@@ -185,6 +185,13 @@ void main() {
       return least;
     }
 
+    /// From the highest piece to the lowest.
+    double height() {
+      final depths = shown.map((part) => placeOf(part).y);
+      return depths.reduce(math.max) - depths.reduce(math.min);
+    }
+
+    final atFirst = height();
     for (var i = 1; i < 90; i++) {
       final fades = [for (final part in shown) part.fade];
       step(sim);
@@ -197,7 +204,10 @@ void main() {
         // Inside the shaft, or they would go through the wall.
         expect(math.sqrt(at.x * at.x + at.z * at.z), lessThan(3));
       }
-      if (i == 20) expect(spread(), greaterThan(0.35));
+      if (i == 20) {
+        expect(spread(), greaterThan(0.35));
+        expect(height(), greaterThan(atFirst + 0.2));
+      }
     }
     for (final (n, part) in shown.indexed) {
       expect(placeOf(part).y, greaterThan(from[n].y + 4));

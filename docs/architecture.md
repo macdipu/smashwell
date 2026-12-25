@@ -153,6 +153,15 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 | Edge of flat glass, w02 | 0.25 | 0.255, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
 | Edge of Heart glass, w12 | 0.25 | 0.354, 0.531, 0.704 | 0.353, 0.526, 0.593 |
 
+Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
+
+| What | w01 alone, on glass, behind glass | w02 | Colours of w12 |
+| --- | --- | --- | --- |
+| Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
+| Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
+| Star | 0.301, 0.226, 0.193 | 0.363, 0.251, 0.249 | 0.279, 0.198, 0.183 |
+| Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
 
 ### Where things stand
@@ -216,6 +225,8 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 - **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call.
 - **Near the camera** a piece hides more than clear glass. So it is gone at 0.4 m and fully there at 1.2 m.
 - **Reduced motion** keeps the pieces, like shards, because they show what broke.
+
+The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 186 and 51,426 with pieces of gems instead. The limits are 200 and 60,000.
 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 
