@@ -462,8 +462,8 @@ GAP, GAP_SEEDS, GAP_CUT, GAP_FILES = (GAP_KIND.pane, GAP_KIND.seeds, GAP_KIND.cu
 
 
 class FullDiscs(unittest.TestCase):
-    """Thick and frosted panes: cut like flat ones, with seeds of their own."""
-    KINDS = {name: Kind(name) for name in ("thick", "frosted")}
+    """Thick, frosted, linked and Heart panes: cut like flat ones, with seeds of their own."""
+    KINDS = {name: Kind(name) for name in ("thick", "frosted", "linked", "heart")}
 
     def each(self):
         for name, kind in self.KINDS.items():
@@ -496,11 +496,13 @@ class FullDiscs(unittest.TestCase):
         cuts = [CUT, *(kind.cut for kind in self.KINDS.values())]
         for pattern in shards.PATTERNS:
             outlines = {tuple(s.outline for s in cut[pattern]).__repr__() for cut in cuts}
-            self.assertEqual(len(outlines), 3)
+            self.assertEqual(len(outlines), len(cuts))
 
     def test_the_bevel_starts_at_height_0(self):
         """The shader finds the edge band by the height of the corners."""
-        for name, wanted in (("thick", {-0.12, 0.0, 0.03}), ("frosted", {-0.025, 0.0, 0.025})):
+        for name, wanted in (
+                ("thick", {-0.12, 0.0, 0.03}), ("frosted", {-0.025, 0.0, 0.025}),
+                ("linked", {-0.025, 0.0, 0.025}), ("heart", {-0.18, 0.0, 0.06})):
             kind = self.KINDS[name]
             for pieces in kind.cut.values():
                 for s in pieces:
@@ -512,8 +514,13 @@ class FullDiscs(unittest.TestCase):
             self.assertEqual({round(v[2], 9) for v in shards.whole_pane(kind.pane)[0]},
                              wanted - {min(wanted)})
 
-    def test_frosted_glass_has_the_shape_of_flat_glass(self):
-        self.assertEqual(self.KINDS["frosted"].pane, PANE)
+    def test_frosted_and_linked_glass_have_the_shape_of_flat_glass(self):
+        for name in ("frosted", "linked"):
+            self.assertEqual(self.KINDS[name].pane, PANE)
+
+    def test_the_bevel_of_the_heart_pane_is_one_of_its_layers(self):
+        pane = self.KINDS["heart"].pane
+        self.assertEqual((pane.thickness, pane.bevel), (0.24, 0.06))
 
     def test_no_corner_of_the_rim_is_left_out(self):
         for kind, pattern, _ in self.each():
@@ -729,6 +736,17 @@ class RotatingPanes(unittest.TestCase):
                 self.assertGreater(look_distance(TURNING.files[a], TURNING.files[b], hubs),
                                    CLEARLY_DIFFERENT,
                                    f"{shards.PATTERNS[a]} and {shards.PATTERNS[b]}")
+
+    def test_only_gap_panes_may_leave_out_a_corner_of_the_rim(self):
+        """The approved gap pattern 4 has a crack that ends beside one. No other pane may."""
+        self.assertTrue(shards._drops_rim_corner(GAP_CUT[4], GAP))
+        for pattern, _ in self.each():
+            self.assertFalse(shards._drops_rim_corner(TURNING.cut[pattern], TURNING.pane))
+        with mock.patch.object(shards, "_drops_rim_corner", return_value=True):
+            for pieces, pane, allowed in ((GAP_CUT[4], GAP, True), (CUT[1], PANE, False),
+                                          (TURNING.cut[1], TURNING.pane, False)):
+                found = any("is left out" in text for text in shards._untidy(pieces, pane))
+                self.assertEqual(found, not allowed, pane)
 
     def test_models(self):
         """Closed, with an edge at height 0 and the round opening, whole and broken."""

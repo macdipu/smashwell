@@ -32,7 +32,8 @@ Coordinates in this module (Blender)
     The bevel starts at Z = 0 in every pane, and the flat top is as high as the bevel. The shader
     needs that: it finds the bright and dark lines of an edge by the height of its corners. Flat
     glass has a bevel of half its thickness, so its mesh runs from -thickness/2 to +thickness/2.
-    Thick glass runs from -0.12 to 0.03 m.
+    Thick glass runs from -0.12 to 0.03 m. The bevel of a Heart pane is its top layer, so it runs
+    from -0.18 to 0.06 m.
     Shard mesh points are relative to the shard's own centre, so place the object at
     (centre x, centre y, 0) and it spins about its centre.
     The pane edge in the shard data is a regular polygon with RIM_SIDES corners on the pane
@@ -104,7 +105,6 @@ MERGE_M = 1e-3        # A rim corner this close to a crack is left out. It moves
 # That of a gap pane ends 0.75 m from the axis, so the camera's circle of 0.6 m is all glass, and
 # leaves 0.45 m of glass at the rim. That of a rotating pane swings over the axis.
 OPENINGS = {"gap": (0.55, 0.3), "rotating": (0.15, 0.3)}
-GLASS = {"thick": "thick", "frosted": "frosted"}  # Keys of style.json's glass. Others: "glass".
 OPENING_SIDES = 40     # Of the models. As round as the rim: 0.4 pixels off at 10 m.
 OPENING_SLACK_M = 0.04  # Between the opening in the shard data and the round one.
 MAX_GAP_PANE_TRIANGLES = 420  # The opening's edge adds 200 to a flat pane.
@@ -119,10 +119,15 @@ class ShardError(Exception):
 
 
 def pane_settings(style, pane_type="flat"):
-    """Sizes of a round pane of this type: flat, gap, rotating, thick or frosted."""
-    thickness = style["glass"][GLASS.get(pane_type, "glass")]["thicknessM"]
+    """Sizes of a round pane of this type. Those without glass of their own in style.json, flat,
+    gap and rotating ones, have the plain kind."""
+    glass = style["glass"].get(pane_type, style["glass"]["glass"])
+    thickness = glass["thicknessM"]
     radius = float(style["sharedSizes"]["shaftRadiusM"]["value"])
-    return Pane(radius, thickness, min(style["choices"]["bevelWidthM"], thickness / 2),
+    # In layered glass the bevel is the whole top layer, so its bright edge is wider.
+    bevel = (thickness / glass["layers"] if "layers" in glass
+             else min(style["choices"]["bevelWidthM"], thickness / 2))
+    return Pane(radius, thickness, bevel,
                 Opening(*(radius * share for share in OPENINGS[pane_type]))
                 if pane_type in OPENINGS else None)
 
@@ -785,8 +790,9 @@ def _untidy(shards, pane):
         return [*found, str(error)]
     if abs(gap) > NEAR:
         found.append("two cracks meet so close to the rim that the rounder one leaves a gap")
-    if not pane.opening and _drops_rim_corner(shards, pane):
-        # check.py wants every corner of a full disc. The approved gap pattern 4 has such a crack.
+    if (not pane.opening or _opens_the_middle(pane)) and _drops_rim_corner(shards, pane):
+        # check.py wants every corner of a full disc. Only the approved gap pattern 4 has such a
+        # crack, so gap panes may.
         found.append("a crack ends so close to a corner of the rounder rim that it is left out")
     return found
 

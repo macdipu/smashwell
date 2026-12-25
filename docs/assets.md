@@ -152,6 +152,13 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_gems.py -- --world w02
 ```
 
+`preview_panes.py` draws any panes side by side as the game's camera sees them at 4, 10 and 20 m. `:0.9` behind a name opens an iris pane by that many metres, and `--hit` takes out the shards that a hit at this x and z releases:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_panes.py -- glass_flat_whole glass_heart_whole --world w12
+```
+
 `preview_worlds.py` draws the old plan with closed walls.
 
 For sounds, `preview_sound.py` draws waveform and spectrogram sheets instead of `preview.py`. An event's sounds are compared with each other, so check them together. Music gets a sheet of its own, with the loop point enlarged.
@@ -234,12 +241,14 @@ The numbers of the iris come from `irisPane` in the balance. Angles here go from
 
 **Linked**
 
-- **The shape and thickness of flat glass:** 0.05 m. The panes of a group are drawn one by one, and nothing in the files ties them together. The first hit on any of them releases all shards of all of them.
+- **The shape, thickness, colour and opacity of flat glass:** 0.05 m. Only the four patterns differ, by their seeds. What tells the player that panes are linked is the glowing line between them, which the renderer draws. The panes of a group are drawn one by one, and nothing in the files ties them together. The first hit on any of them releases all shards of all of them.
 
 **Heart**
 
 - **0.24 m thick:** four layers of 0.06 m, one for each hit. It is a full pane without an opening.
-- **It keeps its thickness** until the fourth hit, however many layers are cracked. The rules take the thickness from the JSON and measure it from the middle of the glass, half to each side. As with thick glass the bevel starts at height 0, so the origin of the file is above that middle.
+- **It keeps its thickness** until the fourth hit, however many layers are cracked. The rules take the thickness from the JSON and measure it from the middle of the glass, half to each side. As with thick glass the bevel starts at height 0, so the origin of the file is above that middle: glass runs from -0.18 to +0.06 m, and the origin is 0.06 m above its middle.
+- **How it is recognised:** from straight above nobody sees 0.24 m of thickness. Two things show it instead. Its bevel is the whole top layer, 0.06 m wide and high, so its rim and cracks are twice as wide as those of thick glass. And it has the warm light of the heart below world 12, not the blue of other glass.
+- **What the files cannot show:** the four layers, and how many of them are cracked. The shader makes no line at a height in the side of a shard, and one set of shards has to serve for every hit. The renderer has to show the count.
 - **Shards** go through all four layers. What is near the fourth hit falls, as with thick glass.
 
 ## Door, button and rods
@@ -325,6 +334,8 @@ The shard row counts real shards, 14 to 74 triangles each. A shard flies for 1.5
 A broken pane has 620 to 928 triangles instead of 214. It counts in full while any shard is in place, because the renderer sends the whole pane and only shrinks the missing shards to nothing. So each adds up to 714: 10 of the largest fit, with 59,304, and 11 do not, with 60,018. If all 16 panes were broken it would be 63,588. Every pool full at once is unlikely: a run in the closed well on the emulator reached 36,908.
 
 **Gap panes.** A whole one has 416 triangles, 202 more than a flat one, and a broken one 956 to 1,130. If all 16 panes are gap panes the total is 56,002, counting 3,234 for 60 flying shards of pattern 3. With power-ups under 320 triangles it is 54,210, and 8 broken ones fit, each adding up to 714.
+
+**Linked and Heart panes** have 214 triangles whole. Broken ones have 620 to 892 and 618 to 950, so the largest Heart pattern adds up to 736 instead of 714. There is only one Heart pane in the game.
 
 **Rotating, thick and frosted panes** cost no more than gap and flat ones. A whole rotating pane has 416 triangles and a broken one 898 to 1,112. Whole thick and frosted ones have 214, and broken ones 618 to 900.
 

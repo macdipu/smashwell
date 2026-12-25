@@ -1657,14 +1657,14 @@ class BrokenGapPanes(CheckTest):
 
 
 class OtherPanes(CheckTest):
-    """Rotating, thick and frosted panes have the rules of gap and flat ones, for their own shape."""
-    TYPES = ("rotating", "thick", "frosted")
+    """The other panes without blades have the rules of gap and flat ones, for their own shape."""
+    TYPES = ("rotating", "thick", "frosted", "linked", "heart")
     CUTS = {}
 
     @classmethod
     def setUpClass(cls):
         for number, kind in enumerate(cls.TYPES, 1):  # A quick pattern each. Not 3, the mosaic.
-            pattern = (2, 4, 1)[number - 1]
+            pattern = (2, 4, 1, 2, 4)[number - 1]
             name = f"glass_{kind}_break_{pattern:02d}"
             cls.CUTS[kind] = name, shards.cut_pane(shards.pane_settings(STYLE, kind),
                                                    SEEDS[name], pattern)
@@ -1691,7 +1691,8 @@ class OtherPanes(CheckTest):
             self.assertEqual(self.broken(kind), [])
 
     def test_every_type_has_all_rules(self):
-        for kind, like in (("rotating", "gap"), ("thick", "flat"), ("frosted", "flat")):
+        for kind, like in (("rotating", "gap"), ("thick", "flat"), ("frosted", "flat"),
+                           ("linked", "flat"), ("heart", "flat")):
             for state in ("whole", *(f"break_{pattern:02d}" for pattern in shards.PATTERNS)):
                 mine, other = (check.RULES[f"glass_{k}_{state}"] for k in (kind, like))
                 self.assertEqual([rule.__qualname__ for rule in mine],
@@ -1726,6 +1727,27 @@ class OtherPanes(CheckTest):
         self.assertIn("y size is", " ".join(self.broken("thick", PANE)))
         self.assertIn("thickness is 0.05, expected 0.15",
                       " ".join(self.broken("thick", data={"thickness": 0.05})))
+        self.assertProblem("y size is", name="glass_heart_whole",
+                           shape=to_model(*shards.whole_pane(THICK)))
+        self.assertIn("y size is 0.150 m, expected 0.240 m", " ".join(self.broken("heart", THICK)))
+        self.assertIn("thickness is 0.15, expected 0.24",
+                      " ".join(self.broken("heart", data={"thickness": 0.15})))
+
+    def test_the_bevel_of_the_heart_pane_is_its_top_layer(self):
+        heart = shards.pane_settings(STYLE, "heart")
+        narrow = heart._replace(bevel=0.03)
+        self.assertProblem("top is -0.0300 m from its place", name="glass_heart_whole",
+                           shape=to_model(*shards.whole_pane(narrow)))
+        problems = " ".join(self.broken("heart", narrow))
+        self.assertIn("glass runs from -0.2100 to 0.0300 m, expected -0.1800 to 0.0600 m", problems)
+        self.assertIn("expected 0.0600 m both ways", problems)
+
+    def test_files_of_the_wrong_type(self):
+        """Linked glass has the shape of flat glass, so only its name and seed tell them apart."""
+        self.assertIn("type is 'flat', expected 'linked'",
+                      " ".join(self.broken("linked", data={"type": "flat"})))
+        self.assertIn("seed is 5002, expected 5026",
+                      " ".join(self.broken("linked", data={"seed": 5002})))
 
 
 class ShardHelpers(CheckTest):

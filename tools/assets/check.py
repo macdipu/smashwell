@@ -1840,7 +1840,8 @@ RULES = {
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
-    **{name: rules for pane_type in ("flat", "gap", "rotating", "thick", "frosted")
+    **{name: rules for pane_type in ("flat", "gap", "rotating", "thick", "frosted", "linked",
+                                              "heart")
        for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
     **{f"gem_{kind}_break": piece_rules(kind) for kind in asset_config.GEMS},

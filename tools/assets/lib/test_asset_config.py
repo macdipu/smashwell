@@ -95,13 +95,17 @@ class RealFiles(unittest.TestCase):
 
         def pane(g):
             edge = f", edges {g['edgeColour']}" if "edgeColour" in g else ""
+            layers = f", in {g['layers']} layers" if "layers" in g else ""
             return [f"{g['colour']} at {g['opacity'] * 100:.0f}% opacity{edge}",
-                    f"{g['thicknessM']} m thick"]
+                    f"{g['thicknessM']} m thick{layers}"]
         powers = [items[p] for p in ("feather", "burst", "rain")]
         ours = [
             ["Glass", *pane(glass["glass"])],
             ["Thick glass", *pane(glass["thick"])],
             ["Frosted glass", *pane(glass["frosted"])],
+            ["Iris glass", *pane(glass["iris"])],
+            ["Linked glass", *pane(glass["linked"])],
+            ["Heart glass", *pane(glass["heart"])],
             *[[f"{g.capitalize()} gem", gems[g]["colour"], gems[g]["shape"]] for g in gems],
             ["Ball", f"{items['ball']['colour']}, {items['ball']['material']}",
              items["ball"]["shape"]],
@@ -109,6 +113,23 @@ class RealFiles(unittest.TestCase):
              " / ".join(p["shape"] for p in powers)],
         ]
         self.assertEqual(rows("Glass and gems"), ours)
+
+    def test_every_new_pane_has_its_own_entry(self):
+        for kind in ("iris", "linked", "heart"):
+            values = config.material_values(STYLE, f"glass_{kind}_break_01")
+            self.assertEqual((values["colour"], values["opacity"]),
+                             (STYLE["glass"][kind]["colour"], STYLE["glass"][kind]["opacity"]))
+
+    def test_the_heart_pane_has_the_light_of_its_world_and_hides_nothing(self):
+        """Its colour lies behind the star gem before it, and behind balls and power-ups."""
+        heart, world = STYLE["glass"]["heart"], STYLE["openWorlds"]["worlds"]["w12"]
+        self.assertEqual(heart["colour"], world["light"])
+        limits = STYLE["openWorlds"]["standOut"]
+        for ground in ("groundColour", "groundColour2"):
+            seen = config.colours.between(world[ground], heart["colour"], heart["opacity"])
+            for group, limit in (("gems", limits["gems"]), ("items", limits["powerUps"])):
+                for name, thing in STYLE[group].items():
+                    self.assertGreater(config.colours.distance(seen, thing["colour"]), limit, name)
 
     def test_door_button_and_rods_match_doc(self):
         parts = [STYLE["mechanical"][key] for key in ("door", "button", "rods")]
@@ -170,6 +191,11 @@ class BrokenCopies(unittest.TestCase):
         self.style("worlds.w25", {}, "style.json: worlds.w25: unknown key")
         self.style("worlds.w03", None, "style.json: worlds.w03: missing")
         self.style("glass.thick.opacity", "40%", "style.json: glass.thick.opacity")
+        self.style("glass.linked", None, "style.json: glass.linked: missing")
+        self.style("glass.iris.thicknessM", 0.06, "glass.iris.thicknessM: is 0.06, but flat glass")
+        self.style("glass.linked.thicknessM", 0.1, "glass.linked.thicknessM: is 0.1, but flat")
+        self.style("glass.heart.layers", None, "style.json: glass.heart.layers: missing")
+        self.style("glass.heart.layers", 3, "glass.heart.layers: is 3, but paneHits.heart")
         self.style("sharedSizes.gemRadiusM", None, "style.json: sharedSizes.gemRadiusM: missing")
         self.style("sharedSizes.powerUpRadiusM", None, "sharedSizes.powerUpRadiusM: missing")
         self.style("sharedSizes.powerUpRadiusM.value", 0.5, "sharedSizes.powerUpRadiusM.value: is 0.5")

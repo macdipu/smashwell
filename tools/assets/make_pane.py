@@ -1,4 +1,4 @@
-"""Makes the glass panes: flat, gap, rotating, thick and frosted ones so far.
+"""Makes the glass panes: flat, gap, rotating, thick, frosted, linked and Heart ones so far.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_pane.py -- --type flat --state whole --out build/assets
@@ -18,7 +18,7 @@ import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
 import shards  # noqa: E402
 
-READY = ("flat", "gap", "rotating", "thick", "frosted")
+READY = ("flat", "gap", "rotating", "thick", "frosted", "linked", "heart")
 
 
 def whole(job, pane):
