@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/screens/prepared_picture.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 
@@ -408,8 +409,10 @@ class MainButton extends StatelessWidget {
         return Padding(
           padding: overhang,
           child: FilledButton(
-            onPressed: onPressed,
+            onPressed: MenuSounds.tap(context, onPressed),
             style: ButtonStyle(
+              // No click of Android beside our own sounds.
+              enableFeedback: false,
               fixedSize: WidgetStatePropertyAll(size),
               minimumSize: const WidgetStatePropertyAll(Size.zero),
               maximumSize: const WidgetStatePropertyAll(Size.infinite),
@@ -512,7 +515,7 @@ class QuietButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
+    onPressed: MenuSounds.tap(context, onPressed),
     style: _quietStyle(
       context,
       size: Size(120, height),
@@ -528,7 +531,8 @@ class QuietButton extends StatelessWidget {
   );
 }
 
-/// A round button with an arrow that points back.
+/// A round button with an arrow that points back. Silent: the page that
+/// closes has the sound.
 class BackArrowButton extends StatelessWidget {
   const BackArrowButton({
     required this.label,
@@ -548,7 +552,8 @@ class BackArrowButton extends StatelessWidget {
   );
 }
 
-/// A round button with a drawing instead of a word.
+/// A round button with a drawing instead of a word. Silent, because those
+/// of a run have no menu sound.
 class RoundButton extends StatelessWidget {
   const RoundButton({
     required this.label,
@@ -595,6 +600,8 @@ ButtonStyle _quietStyle(
 }) {
   final look = LookScope.of(context);
   return ButtonStyle(
+    // No click of Android, least of all in a run.
+    enableFeedback: false,
     minimumSize: WidgetStatePropertyAll(size),
     padding: const WidgetStatePropertyAll(EdgeInsets.zero),
     tapTargetSize: MaterialTapTargetSize.padded,

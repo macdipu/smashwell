@@ -32,78 +32,69 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final (:music, :sound, :vibration, :reducedMotion) = settings;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) onClose();
-      },
-      child: WorldPage(
-        title: l10n.settings,
-        onBack: onClose,
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              if (notSaved) ...[
-                DarkPanel.warning(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      l10n.settingsNotSaved,
-                      style: quietText(context),
-                    ),
-                  ),
+    return WorldPage(
+      title: l10n.settings,
+      onBack: onClose,
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            if (notSaved) ...[
+              DarkPanel.warning(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l10n.settingsNotSaved, style: quietText(context)),
                 ),
-                const SizedBox(height: 16),
-              ],
-              PanelRows(
-                children: [
-                  _SwitchRow(
-                    label: l10n.music,
-                    value: music,
-                    onChanged: (value) =>
-                        onChanged((now) => now.copyWith(music: value)),
-                  ),
-                  _SwitchRow(
-                    label: l10n.sound,
-                    value: sound,
-                    onChanged: (value) =>
-                        onChanged((now) => now.copyWith(sound: value)),
-                  ),
-                  _SwitchRow(
-                    label: l10n.vibration,
-                    value: vibration,
-                    onChanged: (value) =>
-                        onChanged((now) => now.copyWith(vibration: value)),
-                  ),
-                  _SwitchRow(
-                    label: l10n.reducedMotion,
-                    details: motionReducedByPhone
-                        ? l10n.reducedMotionByPhone
-                        : l10n.reducedMotionDetails,
-                    value: reducedMotion || motionReducedByPhone,
-                    onChanged: motionReducedByPhone
-                        ? null
-                        : (value) => onChanged(
-                            (now) => now.copyWith(reducedMotion: value),
-                          ),
-                  ),
-                ],
               ),
               const SizedBox(height: 16),
-              PanelRows(
-                children: [
-                  PanelRow(
-                    label: l10n.privacy,
-                    onTap: () => openPage(context, const PrivacyScreen()),
-                  ),
-                  PanelRow(
-                    label: l10n.credits,
-                    onTap: () => openPage(context, const CreditsScreen()),
-                  ),
-                ],
-              ),
             ],
-          ),
+            PanelRows(
+              children: [
+                _SwitchRow(
+                  label: l10n.music,
+                  value: music,
+                  onChanged: (value) =>
+                      onChanged((now) => now.copyWith(music: value)),
+                ),
+                _SwitchRow(
+                  label: l10n.sound,
+                  value: sound,
+                  onChanged: (value) =>
+                      onChanged((now) => now.copyWith(sound: value)),
+                ),
+                _SwitchRow(
+                  label: l10n.vibration,
+                  value: vibration,
+                  onChanged: (value) =>
+                      onChanged((now) => now.copyWith(vibration: value)),
+                ),
+                _SwitchRow(
+                  label: l10n.reducedMotion,
+                  details: motionReducedByPhone
+                      ? l10n.reducedMotionByPhone
+                      : l10n.reducedMotionDetails,
+                  value: reducedMotion || motionReducedByPhone,
+                  onChanged: motionReducedByPhone
+                      ? null
+                      : (value) => onChanged(
+                          (now) => now.copyWith(reducedMotion: value),
+                        ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            PanelRows(
+              children: [
+                PanelRow(
+                  label: l10n.privacy,
+                  onTap: () => openPage(context, const PrivacyScreen()),
+                ),
+                PanelRow(
+                  label: l10n.credits,
+                  onTap: () => openPage(context, const CreditsScreen()),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -173,7 +164,6 @@ class PrivacyScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return WorldPage(
       title: l10n.privacy,
-      onBack: () => Navigator.of(context).maybePop(),
       child: SingleChildScrollView(
         child: DarkPanel(
           child: Padding(

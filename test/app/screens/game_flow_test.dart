@@ -126,7 +126,7 @@ void main() {
       tester,
     ) async {
       final app = await crash(tester);
-      expect(app.player.files.single, startsWith('sfx_crash_'));
+      expect(app.player.runFiles.single, startsWith('sfx_crash_'));
       expect(app.vibrator.felt, [Vibration.strong]);
       final stops = app.player.stops;
       await tester.pump(GameFlow.endHold);
@@ -137,7 +137,7 @@ void main() {
       app.renderer = FakeRenderer();
       await app.startGame(l10n.playAgain);
       await app.frames(10);
-      expect(app.player.files, hasLength(2), reason: 'the next run too');
+      expect(app.player.runFiles, hasLength(2), reason: 'the next run too');
       expect(app.player.stops, stops, reason: 'over the end of the last one');
     });
 
@@ -230,7 +230,7 @@ void main() {
     await app.launchGame();
     await app.startGame(l10n.play);
     await app.frames(10);
-    expect(app.player.from.single.at.inMicroseconds, lessThanOrEqualTo(inStep));
+    expect(app.player.from.last.at.inMicroseconds, lessThanOrEqualTo(inStep));
   });
 
   testWidgets('a run that is left stops its sounds', (tester) async {
@@ -304,7 +304,7 @@ void main() {
       expect(tester.takeException(), isStateError);
       app.player.fails = false;
       await stepTo(app, 20);
-      expect(app.player.files.single, startsWith('sfx_crash_'));
+      expect(app.player.runFiles.single, startsWith('sfx_crash_'));
       await expectCounts(tester, app);
     });
 
@@ -364,7 +364,7 @@ void main() {
       await app.launchGame(soundFiles: {Sfx.low: 1});
       await app.startGame(l10n.play);
       await app.frames(70);
-      expect(app.player.files, hasLength(2));
+      expect(app.player.runFiles, hasLength(2));
       final stops = app.player.stops;
       app.renderer.onDrawFailed!();
       await tester.pump();
@@ -372,7 +372,7 @@ void main() {
       expect(find.byType(GameOverScreen), findsOneWidget);
       expect(app.player.stops, stops + 1);
       await tester.pump(const Duration(seconds: 3));
-      expect(app.player.files, hasLength(2));
+      expect(app.player.runFiles, hasLength(2));
     });
 
     testWidgets('leaves replays after good runs as they are', (tester) async {

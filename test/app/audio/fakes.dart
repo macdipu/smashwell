@@ -25,6 +25,11 @@ class FakePlayer implements SoundPlayer {
 
   List<String> get files => [for (final sound in played) sound.clip.file];
 
+  /// Those of the screens, and those of the run.
+  List<String> get menuFiles => [...files.where(_isMenu)];
+  List<String> get runFiles => [...files.where((file) => !_isMenu(file))];
+  static bool _isMenu(String file) => file.startsWith('sfx_menu_');
+
   @override
   Future<Set<SoundClip>> load(List<SoundClip> clips) async {
     loads.add(clips);

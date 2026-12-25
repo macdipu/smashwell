@@ -8,6 +8,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 /// The kinds of game sound, from the first to be dropped to the last.
 enum Sfx {
+  menu('menu', tuned: true),
   throwBall('throw'),
   low('low'),
   crack('crack'),
@@ -30,6 +31,7 @@ enum Sfx {
 
 /// How many files each sound has in `assets/audio/`. A sound with 0 is silent.
 const Map<Sfx, int> shippedFiles = {
+  Sfx.menu: 3,
   Sfx.throwBall: 2,
   Sfx.low: 1,
   Sfx.crack: 2,
@@ -39,6 +41,25 @@ const Map<Sfx, int> shippedFiles = {
   Sfx.power: 3,
   Sfx.crash: 2,
 };
+
+/// What the screens play, in the order of the files of [Sfx.menu].
+enum MenuSound { tap, back, record }
+
+/// Runs [use]. The game never depends on its sounds or on analytics, so an
+/// error in them is only reported.
+void guardFeedback(VoidCallback use) {
+  try {
+    use();
+  } on Object catch (error, stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'smashwell feedback',
+      ),
+    );
+  }
+}
 
 /// Plays the sound and vibration for game events, by the table in
 /// `docs/audio.md`. Plays nothing while the app is not in front.
@@ -105,14 +126,18 @@ class FeedbackService {
     _update();
   }
 
-  /// Set while the run is paused. Ends all sounds.
+  /// Set while the run is paused. Ends all sounds of the run. Those of the
+  /// screens can still be heard, for the panel of the pause.
   bool get paused => _paused;
   set paused(bool value) {
     _paused = value;
+    // Also after the pause: starting again looks anew at what other apps play.
+    _player.stop();
     _update();
   }
 
-  bool get _active => _inFront && !_paused && !_disposed;
+  bool get _awake => _inFront && !_disposed;
+  bool get _active => _awake && !_paused;
   bool get _audible => _active && _soundOn;
 
   /// Loads the first file of each sound. Wait for this before the first run.
@@ -237,10 +262,27 @@ class FeedbackService {
     _ballsLow = false;
     _paused = false;
     _updateHeartbeat();
-    if (ended && !wasPaused) return;
+    // The pause has ended the sounds of the run. What may play now is the tap
+    // that left it.
+    if (ended || wasPaused) return;
     _player.stop();
     // Awake again, so that the first sound of the next run is not late.
     _update();
+  }
+
+  /// Plays a sound of the screens. It can be heard while a run is paused, and
+  /// has no vibration.
+  void playMenu(MenuSound sound) {
+    if (!_awake || !_soundOn) return;
+    final clip = (file: Sfx.menu.file(sound.index + 1), pitch: 1.0);
+    if (!_loaded.contains(clip)) return;
+    _player.play(
+      clip,
+      // A record comes once, over the end of a run. A tap matters least.
+      priority: (sound == MenuSound.record ? Sfx.power : Sfx.menu).index,
+      // No step of a run has the number 0.
+      from: (step: 0, at: _now()),
+    );
   }
 
   void _play(Sfx sfx, [int? number]) {
@@ -291,7 +333,7 @@ class FeedbackService {
 
   void _update() {
     // Not started before the sounds are there.
-    if (_audible && _loaded.isNotEmpty) {
+    if (_awake && _soundOn && _loaded.isNotEmpty) {
       _player.start();
     } else {
       _player.stop();

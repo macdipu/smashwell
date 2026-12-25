@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/pill_switch.dart';
@@ -152,7 +153,8 @@ class _SwitchTile extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            onTap: () => onChanged(!on),
+            onTap: MenuSounds.change(context, () => onChanged(!on)),
+            enableFeedback: false,
             splashFactory: NoSplash.splashFactory,
             highlightColor: touched,
             focusColor: touched,

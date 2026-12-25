@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
 import 'package:smashwell/app/screens/screen_layout.dart';
@@ -117,7 +119,9 @@ class _GameOverScreenState extends State<GameOverScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         // Too early, it was meant for the run.
-        if (!didPop && _guardOver) widget.onHome();
+        if (didPop || !_guardOver) return;
+        MenuSounds.of(context)(MenuSound.back);
+        widget.onHome();
       },
       child: Scaffold(
         body: Stack(

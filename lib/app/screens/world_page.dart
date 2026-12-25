@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -7,61 +9,72 @@ import 'package:smashwell/l10n/app_localizations.dart';
 
 /// The layout of a screen to read or choose on: an arrow back and a title at
 /// the top, and [child] below them, above the world behind its haze.
+///
+/// The arrow does the same as Android back, with the same sound.
 class WorldPage extends StatelessWidget {
   const WorldPage({
     required this.title,
-    required this.onBack,
     required this.child,
+    this.onBack,
     super.key,
   });
 
   final String title;
-  final VoidCallback onBack;
+
+  /// Closes the page if it is not a route of its own.
+  final VoidCallback? onBack;
 
   /// Has to scroll by itself if it can be too high.
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: PageGuard(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const WorldBackdrop(veil: WorldBackdrop.pageVeil),
-          SafeArea(
-            minimum: const EdgeInsets.all(16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        BackArrowButton(
-                          label: AppLocalizations.of(context).back,
-                          onPressed: onBack,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Semantics(
-                              header: true,
-                              child: _Title(title),
+  Widget build(BuildContext context) => PopScope(
+    canPop: onBack == null,
+    onPopInvokedWithResult: (_, _) {
+      MenuSounds.of(context)(MenuSound.back);
+      onBack?.call();
+    },
+    child: Scaffold(
+      body: PageGuard(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const WorldBackdrop(veil: WorldBackdrop.pageVeil),
+            SafeArea(
+              minimum: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          BackArrowButton(
+                            label: AppLocalizations.of(context).back,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Semantics(
+                                header: true,
+                                child: _Title(title),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Expanded(child: child),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Expanded(child: child),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -161,7 +174,8 @@ class PanelRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
+    onTap: MenuSounds.change(context, onTap),
+    enableFeedback: false,
     splashFactory: NoSplash.splashFactory,
     highlightColor: LookScope.of(context).quietLine.withValues(alpha: 0.2),
     focusColor: LookScope.of(context).quietLine.withValues(alpha: 0.2),
