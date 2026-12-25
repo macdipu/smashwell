@@ -319,6 +319,21 @@ void main() {
       }
     });
 
+    test(
+      'R3: a first obstacle comes 1 s or more after the bottom of an earlier '
+      'wind zone',
+      () {
+        // Wind is not new in world 11.
+        LevelRoom meet(double seconds) => timed(
+          (v) => [wind(8 * v, 9.5 * v), linked(seconds * v, (seconds + 1) * v)],
+          world: 11,
+          purpose: RoomPurpose.meet,
+        );
+        passes(r3, meet(10.5));
+        fails(r3, meet(10.4));
+      },
+    );
+
     test('R3: another first obstacle is not within 1 s of its bottom', () {
       LevelRoom meet(double seconds) => timed(
         (v) => [wind(8 * v, 9.5 * v), pane(seconds * v, ObstacleType.gapPane)],
@@ -509,6 +524,86 @@ void main() {
         ),
         Balance.fromJson(json),
       );
+    });
+
+    group('in wind, a throw', () {
+      // Whether some throw hits a button in the middle at 10 s, [early] seconds
+      // before which it must be hit.
+      bool isHit({
+        required double push,
+        required double early,
+        double x = 0,
+        double speed = 12,
+        double? ballSpeed,
+        double view = 34,
+        (double, double) wind = (4, 10),
+      }) {
+        final json = balanceJson()..['windZone'] = {'push': push};
+        (json['levels'] as Map)['clearView'] = view;
+        if (ballSpeed != null) {
+          (json['physics'] as Map)['ballSpeedRelativeToCamera'] = ballSpeed;
+        }
+        final room = timed(
+          (v) => [
+            WindZoneItem(
+              y: wind.$1 * v,
+              height: (wind.$2 - wind.$1) * v,
+              turn: 1,
+            ),
+            door((11 - early) * v, button: 10 * v, x: x),
+          ],
+          world: 0,
+          purpose: null,
+          speed: speed,
+        );
+        // Not to be mixed up with a button that is not visible for long enough.
+        return !checkRoom(
+          room,
+          Balance.fromJson(json),
+        ).any((problem) => problem.problem.startsWith('no throw'));
+      }
+
+      test('must hit early enough for the door', () {
+        // Only flights of 0.2 s or more do, and the wind is too strong for
+        // them.
+        expect(isHit(push: 400, early: 0.3), isFalse);
+        expect(isHit(push: 400, early: 0), isTrue);
+        expect(isHit(push: 100, early: 0.3), isTrue);
+      });
+
+      test('is made before the button leaves the view', () {
+        // From then on it is 2.7 m away, too far for this wind.
+        expect(isHit(push: 300, early: 0, x: 0.9), isFalse);
+        expect(isHit(push: 300, early: 0), isTrue);
+        expect(isHit(push: 15, early: 0, x: 0.9), isTrue);
+      });
+
+      test('is made once the button is in view', () {
+        // The ball is hardly faster than the camera. It needs 2.8 s and a throw
+        // from 36 m away.
+        bool slow(double view) => isHit(
+          push: 0.01,
+          early: 0.8,
+          speed: 10,
+          ballSpeed: 12.86,
+          view: view,
+        );
+        expect(slow(34), isFalse);
+        expect(slow(40), isTrue);
+      });
+
+      test('stays off the wall on its way', () {
+        // Only flights of 0.9 s are early enough, and they go 4 m out.
+        expect(isHit(push: 40, early: 0.89, view: 60), isFalse);
+        expect(isHit(push: 40, early: 0.86, view: 60), isTrue);
+      });
+
+      test('is not changed by wind that ends before the button can be '
+          'seen', () {
+        // It is seen from 7.2 s on.
+        expect(isHit(push: 300, early: 0, x: 0.9, wind: (4, 7.1)), isTrue);
+        expect(isHit(push: 300, early: 0, x: 0.9, wind: (4, 7.3)), isFalse);
+      });
     });
 
     test('fails when a hit in the last second is all that is left', () {

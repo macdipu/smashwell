@@ -493,6 +493,24 @@ void main() {
     });
   });
 
+  test('two linked groups in one segment do not overlap', () {
+    Segment two(double y) => parseJson(
+      json()..addAll({
+        'minWorld': 12,
+        'items': [
+          {'type': 'linkedPanes', 'y': 5, 'count': 2, 'gap': 2},
+          {'type': 'linkedPanes', 'y': y, 'count': 2, 'gap': 3},
+        ],
+      }),
+    );
+    two(1.9);
+    two(7.1);
+    // One end inside the other, all around it, and at the same depth.
+    for (final y in [2.1, 4.5, 5.0, 6.0, 7.0]) {
+      expect(() => two(y), _refuses('items[1].y', 'linkedPanes'), reason: '$y');
+    }
+  });
+
   group('a circling gem', () {
     Map<String, Object> circling(double y, [double x = 0.5]) => {
       'type': 'circlingGem',

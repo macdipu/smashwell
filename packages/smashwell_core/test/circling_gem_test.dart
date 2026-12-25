@@ -91,6 +91,84 @@ void main() {
     expect(sim.state.gems, isEmpty);
   });
 
+  test('a circling gem that runs into a ball stops where they touch', () {
+    final floating = balanceWith(physics: {'ballGravity': 0});
+    final sim = courseOf(
+      floating,
+      gems: const [
+        GemPlacement.circling(kind: GemKind.jade, x: 2, depth: 30, z: 0),
+      ],
+    );
+    run(sim, 1);
+    // It moves by 0.042 m a step, and touches the ball 0.02 m after this one.
+    final angle = 2 * math.pi / 300 + 0.31;
+    final (x, z) = (2 * math.cos(angle), 2 * math.sin(angle));
+    ballAt(sim, x, 30, z, down: 0);
+    final event = run(sim, 20).whereType<GemBroken>().single;
+    final (dx, dz) = (event.x - x, event.z - z);
+    expect(math.sqrt(dx * dx + dz * dz), closeTo(0.6, 1e-9));
+  });
+
+  test('a circling gem cannot sweep through a ball, however slow that is', () {
+    final random = SeededRandom(6);
+    double between(double from, double to) =>
+        from + (to - from) * random.nextDouble();
+    final floating = balanceWith(physics: {'ballGravity': 0});
+    var hits = 0;
+    var misses = 0;
+    for (var i = 0; i < 3000; i++) {
+      final sim = courseOf(
+        floating,
+        gems: [
+          GemPlacement.circling(
+            kind: GemKind.jade,
+            x: between(0.3, 2.55),
+            depth: 30,
+            z: 0,
+          ),
+        ],
+      );
+      run(sim, 1);
+      final gem = sim.state.gems.single;
+      final ball = ballAt(
+        sim,
+        gem.x + between(-0.9, 0.9),
+        30 + between(-0.8, 0.5),
+        gem.z + between(-0.1, 1.2),
+        down: between(0.1, 4),
+        vx: between(-1, 1),
+        vz: between(-1, 1),
+      );
+      // The distance, with both on straight lines between two steps.
+      double apart(double part) {
+        double now(double from, double to) => from + (to - from) * part;
+        final dx = now(ball.previousX, ball.x) - now(gem.previousX, gem.x);
+        final dz = now(ball.previousZ, ball.z) - now(gem.previousZ, gem.z);
+        final down = now(ball.previousDepth, ball.depth) - gem.depth;
+        return math.sqrt(dx * dx + dz * dz + down * down);
+      }
+
+      // Not one that is there already.
+      if (math.sqrt(ball.x * ball.x + ball.z * ball.z) > 2.8) continue;
+      ball.keepPosition();
+      if (apart(1) < 0.62) continue;
+      var nearest = double.infinity;
+      var isHit = false;
+      for (var step = 0; step < 40 && !isHit; step++) {
+        isHit = run(sim, 1).whereType<GemBroken>().isNotEmpty;
+        if (isHit) break;
+        for (var part = 1; part <= 20; part++) {
+          nearest = math.min(nearest, apart(part / 20));
+        }
+      }
+      isHit ? hits++ : misses++;
+      // It never comes nearer than contact without a hit.
+      expect(nearest, greaterThan(0.6 - 1e-6), reason: '$i');
+    }
+    expect(hits, greaterThan(300));
+    expect(misses, greaterThan(300));
+  });
+
   test('a ball aimed at where the gem was can miss it', () {
     final sim = courseOf(balance, gems: const [gem]);
     run(sim, 74);

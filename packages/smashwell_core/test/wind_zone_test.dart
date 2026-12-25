@@ -76,6 +76,52 @@ void main() {
     expect(inside.z, greaterThan(0));
   });
 
+  test('each zone blows in its own direction, and between them there is no '
+      'wind', () {
+    final sim = courseOf(
+      floating,
+      winds: const [
+        WindPlacement(depth: 80, height: 5, turn: 0),
+        WindPlacement(depth: 90, height: 5, turn: math.pi / 2),
+        WindPlacement(depth: 95, height: 5, turn: math.pi),
+      ],
+    );
+    (double, double) pushedAt(double depth) {
+      final ball = ballAt(sim, 0, depth, 0);
+      run(sim, 1);
+      ball.active = false;
+      return (ball.velocityX * 60 / push, ball.velocityZ * 60 / push);
+    }
+
+    void blows(double depth, double x, double z) {
+      final (pushedX, pushedZ) = pushedAt(depth);
+      expect(pushedX, closeTo(x, 1e-9), reason: '$depth');
+      expect(pushedZ, closeTo(z, 1e-9), reason: '$depth');
+    }
+
+    blows(82, 1, 0);
+    blows(87, 0, 0);
+    blows(90, 0, 1);
+    blows(94.9, 0, 1);
+    blows(95, -1, 0);
+    blows(100, 0, 0);
+  });
+
+  test('wind still blows on a ball just above the camera, after the camera '
+      'has left the zone', () {
+    final sim = courseOf(
+      floating,
+      winds: const [WindPlacement(depth: 5, height: 3, turn: 0)],
+    );
+    // The camera falls 1/15 m a step, so now it is at 8.07 m.
+    run(sim, 120);
+    final ball = ballAt(sim, 0, 7.99, 0, down: 0.5);
+    expect(sim.state.cameraDepth, greaterThan(8));
+    run(sim, 1);
+    expect(ball.active, isTrue);
+    expect(ball.velocityX, closeTo(push / 60, 1e-9));
+  });
+
   test('wind moves nothing but balls', () {
     WellGameSim make({required bool isWindy}) => courseOf(
       balance,
@@ -123,7 +169,8 @@ void main() {
     expect(ball.depth, inExclusiveRange(61, 75));
   });
 
-  test('a wind zone is listed until the camera has passed all of it', () {
+  test('a wind zone is listed until no ball can be in it: 0.15 m after the '
+      'camera has passed all of it', () {
     final sim = courseOf(
       balance,
       winds: const [
@@ -144,9 +191,10 @@ void main() {
     expect(sim.state.rods.single.id, 2);
     expect([for (final wind in winds) wind.id], [3, 4]);
     expect(winds.clear, throwsUnsupportedError);
-    run(sim, 119);
+    // Then the camera is at 8.13 m, and a step later at 8.2 m.
+    run(sim, 122);
     expect(winds, hasLength(2));
-    run(sim, 3);
+    run(sim, 2);
     expect(winds.single.depth, 20);
   });
 

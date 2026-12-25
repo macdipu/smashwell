@@ -260,7 +260,8 @@ class WellGameSim implements GameSim {
   }
 
   /// Moves panes, gems, doors and rods on to this step. Balls then meet them
-  /// where they are, as if they stood still for the step.
+  /// where they are, as if they stood still for the step. Only for circling
+  /// gems does a ball take the movement into account.
   void _moveParts() {
     final panes = _state.livePanes;
     for (var i = 0; i < panes.length; i++) {
@@ -679,8 +680,10 @@ class WellGameSim implements GameSim {
     while (rods.isNotEmpty && rods.first.depth <= _state.cameraDepth) {
       rods.removeAt(0);
     }
+    // Balls live on until they are their radius above the camera.
+    final top = _state.cameraDepth - _physics.ballRadius;
     final winds = _state.liveWinds;
-    while (winds.isNotEmpty && winds.first.bottomDepth <= _state.cameraDepth) {
+    while (winds.isNotEmpty && winds.first.bottomDepth <= top) {
       winds.removeAt(0);
     }
   }
@@ -971,15 +974,17 @@ class WellGameSim implements GameSim {
     for (var i = 0; i < gems.length; i++) {
       final gem = gems[i];
       if (gem.isBroken) continue;
-      final time = timeToSphere(
-        dx: ball.x - gem.x,
-        dDepth: ball.depth - gem.depth,
-        dz: ball.z - gem.z,
-        vx: ball.velocityX,
-        vDepth: ball.velocityDepth,
-        vz: ball.velocityZ,
-        reach: _physics.gemRadius + radius,
-      );
+      final time = gem.isCircling
+          ? _timeToCircling(ball, gem, seconds)
+          : timeToSphere(
+              dx: ball.x - gem.x,
+              dDepth: ball.depth - gem.depth,
+              dz: ball.z - gem.z,
+              vx: ball.velocityX,
+              vDepth: ball.velocityDepth,
+              vz: ball.velocityZ,
+              reach: _physics.gemRadius + radius,
+            );
       if (time < first) {
         first = time;
         hitGem = gem;
@@ -1057,6 +1062,7 @@ class WellGameSim implements GameSim {
     } else if (hitPowerUp != null) {
       _hitPowerUp(ball, hitPowerUp);
     } else if (hitGem != null) {
+      if (hitGem.isCircling) hitGem.goBack((seconds - used) * stepsPerSecond);
       _hitGem(ball, hitGem);
     } else if (hitPane != null) {
       _hitPane(ball, hitPane, hitShard);
@@ -1064,6 +1070,22 @@ class WellGameSim implements GameSim {
       _hitWall(ball);
     }
     return used;
+  }
+
+  /// Time until a ball meets a circling gem, [seconds] before the end of the
+  /// step. The gem moves during the step too, and may be faster than the ball.
+  double _timeToCircling(MutableBall ball, MutableGem gem, double seconds) {
+    final vx = (gem.x - gem.previousX) * stepsPerSecond;
+    final vz = (gem.z - gem.previousZ) * stepsPerSecond;
+    return timeToSphere(
+      dx: ball.x - (gem.x - vx * seconds),
+      dDepth: ball.depth - gem.depth,
+      dz: ball.z - (gem.z - vz * seconds),
+      vx: ball.velocityX - vx,
+      vDepth: ball.velocityDepth,
+      vz: ball.velocityZ - vz,
+      reach: _physics.gemRadius + _physics.ballRadius,
+    );
   }
 
   /// Time until a ball meets what is left of a pane. Contacts after [seconds]

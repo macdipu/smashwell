@@ -83,7 +83,7 @@ abstract interface class GameState {
   List<RodsState> get rods;
 
   /// Unlike the others, a wind zone stays until the camera has passed all of
-  /// it.
+  /// it, and the radius of a ball more, because balls live that long.
   List<WindState> get winds;
 }
 
@@ -667,6 +667,12 @@ class MutableGem implements GemState {
     final sin = math.sin(angle);
     x = _startX * cos - _startZ * sin;
     z = _startX * sin + _startZ * cos;
+  }
+
+  /// Takes back this [part] of its last step, which it did not finish.
+  void goBack(double part) {
+    x -= (x - previousX) * part;
+    z -= (z - previousZ) * part;
   }
 
   void keepPlace() {

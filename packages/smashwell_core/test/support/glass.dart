@@ -161,12 +161,13 @@ ShardLayout rotatingRing({int pattern = 1}) {
 }
 
 /// Iris glass until the real files exist: 8 closed blades, each cut into a
-/// triangle at the middle (even IDs) and a piece at the rim (odd IDs).
-ShardLayout irisWedges({int pattern = 1, int blades = 8}) {
+/// triangle at the middle (even IDs) and a piece at the rim (odd IDs). With a
+/// [turn], all cuts are that share of a blade too far towards +z.
+ShardLayout irisWedges({int pattern = 1, int blades = 8, double turn = 0}) {
   const cut = 1.3;
   (double, double) at(double radius, double part) => (
-    radius * math.cos(part * 2 * math.pi / blades),
-    radius * math.sin(part * 2 * math.pi / blades),
+    radius * math.cos((part + turn) * 2 * math.pi / blades),
+    radius * math.sin((part + turn) * 2 * math.pi / blades),
   );
   final count = 2 * blades;
   return layout(

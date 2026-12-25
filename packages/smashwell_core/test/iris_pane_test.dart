@@ -59,6 +59,20 @@ void main() {
       expect(blades.shiftZ(3, 0), 0);
     });
 
+    test('slide at a right angle to their middle line, towards +z of it', () {
+      final blades = balance.irisBlades;
+      for (var blade = 0; blade < 8; blade++) {
+        final middle = (blade + 0.5) * math.pi / 4;
+        final (x, z) = (blades.shiftX(blade, 0.9), blades.shiftZ(blade, 0.9));
+        // Along the middle line, and across it.
+        expect(x * math.cos(middle) + z * math.sin(middle), closeTo(0, 1e-9));
+        expect(
+          z * math.cos(middle) - x * math.sin(middle),
+          closeTo(0.9 / math.cos(math.pi / 8), 1e-9),
+        );
+      }
+    });
+
     test('slide so that they never overlap and leave no gap but the '
         'opening', () {
       final blades = balance.irisBlades;
@@ -142,8 +156,8 @@ void main() {
     });
   });
 
-  test('the camera falls through a whole iris pane exactly in the open two '
-      'beats', () {
+  test('the camera falls through a whole iris pane inside the open two beats, '
+      'and crashes at their very start and end', () {
     for (var step = 60; step < 210; step++) {
       final sim = courseOf(balance, panes: [irisAt(step / 15)]);
       final depth = sim.state.panes.single.depth;
@@ -152,8 +166,7 @@ void main() {
         events.addAll(run(sim, 1));
       }
       final inTurn = sim.state.step % 150;
-      // Just at the beat its edge touches the camera, so either is right.
-      if (inTurn == 0 || inTurn == 75) continue;
+      // At steps 75 and 0 the opening is 0.6 m, so its sides touch the camera.
       if (inTurn > 75) {
         expect(events, isEmpty, reason: '$step');
         continue;
@@ -342,6 +355,9 @@ void main() {
     );
     make(irisWedges());
     expect(() => make(irisWedges(blades: 6)), throwsArgumentError);
+    // All blades reach past one edge only: the far one, and then the near one.
+    expect(() => make(irisWedges(turn: 0.1)), throwsArgumentError);
+    expect(() => make(irisWedges(turn: -0.1)), throwsArgumentError);
     expect(() => make(cross(type: 'iris')), throwsArgumentError);
   });
 }
