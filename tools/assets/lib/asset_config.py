@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import colours  # noqa: E402
+import kits  # noqa: E402
 import looks  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1]
@@ -63,11 +64,15 @@ def _numbered(prefix, count):
     return [f"{prefix}_{n:02d}" for n in range(1, count + 1)]
 
 
-# Group: (exact names, file extensions). Counts follow docs/assets.md.
+# Group: (exact names, file extensions). Counts follow docs/assets.md. Closed walls and props are only
+# made for world 1. The other worlds have an open kit.
 # Menu icons are not itemised in the specs, so only their pattern and count are fixed.
 GROUPS = {
-    "wall": ([n for w in WORLDS for n in _numbered(f"{w}_wall", 4)], [".glb", ".json"]),
-    "prop": ([n for w in WORLDS for n in _numbered(f"{w}_prop", 3)], [".glb"]),
+    "wall": (_numbered("w01_wall", 4), [".glb", ".json"]),
+    "prop": (_numbered("w01_prop", 3), [".glb"]),
+    **{f"kit of {w}" + ("" if ext == ".glb" else f", {ext[1:]}"): (
+        [n for n, own in kits.outputs(w).items() if own == ext], [ext])
+       for w in kits.KITS for ext in (".glb", ".webp", ".json")},
     "texture": ([f"{w}_tex_01" for w in TEXTURED], [".png"]),
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
     "broken pane": ([n for p in PANES for n in _numbered(f"glass_{p}_break", 4)],
@@ -183,6 +188,13 @@ def lightness(colour):
 linear = colours.linear
 
 
+def kit_colours(style, name):
+    """The three own colours of a model of an open kit, for the slots 0, 1 and 2."""
+    world, _, part = name.partition("_")
+    where = "ground" if part.startswith("ground") else "near"
+    return style["openWorlds"]["worlds"][world]["kitColours"][where]
+
+
 def material_values(style, name, part=""):
     """The style's material values for a gem, item, pane, wall, prop or mechanical part, from its
     asset name.
@@ -212,6 +224,8 @@ def material_values(style, name, part=""):
         values["colour"], values["opacity"] = glass["colour"], glass["opacity"]
     elif group in WORLDS and kind in ("wall", "prop"):
         values["colour"] = style["worlds"][group]["main"]
+    elif group in kits.KITS and rest in kits.models(group):  # The first of its colours, slot 0.
+        values["colour"] = kit_colours(style, name)[0]
     else:
         raise ConfigError(f"style.json: no single material for {name!r}")
     return values
@@ -534,6 +548,7 @@ def _check_open_worlds(f):
             if not least <= len(own[key]) <= most:
                 f.fail(f"{path}.{key}", f"needs {least} to {most} entries")
         _check_glow_parts(f, path, own)
+        _check_kit(f, path, world, own)
         # Everything that a player tells a world by is there only once.
         for key in ("name", "endlessName", "hour", "ground", "silhouette", "glows", "frame"):
             text = f.text(f"{path}.{key}").lower()
@@ -595,6 +610,25 @@ def _check_glow_parts(f, path, own):
         f.fail(f"{path}.glowParts", "needs a small part in the main light")
 
 
+def _check_kit(f, path, world, own):
+    """A world with a kit has colours for it, and what a player looks for stands out before them."""
+    if world not in kits.KITS:
+        return
+    counts = (len(own["landmarks"]), len(own["props"]))
+    if kits.KITS[world] != counts:
+        f.fail(path, f"has {counts} landmarks and props, but lib/kits has {kits.KITS[world]}")
+    f.keys(f"{path}.kitColours", ["ground", "near"])
+    for where in ("ground", "near"):
+        here = f"{path}.kitColours.{where}"
+        if len(f.get(here, list)) != 3:
+            f.fail(here, "needs 3 colours")
+        for number, colour in enumerate(own["kitColours"][where]):
+            if not isinstance(colour, str) or not HEX.fullmatch(colour):
+                f.fail(here, f"{colour!r} is not a #RRGGBB colour")
+            for name, value, limit in looks.faint_before(f.data, colour):
+                f.fail(here, f"{name} is only {value:.3f} from colour {number}, at least {limit}")
+
+
 def _inside(point, outline):
     x, y = point
     within = False
@@ -654,6 +688,7 @@ def check_manifest(manifest, file="manifest.json"):
     assets = top.get("assets", list)
 
     extensions = {n: ext for names, ext in GROUPS.values() for n in names}
+    kit_parts = {name for world in kits.KITS for name in kits.outputs(world)}
     seen = {"name": {}, "seed": {}, "script and args": {}}
     for index, asset in enumerate(assets):
         label = asset.get("name") if isinstance(asset, dict) else None
@@ -689,6 +724,8 @@ def check_manifest(manifest, file="manifest.json"):
 
         number = re.search(r"_(\d\d)$", name)
         in_name = {"--world": world and world[1]}
+        if name in kit_parts:
+            in_name["--part"] = name[4:]
         for flag in ("--variant", "--pattern"):
             in_name[flag] = number and str(int(number[1]))
         for flag, wanted in in_name.items():
