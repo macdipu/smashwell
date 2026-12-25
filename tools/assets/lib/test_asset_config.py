@@ -310,7 +310,7 @@ class BrokenCopies(unittest.TestCase):
         self.style(f"{path}.kitColours.near", own["near"][:2], "kitColours.near: needs 3 colours")
         self.style(f"{path}.kitColours.near", [*own["near"][:2], "brown"], "is not a #RRGGBB colour")
         self.style(f"{path}.kitColours.ground", [*own["ground"][:2], STYLE["gems"]["jade"]["colour"]],
-                   "jade is only 0.000 from colour 2")
+                   "glass is only 0.355 from colour 2")
         self.style(f"{path}.landmarks", STYLE["openWorlds"]["worlds"]["w02"]["landmarks"][:2],
                    "landmarks and props, but lib/kits has")
 
