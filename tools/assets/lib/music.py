@@ -41,9 +41,10 @@ MAX_BRIGHT_DB = -20.0  # Above 2 kHz, where breaking glass must be heard.
 
 # Set between worlds 1 and 2, which are approved, and the same loops with one fault added. The
 # numbers in brackets are the worst of those two loops, then the mildest fault that was tried.
-MAX_CLICK = 6.0  # Times the sharpest corner nearby (2.8, 20).
-MAX_GAP_DB = 20.0  # Under the sound on both sides (14, 33).
-MAX_QUIET_DB = 35.0  # Under the mean of the loop. Finds long gaps with soft ends (22, 100).
+MAX_CLICK = 6.0  # Times the sharpest corner within 5 ms (2.9, 8.9). 4.1 in world 5.
+MAX_CRACKLE = 8.0  # Times the usual corner within 10 ms (3.8, 9.6). 6.0 in world 5.
+MAX_GAP_DB = 20.0  # Under the sound on both sides (12.3, 21.9). 15.3 in world 3.
+MAX_QUIET_DB = 35.0  # Under the mean of the loop. Finds long gaps with soft ends (27, 114).
 MIN_ON_GRID = 0.5  # The share of attacks on a quarter beat (0.71, 0.30). Chance gives 0.27.
 MIN_PART_ON_GRID = 0.4  # The same in every 4 bars (0.56, 0.14), for a part that is moved.
 MAX_MONO_LOSS_DB = 2.0  # (1.2, 3.0 for two sides that have nothing in common).
@@ -243,13 +244,7 @@ def bar_lines(loop):
     return np.array(result)
 
 
-# --- Faults anywhere in the loop -----------------------------------------------
-
-def _ends_left_out(values, seconds):
-    """Values over time without those near the loop point, which has rules of its own."""
-    size = round(len(values) * seconds * RATE / LENGTH)
-    return values[size:len(values) - size]
-
+# --- Faults anywhere in the loop, which is a ring ------------------------------
 
 def _around(values, first, last):
     """For each place of a ring, its neighbours from `first` to `last` places later."""
@@ -257,38 +252,47 @@ def _around(values, first, last):
 
 
 def clicks(loop):
-    """(times sharper than anything nearby, second) of the sharpest corner in the wave.
+    """((times sharper, second) of the sharpest single corner in the wave, the same for crackle).
 
-    Compares the change of slope within 2 ms with the largest in the 10 ms on both sides. Loud
-    high notes have sharp corners too, but many in a row. Where nearly nothing sounds, the usual
-    corner of the loop is the measure.
+    Compares the change of slope within 2 ms with that from 2 to 5 ms away on both sides, where
+    the sharpest corner counts, and from 2 to 10 ms away, where the usual one does. The first
+    finds a click. The second also finds clicks that follow each other so fast that each one
+    hides the next. Loud high notes and noise have sharp corners too, but hardly anything else.
+    Where nearly nothing sounds, the usual corner of the loop is the measure.
     """
     corners = np.abs(np.diff(np.concatenate([loop[-2:], loop]), 2, axis=0))
-    usual = np.sqrt(np.mean(corners ** 2, axis=0))
+    usual = np.maximum(np.sqrt(np.mean(corners ** 2, axis=0)), 1e-9)
     corners = corners.reshape(-1, RATE // 1000, loop.shape[1]).max(axis=1)
-    here = _around(corners, 0, 1).max(axis=0)
-    near = np.maximum(_around(corners, -12, -3).max(axis=0), _around(corners, 4, 13).max(axis=0))
-    ratio = _ends_left_out((here / np.maximum(near, np.maximum(usual, 1e-9))).max(axis=1), 0.02)
-    worst = int(np.argmax(ratio))
-    return float(ratio[worst]), worst / 1000 + 0.02
+    here, result = _around(corners, 0, 1).max(axis=0), []
+    for reach, level in ((3, np.max), (8, np.median)):
+        near = np.maximum(level(_around(corners, -2 - reach, -3), axis=0),
+                          level(_around(corners, 4, 3 + reach), axis=0))
+        ratio = (here / np.maximum(near, usual)).max(axis=1)
+        worst = int(np.argmax(ratio))
+        result.append((float(ratio[worst]), worst / 1000))
+    return tuple(result)
 
 
 def gaps(loop):
     """((dB, second) of the deepest short gap, (dB, second) of the quietest place).
 
-    Each channel is measured by itself in pieces of 5 ms. A short gap is compared with the usual
-    level in the 0.1 s before and after, whichever is lower, so the end of a note is none.
+    Each channel is measured by itself in pieces of 5 ms. The slope of the wave counts as well as
+    its height, or a deep note would seem to stop wherever it crosses zero. A short gap
+    is compared with the usual level in the 0.1 s before and after, whichever is lower, so the
+    end of a note is none.
     """
     step = RATE // 400
-    power = (loop ** 2).reshape(-1, step, loop.shape[1]).mean(axis=1)
+    slope = (np.roll(loop, -1, axis=0) - np.roll(loop, 1, axis=0)) * RATE / 2
+    energy = loop ** 2 + (slope / (2 * np.pi * 100)) ** 2  # At 100 Hz both count the same.
+    power = energy.reshape(-1, step, loop.shape[1]).mean(axis=1)
     levels = 10 * np.log10((power + np.roll(power, -1, axis=0)) / 2 + 1e-12)
     sides = np.minimum(np.median(_around(levels, -40, -2), axis=0),
                        np.median(_around(levels, 2, 40), axis=0))
     result = []
-    for depth in (sides - levels, 10 * math.log10(_power(loop)) - levels):
-        depth = _ends_left_out(depth.max(axis=1), 0.3)
+    for depth in (sides - levels, 10 * math.log10(energy.mean()) - levels):
+        depth = depth.max(axis=1)
         worst = int(np.argmax(depth))
-        result.append((float(depth[worst]), worst / 400 + 0.3))
+        result.append((float(depth[worst]), worst / 400))
     return tuple(result)
 
 
@@ -358,13 +362,17 @@ def wrong_note(loop, seconds):
 
     Two things look like one and are left out: the edge of a note right beside it that is much
     louder, and the third and fifth partial of a note of the scale, as every string has them.
+    Tones between two notes, such as an A half a semitone sharp, are only found if they are held:
+    then they are at least 3 dB louder than what is at the two notes. Their number ends in .5.
     """
     mono, size = loop.mean(axis=1), round(seconds * RATE)
     ring, window = np.concatenate([mono, mono[:size]]), np.hanning(size)
     points = max(1 << 16, 1 << math.ceil(math.log2(size)))
-    notes = np.arange(101)
+    notes = np.arange(0, 100.5, 0.5)  # Between two notes it is 0.3 to 0.7 of a semitone.
     hz = np.fft.rfftfreq(points, 1 / RATE)
-    ranges = [np.searchsorted(hz, sounds.note_hz(note + np.array([-0.3, 0.3]))) for note in notes]
+    ranges = [np.searchsorted(hz, sounds.note_hz(note + np.array([-1, 1]) * (0.2 if note % 1
+                                                                             else 0.3)))
+              for note in notes]
     starts = np.arange(0, len(mono), size // 4)
     levels = []
     for start in starts:
@@ -376,13 +384,16 @@ def wrong_note(loop, seconds):
     lowest = max(50, 180 / seconds)  # Below it, short notes side by side run into each other.
     found = (-120.0, 0, 0.0)
     for i, note in enumerate(notes[:-1]):
-        if note % 12 in SCALE or sounds.note_hz(note) < lowest:
+        if note % 12 in SCALE or sounds.note_hz(note) < lowest or (note % 1 and seconds < 5):
             continue
-        beside = np.maximum(levels[:, i - 1], levels[:, i + 1]) - 6
-        partial = np.maximum(levels[:, i - 19], levels[:, i - 28]) - 3
+        if note % 1:
+            beside, partial = np.maximum(levels[:, i - 1], levels[:, i + 1]) + 3, -120
+        else:
+            beside = np.maximum(levels[:, i - 2], levels[:, i + 2]) - 6
+            partial = np.maximum(levels[:, i - 38], levels[:, i - 56]) - 3
         own = np.where((levels[:, i] > beside) & (levels[:, i] > partial), levels[:, i], -120)
         worst = int(np.argmax(own))
-        found = max(found, (float(own[worst]), int(note), starts[worst] / RATE))
+        found = max(found, (float(own[worst]), float(note), starts[worst] / RATE))
     return found
 
 
@@ -494,10 +505,12 @@ def even_seam(sound):
 
 
 def no_click_inside(sound):
-    found, at = clicks(sound.clip.every)
-    return ([] if found <= MAX_CLICK else
-            [f"clicks at {at:.2f} s: a corner {found:.0f} times as sharp as those nearby, "
-             f"the limit is {MAX_CLICK:.0f}"])
+    for label, (found, at), limit in zip(("clicks", "crackles"), clicks(sound.clip.every),
+                                         (MAX_CLICK, MAX_CRACKLE)):
+        if found > limit:
+            return [f"{label} at {at:.2f} s: a corner {found:.0f} times as sharp as those nearby, "
+                    f"the limit is {limit:.0f}"]
+    return []
 
 
 def no_gap_inside(sound):
@@ -600,6 +613,7 @@ def describe(clip):
                         for name, (value, near, usual, share) in jumps(loop).items())
     others = lines[1:].max(axis=0)
     change, bars = repeats(loop)
+    (click, _), (crackle, _) = clicks(loop)
     (gap, _), (quiet, _) = gaps(loop)
     grid, grid_part, _ = on_grid(loop)
     mono, band, band_hz = mono_loss_db(loop)
@@ -611,8 +625,9 @@ def describe(clip):
             f"spectrum {lines[0, 1]:.1f} / {others[1]:.1f}, hole {lines[0, 2]:.1f} / "
             f"{others[2]:.1f}; most alike {bars} bars later: {change:.1f} dB apart; "
             f"{in_scale(loop):.1%} in the scale; loses {phone_loss_db(loop):.1f} dB on a small "
-            f"speaker; above 2 kHz {bright_db(loop):.1f} dB; sharpest corner {clicks(loop)[0]:.1f} "
-            f"times those nearby; deepest gap {gap:.1f} dB, quietest place {quiet:.1f} dB under "
-            f"the mean; {grid:.0%} on the grid, {grid_part:.0%} in the worst 4 bars; mono loses "
+            f"speaker; above 2 kHz {bright_db(loop):.1f} dB; sharpest corner {click:.1f} times "
+            f"those nearby, {crackle:.1f} times the usual one; deepest gap "
+            f"{gap:.1f} dB, quietest place {quiet:.1f} dB under the mean; {grid:.0%} on "
+            f"the grid, {grid_part:.0%} in the worst 4 bars; mono loses "
             f"{mono:.1f} dB, at most {band:.1f} around {band_hz:.0f} Hz; strongest tone out of the "
             f"scale {wrong_note(loop, 0.6)[0]:.1f} dB, held {wrong_note(loop, 10)[0]:.1f}")

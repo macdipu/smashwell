@@ -97,13 +97,19 @@ class MusicRules(LoopTest):
         names = {a["name"] for a in MANIFEST["assets"] if a["name"].startswith("music_")}
         self.assertEqual({n for n in check.RULES if n.startswith("music_")}, names)
 
+    def assertClicksAtSeam(self, loop):
+        """Without any fault but a click, which two rules may find."""
+        found = self.problems(loop)
+        self.assertTrue(any("clicks at the loop point" in p for p in found), found)
+        self.assertTrue(all("clicks at " in p for p in found), found)
+
     def test_click(self):
         """A quiet held tone that is in the middle of its wave at the end."""
-        self.assertOnly("clicks at the loop point", good_loop() + both(tone(220.004, 0.2)))
+        self.assertClicksAtSeam(good_loop() + both(tone(220.004, 0.2)))
 
     def test_click_in_one_channel(self):
         held = both(tone(220.004, 0.2)) * [0, 1]
-        self.assertOnly("clicks at the loop point", good_loop() + held)
+        self.assertClicksAtSeam(good_loop() + held)
 
     def test_held_tone_without_a_click(self):
         self.assertEqual(self.problems(good_loop() + both(tone(220, 0.2))), [])
@@ -117,7 +123,8 @@ class MusicRules(LoopTest):
         shape = np.minimum(1, np.minimum(TIMES, TIMES[::-1]) / 0.2)[:, None]
         found = self.problems(good_loop() * shape)
         self.assertTrue(found)
-        self.assertTrue(all("the loop point can be heard" in p for p in found), found)
+        self.assertTrue(all("the loop point can be heard" in p or "has a gap at" in p
+                            for p in found), found)
         self.assertTrue(any("hole" in p for p in found), found)
 
     def test_level_step(self):
@@ -180,9 +187,11 @@ class MusicRules(LoopTest):
         self.assertEqual(self.problems(notes(5, 1.5), name="music_w02"), [])
 
 
-def with_click(loop, size=0.05, channels=(0, 1)):
+def with_click(loop, size=0.05, channels=(0, 1), at=1_234_567, count=1, every_ms=0):
+    """One sample that sticks out, or several. `at` may be before the start, which is the end."""
+    places = (at + np.arange(count) * music.RATE * every_ms // 1000) % music.LENGTH
     result = loop.copy()
-    result[1_234_567, list(channels)] += size
+    result[np.ix_(places, channels)] += size
     return result
 
 
@@ -256,11 +265,20 @@ FAULTS = {
                                 lambda s: with_tone(s, F_SHARP, -24)),
     "a low wrong tone held": ("has a held tone out of the scale",
                               lambda s: with_tone(s, 92.5, -24)),
+    "a tone between two notes": ("has a held tone out of the scale",
+                                 lambda s: with_tone(s, 453, -12, 30)),
+}
+CLICKS = {
+    **{f"{ms} ms from the loop point": ("clicks at ", {"at": music.RATE * ms // 1000})
+       for ms in (-15, -5, 5, 15)},
+    "6 clicks, one every 7 ms": ("clicks at 25.7", {"count": 6, "every_ms": 7}),
+    "a second of loud crackle": ("clicks at 2", {"size": 0.1, "count": 110, "every_ms": 9}),
+    "a second of fast crackle": ("crackles at 2", {"count": 250, "every_ms": 4}),
 }
 
 
 class FaultsInside(LoopTest):
-    """Faults away from the loop point, added to the approved loops."""
+    """Faults anywhere in the loop, added to the approved ones."""
 
     NEW = [music.no_click_inside, music.no_gap_inside, music.keeps_the_beat, music.survives_mono,
            music.no_wrong_note]
@@ -272,10 +290,13 @@ class FaultsInside(LoopTest):
     def test_every_fault_is_refused(self):
         """For that reason alone, so all the older rules miss it: that is why the rule exists."""
         loop = self.approved("music_w01")
-        for fault, (text, change) in FAULTS.items():
-            with self.subTest(fault=fault):
-                found = self.problems(change(loop), bitrate=128000)
-                self.assertTrue(found and all(text in p for p in found), found)
+        # The one rule left out takes a third of the time, and none of these faults is about it.
+        rules = [rule for rule in music.RULES if rule is not music.heard_on_a_phone]
+        with mock.patch.dict(check.RULES, {"music_w01": rules}):
+            for fault, (text, change) in FAULTS.items():
+                with self.subTest(fault=fault):
+                    found = self.problems(change(loop), bitrate=128000)
+                    self.assertTrue(found and all(text in p for p in found), found)
 
     def test_every_fault_is_refused_in_other_music(self):
         loop = self.approved("music_w02")
@@ -285,13 +306,40 @@ class FaultsInside(LoopTest):
                     found = self.problems(change(loop), name="music_w02")
                     self.assertTrue(any(text in p for p in found), found)
 
+    def test_clicks_everywhere(self):
+        """Close to the loop point, and so close together that each one hides the next."""
+        for name in ("music_w01", "music_w02", "music_w06"):
+            loop = self.approved(name)
+            with mock.patch.dict(check.RULES, {name: [music.no_click_inside]}):
+                for fault, (text, options) in CLICKS.items():
+                    with self.subTest(name=name, fault=fault):
+                        self.assertOnly(text, with_click(loop, **options), name=name)
+
+    def test_gap_beside_the_loop_point(self):
+        loop = self.approved("music_w01")
+        with mock.patch.dict(check.RULES, {"music_w01": [music.no_gap_inside]}):
+            for at in (-9600, 4800):
+                with self.subTest(at=at):
+                    self.assertOnly("has a gap at", with_gap(loop, 60, 5, [1], at % music.LENGTH))
+
+    def test_turned_loops_pass(self):
+        """With the loop point in the middle, and not on a whole ms: no rule may depend on that."""
+        for name in (f"music_w{world:02}" for world in range(1, 8)):
+            clip = sounds.read(asset_config.REPO / "assets" / "audio" / f"{name}.ogg")
+            clip.every = np.roll(clip.every, music.LENGTH // 2 + 1019, axis=0)
+            sound = mock.Mock(clip=clip)
+            for rule in (music.no_click_at_seam, music.no_click_inside, music.no_gap_inside,
+                         music.no_wrong_note, music.survives_mono):
+                with self.subTest(name=name, rule=rule.__name__):
+                    self.assertEqual(rule(sound), [])
+
     def test_wrong_tempo(self):
         """100 BPM. That is exactly 25 bars in 60 s, so the loop still joins."""
         self.assertOnly("is off the beat", notes(1, music.BPM / 100, accent=1))
 
     def test_approved_loops_pass(self):
         folder = asset_config.REPO / "assets" / "audio"
-        for name in ("music_w01", "music_w02"):
+        for name in ("music_w01", "music_w02"):  # The others are checked when they are built.
             with self.subTest(name=name):
                 self.assertEqual(check.check_asset(name, folder, STYLE, MANIFEST)[0], [])
 

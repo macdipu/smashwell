@@ -104,20 +104,28 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 
 `check.py` measures the decoded file. Besides length, loudness, peaks, size, the loop point, repeats, the scale, the level above 2 kHz and likeness to other loops, these faults are refused anywhere in a loop:
 
-| Fault | Limit | Worst of w01 and w02 |
+| Fault | Limit | Worst of the 7 loops |
 | --- | --- | --- |
-| Click | A corner in the wave at most 6 times as sharp as those within 10 ms | 2.8 |
-| Short gap | One channel at most 20 dB under the sound on both sides, in 5 ms | 13 |
-| Long gap | One channel at most 35 dB under the mean of the loop, in 5 ms | 22 |
-| Off the beat | At least 50% of the attacks on a quarter beat at 96 BPM (from 10 ms before to 26 ms after it), and 40% in every 4 bars. Chance gives 27% | 71%, 56% |
+| Click | A corner in the wave at most 6 times as sharp as the sharpest within 5 ms | 4.1 (w05) |
+| Crackle, clicks that hide each other | A corner at most 8 times as sharp as the usual one within 10 ms | 6.0 (w05) |
+| Short gap | One channel at most 20 dB under the sound on both sides, in 5 ms | 15.3 (w03) |
+| Long gap | One channel at most 35 dB under the mean of the loop, in 5 ms | 28.3 (w05) |
+| Off the beat | At least 50% of the attacks on a quarter beat at 96 BPM (from 10 ms before to 26 ms after it), and 40% in every 4 bars. Chance gives 27% | 61%, 53% (w04) |
 | Wrong start | The strongest attacks of the bar are on beat 1 | Beat 1 |
-| Lost in mono | At most 2 dB less on one speaker, and 6 dB in any third of an octave | 1.2, 4.0 |
-| Wrong note | A tone out of the scale at most -17 dB compared with the loop within 0.6 s, and -28 dB held for 10 s | -21.5, -31.9 |
+| Lost in mono | At most 2 dB less on one speaker, and 6 dB in any third of an octave | 1.6, 4.5 (w04) |
+| Wrong note | A tone out of the scale at most -17 dB compared with the loop within 0.6 s, and -28 dB held for 10 s. Tones between two notes count only when held | -21.5 (w02), -31.6 (w07) |
+
+The loop is measured as a ring, so clicks and gaps at the loop point count too. The worst values hold wherever the loop starts.
 
 What they cannot find:
 
-- A shift of less than about 25 ms, or of 4 calm bars that have hardly any attacks.
+- A shift of less than about 25 ms, of only 1 or 2 bars by 80 ms, or of 4 calm bars that have hardly any attacks.
+- A dip that is no silence, such as 15 dB for 200 ms or 25 dB for 300 ms.
+- A gap of less than about 10 ms, unless its ends click.
+- Clicks of 0.01 to 0.02 of full scale in loops with many hard attacks or a full sound (w02, w04, w06, w07).
+- Clicks every 2 ms or faster. They are a buzz, and no longer stand out from each other.
 - A short wrong note under 300 Hz without partials.
+- A tone between two notes that lasts less than about 5 s, is more than 18 dB under the loop, or is less than about 30 cents off its note.
 - A wrong note that is also the third or fifth partial of a louder note of the scale, such as B over E.
 - Whether the music is pleasant.
 
