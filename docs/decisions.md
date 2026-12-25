@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T038 starts while T037 is open, because only the ball budget of T037 waits for the owner. It also makes the safe rooms of worlds 13 to 24, which no task had | These worlds use the segments of worlds 1 to 12 and have none of their own |
 | 2026-12-25 | Open, the owner decides: rooms of worlds 7 to 12 leave the unsteady simulated player with +7.3, +8.9, +10.6, +8.8, +12.5 and +13.2 balls a room more than the budget, and the exact one with +12.0 to +16.6 | One ball breaks several panes, most of all thick and linked ones. When a ball almost stops at its first break, the surplus is -2.9 to +1.6. The numbers were checked in the review |
 | 2026-12-25 | Open, the owner decides, and it replaces the proposal to correct only the table: a player who just meets the budget never runs out of balls, because the budget itself gives about 8 balls a room. From world 7 with 30 balls and over 36 rooms, no run ended with 50% of gems hit and every pane tried. With 20% of obstacles ignored 26 of 40 ended, after 11 rooms in the middle | A correct table makes the test pass, but runs still do not end. Only fewer balls or a rule for balls that break several panes changes that |
 | 2026-12-25 | Open: the Heart pane has lost at least one of its four hits to balls thrown at panes above it in about 85% of runs, and needs no throw of its own in 16 to 26% | The end of world 12 is weaker than planned. A door above helps, a full fix needs a rule |
