@@ -1,0 +1,11 @@
+{
+  "id": "w09_frost_iris_quick",
+  "depth": 10,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 2 },
+    { "type": "frostedPane", "y": 8 }
+  ]
+}

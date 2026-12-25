@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_under_flat",
+  "depth": 13,
+  "minWorld": 9,
+  "weight": 18,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "circlingGem", "kind": "jade", "x": -0.42, "y": 8.5, "z": 0.35 }
+  ]
+}

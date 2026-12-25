@@ -1,0 +1,22 @@
+{
+  "world": 11,
+  "room": 2,
+  "segments": [
+    "w10_wind_then_thick",
+    "w11_link_long",
+    "w11_link_thick",
+    "w11_star_behind_link",
+    "w11_flat_link_thick",
+    "w11_ring_inside_link",
+    "w11_wind_inside_link",
+    "w11_jade_inside_link",
+    "w09_ring_jade_late",
+    "w10_wind_cross",
+    "w11_link_ring",
+    "w11_link_far_star",
+    "w10_wind_in_vault",
+    "w11_thick_link_thick",
+    "w11_link_four_jade",
+    "w09_feather_rest"
+  ]
+}

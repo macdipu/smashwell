@@ -1,0 +1,23 @@
+{
+  "world": 12,
+  "room": 2,
+  "segments": [
+    "w11_ring_inside_link",
+    "w12_wind_link_thick",
+    "w11_frost_hides_link",
+    "w12_jades_far_apart",
+    "w08_iris_before_door",
+    "w12_star_long_fall",
+    "w12_pulse",
+    "w12_thick_low_ring",
+    "w10_wind_then_burst",
+    "w12_link_wind_thick",
+    "w12_gap_link_star",
+    "w09_ring_amber",
+    "w10_wind_cross",
+    "w10_iris_thick_quick",
+    "w08_rain_rest",
+    "w10_wind_rods",
+    "w10_wind_two_ways"
+  ]
+}

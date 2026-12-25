@@ -1,0 +1,11 @@
+{
+  "id": "w11_link_two_flat",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 31,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 1, "count": 2, "gap": 3 },
+    { "type": "flatPane", "y": 14.5 }
+  ]
+}

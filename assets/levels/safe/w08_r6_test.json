@@ -1,0 +1,21 @@
+{
+  "world": 8,
+  "room": 6,
+  "segments": [
+    "w07_flat_thick_rods",
+    "w08_iris_then_amber",
+    "w08_iris_deep_amber",
+    "w08_frost_hides_iris",
+    "w08_rain_rest",
+    "w08_thick_far_jade",
+    "w05_thick_under_gap",
+    "w08_feather_iris",
+    "w06_amber_after_wait",
+    "w08_jade_same_place",
+    "w03_turn_under_flat",
+    "w08_thick_flat_iris",
+    "w08_iris_after_jade",
+    "w03_gem_at_rim",
+    "w08_iris_shut_star"
+  ]
+}

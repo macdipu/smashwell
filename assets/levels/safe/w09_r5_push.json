@@ -1,0 +1,22 @@
+{
+  "world": 9,
+  "room": 5,
+  "segments": [
+    "w08_iris_after_jade",
+    "w07_frost_alone",
+    "w09_ring_wide_jade",
+    "w09_flat_ring_thick",
+    "w09_ring_iris",
+    "w09_feather_rest",
+    "w09_ring_star",
+    "w09_ring_partners",
+    "w09_ring_rods",
+    "w09_frost_iris_quick",
+    "w09_ring_amber",
+    "w09_flat_thick_flat",
+    "w09_ring_on_thick",
+    "w04_door_behind_flat",
+    "w09_ring_jade_late",
+    "w08_iris_thick"
+  ]
+}

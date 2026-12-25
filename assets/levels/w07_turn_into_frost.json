@@ -1,0 +1,11 @@
+{
+  "id": "w07_turn_into_frost",
+  "depth": 14,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 3, "gapX": -0.15, "gapZ": 0.26, "gapSize": 0.3 },
+    { "type": "frostedPane", "y": 10.5 }
+  ]
+}

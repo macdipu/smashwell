@@ -1,0 +1,11 @@
+{
+  "id": "w10_wind_then_burst",
+  "depth": 16,
+  "minWorld": 10,
+  "weight": 12,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 2.5, "height": 3, "turn": 300 },
+    { "type": "powerUp", "kind": "burst", "x": 0.18, "y": 14.6, "z": 0.3 }
+  ]
+}

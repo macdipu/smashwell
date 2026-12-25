@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_two_gems",
+  "depth": 15,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.12, "y": 1.5, "z": 0.69 },
+    { "type": "gem", "kind": "star", "x": 0.1, "y": 6.5, "z": -0.54 },
+    { "type": "heartPane", "y": 14 }
+  ]
+}

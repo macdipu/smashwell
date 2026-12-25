@@ -1,0 +1,11 @@
+{
+  "id": "w07_thick_then_frost",
+  "depth": 13,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "thickPane", "y": 2 },
+    { "type": "frostedPane", "y": 11 }
+  ]
+}

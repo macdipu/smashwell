@@ -1,0 +1,11 @@
+{
+  "id": "w09_ring_partners",
+  "depth": 12,
+  "minWorld": 9,
+  "weight": 12,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "amber", "x": 0.7, "y": 6, "z": 0 },
+    { "type": "circlingGem", "kind": "amber", "x": -0.7, "y": 6, "z": 0 }
+  ]
+}

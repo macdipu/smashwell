@@ -1,0 +1,12 @@
+{
+  "id": "w11_flat_link_thick",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 31,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1 },
+    { "type": "linkedPanes", "y": 8, "count": 2, "gap": 1.5 },
+    { "type": "thickPane", "y": 15 }
+  ]
+}

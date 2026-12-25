@@ -1,0 +1,10 @@
+{
+  "id": "w07_star_over_ice",
+  "depth": 15,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.56, "y": 8, "z": 0.21 }
+  ]
+}

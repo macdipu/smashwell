@@ -1,0 +1,12 @@
+{
+  "id": "w12_frost_after_rods",
+  "depth": 12,
+  "minWorld": 12,
+  "weight": 45,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 2, "turn": 15 },
+    { "type": "gem", "kind": "jade", "x": 0.62, "y": 6, "z": -0.36 },
+    { "type": "frostedPane", "y": 10.5 }
+  ]
+}

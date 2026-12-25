@@ -1,0 +1,11 @@
+{
+  "id": "w08_frost_hides_iris",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 0.8 },
+    { "type": "irisPane", "y": 15.2 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w08_jade_same_place",
+  "depth": 15,
+  "minWorld": 8,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.35, "y": 1.5, "z": -0.35 },
+    { "type": "gem", "kind": "jade", "x": -0.35, "y": 13, "z": -0.35 }
+  ]
+}

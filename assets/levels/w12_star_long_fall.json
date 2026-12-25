@@ -1,0 +1,10 @@
+{
+  "id": "w12_star_long_fall",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 32,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.49, "y": 11, "z": 0.49 }
+  ]
+}

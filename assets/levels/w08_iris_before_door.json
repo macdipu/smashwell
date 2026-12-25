@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_before_door",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 1.5 },
+    { "type": "door", "y": 14.5, "buttonX": -0.47, "buttonY": 6, "buttonZ": -0.17 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w07_jades_same_side",
+  "depth": 11,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.23, "y": 3, "z": -0.62 },
+    { "type": "gem", "kind": "jade", "x": 0.33, "y": 8, "z": -0.57 }
+  ]
+}

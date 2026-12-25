@@ -1,0 +1,21 @@
+{
+  "world": 7,
+  "room": 4,
+  "segments": [
+    "w07_frost_after_amber",
+    "w03_gem_breather",
+    "w07_rods_then_frost",
+    "w07_thick_late",
+    "w07_frost_between_jades",
+    "w03_turn_alone",
+    "w07_frost_two_ambers",
+    "w03_gap_plain",
+    "w07_thick_then_frost",
+    "w07_jade_far_down",
+    "w07_gap_amber_frost",
+    "w07_jades_same_side",
+    "w07_frost_hides_rods",
+    "w05_star_vault",
+    "w07_flat_frost_quick"
+  ]
+}

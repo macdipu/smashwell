@@ -1,0 +1,10 @@
+{
+  "id": "w09_ring_amber",
+  "depth": 15,
+  "minWorld": 9,
+  "weight": 12,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "amber", "x": 0.52, "y": 6.5, "z": 0.3 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "w10_star_in_lee",
+  "depth": 13,
+  "minWorld": 10,
+  "weight": 16,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.35, "y": 2, "z": 0.61 },
+    { "type": "windZone", "y": 4, "height": 5, "turn": 190 },
+    { "type": "thickPane", "y": 11 }
+  ]
+}

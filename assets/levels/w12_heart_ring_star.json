@@ -1,0 +1,11 @@
+{
+  "id": "w12_heart_ring_star",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "circlingGem", "kind": "star", "x": -0.08, "y": 6, "z": 0.44 },
+    { "type": "heartPane", "y": 14.5 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w08_star_then_thick",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": -0.64, "y": 3, "z": 0.11 },
+    { "type": "thickPane", "y": 13.5 }
+  ]
+}

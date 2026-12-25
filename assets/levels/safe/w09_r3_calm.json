@@ -1,0 +1,21 @@
+{
+  "world": 9,
+  "room": 3,
+  "segments": [
+    "w09_ring_rods",
+    "w09_ring_two_turns",
+    "w09_ring_door",
+    "w09_ring_chase",
+    "w09_ring_under_flat",
+    "w09_ring_long_thick",
+    "w09_feather_rest",
+    "w09_ring_amber",
+    "w09_flat_ring_thick",
+    "w09_ring_jade_late",
+    "w09_ring_small_star",
+    "w08_iris_alone",
+    "w09_ring_wide_jade",
+    "w03_gem_at_rim",
+    "w08_rain_rest"
+  ]
+}

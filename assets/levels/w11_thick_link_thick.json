@@ -1,0 +1,12 @@
+{
+  "id": "w11_thick_link_thick",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 28,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 1.5 },
+    { "type": "linkedPanes", "y": 6, "count": 2, "gap": 2.8 },
+    { "type": "thickPane", "y": 14.5 }
+  ]
+}

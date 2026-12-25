@@ -1,0 +1,12 @@
+{
+  "id": "w07_flat_thick_rods",
+  "depth": 13,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "thickPane", "y": 5.5 },
+    { "type": "rods", "y": 11, "turn": 65 }
+  ]
+}

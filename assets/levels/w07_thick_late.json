@@ -1,0 +1,10 @@
+{
+  "id": "w07_thick_late",
+  "depth": 14,
+  "minWorld": 7,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 11 }
+  ]
+}

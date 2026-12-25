@@ -1,0 +1,23 @@
+{
+  "world": 12,
+  "room": 6,
+  "segments": [
+    "w12_door_then_jade",
+    "w09_feather_rest",
+    "w11_star_behind_link",
+    "w12_thick_pair_jade",
+    "w09_ring_on_thick",
+    "w10_wind_alone",
+    "w12_flat_rods_link",
+    "w12_frost_after_rods",
+    "w09_ring_amber",
+    "w12_iris_between_turns",
+    "w12_link_wind_thick",
+    "w11_link_then_link",
+    "w11_frost_hides_link",
+    "w12_star_long_fall",
+    "w12_thick_low_ring",
+    "w05_thick_alone",
+    "w12_heart_ring_star"
+  ]
+}

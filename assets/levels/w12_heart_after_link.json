@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_after_link",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 1, "count": 2, "gap": 1.8 },
+    { "type": "gem", "kind": "star", "x": -0.38, "y": 7, "z": 0.14 },
+    { "type": "heartPane", "y": 15 }
+  ]
+}

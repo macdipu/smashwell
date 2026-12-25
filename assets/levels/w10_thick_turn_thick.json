@@ -1,0 +1,12 @@
+{
+  "id": "w10_thick_turn_thick",
+  "depth": 14,
+  "minWorld": 10,
+  "weight": 20,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 1.5 },
+    { "type": "rotatingPane", "y": 7, "gapX": 0.26, "gapZ": -0.15, "gapSize": 0.3 },
+    { "type": "thickPane", "y": 12.5 }
+  ]
+}

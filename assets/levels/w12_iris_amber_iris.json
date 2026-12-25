@@ -1,0 +1,12 @@
+{
+  "id": "w12_iris_amber_iris",
+  "depth": 12,
+  "minWorld": 12,
+  "weight": 55,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 1.5 },
+    { "type": "gem", "kind": "amber", "x": 0.13, "y": 5.5, "z": 0.48 },
+    { "type": "irisPane", "y": 10 }
+  ]
+}

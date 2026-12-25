@@ -1,0 +1,12 @@
+{
+  "id": "w12_link_wind_thick",
+  "depth": 15,
+  "minWorld": 12,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 1.5, "count": 2, "gap": 1.3 },
+    { "type": "windZone", "y": 4, "height": 7, "turn": 220 },
+    { "type": "thickPane", "y": 13 }
+  ]
+}

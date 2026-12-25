@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_after_thick",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 1 },
+    { "type": "gem", "kind": "star", "x": 0.25, "y": 8, "z": 0 },
+    { "type": "heartPane", "y": 15 }
+  ]
+}

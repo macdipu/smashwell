@@ -1,0 +1,11 @@
+{
+  "id": "w07_frost_after_amber",
+  "depth": 15,
+  "minWorld": 7,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.12, "y": 1.2, "z": 0.69 },
+    { "type": "frostedPane", "y": 9 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w07_frost_hides_jade",
+  "depth": 14,
+  "minWorld": 7,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 2.5 },
+    { "type": "gem", "kind": "jade", "x": -0.51, "y": 11, "z": -0.36 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "w11_link_long",
+  "depth": 16,
+  "minWorld": 11,
+  "weight": 25,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 1, "count": 3, "gap": 3.2 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w11_iris_link",
+  "depth": 13,
+  "minWorld": 11,
+  "weight": 31,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 2 },
+    { "type": "linkedPanes", "y": 8, "count": 2, "gap": 2.2 }
+  ]
+}

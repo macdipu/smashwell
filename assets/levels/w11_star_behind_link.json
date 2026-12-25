@@ -1,0 +1,11 @@
+{
+  "id": "w11_star_behind_link",
+  "depth": 14,
+  "minWorld": 11,
+  "weight": 25,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 3, "count": 2, "gap": 2 },
+    { "type": "gem", "kind": "star", "x": 0, "y": 9, "z": 0.2 }
+  ]
+}

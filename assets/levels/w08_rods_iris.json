@@ -1,0 +1,11 @@
+{
+  "id": "w08_rods_iris",
+  "depth": 14,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 3, "turn": 100 },
+    { "type": "irisPane", "y": 11.5 }
+  ]
+}

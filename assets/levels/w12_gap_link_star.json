@@ -1,0 +1,12 @@
+{
+  "id": "w12_gap_link_star",
+  "depth": 14,
+  "minWorld": 12,
+  "weight": 55,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 1.5, "gapX": 0, "gapZ": 0.55, "gapSize": 0.3 },
+    { "type": "linkedPanes", "y": 6, "count": 2, "gap": 1.5 },
+    { "type": "gem", "kind": "star", "x": 0, "y": 12, "z": -0.6 }
+  ]
+}

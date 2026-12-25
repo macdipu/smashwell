@@ -1,0 +1,12 @@
+{
+  "id": "w09_flat_ring_thick",
+  "depth": 13,
+  "minWorld": 9,
+  "weight": 18,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "circlingGem", "kind": "amber", "x": -0.61, "y": 6, "z": -0.22 },
+    { "type": "thickPane", "y": 11 }
+  ]
+}

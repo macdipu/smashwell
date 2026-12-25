@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_thick",
+  "depth": 12,
+  "minWorld": 8,
+  "weight": 6,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "irisPane", "y": 2 },
+    { "type": "thickPane", "y": 9 }
+  ]
+}

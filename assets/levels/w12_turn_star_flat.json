@@ -1,0 +1,12 @@
+{
+  "id": "w12_turn_star_flat",
+  "depth": 13,
+  "minWorld": 12,
+  "weight": 50,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2, "gapX": 0, "gapZ": -0.3, "gapSize": 0.3 },
+    { "type": "gem", "kind": "star", "x": -0.46, "y": 7, "z": 0.46 },
+    { "type": "flatPane", "y": 11 }
+  ]
+}

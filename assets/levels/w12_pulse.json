@@ -1,0 +1,13 @@
+{
+  "id": "w12_pulse",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "thickPane", "y": 5.5 },
+    { "type": "flatPane", "y": 9.5 },
+    { "type": "thickPane", "y": 13.5 }
+  ]
+}

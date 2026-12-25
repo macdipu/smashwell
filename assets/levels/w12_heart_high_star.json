@@ -1,0 +1,11 @@
+{
+  "id": "w12_heart_high_star",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "star", "x": 0.35, "y": 5, "z": 0.35 },
+    { "type": "heartPane", "y": 14 }
+  ]
+}

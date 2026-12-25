@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_after_iris",
+  "depth": 15,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 1.5 },
+    { "type": "gem", "kind": "star", "x": 0.27, "y": 6, "z": -0.22 },
+    { "type": "heartPane", "y": 14 }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "w07_frost_between_jades",
+  "depth": 12,
+  "minWorld": 7,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.12, "y": 1, "z": -0.69 },
+    { "type": "frostedPane", "y": 5 },
+    { "type": "gem", "kind": "jade", "x": 0.12, "y": 9, "z": 0.69 }
+  ]
+}

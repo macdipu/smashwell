@@ -21,7 +21,17 @@ double budgetNet(int world, RoomPurpose purpose, Balance balance) {
   // A calm room has fewer panes, and more gems in the same measure as value.
   final paneShare = isCalm ? balance.levels.calmPaneFactor : 1.0;
   final gemShare = isCalm ? balance.levels.calmGemValueFactor : 1.0;
-  return gemHitShare * value * gemShare - panes * paneShare - gems * gemShare;
+  final net =
+      gemHitShare * value * gemShare - panes * paneShare - gems * gemShare;
+  final hasHeart =
+      purpose == RoomPurpose.test &&
+      balance.levels.firstWorld(ObstacleType.heartPane) == world;
+  if (!hasHeart) return net;
+  // The Heart pane and the star gem before it are extra.
+  return net +
+      gemHitShare * balance.gemBalls(GemKind.star) -
+      1 -
+      balance.heartPaneHits;
 }
 
 /// The share of gems that the simulated player hits.
@@ -68,15 +78,29 @@ class RoomTally {
 ///   rotating one that it might fall through.
 /// - It hits the button of a door in time, and knocks rods aside just before
 ///   it gets there.
+/// - It breaks an iris pane too, in the middle while that is closed and beside
+///   the opening else. The pane then stops, so one that was open stays open.
+///   With [waitsAtIris] it falls through a whole one if that is safe.
+/// - It aims at where a circling gem will be, and against the wind by as much
+///   as the wind will push the ball.
+/// - It does not know what is behind frosted glass before it can see it: the
+///   line from the camera must go through no glass that is left.
+/// - It breaks a linked group at its first pane, as that clears the rest.
+/// - It throws at the Heart pane from [heartLead] metres away, four times a
+///   second, until enough balls for all hits are on their way.
 /// - It neither aims at power-ups nor uses them, because the budget has none.
 class BudgetPlayer {
   BudgetPlayer(
     this._balance, {
     required int seed,
     required List<LevelRoom> rooms,
-    this.lead = 12,
+    double? aimError,
+    double? lead,
     this.hand = Hand.exact,
-  }) : aimError = hand == Hand.exact ? 0 : aimErrors[rooms.first.world]!,
+    this.waitsAtIris = false,
+  }) : lead = lead ?? math.max(12, leadSeconds * rooms.first.speed),
+       aimError =
+           aimError ?? (hand == Hand.exact ? 0 : aimErrors[rooms.first.world]!),
        _random = SeededRandom(seed, stream: 77),
        _count = rooms.length,
        _sim = WellGameSim(
@@ -98,24 +122,55 @@ class BudgetPlayer {
   final WellGameSim _sim;
   final int _count;
 
-  /// Metres between the camera and a target when the ball is thrown.
+  /// Metres between the camera and a target when the ball is thrown: 12, or
+  /// more in the fast worlds, so that there is as much time as in world 6.
   final double lead;
 
+  /// The time that 12 m take in world 6, at 7 m/s. Two throws at thick glass
+  /// and one more after a bad one fit in it.
+  static const double leadSeconds = 12 / 7;
+
   final Hand hand;
+
+  /// Whether it saves the throw at an iris pane that will be open when the
+  /// camera gets there, with [irisMargin] to spare. The budget counts a throw
+  /// for each pane, so normally it does not.
+  final bool waitsAtIris;
+
+  /// Seconds from the edges of the open time, as in `docs/levels.md`.
+  static const irisMargin = 0.1;
+
+  /// The [lead] for the Heart pane, which needs more hits than others.
+  static const heartLead = 20.0;
 
   /// How far off a throw is, in degrees: the standard deviation along x and z.
   final double aimError;
 
   /// The [aimError] of an [Hand.unsteady] player, by world. Found by trying:
-  /// with them 70% of the gems are hit in the rooms of T036, also counting
-  /// those that a throw at something else hits. Other segments may need others.
-  static const aimErrors = {3: 1.95, 4: 1.85, 5: 1.7, 6: 1.6};
+  /// with them 70% of the gems are hit in the rooms of T036 and T037, also
+  /// counting those that a throw at something else hits. Other segments may
+  /// need others.
+  static const aimErrors = {
+    3: 1.95,
+    4: 1.85,
+    5: 1.7,
+    6: 1.6,
+    7: 1.55,
+    8: 1.5,
+    9: 1.5,
+    10: 1.45,
+    11: 1.3,
+    12: 1.2,
+  };
 
   late final MutableGameState _state = inside(_sim);
   final Set<int> _triedGems = {};
 
   /// Until this step the last throw has not arrived.
   int _busyUntil = 0;
+
+  /// The steps in which balls on their way to the Heart pane arrive.
+  final List<int> _heartHits = [];
 
   /// Plays all rooms.
   List<RoomTally> play() {
@@ -154,23 +209,27 @@ class BudgetPlayer {
     if (_state.step < _busyUntil) return;
     final speed = _state.fallSpeed;
     _Target? first;
-    void consider(double due, _Target? Function() target) {
-      if (due > _state.cameraDepth + lead) return;
+    void consider(double due, _Target? Function() target, {double? from}) {
+      if (due > _state.cameraDepth + (from ?? lead)) return;
       if (first != null && first!.due <= due) return;
       if (target() case final found? when _isInSight(found)) first = found;
     }
 
     for (final pane in _state.livePanes) {
       if (pane.depth <= _state.cameraDepth + 0.3) continue;
-      consider(pane.depth, () => _atPane(pane));
+      if (pane.type == PaneType.heart) {
+        consider(pane.depth, () => _atHeart(pane), from: heartLead);
+      } else {
+        consider(pane.depth, () => _atPane(pane));
+      }
     }
     for (final gem in _state.liveGems) {
       if (gem.isBroken || _triedGems.contains(gem.id)) continue;
       if (gem.depth <= _state.cameraDepth + 0.3) continue;
-      consider(
-        gem.depth,
-        () => _Target(gem.depth, gem.depth, gem.x, gem.z, gemId: gem.id),
-      );
+      consider(gem.depth, () {
+        final (x, z) = gem.isCircling ? _circled(gem) : (gem.x, gem.z);
+        return _Target(gem.depth, gem.depth, x, z, gemId: gem.id);
+      });
     }
     for (final door in _state.liveDoors) {
       if (door.isButtonBroken || door.buttonDepth <= _state.cameraDepth) {
@@ -195,7 +254,8 @@ class BudgetPlayer {
     if (first case final target?) _throwAt(target, tally);
   }
 
-  /// Whether no door above it is in the way of the ball.
+  /// Whether no door above it is in the way of the ball, and no frosted glass
+  /// hides it.
   bool _isInSight(_Target target) {
     for (final door in _state.liveDoors) {
       if (door.depth >= target.depth) break;
@@ -204,12 +264,101 @@ class BudgetPlayer {
           (target.depth - _state.cameraDepth);
       if (door.slide < (target.x * part).abs() + 0.3) return false;
     }
+    for (final pane in _state.livePanes) {
+      if (pane.depth >= target.depth) break;
+      if (pane.type != PaneType.frosted) continue;
+      if (pane.depth <= _state.cameraDepth) continue;
+      final part =
+          (pane.depth - _state.cameraDepth) /
+          (target.depth - _state.cameraDepth);
+      if (pane.blocks(target.x * part, target.z * part, 0.05)) return false;
+    }
     return true;
+  }
+
+  /// Where a circling gem will be when a ball thrown now gets there.
+  (double, double) _circled(MutableGem gem) {
+    final turn = _balance.beatSeconds(_balance.circlingGemTurnBeats);
+    var (x, z) = (gem.x, gem.z);
+    for (var i = 0; i < 4; i++) {
+      final angle = 2 * math.pi * _secondsTo(gem.depth, x, z) / turn;
+      final (cos, sin) = (math.cos(angle), math.sin(angle));
+      (x, z) = (gem.x * cos - gem.z * sin, gem.x * sin + gem.z * cos);
+    }
+    return (x, z);
+  }
+
+  /// The middle of the Heart pane. Null once enough balls are on their way.
+  _Target? _atHeart(MutablePane pane) {
+    if (!pane.isWhole) return _atPane(pane);
+    _heartHits.removeWhere((step) => step <= _state.step);
+    if (_heartHits.length >= pane.hitsLeft) return null;
+    return _Target(pane.depth, pane.depth, 0, 0, isHeart: true);
+  }
+
+  /// How far iris panes are open after [seconds], from the rules in
+  /// `docs/gameplay.md`: closed beats first, then open ones, and exactly as
+  /// wide as the camera at each change.
+  double _irisAfter(double seconds) {
+    final open = _balance.beatSeconds(_balance.irisOpenBeats);
+    final closed = _balance.beatSeconds(_balance.irisClosedBeats);
+    final widest = _balance.irisSize * _balance.physics.shaftRadius;
+    final time = (_state.step / stepsPerSecond + seconds) % (open + closed);
+    // Seconds inside the open beats. Below 0 outside them.
+    final within = time < closed / 2
+        ? -time
+        : math.min(time - closed, open + closed - time);
+    final perSecond = widest / _balance.beatSeconds(_balance.irisMoveBeats);
+    return (_balance.physics.cameraRadius + within * perSecond).clamp(
+      0,
+      widest,
+    );
+  }
+
+  /// Where to hit a whole iris pane. Null if the camera can fall through and
+  /// the player waits for that.
+  _Target? _atIris(MutablePane pane) {
+    if (waitsAtIris) {
+      final arrival = (pane.depth - _state.cameraDepth) / _state.fallSpeed;
+      final radius = _balance.physics.cameraRadius;
+      if (_irisAfter(arrival - irisMargin) > radius &&
+          _irisAfter(arrival + irisMargin) > radius) {
+        return null;
+      }
+    }
+    final opening = _irisAfter(_secondsTo(pane.depth, 0, 0));
+    // A ball through the opening breaks nothing.
+    final aside = opening < 0.1 ? 0.0 : opening + 0.25;
+    return _Target(pane.depth, pane.depth, aside, 0);
+  }
+
+  /// How far the wind will push a ball that is thrown towards ([x], [z]) and
+  /// [down] metres below, by the time it is at [depth].
+  (double, double) _windPush(double depth, double x, double down, double z) {
+    final physics = _balance.physics;
+    final length = math.sqrt(x * x + down * down + z * z);
+    var speed =
+        physics.ballSpeedRelativeToCamera * down / length + _state.fallSpeed;
+    var at = _state.cameraDepth;
+    var (speedX, speedZ, pushedX, pushedZ) = (0.0, 0.0, 0.0, 0.0);
+    while (at < depth) {
+      for (final wind in _state.liveWinds) {
+        if (at < wind.depth || at >= wind.bottomDepth) continue;
+        speedX += _balance.windPush * wind.directionX / stepsPerSecond;
+        speedZ += _balance.windPush * wind.directionZ / stepsPerSecond;
+      }
+      pushedX += speedX / stepsPerSecond;
+      pushedZ += speedZ / stepsPerSecond;
+      speed += physics.ballGravity / stepsPerSecond;
+      at += speed / stepsPerSecond;
+    }
+    return (pushedX, pushedZ);
   }
 
   /// Where to hit glass that is in the way of the camera. Null if none is.
   _Target? _atPane(MutablePane pane) {
     final radius = _balance.physics.cameraRadius;
+    if (pane.type == PaneType.iris && pane.isWhole) return _atIris(pane);
     if (pane.type == PaneType.rotating && pane.isWhole) {
       // Beside where its opening will be, on the side away from it.
       final seconds = _secondsTo(pane.depth, 0, 0);
@@ -310,10 +459,22 @@ class BudgetPlayer {
         target.depth -
         _state.cameraDepth -
         _balance.physics.ballGravity * seconds * seconds / 2;
+    if (_state.liveWinds.isNotEmpty) {
+      final (wantedX, wantedZ) = (x, z);
+      for (var i = 0; i < 3; i++) {
+        final (pushedX, pushedZ) = _windPush(target.depth, x, down, z);
+        (x, z) = (wantedX - pushedX, wantedZ - pushedZ);
+      }
+    }
     final error = aimError * math.pi / 180 * down;
     _sim.throwBall(
       Aim(x: x + error * _normal(), depth: down, z: z + error * _normal()),
     );
+    if (target.isHeart) {
+      _heartHits.add(_state.step + (seconds * stepsPerSecond).ceil() + 1);
+      _busyUntil = _state.step + stepsPerSecond ~/ 4;
+      return;
+    }
     // The time it flies, and a moment to see what it did.
     _busyUntil = _state.step + ((seconds + 0.1) * stepsPerSecond).ceil();
   }
@@ -324,7 +485,14 @@ class BudgetPlayer {
 }
 
 class _Target {
-  const _Target(this.due, this.depth, this.x, this.z, {this.gemId});
+  const _Target(
+    this.due,
+    this.depth,
+    this.x,
+    this.z, {
+    this.gemId,
+    this.isHeart = false,
+  });
 
   /// The camera depth by which it must be hit.
   final double due;
@@ -332,11 +500,21 @@ class _Target {
   final double x;
   final double z;
   final int? gemId;
+  final bool isHeart;
 }
 
-/// The real glass of worlds 1 to 6.
+/// The real glass of all worlds.
 final List<ShardLayout> _glass = [
-  for (final type in ['flat', 'gap', 'rotating', 'thick'])
+  for (final type in [
+    'flat',
+    'gap',
+    'rotating',
+    'thick',
+    'frosted',
+    'iris',
+    'linked',
+    'heart',
+  ])
     for (var pattern = 1; pattern <= 4; pattern++)
       ShardLayout.parse(shardTextOf(type, pattern)),
 ];

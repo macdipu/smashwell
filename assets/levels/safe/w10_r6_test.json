@@ -1,0 +1,23 @@
+{
+  "world": 10,
+  "room": 6,
+  "segments": [
+    "w10_wind_then_ring",
+    "w10_wind_rods",
+    "w09_ring_rods",
+    "w06_rods_alone",
+    "w10_wind_in_vault",
+    "w10_wind_then_thick",
+    "w09_ring_facing_still",
+    "w09_ring_two_turns",
+    "w10_thick_turn_thick",
+    "w07_thick_then_frost",
+    "w09_ring_partners",
+    "w10_wind_on_jade",
+    "w10_wind_over_flat",
+    "w10_wind_on_button",
+    "w07_star_over_ice",
+    "w10_iris_thick_quick",
+    "w09_ring_small_star"
+  ]
+}

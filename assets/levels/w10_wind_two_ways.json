@@ -1,0 +1,11 @@
+{
+  "id": "w10_wind_two_ways",
+  "depth": 16,
+  "minWorld": 10,
+  "weight": 16,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 3, "turn": 30 },
+    { "type": "windZone", "y": 13, "height": 2.5, "turn": 210 }
+  ]
+}

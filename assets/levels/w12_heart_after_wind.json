@@ -1,0 +1,12 @@
+{
+  "id": "w12_heart_after_wind",
+  "depth": 16,
+  "minWorld": 12,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 5.5, "turn": 20 },
+    { "type": "gem", "kind": "star", "x": -0.56, "y": 8.5, "z": -0.21 },
+    { "type": "heartPane", "y": 15 }
+  ]
+}

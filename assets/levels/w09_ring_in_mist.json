@@ -1,0 +1,12 @@
+{
+  "id": "w09_ring_in_mist",
+  "depth": 15,
+  "minWorld": 9,
+  "weight": 18,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "frostedPane", "y": 0.6 },
+    { "type": "circlingGem", "kind": "jade", "x": -0.6, "y": 8, "z": 0 },
+    { "type": "flatPane", "y": 14.8 }
+  ]
+}

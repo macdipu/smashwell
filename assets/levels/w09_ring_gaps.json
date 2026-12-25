@@ -1,0 +1,12 @@
+{
+  "id": "w09_ring_gaps",
+  "depth": 14,
+  "minWorld": 9,
+  "weight": 14,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 2, "gapX": 0.275, "gapZ": -0.476, "gapSize": 0.3 },
+    { "type": "circlingGem", "kind": "jade", "x": 0.56, "y": 7, "z": 0.21 },
+    { "type": "gapPane", "y": 12, "gapX": -0.275, "gapZ": 0.476, "gapSize": 0.3 }
+  ]
+}

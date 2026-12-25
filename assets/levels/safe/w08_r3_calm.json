@@ -1,0 +1,20 @@
+{
+  "world": 8,
+  "room": 3,
+  "segments": [
+    "w07_jade_far_down",
+    "w08_feather_iris",
+    "w08_rods_iris",
+    "w03_turn_alone",
+    "w08_jade_same_place",
+    "w08_star_then_thick",
+    "w08_thick_far_jade",
+    "w08_iris_then_amber",
+    "w08_rain_rest",
+    "w07_jades_same_side",
+    "w04_door_wide_button",
+    "w06_amber_after_wait",
+    "w04_door_alone",
+    "w07_star_over_ice"
+  ]
+}

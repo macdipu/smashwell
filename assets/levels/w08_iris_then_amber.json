@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_then_amber",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "irisPane", "y": 7.2 },
+    { "type": "gem", "kind": "amber", "x": 0.44, "y": 15.3, "z": 0.08 }
+  ]
+}

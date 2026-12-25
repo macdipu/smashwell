@@ -1,0 +1,11 @@
+{
+  "id": "w08_flat_then_iris",
+  "depth": 13,
+  "minWorld": 8,
+  "weight": 5,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "irisPane", "y": 10.5 }
+  ]
+}

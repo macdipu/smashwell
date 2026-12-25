@@ -1,0 +1,11 @@
+{
+  "id": "w08_iris_after_jade",
+  "depth": 14,
+  "minWorld": 8,
+  "weight": 6,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": -0.71, "y": 1.5, "z": -0.13 },
+    { "type": "irisPane", "y": 10.2 }
+  ]
+}

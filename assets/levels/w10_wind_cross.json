@@ -1,0 +1,12 @@
+{
+  "id": "w10_wind_cross",
+  "depth": 14,
+  "minWorld": 10,
+  "weight": 12,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "windZone", "y": 1, "height": 5, "turn": 90 },
+    { "type": "windZone", "y": 6, "height": 5, "turn": 270 },
+    { "type": "gem", "kind": "amber", "x": -0.4, "y": 12, "z": 0 }
+  ]
+}

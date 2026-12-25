@@ -1,0 +1,10 @@
+{
+  "id": "w08_rain_rest",
+  "depth": 16,
+  "minWorld": 8,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "rain", "x": 0.07, "y": 9, "z": -0.39 }
+  ]
+}

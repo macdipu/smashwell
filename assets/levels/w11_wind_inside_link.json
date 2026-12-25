@@ -1,0 +1,11 @@
+{
+  "id": "w11_wind_inside_link",
+  "depth": 13,
+  "minWorld": 11,
+  "weight": 28,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "linkedPanes", "y": 2, "count": 2, "gap": 9 },
+    { "type": "windZone", "y": 3, "height": 7, "turn": 75 }
+  ]
+}

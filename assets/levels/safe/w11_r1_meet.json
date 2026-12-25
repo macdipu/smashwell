@@ -1,0 +1,23 @@
+{
+  "world": 11,
+  "room": 1,
+  "segments": [
+    "w11_link_two",
+    "w10_wind_two_ways",
+    "w11_link_four_jade",
+    "w11_link_thick",
+    "w10_wind_then_burst",
+    "w08_iris_shut_star",
+    "w09_ring_iris",
+    "w06_rods_under_gap",
+    "w10_wind_in_vault",
+    "w08_feather_iris",
+    "w11_frost_hides_link",
+    "w09_ring_on_thick",
+    "w09_ring_door",
+    "w09_ring_facing_still",
+    "w11_thick_link_thick",
+    "w05_star_after_turn",
+    "w03_gem_breather"
+  ]
+}
