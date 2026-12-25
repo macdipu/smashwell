@@ -3,6 +3,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/app/analytics/analytics_sink.dart';
+import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
@@ -13,6 +15,31 @@ import '../../render/well/fake_sim.dart';
 import '../screens/harness.dart';
 import 'frame_rates_test.dart' show timing;
 import 'recording_sink.dart';
+
+/// Writes down the calls that measure a run.
+class _SpyRecord implements RunRecord {
+  final calls = <String>[];
+
+  @override
+  void onPause() => calls.add('pause');
+  @override
+  void onFrame(int number) => calls.add('frame');
+  @override
+  void left(GameState state) => calls.add('left');
+  @override
+  void failed(GameState state) => calls.add('failed');
+  @override
+  void onEvents(List<GameEvent> events, GameState state) {}
+}
+
+class _SpyAnalytics extends RunAnalytics {
+  _SpyAnalytics() : super(sink: const AnalyticsOff(), countRun: () => 1);
+
+  final record = _SpyRecord();
+
+  @override
+  RunRecord start(GameState state) => record;
+}
 
 void main() {
   late RecordingSink sink;
@@ -176,6 +203,25 @@ void main() {
     });
     expect(sink.events[2]['event'], 'run_end');
     expect(sink.events, hasLength(3));
+  });
+
+  testWidgets('a pause and leaving the app stop the measuring', (tester) async {
+    final app = TestApp(tester)..makeSim = FakeSim.new;
+    await app.launchGame();
+    final spy = _SpyAnalytics();
+    app.analytics = spy;
+    final calls = spy.record.calls;
+    await app.startGame(l10n.play);
+    await app.frames(5);
+    expect(calls.toSet(), {'frame'});
+    await app.pause();
+    expect(calls.last, 'pause');
+    calls.clear();
+    // At once, because no frame may come before the app is back.
+    app.leaveApp();
+    expect(calls.firstOrNull, 'pause');
+    app.returnToApp();
+    await tester.pump();
   });
 
   testWidgets('a sink that fails does not stop a run', (tester) async {

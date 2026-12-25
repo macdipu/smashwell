@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show TimingsCallback;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/analytics/analytics_file.dart';
@@ -18,8 +19,25 @@ const _flatCrash = Crashed(
   ballsLeft: 0,
 );
 
+/// Knows who listens to frame times. Flutter itself does too.
+class _Binding extends AutomatedTestWidgetsFlutterBinding {
+  final listeners = <TimingsCallback>[];
+
+  @override
+  void addTimingsCallback(TimingsCallback callback) {
+    listeners.add(callback);
+    super.addTimingsCallback(callback);
+  }
+
+  @override
+  void removeTimingsCallback(TimingsCallback callback) {
+    listeners.remove(callback);
+    super.removeTimingsCallback(callback);
+  }
+}
+
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final binding = _Binding();
 
   late RecordingSink sink;
   late RunAnalytics analytics;
@@ -115,6 +133,14 @@ void main() {
       [for (final type in PaneType.values) type.obstacle.name, 'door', 'rods'],
     );
     expect(sink.events.first['obstacle'], 'flatPane');
+  });
+
+  test('a run that is over no longer listens to frame times', () {
+    final before = binding.listeners.length;
+    final record = start();
+    expect(binding.listeners, hasLength(before + 1));
+    record.left(state);
+    expect(binding.listeners, hasLength(before));
   });
 
   group('the end of a run', () {
