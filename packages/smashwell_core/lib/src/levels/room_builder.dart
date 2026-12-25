@@ -82,6 +82,9 @@ class RoomBuilder {
       if (id == last) refuse('there are two');
       if (segment.weight < 1) refuse('weight must be 1 or more');
       if (segment.maxPerRoom < 1) refuse('maxPerRoom must be 1 or more');
+      if (segment.maxWorld case final last? when last < segment.minWorld) {
+        refuse('maxWorld must be ${segment.minWorld} or more');
+      }
       // Written so that a value that is not a number fails too.
       if (!(segment.depth >= levels.leastSegmentDepth &&
           segment.depth <= levels.mostSegmentDepth)) {
@@ -247,7 +250,7 @@ class _Stock {
     : _amounts = List.filled(recipe.goals.length, 0),
       _amountsAtStart = List.filled(recipe.goals.length, 0) {
     for (final segment in segments) {
-      if (segment.minWorld > recipe.lastWorld) continue;
+      if (!segment.isIn(recipe.segmentWorld)) continue;
       final entry = _Entry(segment, recipe);
       var isWithinMost = true;
       for (final (i, goal) in recipe.goals.indexed) {

@@ -27,12 +27,14 @@ class Segment {
     required this.weight,
     required this.maxPerRoom,
     required this.items,
+    this.maxWorld,
   }) : isSpacer = false;
 
   /// Nothing for [depth] metres. A room builder makes these, not a file.
   const Segment.spacer(this.depth)
     : id = '',
       minWorld = 1,
+      maxWorld = null,
       weight = 0,
       maxPerRoom = 0,
       items = const [],
@@ -62,6 +64,11 @@ class Segment {
       most: levels.mostSegmentDepth,
     );
     final minWorld = fields.count('minWorld', most: balance.worldCount);
+    final maxWorld = fields.countIfAny(
+      'maxWorld',
+      least: minWorld,
+      most: balance.worldCount,
+    );
     final items = fields.groups(
       'items',
       (item) => _readItem(item, depth, balance),
@@ -87,6 +94,7 @@ class Segment {
       id: fields.text('id'),
       depth: depth,
       minWorld: minWorld,
+      maxWorld: maxWorld,
       weight: fields.count('weight'),
       maxPerRoom: fields.count('maxPerRoom'),
       items: items,
@@ -101,6 +109,14 @@ class Segment {
 
   /// The first world that may use it.
   final int minWorld;
+
+  /// The last world that may use it, or null if there is none. For this and for
+  /// [minWorld], Endless counts as the last world of the game.
+  final int? maxWorld;
+
+  /// Whether [world], from 1 on, is neither too early nor too late for it.
+  bool isIn(int world) =>
+      world >= minWorld && (maxWorld == null || world <= maxWorld!);
 
   /// How often it is picked, compared to others.
   final int weight;
