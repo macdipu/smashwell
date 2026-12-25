@@ -18,6 +18,7 @@ EDGE = (0.03, 0.03)  # The same for the bevel at the rim.
 SPOKE = 0.17  # Half the width of a beam.
 HUB, RING = 0.8, 2.66  # The panels lie between these distances from the axis.
 PANEL = (0.07, 0.13)  # How far the sides of a panel slope in, and how deep it lies.
+PILLOW = 0.1  # How far the middle of a panel rises again, so that its sides differ in light.
 ROD_SIDES = 12
 GROOVES = (0.3, 1.75)  # Metres from the hinge.
 GROOVE = (0.05, 0.04)  # Half the width of a groove, and its depth.
@@ -103,7 +104,10 @@ def _door_half(radius, thickness):
     for panel in panels:
         floor = _inset(panel, PANEL[0])
         band([(*p, high) for p in panel], [(*p, high - PANEL[1]) for p in floor])
-        add(*_flat([floor], high - PANEL[1]))
+        n = len(floor)
+        middle = tuple(sum(p[axis] for p in floor) / n for axis in (0, 1))
+        add([*((*p, high - PANEL[1]) for p in floor), (*middle, high - PANEL[1] + PILLOW)],
+            [(i, (i + 1) % n, n) for i in range(n)])
     return points, faces
 
 

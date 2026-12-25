@@ -467,6 +467,11 @@ def _check_open_worlds(f):
         for name in names:
             f.positive(f"{top}.{group}.{name}")
 
+    for name, group, away in looks.before_door(f.data):
+        least = f.data["openWorlds"]["standOut"][group]
+        if away < least:
+            f.fail("mechanical.door.colour", f"{name} is only {away:.3f} from it, at least {least}")
+
     glow = f"{top}.glow"
     numbers = ["largeLight", "smallLight", "strength", "nearGem", "yellowTurn", "haloCovered",
                "frameHaloFrom", "gapRingWhite", "gapRingWidth"]

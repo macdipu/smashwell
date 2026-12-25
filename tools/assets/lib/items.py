@@ -18,7 +18,7 @@ TURN_DEGREES = 52  # It lies across the screen, not along an edge.
 BURST_CORE = 0.56
 SPIKE_WIDE, SPIKE_SIDES = 0.21, 5  # Half the width of a spike at its foot.
 SPIKE_FOOT = 0.42  # Inside the core.
-SPIKE_LEAN = 22  # Degrees. A spike that points at the camera looks like a hole.
+SPIKES_DOWN = (-3, 12, 52)  # Degrees below level: beside the axis of rocking, across it, and below.
 
 DROP_SIDES = 10
 DROP_TIP = 2.1
@@ -56,22 +56,30 @@ def ball(radius, squares):
     return points, faces
 
 
+def _sized(points, faces, radius):
+    """Puts the centre of volume at 0 and the furthest point at `radius`."""
+    _, centre = volume_and_centre(points, [(f[0], f[n], f[n + 1]) for f in faces
+                                           for n in range(1, len(f) - 1)])
+    points = [tuple(v - m for v, m in zip(p, centre)) for p in points]
+    size = radius / max(math.hypot(*p) for p in points)
+    return [tuple(v * size for v in p) for p in points], faces
+
+
 def spikes():
-    """The directions of the 12 spikes, as even as can be. From above, ten lie around the one that
-    points up. All lean to the side, across the way in which the game rocks power-ups."""
-    up = 1 / math.sqrt(5)
-    turns = [math.tau * i / 10 + 0.15 for i in range(10)]  # Not along an edge of the screen.
-    even = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
-            *((2 * up * math.cos(t), 2 * up * math.sin(t), up if i % 2 else -up)
-              for i, t in enumerate(turns))]
-    cos, sin = math.cos(math.radians(SPIKE_LEAN)), math.sin(math.radians(SPIKE_LEAN))
-    return [(x * cos + z * sin, y, z * cos - x * sin) for x, y, z in even]
+    """The directions of the spikes: a ring of 8 around the middle and 4 below it. None is above,
+    because a spike that points at the camera looks like a hole in the core. The lower ones come
+    into view when the game rocks power-ups."""
+    def direction(turn, down):
+        turn, down = math.radians(turn), math.radians(down)
+        return math.cos(down) * math.cos(turn), math.cos(down) * math.sin(turn), -math.sin(down)
+    return [*(direction(45 * i + 22.5, SPIKES_DOWN[i % 4 in (1, 2)]) for i in range(8)),
+            *(direction(90 * i, SPIKES_DOWN[2]) for i in range(4))]
 
 
 def burst(radius):
-    """A round core with 12 spikes that reach into it. Returns (points, faces)."""
-    points, faces = ball(BURST_CORE * radius, 4)
-    points, faces = list(points), list(faces)
+    """A round core with 12 spikes that reach into it. Returns (points, faces). Its centre of
+    volume is at 0, and its furthest point at `radius`."""
+    points, faces = ball(BURST_CORE, 4)
     for direction in spikes():
         flat = math.hypot(direction[0], direction[1])
         side = (-direction[1] / flat, direction[0] / flat, 0.0)
@@ -81,15 +89,14 @@ def burst(radius):
         first = len(points)
         for i in range(SPIKE_SIDES):
             turn = math.tau * i / SPIKE_SIDES
-            points.append(tuple(radius * (SPIKE_FOOT * d + SPIKE_WIDE
-                                          * (a * math.cos(turn) + b * math.sin(turn)))
+            points.append(tuple(SPIKE_FOOT * d + SPIKE_WIDE * (a * math.cos(turn) + b * math.sin(turn))
                                 for d, a, b in zip(direction, side, other)))
-        points.append(tuple(radius * d for d in direction))
+        points.append(direction)
         foot = [first + i for i in range(SPIKE_SIDES)]
         faces.append(tuple(foot[::-1]))
         faces += [(foot[i], foot[(i + 1) % SPIKE_SIDES], first + SPIKE_SIDES)
                   for i in range(SPIKE_SIDES)]
-    return points, faces
+    return _sized(points, faces, radius)
 
 
 def rain(radius):

@@ -262,6 +262,17 @@ def open_too_faint(style, world, room=None):
     return faint
 
 
+def before_door(style):
+    """[(thing, group in standOut, distance)] of everything that can be in front of a door, from
+    the door in full light. In the game its faces are a little darker, which is further away."""
+    door = style["mechanical"]["door"]["colour"]
+    things = [("glass", "glass", style["glass"]["glass"]["edgeColour"]),
+              *((name, "gems", gem["colour"]) for name, gem in style["gems"].items()),
+              *((name, "ball" if name == "ball" else "powerUps", item["colour"])
+                for name, item in style["items"].items())]
+    return [(name, group, distance(door, colour)) for name, group, colour in things]
+
+
 def open_rim(style, world):
     """The one gem that gets the white rim in this world, or None."""
     found = open_stand_out(style, world)

@@ -72,7 +72,12 @@ OUTLINE_TOLERANCE_M = 0.0002  # The GLB and JSON hold the same points, rounded d
 BEVEL_TOLERANCE_M = 0.0002
 GAP_TOLERANCE_M2 = 0.001  # Between the shards of a pane. A gap of 0.5 mm along one long crack is more.
 OUTLINE_STEPS = 360  # Directions in which the outline of a power-up is measured.
-SPIKE_TIP = 0.75  # Share of the radius that a spike must reach, seen from above.
+SIGN_RING = 0.85  # Shares of the radius of the button. The ring is outside this, the arrows inside.
+SIGN_TIP = 0.6
+SPIKE_TIP = 0.68  # Share of the radius that a spike must reach, seen from above.
+SPIKE_LONG = 0.8  # Share of the radius. Corners further out than this are tips of spikes.
+SPIKE_LEAN = 60  # Degrees from pointing at the camera. Its foot then covers only the core's edge.
+ROCKS = (-0.6, -0.3, 0, 0.3, 0.6)  # Radians around x, from _drawPowerUps in well_scene.dart.
 LEAST_SPIKES = 6
 WIDEST_BETWEEN_SPIKES = 75  # Degrees. Even gaps between six are 60.
 HAIR_M = 0.00005  # Corners are rounded to 0.01 mm, so one on a straight edge can stick out a bit.
@@ -385,40 +390,59 @@ def arches_up(asset):
             else ["the quill does not arch up (+Y)"])
 
 
-def outline_reach(asset):
-    """How far the model reaches from its middle in each direction, seen from above, in metres."""
-    reach = [0.0] * OUTLINE_STEPS
+def rocked(asset, radians):
+    """The triangles of the model as the camera sees them while the game rocks a power-up."""
+    cos, sin = math.cos(radians), math.sin(radians)
     for part in asset.model.parts:
+        points = [(x, y * cos - z * sin, y * sin + z * cos) for x, y, z in part.points]
         for triangle in part.triangles:
-            corners = [(part.points[i][0], part.points[i][2]) for i in triangle]
-            for (ax, az), (bx, bz) in zip(corners, corners[1:] + corners[:1]):
-                for step in range(OUTLINE_STEPS):
-                    turn = math.tau * step / OUTLINE_STEPS
-                    x, z = math.cos(turn), math.sin(turn)
-                    across, other = ax * z - az * x, bx * z - bz * x
-                    if across * other > 0 or across == other:
-                        continue
-                    share = across / (across - other)
-                    reach[step] = max(reach[step], (ax + (bx - ax) * share) * x
-                                      + (az + (bz - az) * share) * z)
+            yield [points[i] for i in triangle]
+
+
+def outline_reach(triangles):
+    """How far a model reaches from its middle in each direction, seen from above, in metres."""
+    reach = [0.0] * OUTLINE_STEPS
+    turns = [(math.cos(math.tau * i / OUTLINE_STEPS), math.sin(math.tau * i / OUTLINE_STEPS))
+             for i in range(OUTLINE_STEPS)]
+    for corners in triangles:
+        for (ax, _, az), (bx, _, bz) in zip(corners, corners[1:] + corners[:1]):
+            for step, (x, z) in enumerate(turns):
+                across, other = ax * z - az * x, bx * z - bz * x
+                if across * other > 0 or across == other:
+                    continue
+                share = across / (across - other)
+                reach[step] = max(reach[step], (ax + (bx - ax) * share) * x
+                                  + (az + (bz - az) * share) * z)
     return reach
 
 
 def spiked(asset):
-    """Seen from above, spikes stand out all around a round core. A star gem has five arms."""
-    far = [r > SPIKE_TIP * power_up_radius(asset.style) for r in outline_reach(asset)]
-    # A spike is a run of far directions with near ones on both sides, so a round thing has none.
-    starts = [i for i in range(OUTLINE_STEPS) if far[i] and not far[i - 1]]
-    tips = []
-    for start in starts:
-        length = next(n for n in range(OUTLINE_STEPS) if not far[(start + n) % OUTLINE_STEPS])
-        tips.append(start + length / 2)
-    if len(tips) < LEAST_SPIKES:
-        return [f"{len(tips)} spikes stand out seen from above, needs {LEAST_SPIKES}"]
-    widest = max((b - a) % OUTLINE_STEPS for a, b in zip(tips, tips[1:] + tips[:1]))
-    if widest * 360 / OUTLINE_STEPS > WIDEST_BETWEEN_SPIKES:
-        return [f"no spike in {widest * 360 / OUTLINE_STEPS:.0f} degrees of the outline"]
-    return []
+    """Seen from above, spikes stand out around a round core, and none points at the camera, where
+    it would look like a hole. Both hold however far the game rocks it. A star has five arms."""
+    want, problems = power_up_radius(asset.style), []
+    for rock in ROCKS:
+        triangles = list(rocked(asset, rock))
+        where = f" when rocked by {rock:+.1f}" if rock else ""
+        far = [r > SPIKE_TIP * want for r in outline_reach(triangles)]
+        # A spike is a run of far directions with near ones on both sides, so a round thing has none.
+        starts = [i for i in range(OUTLINE_STEPS) if far[i] and not far[i - 1]]
+        tips = []
+        for start in starts:
+            length = next(n for n in range(OUTLINE_STEPS) if not far[(start + n) % OUTLINE_STEPS])
+            tips.append(start + length / 2)
+        widest = max(((b - a) % OUTLINE_STEPS for a, b in zip(tips, tips[1:] + tips[:1])),
+                     default=0) * 360 / OUTLINE_STEPS
+        if len(tips) < LEAST_SPIKES:
+            problems.append(f"{len(tips)} spikes stand out seen from above{where}, "
+                            f"needs {LEAST_SPIKES}")
+        elif widest > WIDEST_BETWEEN_SPIKES:
+            problems.append(f"no spike in {widest:.0f} degrees of the outline{where}")
+        least = min((degrees_between(p, (0, 1, 0)) for corners in triangles for p in corners
+                     if math.hypot(*p) > SPIKE_LONG * want), default=180)
+        if least < SPIKE_LEAN:
+            problems.append(f"a spike is {least:.0f} degrees from pointing at the camera{where}, "
+                            f"needs {SPIKE_LEAN}")
+    return problems
 
 
 def drop_shaped(asset):
@@ -472,6 +496,11 @@ def door_halves(asset):
     problems = []
     for part in asset.model.parts:
         side = 1 if part.name == "half_right" else -1
+        high = asset.style["sharedSizes"]["doorThicknessM"]["value"] / 2
+        low, top = (f(p[1] for p in part.points) for f in (min, max))
+        if abs(low + high) > HAIR_M or abs(top - high) > HAIR_M:
+            problems.append(f"{part.name}: is from {low:.3f} to {top:.3f} m high, "
+                            f"expected {-high:.3f} to {high:.3f}")
         across = min(side * p[0] for p in part.points)
         if abs(across) > HAIR_M:
             problems.append(f"{part.name}: its straight edge is at {across:.3f} m, expected 0")
@@ -485,6 +514,10 @@ def door_halves(asset):
         want = 36 * radius ** 2 * math.sin(math.radians(mech.RIM_STEP)) / 2
         if abs(area - want) > want * 0.001:
             problems.append(f"{part.name}: covers {area / want:.1%} of its side seen from above")
+        flat = sum(-geometry.face_normal(part.points, t)[1] for t in part.triangles
+                   if all(abs(part.points[i][1] + high) < HAIR_M for i in t)) / 2
+        if abs(flat - want) > want * 0.001:
+            problems.append(f"{part.name}: its flat side is not below, away from the camera")
     return problems
 
 
@@ -499,6 +532,30 @@ def button_glass(asset):
             problems.append(f"glass: {off} points are off the ball of {want} m")
         elif part.name != "glass" and max(reach) > want + HAIR_M:
             problems.append(f"{part.name}: reaches {max(reach):.3f} m, out of the ball")
+        if part.name != "glass":
+            problems += [f"{part.name}: {problem}" for problem in sign_problems(part, want)]
+    return problems
+
+
+def sign_problems(part, ball):
+    """A ring at the widest place of the ball, and in it arrows to -x and +x, the way the halves
+    of the door go. Their smaller side is on top, so that the light shows their edges."""
+    ring = [p for p in part.points if math.hypot(p[0], p[2]) > SIGN_RING * ball]
+    arrows = [p for p in part.points if math.hypot(p[0], p[2]) <= SIGN_RING * ball]
+    if not ring or max(math.hypot(p[0], p[2]) for p in ring) < 0.98 * ball:
+        return ["has no ring at the widest place of the ball"]
+    problems = []
+    for side in (1, -1):
+        arrow = [p for p in arrows if side * p[0] > 0]
+        tip = max((side * p[0] for p in arrow), default=0)
+        at_tip = [abs(p[2]) for p in arrow if side * p[0] > tip - HAIR_M]
+        foot = max((abs(p[2]) for p in arrow if side * p[0] < tip / 2), default=0)
+        if tip < SIGN_TIP * ball or max(at_tip) > 0.1 * foot or foot < tip / 3:
+            problems.append(f"has no arrow to {'+' if side > 0 else '-'}x")
+            continue
+        top = max(p[1] for p in arrow)
+        if max(side * p[0] for p in arrow if p[1] > top - HAIR_M) > tip - 0.01 * ball:
+            problems.append("is upside down: the smaller side of the arrows is not on top")
     return problems
 
 
@@ -518,10 +575,12 @@ def rods_in_place(asset):
                 or abs(max(along) - length - radius) > OUTLINE_TOLERANCE_M):
             problems.append(f"{part.name}: runs from {min(along):.3f} to {max(along):.3f} m from "
                             f"its hinge, expected {-radius:.3f} to {length + radius:.3f}")
-        away = [math.dist(p, [-x * v, 0, -z * v])
-                for p, a in zip(part.points, along) for v in (min(max(a, 0), length),)]
-        if abs(max(away) - radius) > OUTLINE_TOLERANCE_M:
-            problems.append(f"{part.name}: is {max(away):.3f} m thick, expected {radius:.3f}")
+        # The round ends reach as far from the middle line, so they would hide a thin rod.
+        away = max((math.dist(p, [-x * a, 0, -z * a]) for p, a in zip(part.points, along)
+                    if -OUTLINE_TOLERANCE_M <= a <= length + OUTLINE_TOLERANCE_M), default=0)
+        if abs(away - radius) > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: has a radius of {away:.3f} m between its hinge and its "
+                            f"end, expected {radius:.3f}")
     return problems
 
 

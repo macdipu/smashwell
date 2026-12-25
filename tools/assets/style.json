@@ -577,8 +577,8 @@
     "rain": { "colour": "#8C7BFF", "shape": "drop" }
   },
   "mechanical": {
-    "about": "The same in every world. What stops the camera is steel. The sign in the button is nearly white, because glass and what is to be hit are the brightest things. The ball of the button has the colour of glass.",
-    "door": { "colour": "#95A0AE", "shape": "Two halves of a round hatch with beams" },
+    "about": "The same in every world. What stops the camera is steel. The door is a darker one, because glass, balls, gems and power-ups are seen in front of it: it keeps the distances of openWorlds.standOut from all of them. The sign in the button is nearly white, because glass and what is to be hit are the brightest things. The ball of the button has the colour of glass.",
+    "door": { "colour": "#717D8B", "shape": "Two halves of a round hatch with beams" },
     "button": { "colour": "#F2F5F8", "shape": "Glass ball with two arrows and an open ring in it" },
     "rods": { "colour": "#95A0AE", "shape": "Round bars with two grooves" }
   },
