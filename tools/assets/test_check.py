@@ -628,6 +628,35 @@ class EveryRule(CheckTest):
                         for text, case in rule_cases(name)), "no test notices this rule is gone")
 
 
+class Burst(CheckTest):
+    def leaning(self, degrees):
+        """The spikes that were rejected: even all around, with one near the camera's direction."""
+        up, lean = 1 / math.sqrt(5), math.radians(degrees)
+        turns = [math.tau * i / 10 + 0.15 for i in range(10)]
+        even = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+                *((2 * up * math.cos(t), 2 * up * math.sin(t), up if i % 2 else -up)
+                  for i, t in enumerate(turns))]
+        spikes = [(x * math.cos(lean) + z * math.sin(lean), y,
+                   z * math.cos(lean) - x * math.sin(lean)) for x, y, z in even]
+        with mock.patch.object(items, "spikes", lambda: spikes):
+            return to_model(*items.burst(POWER_UP_RADIUS))
+
+    def test_a_spike_towards_the_camera(self):
+        for degrees in (1, 8, 22):
+            with self.subTest(degrees):
+                self.assertProblem(f"a spike is {degrees} degrees from pointing at the camera",
+                                   name="item_burst_01", shape=self.leaning(degrees))
+
+    def test_a_spike_that_turns_to_the_camera_when_rocked(self):
+        """Tilted by 0.5 around x it is still fine as it lies, but not when it is rocked further."""
+        points, triangles = GOOD_SHAPES["item_burst_01"]
+        cos, sin = math.cos(0.5), math.sin(0.5)
+        tilted = [(x, y * cos - z * sin, y * sin + z * cos) for x, y, z in points]
+        problems = self.assertProblem("pointing at the camera when rocked by +0.6",
+                                      name="item_burst_01", shape=(tilted, triangles))
+        self.assertFalse(any("pointing at the camera, needs" in p for p in problems), problems)
+
+
 class Mechanical(CheckTest):
     """The door, its button and the rods, whose files hold several objects."""
     NAMES = ("mech_door_01", "mech_button_01", "mech_rods_01")
@@ -708,11 +737,18 @@ class Mechanical(CheckTest):
                                                             "half_left")),
                 ("has no corner on the rim", move(smaller)),
                 ("of its side seen from above", {"change": self.with_hole}),
+                ("half_left: is from 0.000 to 0.200 m high", move(lambda x, y, z: (x, y + 0.1, z))),
+                ("half_right: is from -0.050 to 0.050 m high", move(
+                    lambda x, y, z: (x, y / 2, z), "half_right")),
+                ("its flat side is not below", self.turned_over()),
             ]
         elif name == "mech_button_01":
             cases += [
                 ("points are off the ball", move(lambda x, y, z: (x, y * 0.9, z), "glass")),
                 ("sign: reaches", move(lambda x, y, z: (x * 1.1, y, z * 1.1), "sign")),
+                ("sign: has no ring", move(lambda x, y, z: (x / 10, y / 10, z / 10), "sign")),
+                ("sign: has no arrow to +x", move(lambda x, y, z: (z, y, -x), "sign")),
+                ("sign: is upside down", self.turned_over("sign")),
             ]
         else:
             def away(nodes):
@@ -720,7 +756,10 @@ class Mechanical(CheckTest):
             cases += [
                 ("rod_1: its origin is not at its hinge", {"change_nodes": [away]}),
                 ("rod_0: runs from", move(lambda x, y, z: (x * 0.98, y, z), "rod_0")),
-                ("rod_0: is 0.132 m thick", move(lambda x, y, z: (x, y * 1.1, z * 1.1), "rod_0")),
+                ("rod_0: has a radius of 0.132 m", move(lambda x, y, z: (x, y * 1.1, z * 1.1),
+                                                        "rod_0")),
+                ("rod_0: has a radius of 0.100 m", move(
+                    lambda x, y, z: (x, y / 1.2, z / 1.2), "rod_0")),
             ]
         return cases
 
@@ -739,6 +778,12 @@ class Mechanical(CheckTest):
             ab, bc, ca = between(a, b), between(b, c), between(c, a)
             result += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
         return new, result
+
+    @staticmethod
+    def turned_over(only=None):
+        """Half a turn around x, so that the outline seen from above stays the same."""
+        return {"change": lambda part, points, triangles: (
+            [(x, -y, -z) for x, y, z in points] if only in (None, part) else points, triangles)}
 
     @staticmethod
     def with_hole(part, points, triangles):

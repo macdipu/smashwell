@@ -321,6 +321,11 @@ The shapes are the weak point: after 24 endless worlds each ground has been seen
 | Star gem | #FF5FA2 | Five-pointed 3D star |
 | Ball | #D9DDE2, metal | Sphere |
 | Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Feather / spiked ball / drop |
+| Door | #717D8B, dull steel | Two halves of a round hatch with beams |
+| Button of a door | Glass, with a sign in #F2F5F8 | Glass ball with two arrows and an open ring in it |
+| Rods | #95A0AE, dull steel | Round bars with two grooves |
+
+**In front of a door.** A door is a large area behind glass, balls, gems and power-ups. So its colour keeps the distances of `openWorlds.standOut` from all of them, and the loader checks it: glass 0.416 (at least 0.4), ball 0.312 (0.3), and jade 0.178 as the nearest gem or power-up (0.15). The rods are thin and may be lighter. The door itself can be near a large light: 0.052 from the ground under a halo in w07. There its rim, beams and grooves show it, not its colour.
 
 The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
 

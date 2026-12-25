@@ -172,6 +172,13 @@ class BrokenCopies(unittest.TestCase):
         self.style("fog.startBeyondM", True, "style.json: fog.startBeyondM")
         self.style("fog.brightness", 1.5, "style.json: fog.brightness")
 
+    def test_a_door_that_hides_what_is_in_front_of_it(self):
+        path, before = "mechanical.door.colour", "style.json: mechanical.door.colour: "
+        self.style(path, "#95A0AE", before + "glass is only")  # The rejected one.
+        self.style(path, "#3F8468", before + "jade is only")
+        self.style(path, "#7A6FA8", before + "rain is only")
+        self.style("openWorlds.standOut.ball", 0.33, before + "ball is only")
+
     def test_stale_rim_list(self):
         self.style("worlds.w02.gemsNeedingRim", [], "style.json: worlds.w02.gemsNeedingRim")
 
