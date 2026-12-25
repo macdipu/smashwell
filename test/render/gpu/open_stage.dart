@@ -109,8 +109,8 @@ class OpenStage {
     ..physicalSize = const Size(width * 3.0, height * 3.0)
     ..devicePixelRatio = 3;
 
-  /// From now on [draw] gives what a phone 1080 pixels wide shows. The app draws
-  /// the scene at the full size of the screen: nothing sets `renderScale`.
+  /// From now on [draw] gives what a phone 1080 pixels wide shows. The app
+  /// draws at the full size of the screen: nothing sets `renderScale`.
   void lookClosely() {
     showLarge();
     density = 3;
