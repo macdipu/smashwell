@@ -2,14 +2,14 @@
   "world": 2,
   "room": 5,
   "segments": [
-    "w01_gems_stairs",
-    "w02_jade_in_glass",
-    "w01_gems_twins",
-    "w02_flat_then_gap",
+    "w01_gems_over_flat",
+    "w02_jade_in_arc",
     "w02_feather_rest",
+    "w02_gap_quarter_turn",
+    "w01_gem_deep",
+    "w02_gap_alone",
     "w02_gap_then_flat",
-    "w02_jade_long_fall",
-    "w02_gap_gem_gap",
-    "w02_gap_same_side"
+    "w02_jade_in_glass",
+    "w02_flat_gap_quick"
   ]
 }

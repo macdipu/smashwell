@@ -3,13 +3,13 @@
   "room": 1,
   "segments": [
     "w01_flat_alone",
+    "w01_gems_left_right",
     "w01_flat_quick",
-    "w01_gems_over_flat",
-    "w01_gems_triangle",
-    "w01_gem_easy",
+    "w01_gems_stairs",
     "w01_gem_flat_quick",
-    "w01_flat_two_rewards",
+    "w01_flat_gems_stack",
+    "w01_flat_three_steps",
     "w01_gem_deep",
-    "w01_flat_far_apart"
+    "w01_gem_easy"
   ]
 }

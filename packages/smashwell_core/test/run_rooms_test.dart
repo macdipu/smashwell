@@ -62,10 +62,7 @@ void main() {
         final speed = (sim.state.cameraDepth - before) * stepsPerSecond;
         if (speed > worst) worst = speed;
       }
-      final worlds = [
-        for (var w = 1; w <= balance.worldCount; w++) w,
-        0,
-      ];
+      final worlds = [for (var w = 1; w <= balance.worldCount; w++) w, 0];
       expect([
         for (final event in events.whereType<WorldEntered>()) event.world,
       ], worlds);
@@ -264,10 +261,7 @@ void main() {
     });
 
     test('without a safe room the error names the room, each time', () {
-      final rooms = RunRooms(
-        RoomBuilder(balance, segments: const []),
-        seed: 1,
-      );
+      final rooms = RunRooms(RoomBuilder(balance, segments: const []), seed: 1);
       final throws = throwsA(
         isA<RoomBuildException>().having(
           (error) => '$error',

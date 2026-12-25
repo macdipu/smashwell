@@ -2,12 +2,12 @@
   "world": 1,
   "room": 2,
   "segments": [
-    "w01_gems_two_and_one",
-    "w01_flat_three_steps",
-    "w01_gems_pick_order",
-    "w01_gem_flat_flat",
     "w01_gems_column",
+    "w01_flat_gem_quick",
     "w01_gem_deep",
+    "w01_flat_two_rewards",
+    "w01_flat_flat_gem",
+    "w01_gems_then_flat",
     "w01_flat_far_apart"
   ]
 }
