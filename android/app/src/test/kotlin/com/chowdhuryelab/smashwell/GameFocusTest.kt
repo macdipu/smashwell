@@ -71,6 +71,23 @@ class GameFocusTest {
         assertTrue(focus.allowsMusic())
     }
 
+    /** An assistant that speaks must not be cut off by a pause. */
+    @Test
+    fun aPauseDuringAShortInterruptionStaysQuietUntilItIsOver() {
+        focus.take("sounds")
+        audio.tell(AUDIOFOCUS_LOSS_TRANSIENT)
+        focus.take("sounds")
+        assertEquals(1, audio.requests)
+        assertEquals(0, audio.abandons)
+        assertTrue(focus.isQuiet())
+        audio.tell(AUDIOFOCUS_GAIN)
+        assertFalse(focus.isQuiet())
+        // Taken for good, it is asked for again.
+        audio.tell(AUDIOFOCUS_LOSS)
+        focus.take("sounds")
+        assertEquals(2, audio.requests)
+    }
+
     @Test
     fun theMusicOfThePlayerGoesOnAndOursIsSilentUntilTheNextStart() {
         audio.playing = listOf(USAGE_MEDIA)

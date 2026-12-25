@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/page_guard.dart';
 import 'package:smashwell/app/screens/paused_panel.dart';
@@ -158,6 +160,7 @@ class _PlayingScreenState extends State<PlayingScreen> {
     } else if (_backGuard?.isActive ?? false) {
       _guardBack();
     } else {
+      MenuSounds.of(context)(MenuSound.back);
       _resume();
     }
   }
@@ -206,15 +209,23 @@ class _PlayingScreenState extends State<PlayingScreen> {
               ),
             ),
             if (_run != _Run.paused && !widget.ended)
-              PauseButton(onPressed: _pause),
+              MenuSounds.onlyIf(
+                () => _run != _Run.paused,
+                context: context,
+                child: PauseButton(onPressed: _pause),
+              ),
             if (_run == _Run.countdown) ResumeCountdown(seconds: _secondsLeft),
             if (_run == _Run.paused)
-              PausedPanel(
-                settings: widget.settings,
-                onSettingsChanged: widget.onSettingsChanged,
-                onResume: _resume,
-                onRestart: _ifPaused(widget.onRestart),
-                onHome: _ifPaused(widget.onHome),
+              MenuSounds.onlyIf(
+                () => _run == _Run.paused,
+                context: context,
+                child: PausedPanel(
+                  settings: widget.settings,
+                  onSettingsChanged: widget.onSettingsChanged,
+                  onResume: _resume,
+                  onRestart: _ifPaused(widget.onRestart),
+                  onHome: _ifPaused(widget.onHome),
+                ),
               ),
           ],
         ),

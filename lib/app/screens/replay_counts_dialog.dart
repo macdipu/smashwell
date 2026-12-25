@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
@@ -118,20 +120,28 @@ class _DarkDialog extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    // Not see-through: text of the screen behind would show between its lines.
-    backgroundColor: LookScope.of(context).fill,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    shape: BeveledRectangleBorder(
-      side: BorderSide(color: LookScope.of(context).quietLine, width: 1.5),
-      borderRadius: const BorderRadius.all(Radius.circular(14)),
+  Widget build(BuildContext context) => PopScope<bool>(
+    onPopInvokedWithResult: (_, result) {
+      // Closed by Android back or a tap beside it. The buttons give a result,
+      // and have their own sound.
+      if (result == null) MenuSounds.of(context)(MenuSound.back);
+    },
+    child: AlertDialog(
+      scrollable: true,
+      // Not see-through: text of the screen behind would show between its
+      // lines.
+      backgroundColor: LookScope.of(context).fill,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: BeveledRectangleBorder(
+        side: BorderSide(color: LookScope.of(context).quietLine, width: 1.5),
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+      ),
+      title: Text(title, style: boldText(context, 26)),
+      contentTextStyle: quietText(context),
+      content: content,
+      actions: actions,
+      actionsOverflowButtonSpacing: 12,
     ),
-    title: Text(title, style: boldText(context, 26)),
-    contentTextStyle: quietText(context),
-    content: content,
-    actions: actions,
-    actionsOverflowButtonSpacing: 12,
   );
 }

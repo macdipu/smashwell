@@ -207,7 +207,7 @@ void main() {
         await app.frames(20);
         expect(app.sims.single.state.step, greaterThan(10));
         expect(app.musicPlayer.playing, music ? 'music_w01' : isNull);
-        expect(app.player.files, hasLength(sound ? 2 : 0));
+        expect(app.player.runFiles, hasLength(sound ? 2 : 0));
         expect(app.player.started, sound);
         expect(app.vibrator.felt, [if (vibration) Vibration.strong]);
         expect(app.renderer.tilt, motion ? greaterThan(0) : 0);

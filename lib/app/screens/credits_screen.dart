@@ -53,7 +53,6 @@ class _CreditsScreenState extends State<CreditsScreen> {
     final l10n = AppLocalizations.of(context);
     return WorldPage(
       title: l10n.credits,
-      onBack: () => Navigator.of(context).maybePop(),
       child: ListView.builder(
         padding: EdgeInsets.zero,
         itemCount: _packages.length + 1,
@@ -106,7 +105,6 @@ class _LicencePageState extends State<_LicencePage> {
   @override
   Widget build(BuildContext context) => WorldPage(
     title: widget.name,
-    onBack: () => Navigator.of(context).maybePop(),
     child: DarkPanel(
       child: ListView.builder(
         padding: const EdgeInsets.all(18),

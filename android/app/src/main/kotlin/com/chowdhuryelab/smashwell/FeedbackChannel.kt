@@ -55,6 +55,9 @@ class FeedbackChannel(
     private var silence: AudioTrack? = null
     private val started = StartedSounds()
 
+    /** The last stream of each clip. SoundPool never uses a number for two sounds. */
+    private val lastStreams = mutableMapOf<Int, Int>()
+
     /** How the loading of each SoundPool sample ended. 0 is good. */
     private val loadStatus = mutableMapOf<Int, Int>()
 
@@ -85,6 +88,11 @@ class FeedbackChannel(
             }
             "start" -> synchronized(lock) { start() }
             "stop" -> synchronized(lock) { stop() }
+            "restart" -> synchronized(lock) { restart() }
+            "end" -> {
+                val (id) = call.arguments<List<Int>>()!!
+                fadeOut(id)
+            }
             "play" -> {
                 val (id, priority, step, stepAt, askedAt) = call.arguments<List<Number>>()!!
                 synchronized(lock) {
@@ -124,6 +132,7 @@ class FeedbackChannel(
         pool?.release()
         pool = null
         sampleIds.clear()
+        lastStreams.clear()
         loadStatus.clear()
         lock.notifyAll()
     }
@@ -201,12 +210,22 @@ class FeedbackChannel(
     private fun start() {
         if (isRunning) return
         isRunning = true
-        val answer = focus.take(this) {
-            synchronized(lock) { stopSounds() }
-        }
+        val answer = takeFocus()
         silence = runCatching(::playSilence)
             .onFailure { Log.w(TAG, "the output may sleep", it) }.getOrNull()
         debug { "started, focus ${answer ?: "not asked for"}" }
+    }
+
+    private fun takeFocus() = focus.take(this) {
+        synchronized(lock) { stopSounds() }
+    }
+
+    /** Ends all sounds. The output stays awake, and the focus is not given up. */
+    private fun restart() {
+        if (!isRunning) return start()
+        stopSounds()
+        val answer = takeFocus()
+        debug { "restarted, focus ${answer ?: "not asked for"}" }
     }
 
     private fun stop() {
@@ -249,6 +268,24 @@ class FeedbackChannel(
         started.takeAll().forEach { pool?.stop(it) }
     }
 
+    /** Not on the queue of the channel, where the next sound would wait for it. */
+    private fun fadeOut(id: Int) {
+        val (target, stream) = synchronized(lock) {
+            (pool ?: return) to (lastStreams.remove(id) ?: return)
+        }
+        thread(name = "fade sound") {
+            for (step in FADE_STEPS - 1 downTo 0) {
+                synchronized(lock) {
+                    if (pool !== target) return@thread
+                    val volume = step.toFloat() / FADE_STEPS
+                    if (step > 0) target.setVolume(stream, volume, volume) else target.stop(stream)
+                }
+                if (step > 0) SystemClock.sleep(FADE_STEP_MS)
+            }
+            debug { "sound $id stream $stream faded out" }
+        }
+    }
+
     private fun play(id: Int, priority: Int, delays: () -> String) {
         val sample = sampleIds[id] ?: return
         if (!isRunning || focus.isQuiet()) {
@@ -256,7 +293,10 @@ class FeedbackChannel(
             return
         }
         val stream = pool?.play(sample, 1f, 1f, priority, 0, 1f) ?: 0
-        if (stream != 0) started.add(stream, SystemClock.elapsedRealtime())
+        if (stream != 0) {
+            started.add(stream, SystemClock.elapsedRealtime())
+            lastStreams[id] = stream
+        }
         debug { "sound $id priority $priority stream $stream, ${delays()}" }
     }
 
@@ -285,5 +325,9 @@ class FeedbackChannel(
         const val SILENCE_RATE = 44_100
         const val FOLDER = "pitched_sounds"
         const val LOAD_LIMIT_MS = 10_000L
+
+        // 50 ms in all, which is too short to be heard as a sound of the next run.
+        const val FADE_STEPS = 6
+        const val FADE_STEP_MS = 10L
     }
 }

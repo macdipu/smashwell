@@ -77,6 +77,7 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 
 - Portrait only. Text and buttons stay inside the safe area.
 - Touch targets are at least 48 dp. A tap on a button never throws a ball.
+- Buttons, rows and switches play the menu sounds of `docs/audio.md`. Those of a run do not.
 - When Home, Paused, Settings or a page of Settings appears, it takes no touches until no finger was down for 0.4 s, so a double tap does one thing. Taps from a screen reader always work.
 - Touches in the first 0.4 s after a run appears do nothing, so the second tap of a double tap on Play, Play again or Restart throws no ball. Later taps throw, however fast they come.
 - Touches in the countdown do nothing. A touch up to 8 dp beside the pause button or 16 dp beside the power-up button does nothing either.

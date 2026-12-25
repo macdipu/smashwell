@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/screens/power_up_button.dart';
 import 'package:smashwell/app/screens/run_counters.dart';
@@ -60,33 +61,17 @@ class _PlayingViewState extends State<PlayingView> {
   bool _ended = false;
   late final AppLifecycleListener _lifecycle;
 
-  /// A run never depends on its sounds or on analytics, so an error in them is
-  /// only reported.
-  static void _guard(VoidCallback use) {
-    try {
-      use();
-    } on Object catch (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'smashwell feedback',
-        ),
-      );
-    }
-  }
-
   void _onEvents(List<GameEvent> events, int stepBegan) {
     // First, because saving the end of a run takes time.
-    _guard(
+    guardFeedback(
       () => widget.feedback.onEvents(
         events,
         widget.sim.state,
         stepBegan: stepBegan,
       ),
     );
-    _guard(() => widget.music.onEvents(events));
-    _guard(() => _record.onEvents(events, widget.sim.state));
+    guardFeedback(() => widget.music.onEvents(events));
+    guardFeedback(() => _record.onEvents(events, widget.sim.state));
     if (events.last is RunEnded) {
       _ended = true;
       _log.end('ended', widget.sim.state);
@@ -95,14 +80,14 @@ class _PlayingViewState extends State<PlayingView> {
   }
 
   void _onFrame() {
-    _guard(() => widget.music.onFrame(widget.sim.state));
+    guardFeedback(() => widget.music.onFrame(widget.sim.state));
     final data = WidgetsBinding.instance.platformDispatcher.frameData;
-    _guard(() => _record.onFrame(data.frameNumber));
+    guardFeedback(() => _record.onFrame(data.frameNumber));
   }
 
   void _onFailed() {
     _log.end('FAILED', widget.sim.state);
-    _guard(() => _record.failed(widget.sim.state));
+    guardFeedback(() => _record.failed(widget.sim.state));
     widget.onFailed();
   }
 
@@ -111,10 +96,10 @@ class _PlayingViewState extends State<PlayingView> {
   void _setPaused({required bool paused}) {
     if (paused) _record.onPause();
     if (paused != widget.music.paused) {
-      _guard(() => widget.music.paused = paused);
+      guardFeedback(() => widget.music.paused = paused);
     }
     if (paused != widget.feedback.paused) {
-      _guard(() => widget.feedback.paused = paused);
+      guardFeedback(() => widget.feedback.paused = paused);
     }
   }
 
@@ -122,6 +107,7 @@ class _PlayingViewState extends State<PlayingView> {
   void initState() {
     super.initState();
     _record = widget.analytics.start(widget.sim.state);
+    guardFeedback(widget.feedback.startRun);
     // The screen around this view pauses the run when the app is left, but the
     // [TickerMode] changes only with the next frame. If the app is back before
     // that frame, nothing may sound in between.
@@ -147,10 +133,10 @@ class _PlayingViewState extends State<PlayingView> {
   /// That one would end the pause and make the old heartbeat beat once more.
   @override
   void deactivate() {
-    _guard(() => widget.feedback.leaveRun(ended: _ended));
-    _guard(() => widget.music.leaveRun(ended: _ended));
+    guardFeedback(() => widget.feedback.leaveRun(ended: _ended));
+    guardFeedback(() => widget.music.leaveRun(ended: _ended));
     // Does nothing if the run is over already.
-    _guard(() => _record.left(widget.sim.state));
+    guardFeedback(() => _record.left(widget.sim.state));
     super.deactivate();
   }
 
@@ -179,7 +165,11 @@ class _PlayingViewState extends State<PlayingView> {
         lowBalls: widget.lowBalls,
         streakLevels: widget.streakLevels,
       ),
-      PowerUpButton(state: widget.sim.state, onUse: _usePowerUp),
+      MenuSounds.onlyIf(
+        () => !_standsStill && widget.sim.state.heldPowerUp != null,
+        context: context,
+        child: PowerUpButton(state: widget.sim.state, onUse: _usePowerUp),
+      ),
     ],
   );
 }

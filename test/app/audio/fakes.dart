@@ -22,8 +22,17 @@ class FakePlayer implements SoundPlayer {
   Completer<void>? loading;
   final loads = <List<SoundClip>>[];
   int stops = 0;
+  int restarts = 0;
+
+  /// The files that were asked to fade out.
+  final ended = <String>[];
 
   List<String> get files => [for (final sound in played) sound.clip.file];
+
+  /// Those of the screens, and those of the run.
+  List<String> get menuFiles => [...files.where(_isMenu)];
+  List<String> get runFiles => [...files.where((file) => !_isMenu(file))];
+  static bool _isMenu(String file) => file.startsWith('sfx_menu_');
 
   @override
   Future<Set<SoundClip>> load(List<SoundClip> clips) async {
@@ -42,6 +51,21 @@ class FakePlayer implements SoundPlayer {
     if (fails) throw StateError('stop');
     started = false;
     stops++;
+  }
+
+  /// Counts as a stop too, because it ends every sound.
+  @override
+  void restart() {
+    if (fails) throw StateError('restart');
+    started = true;
+    stops++;
+    restarts++;
+  }
+
+  @override
+  void end(SoundClip clip) {
+    if (fails) throw StateError('end');
+    ended.add(clip.file);
   }
 
   @override

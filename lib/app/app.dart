@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_flow.dart';
@@ -59,6 +60,9 @@ class _AppState extends State<App> {
     _applySettings();
   }
 
+  void _playMenu(MenuSound sound) =>
+      guardFeedback(() => widget.feedback.playMenu(sound));
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -87,7 +91,8 @@ class _AppState extends State<App> {
         disableAnimations:
             media.disableAnimations || widget.save.settings.reducedMotion,
       ),
-      child: app,
+      // Above the pages and dialogs that open over the game.
+      child: MenuSounds(play: _playMenu, child: app),
     );
   }
 }

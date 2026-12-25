@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/feedback_service.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
@@ -164,6 +166,8 @@ class _GameFlowState extends State<GameFlow> {
 
   void _showGameOver() {
     _endTimer?.cancel();
+    // Here and not on the screen, which also comes back from Settings.
+    if (_newBest) MenuSounds.of(context)(MenuSound.record);
     setState(() => _stage = _Stage.gameOver);
   }
 
@@ -188,8 +192,14 @@ class _GameFlowState extends State<GameFlow> {
   );
 
   @override
-  Widget build(BuildContext context) =>
-      LookScope(look: _look, child: _screen());
+  Widget build(BuildContext context) {
+    final (stage, sim) = (_stage, _sim);
+    return MenuSounds.onlyIf(
+      () => _stage == stage && identical(_sim, sim),
+      context: context,
+      child: LookScope(look: _look, child: _screen()),
+    );
+  }
 
   Widget _screen() {
     void showReplayCounts() => unawaited(_showReplayCounts());

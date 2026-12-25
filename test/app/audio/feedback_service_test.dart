@@ -246,6 +246,108 @@ void main() {
     }
   });
 
+  group('the screens', () {
+    test('play each sound in tune, without vibration', () async {
+      final rig = await ready();
+      for (var i = 0; i < 20; i++) {
+        MenuSound.values.forEach(rig.service.playMenu);
+      }
+      expect(rig.player.files.take(3), [
+        'sfx_menu_01',
+        'sfx_menu_02',
+        'sfx_menu_03',
+      ]);
+      expect({for (final sound in rig.player.played) sound.clip.pitch}, {1.0});
+      expect(rig.vibrator.felt, isEmpty);
+      expect({for (final step in rig.player.from) step.step}, {0});
+    });
+
+    test('give way to the run, and a record only to a crash', () async {
+      final rig = await ready();
+      MenuSound.values.forEach(rig.service.playMenu);
+      final [tap, back, record] = [
+        for (final sound in rig.player.played) sound.priority,
+      ];
+      rig.player.played.clear();
+      rig
+        ..send([_throw, _gem(1), _break()])
+        ..send([_crash]);
+      final run = [for (final sound in rig.player.played) sound.priority];
+      expect(run, everyElement(greaterThan(tap)));
+      expect(back, tap);
+      expect(run.where((priority) => priority > record), hasLength(1));
+      expect(run.last, greaterThan(record));
+    });
+
+    testWidgets('a pause looks anew at other apps, when it begins and when it '
+        'ends', (tester) async {
+      final rig = await ready();
+      rig.service.paused = true;
+      expect(rig.player.restarts, 1);
+      rig.service.paused = false;
+      expect(rig.player.restarts, 2);
+      expect(rig.player.started, isTrue);
+      // The output that is off stays off.
+      rig.service
+        ..soundOn = false
+        ..paused = true
+        ..paused = false;
+      expect(rig.player.restarts, 2);
+      expect(rig.player.started, isFalse);
+    });
+
+    test('a record that still sounds ends when a run starts', () async {
+      final rig = await ready();
+      rig.service
+        ..playMenu(MenuSound.tap)
+        ..startRun();
+      expect(rig.player.ended, isEmpty, reason: 'only a record');
+      rig.service
+        ..playMenu(MenuSound.record)
+        ..startRun()
+        ..startRun();
+      expect(rig.player.ended, ['sfx_menu_03']);
+    });
+
+    testWidgets('are heard while a run is paused, but not behind another app', (
+      tester,
+    ) async {
+      final rig = await ready();
+      rig.service
+        ..paused = true
+        ..playMenu(MenuSound.tap);
+      expect(rig.player.files, ['sfx_menu_01']);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      rig.service.playMenu(MenuSound.tap);
+      expect(rig.player.started, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(rig.player.started, isTrue);
+      rig.service
+        ..soundOn = false
+        ..playMenu(MenuSound.tap);
+      expect(rig.player.files, hasLength(1));
+    });
+
+    test('are silent until their own file is there', () async {
+      final rig = _Rig()..player.loading = Completer();
+      final ready = rig.service.preload();
+      rig.service.playMenu(MenuSound.tap);
+      final first = rig.player.loading!;
+      rig.player.loading = Completer();
+      first.complete();
+      await ready;
+      rig.service
+        ..playMenu(MenuSound.back)
+        ..playMenu(MenuSound.tap);
+      expect(rig.player.files, ['sfx_menu_01']);
+      rig.player.loading!.complete();
+      await settle();
+      expect(rig.player.files, hasLength(1), reason: 'none comes late');
+      rig.service.playMenu(MenuSound.back);
+      expect(rig.player.files.last, 'sfx_menu_02');
+    });
+  });
+
   test('chimes and chords stay in tune, and rise up to the eighth', () async {
     final rig = await ready();
     final chimes = [
@@ -385,6 +487,7 @@ void main() {
         (file: 'sfx_crack_01', pitch: 1),
         (file: 'sfx_streak_01', pitch: 1),
         (file: 'sfx_power_01', pitch: 1),
+        (file: 'sfx_menu_01', pitch: 1),
       ]),
     );
 
@@ -396,12 +499,12 @@ void main() {
     expect(rig.send([_throw, _break(), _gem(1)]), hasLength(3));
 
     // The other files come before the other pitches.
-    expect(rig.player.loads.last, hasLength(19));
+    expect(rig.player.loads.last, hasLength(21));
     expect(rig.player.loads.last.map((clip) => clip.pitch).toSet(), {1.0});
     rig.player.loading!.complete();
     await settle();
     expect(rig.player.loads.last, hasLength(26));
-    expect(rig.player.loaded, hasLength(53));
+    expect(rig.player.loaded, hasLength(56));
     for (var i = 0; i < 100; i++) {
       rig.send([_break()]);
     }
@@ -494,8 +597,10 @@ void main() {
     void state(AppLifecycleState next) =>
         tester.binding.handleAppLifecycleStateChanged(next);
 
+    final stops = rig.player.stops;
     rig.service.paused = true;
-    expect(rig.player.started, isFalse);
+    expect(rig.player.stops, stops + 1);
+    expect(rig.player.started, isTrue, reason: 'awake for the panel');
     expect(rig.send([_break()]), isEmpty);
     expect(rig.vibrator.felt, isEmpty);
 
@@ -603,9 +708,10 @@ void main() {
       rig.send([_throw], balls: 3);
       expect(beats(), 1);
       rig.service.paused = true;
-      expect(rig.player.started, isFalse);
+      final stops = rig.player.stops;
       rig.service.leaveRun(ended: ended);
       expect(rig.service.paused, isFalse);
+      expect(rig.player.stops, stops, reason: 'the tap that left it is heard');
       expect(rig.player.started, isTrue, reason: 'awake for the next run');
       await tester.pump(const Duration(seconds: 3));
       expect(beats(), 1);

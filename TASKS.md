@@ -266,8 +266,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
   - Result: the 12 missing effects passed `asset-checker`, and both gaps in `check.py` are closed. The game plays 27 of the 30. The 3 menu sounds wait for T039d. Judged by measurement only, so the owner still has to listen.
-- [~] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
+- [x] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
   - Accept: tap, back and new record are played by the screens, follow the Sound switch, and never sound like a throw during a run.
+  - Result: the shared controls play tap and back, and Game over the new record. A run has no menu sound. Reviewed, and the findings are fixed; TalkBack is told of each press. Seen in the log of an emulator. Nobody has listened to it, and it was not run on a phone or with TalkBack.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
   - First add rules to `lib/music.py`: clicks and gaps anywhere in the file, beats on the 96 BPM grid, the loss in mono, and the strongest tone outside the scale. Altered loops with these faults passed the review of T025.

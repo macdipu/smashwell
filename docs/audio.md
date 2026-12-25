@@ -22,6 +22,21 @@ If `aud` cannot make a sound well, calculate the samples in the same Blender Pyt
 
 **Playback:** vary pitch by up to 6% each time, except for gem chimes, streak chords, power-ups and menu sounds, which must stay in tune. Never play the same break file twice in a row, and play at most 8 sounds at once. Gem chimes use a pentatonic scale in the current music's key.
 
+### Menu sounds
+
+The screens play them through `MenuSounds` in `lib/app/audio/`. The buttons, rows and switches ask for it by themselves, so a new screen needs no call of its own.
+
+- **Tap:** every button with a word, every switch and every row that opens a page. It sounds when the finger lifts, with what the press does.
+- **Back:** the arrow, and Android back wherever it goes back, also from Paused to the countdown. A tap beside a dialog of the owner closes it like back, with the same sound. On Home it leaves the app, without a sound.
+- **New record:** once, when Game over appears after a new best depth, 0.8 s after the end of the run. The last crash plays out below it and the music goes on fading out. It does not come again on the way back from Settings, nor later if another app was in front. It lasts 1.4 s, so it may still sound when the next run starts. It then fades out in 50 ms. Sounds of the last run may play out.
+- **Silent:** a control that is off, and a press that does nothing.
+- **In a run:** no menu sound at all. The pause button and Android back are silent, because a pause ends all sounds. The power-up button has only the sound of the power-up. Taps in the first 0.4 s make no sound.
+- **Paused:** the sounds of the run end, but those of the panel can be heard. Resume, Restart and Home play out. A pause does not end a call or a short interruption, such as an assistant that speaks: the panel stays silent until that is over.
+- **Sound switch:** it is heard when it goes on, not when it goes off.
+- **Priority:** tap and back give way to every other sound, and a new record only to a crash and to a power-up that comes later.
+- Android's own click for touches is turned off on every button, or it would sound beside ours, and in a run.
+- **TalkBack:** Flutter tells it of a press together with that click, so `MenuSounds` does it instead, for each press that counts. That includes the silent round buttons of a run.
+
 ### Measuring the delay
 
 The commands work in PowerShell, cmd and Git Bash. Use a release build on the lowest-spec phone.
@@ -50,7 +65,7 @@ The commands work in PowerShell, cmd and Git Bash. Use a release build on the lo
 
 The lists are sorted. The 95th percentile of n lines is the line n/20 + 1 from the end, rounded down. Each of these must be at most 50 ms:
 
-- Sound: the percentile from 8, plus the latency, plus one period. Leave out heartbeats if there were any.
+- Sound: the percentile from 8, plus the latency, plus one period. Leave out heartbeats if there were any, and the menu sounds, which have `step 0`.
 - Vibration: the percentile from 9.
 - Shake: the percentile from 10, plus the percentile from 7.
 

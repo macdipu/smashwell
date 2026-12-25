@@ -356,10 +356,11 @@ void main() {
           }),
         );
         int beats() =>
-            app.player.files.where((file) => file == 'sfx_low_01').length;
+            app.player.runFiles.where((file) => file == 'sfx_low_01').length;
         expect(beats(), 1);
+        final stops = app.player.stops;
         await app.pause();
-        expect(app.player.started, isFalse, reason: 'all sounds end');
+        expect(app.player.stops, stops + 1, reason: 'all sounds end');
         await tester.pump(second * 3);
         final before = beats();
         low = false;
@@ -395,18 +396,17 @@ void main() {
             : const [];
       }),
     );
-    expect(app.player.files, hasLength(1));
+    expect(app.player.runFiles, hasLength(1));
     await app.pause();
-    final beats = app.player.files.length;
+    final beats = app.player.runFiles.length;
     await tester.tap(findLabel(l10n.resume));
     await tester.pump(second);
     await tester.pump(second);
-    expect(app.player.files, hasLength(beats));
-    expect(app.player.started, isFalse);
+    expect(app.player.runFiles, hasLength(beats));
     await tester.pump(second);
     await tester.pump();
     expect(app.player.started, isTrue);
-    expect(app.player.files, hasLength(beats + 1));
+    expect(app.player.runFiles, hasLength(beats + 1));
   });
 
   testWidgets(
@@ -423,17 +423,17 @@ void main() {
               : const [];
         }),
       );
-      expect(app.player.files, hasLength(1));
+      expect(app.player.runFiles, hasLength(1));
       expect(app.musicPlayer.playing, 'music_w01');
       app.musicPlayer.take();
+      final stops = app.player.stops;
       app
         ..leaveApp()
         ..returnToApp();
-      expect(app.player.started, isFalse);
+      expect(app.player.stops, greaterThan(stops));
       await app.frames(3);
       expect(panel, findsOneWidget);
-      expect(app.player.files, hasLength(1), reason: 'no heartbeat');
-      expect(app.player.started, isFalse);
+      expect(app.player.runFiles, hasLength(1), reason: 'no heartbeat');
       expect(app.musicPlayer.take(), ['stop in 0']);
       // And both go on with the run.
       await tester.pump(PageGuard.time);
@@ -527,7 +527,6 @@ void main() {
     await tester.pump();
     await tester.tap(findLabel(l10n.music));
     await tester.pump();
-    expect(app.player.started, isFalse, reason: 'still paused');
     expect(app.musicPlayer.playing, isNull);
     await tester.tap(findLabel(l10n.resume));
     await tester.pump(second * 3);

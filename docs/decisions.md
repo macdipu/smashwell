@@ -22,6 +22,14 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Every button with a word, switch and row plays the tap. The arrow and Android back play back. The shared controls do it, not the screens | A new screen has its sounds without extra code |
+| 2026-12-25 | No menu sound in a run: the pause button and Android back are silent there. Android's own touch click is off on every control, and `MenuSounds` tells TalkBack of the press instead | Nothing in play may sound like a throw, and the click ignored our Sound switch |
+| 2026-12-25 | The Sound switch is heard when it goes on, not when it goes off | It confirms the change |
+| 2026-12-25 | A pause still ends all sounds of the run, but the output stays awake for the panel, as on Home. Its battery use is not measured | The buttons of Paused must be heard |
+| 2026-12-25 | A pause does not give up the audio focus. During a short interruption the panel stays silent until it is over | Asking again would cut off an assistant that speaks |
+| 2026-12-25 | The new record plays once, when Game over appears. It is lost if another app is in front then, and fades out in 50 ms when a run starts | A late fanfare would make no sense, and a run has no menu sound |
+| 2026-12-25 | Tap and back are the first to give way when 8 sounds play. A new record ranks with power-ups, below a crash | The game matters more than the menu |
+| 2026-12-25 | Open, check on the slowest phone: once, on a freshly started emulator, 5 of the 21 later sound files missed the limit of 10 s and stayed silent. The log then says `Sounds not loaded` | Seen in T039d. An earlier emulator run loaded all of them |
 | 2026-12-25 | Iris and linked glass look like plain glass. The blades and the glowing line tell them apart | `docs/style.md` had no look for them, and a new tint would hide what is below |
 | 2026-12-25 | Heart glass is #FFC2C3 at 40%, with a bevel as wide as one of its 4 layers, 0.06 m | It is the main light of world 12, and gives the boldest edges of all glass |
 | 2026-12-25 | A whole iris pane may have 300 triangles. Its blades have their origin in the middle of the pane, and the rim side that nobody sees is left out | It has 280, and a gap pane has 416 |

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/audio/menu_sounds.dart';
 import 'package:smashwell/app/screens/prepared_picture.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 
@@ -407,58 +408,65 @@ class MainButton extends StatelessWidget {
         );
         return Padding(
           padding: overhang,
-          child: FilledButton(
-            onPressed: onPressed,
-            style: ButtonStyle(
-              fixedSize: WidgetStatePropertyAll(size),
-              minimumSize: const WidgetStatePropertyAll(Size.zero),
-              maximumSize: const WidgetStatePropertyAll(Size.infinite),
-              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
-              elevation: const WidgetStatePropertyAll(0),
-              backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-              overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-              splashFactory: NoSplash.splashFactory,
-              // The fill changes at once, so the label must too.
-              animationDuration: Duration.zero,
-              foregroundColor: WidgetStatePropertyAll(look.text),
-              // The painted line shows the state.
-              backgroundBuilder: (context, states, child) => Stack(
-                fit: StackFit.expand,
-                clipBehavior: Clip.none,
-                children: [
-                  PreparedPicture(
-                    painter: mainButtonPainter(look, states),
-                    bleed: math.max(
-                      LinePainter.glowReach,
-                      [
-                            overhang.left,
-                            overhang.top,
-                            overhang.right,
-                            overhang.bottom,
-                          ].reduce(math.max) +
-                          8,
+          // For the context right above the button.
+          child: Builder(
+            builder: (context) => FilledButton(
+              onPressed: MenuSounds.tap(context, onPressed),
+              style: ButtonStyle(
+                // No click of Android beside our own sounds.
+                enableFeedback: false,
+                fixedSize: WidgetStatePropertyAll(size),
+                minimumSize: const WidgetStatePropertyAll(Size.zero),
+                maximumSize: const WidgetStatePropertyAll(Size.infinite),
+                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: const WidgetStatePropertyAll(RoundedRectangleBorder()),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                splashFactory: NoSplash.splashFactory,
+                // The fill changes at once, so the label must too.
+                animationDuration: Duration.zero,
+                foregroundColor: WidgetStatePropertyAll(look.text),
+                // The painted line shows the state.
+                backgroundBuilder: (context, states, child) => Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    PreparedPicture(
+                      painter: mainButtonPainter(look, states),
+                      bleed: math.max(
+                        LinePainter.glowReach,
+                        [
+                              overhang.left,
+                              overhang.top,
+                              overhang.right,
+                              overhang.bottom,
+                            ].reduce(math.max) +
+                            8,
+                      ),
                     ),
-                  ),
-                  child!,
-                ],
+                    child!,
+                  ],
+                ),
               ),
-            ),
-            child: SizedBox(
-              width: shape.roomForText(size),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: shape.roomForText(size) + 0.5,
-                  ),
-                  child: Text(
-                    text,
-                    semanticsLabel: label,
-                    textAlign: TextAlign.center,
-                    textScaler: TextScaler.noScaling,
-                    style: styleOf(font),
+              child: SizedBox(
+                width: shape.roomForText(size),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: shape.roomForText(size) + 0.5,
+                    ),
+                    child: Text(
+                      text,
+                      semanticsLabel: label,
+                      textAlign: TextAlign.center,
+                      textScaler: TextScaler.noScaling,
+                      style: styleOf(font),
+                    ),
                   ),
                 ),
               ),
@@ -512,7 +520,7 @@ class QuietButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
+    onPressed: MenuSounds.tap(context, onPressed),
     style: _quietStyle(
       context,
       size: Size(120, height),
@@ -528,7 +536,8 @@ class QuietButton extends StatelessWidget {
   );
 }
 
-/// A round button with an arrow that points back.
+/// A round button with an arrow that points back. Silent: the page that
+/// closes has the sound.
 class BackArrowButton extends StatelessWidget {
   const BackArrowButton({
     required this.label,
@@ -548,7 +557,8 @@ class BackArrowButton extends StatelessWidget {
   );
 }
 
-/// A round button with a drawing instead of a word.
+/// A round button with a drawing instead of a word. Silent, because those
+/// of a run have no menu sound.
 class RoundButton extends StatelessWidget {
   const RoundButton({
     required this.label,
@@ -572,7 +582,7 @@ class RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: onPressed,
+    onPressed: MenuSounds.silent(context, onPressed),
     // Or the glow would be cut off.
     clipBehavior: Clip.none,
     style: _quietStyle(
@@ -595,6 +605,8 @@ ButtonStyle _quietStyle(
 }) {
   final look = LookScope.of(context);
   return ButtonStyle(
+    // No click of Android, least of all in a run.
+    enableFeedback: false,
     minimumSize: WidgetStatePropertyAll(size),
     padding: const WidgetStatePropertyAll(EdgeInsets.zero),
     tapTargetSize: MaterialTapTargetSize.padded,

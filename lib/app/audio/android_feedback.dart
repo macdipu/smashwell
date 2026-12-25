@@ -45,6 +45,14 @@ class AndroidFeedback implements SoundPlayer, Vibrator {
   void stop() => _send('stop');
 
   @override
+  void restart() => _send('restart');
+
+  @override
+  void end(SoundClip clip) {
+    if (_ids[clip] case final id?) _send('end', [id]);
+  }
+
+  @override
   void play(SoundClip clip, {required int priority, required StepTime from}) {
     final id = _ids[clip];
     if (id != null) _send('play', [id, priority, ..._times(from)]);
