@@ -1,4 +1,5 @@
 // The widget with a fake renderer: time, background and new runs.
+import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io';
 
@@ -6,11 +7,15 @@ import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/well_view.dart';
+import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/scripted.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../open_world/kits.dart';
 import 'fake_renderer.dart';
 import 'fake_sim.dart';
 
@@ -34,6 +39,8 @@ void main() {
     void Function(int liveShards)? onFrame,
     VoidCallback? onFailed,
     RunLog? log,
+    KitLibrary? kits,
+    Key? key,
   }) async {
     await tester.pumpWidget(
       MediaQuery(
@@ -44,6 +51,8 @@ void main() {
         child: TickerMode(
           enabled: ticking,
           child: WellView(
+            key: key,
+            kits: kits,
             sim: sim,
             onEvents: (events, stepBegan) {
               onStepBegan?.call(stepBegan);
@@ -679,6 +688,127 @@ void main() {
       expect(sim.state.step, greaterThan(2));
     });
   }
+
+  group('a run that begins in an open world', () {
+    late BorrowedKits source;
+    late KitLibrary kits;
+    setUp(() {
+      source = BorrowedKits({2, 3});
+      kits = KitLibrary(source);
+    });
+
+    int shown(SceneFinish finish) => renderer.slots
+        .where((slot) => slot.visible && slot.look?.finish == finish)
+        .length;
+
+    FakeSim runIn(int world) {
+      final sim = FakeSim();
+      sim.state
+        ..world = world
+        ..roomStartDepth = 720
+        ..roomEndDepth = 858
+        ..cameraDepth = 725
+        ..previousCameraDepth = 725;
+      return sim;
+    }
+
+    /// Files are read outside the time of the test.
+    Future<void> read(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    testWidgets('waits for its kit, also in the same view', (tester) async {
+      for (final world in [2, 3]) {
+        final gate = Completer<void>();
+        source.gate = gate.future;
+        final sim = runIn(world);
+        await show(tester, sim, kits: kits);
+        await frames(tester, 5);
+        expect(sim.state.step, 0, reason: 'world $world');
+        expect(renderer.paused, isTrue);
+        await tester.tapAt(const Offset(100, 100));
+        expect(sim.aims, isEmpty);
+        expect(
+          tester.widgetList<ColoredBox>(find.byType(ColoredBox)).last.color,
+          WorldLook.open(world).fog,
+        );
+        gate.complete();
+        await read(tester);
+        expect(shown(SceneFinish.land), greaterThan(5));
+        expect(shown(SceneFinish.wall), 0);
+        expect(find.byType(ColoredBox), findsNothing);
+        await frames(tester, 5);
+        expect(sim.state.step, greaterThan(3));
+      }
+    });
+
+    testWidgets('finds its kit in memory after any world', (tester) async {
+      await show(tester, runIn(2), kits: kits);
+      await read(tester);
+      final kit = kits[2];
+      expect(kit, isNotNull);
+      for (final newView in [false, true]) {
+        // The last run went on into another world.
+        kits.want(renderer, {3});
+        source.files.clear();
+        source.gate = Completer<void>().future;
+        if (newView) {
+          await tester.pumpWidget(const SizedBox());
+          expect(kits.loaded, {2});
+        }
+        await show(tester, runIn(2), kits: kits, key: ValueKey(newView));
+        expect(kits[2], same(kit));
+        expect(source.files.where((file) => file.startsWith('w02')), isEmpty);
+        expect(shown(SceneFinish.land), greaterThan(5));
+      }
+      // The kit of world 3 never came.
+      await tester.pump(KitLibrary.loadLimit);
+      expect(tester.takeException(), isA<TimeoutException>());
+    });
+
+    testWidgets('is walled if its kit fails, and tries again', (tester) async {
+      for (final newView in [false, true]) {
+        source.broken.add(2);
+        final sim = runIn(2);
+        await show(tester, sim, kits: kits, key: ValueKey(newView));
+        await read(tester);
+        expect(tester.takeException(), isA<FileSystemException>());
+        expect(shown(SceneFinish.wall), greaterThan(0));
+        expect(shown(SceneFinish.land), 0);
+        await frames(tester, 5);
+        expect(sim.state.step, greaterThan(3));
+
+        source.broken.clear();
+        if (newView) await tester.pumpWidget(const SizedBox());
+        final next = runIn(2);
+        await show(tester, next, kits: kits, key: ValueKey(newView));
+        await read(tester);
+        expect(shown(SceneFinish.land), greaterThan(5));
+        expect(shown(SceneFinish.wall), 0);
+        // For the second time round.
+        await show(tester, runIn(1), kits: kits, key: ValueKey(newView));
+        expect(kits.loaded, isEmpty);
+      }
+    });
+
+    testWidgets('begins within 1 s if its kit does not come', (tester) async {
+      await show(tester, runIn(1), kits: kits);
+      source.gate = Completer<void>().future;
+      final sim = runIn(2);
+      await show(tester, sim, kits: kits);
+      await frames(tester, 58);
+      expect(sim.state.step, greaterThan(0));
+      expect(shown(SceneFinish.wall), greaterThan(0));
+      // The read that never ends.
+      await tester.pump(KitLibrary.loadLimit);
+      expect(tester.takeException(), isA<TimeoutException>());
+    });
+  });
 
   testWidgets('does not shake when animations are turned off', (tester) async {
     const crash = Crashed(

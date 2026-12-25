@@ -42,6 +42,10 @@ void main() {
       ('mark_02', 'mark_04'),
       ('mark_02', 'frame_01'),
       ('"radius": 2', '"radius": 0'),
+      ('"radius": 2', '"radius": 8.1'),
+      // Too large a number becomes infinite.
+      ('"radius": 2', '"radius": 1e999'),
+      ('"x": 1', '"x": 1e999'),
       ('"y": 2.5, ', ''),
     ]) {
       expect(good, contains(from));

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flame_3d/core.dart' show Vector3;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/kit.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
@@ -185,6 +186,32 @@ void main() {
       }
     });
   }
+
+  openTest('a freed kit leaves nothing in the scene', {2}, (stage) async {
+    final renderer = stage.renderer;
+    final before = renderer.units.toList();
+    await stage.draw(openState());
+    expect(
+      renderer.units.whereType<MergedUnit>().length,
+      greaterThan(before.whereType<MergedUnit>().length + 4),
+    );
+    await stage.draw(openState(world: 4, room: 2, start: 3000));
+    expect(stage.kits.loaded, isEmpty);
+    expect(renderer.units, unorderedEquals(before));
+  });
+
+  openTest('a model too large to be joined fails while it loads', {2}, (
+    stage,
+  ) async {
+    await stage.draw(openState());
+    final kit = stage.kits[2]!;
+    stage.renderer.upload(kit.frame, copies: OpenKit.framesTogether);
+    // As a landmark, 32 of it have more corners than a draw call can count.
+    expect(
+      () => stage.renderer.upload(kit.ground, copies: 64),
+      throwsStateError,
+    );
+  });
 
   openTest('nothing but frames is near the play zone', {2}, (stage) async {
     for (var into = 0.0; into < 138; into += 23) {
@@ -439,22 +466,23 @@ Future<void> _expectContrast(
         );
         // The frame comes with the pane, so only the rim is compared.
         await measure('edge of ${type.name} glass', pane, rim: true);
-        if (type != PaneType.heart) continue;
-        // Things in front of the Heart pane, 1.5 m above it.
+        // Things in front of a pane, 1.5 m above it.
         final now = state();
         now.panes.add(
           FakePane(id: 1, depth: camera + depth + 1.5, type: type, hitsLeft: 4),
         );
         final glass = await stage.draw(now);
-        for (final kind in GemKind.values) {
-          await measure('${kind.name} on Heart glass', behind: glass, (s) {
-            s.panes.addAll(now.panes);
-            s.gems.add(
-              FakeGem(id: 1, depth: camera + depth, x: 0.8, z: 1, kind: kind),
-            );
-          });
+        if (type == PaneType.heart) {
+          for (final kind in GemKind.values) {
+            await measure('${kind.name} on Heart glass', behind: glass, (s) {
+              s.panes.addAll(now.panes);
+              s.gems.add(
+                FakeGem(id: 1, depth: camera + depth, x: 0.8, z: 1, kind: kind),
+              );
+            });
+          }
         }
-        await measure('ball on Heart glass', behind: glass, (s) {
+        await measure('ball on ${type.name} glass', behind: glass, (s) {
           s.panes.addAll(now.panes);
           ball(s);
         });

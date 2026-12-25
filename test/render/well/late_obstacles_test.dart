@@ -32,13 +32,11 @@ class _Renderer extends WatchedRenderer {
   }) {}
 }
 
-class _LinkedPane extends FakePane {
-  _LinkedPane({required super.id, required super.depth, required this.link})
-    : super(type: PaneType.linked);
-
-  @override
-  final int link;
-}
+FakePane _linkedPane({
+  required int id,
+  required double depth,
+  required int link,
+}) => FakePane(id: id, depth: depth, link: link, type: PaneType.linked);
 
 double _length(double x, double z) => math.sqrt(x * x + z * z);
 
@@ -457,7 +455,7 @@ void main() {
       expectMarks([20, 21, 30, 39, 48, 57]);
       final state = FakeState();
       for (final (i, depth) in [50.0, 60.0, 70.0].indexed) {
-        state.panes.add(_LinkedPane(id: i, depth: depth, link: 0));
+        state.panes.add(_linkedPane(id: i, depth: depth, link: 0));
       }
       scene.draw(state, 1);
       expect(marks(), hasLength(2), reason: 'one is beyond the fog');
@@ -548,7 +546,7 @@ void main() {
       void add(int group) {
         for (var i = 0; i < 2; i++) {
           state.panes.add(
-            _LinkedPane(
+            _linkedPane(
               id: 2 * group + i,
               depth: 5 + 4.0 * group + 1.7 * i,
               link: 2 * group,

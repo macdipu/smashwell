@@ -27,6 +27,9 @@ class FakePane implements PaneState {
     this.angle = 0,
     this.hitsLeft = 1,
     this.pattern = 1,
+    this.link,
+    this.x = 0,
+    this.z = 0,
   });
 
   final Set<int> released = {};
@@ -48,17 +51,57 @@ class FakePane implements PaneState {
   @override
   double get previousOpening => 0;
   @override
-  int? get link => null;
+  final int? link;
   @override
-  double get x => 0;
+  final double x;
   @override
-  double get z => 0;
+  final double z;
   @override
   int hitsLeft;
   @override
   bool get isWhole => released.isEmpty;
   @override
   bool isReleased(int shardId) => released.contains(shardId);
+}
+
+class FakeDoor implements DoorState {
+  FakeDoor({required this.id, required this.depth});
+
+  @override
+  final int id;
+  @override
+  final double depth;
+  @override
+  double get buttonX => 0;
+  @override
+  double get buttonDepth => depth - 8;
+  @override
+  double get buttonZ => 0;
+  @override
+  bool get isButtonBroken => false;
+  @override
+  double get slide => 0;
+  @override
+  double get previousSlide => 0;
+}
+
+class FakeRods implements RodsState {
+  FakeRods({required this.id, required this.depth, required this.turn});
+
+  @override
+  final int id;
+  @override
+  final double depth;
+  @override
+  final double turn;
+  @override
+  double get swing => 0;
+  @override
+  double get previousSwing => 0;
+  @override
+  int get hitsLeft => 1;
+  @override
+  bool get isBroken => false;
 }
 
 class FakeGem implements GemState {

@@ -107,7 +107,7 @@ class _Renderer implements SceneRenderer {
   Future<List<SceneModel>> readLand(List<Uint8List> files) =>
       throw UnimplementedError();
   @override
-  void upload(SceneModel model) => throw UnimplementedError();
+  void upload(SceneModel model, {int copies = 1}) => throw UnimplementedError();
   @override
   SceneModel halo(double radius) => throw UnimplementedError();
   @override

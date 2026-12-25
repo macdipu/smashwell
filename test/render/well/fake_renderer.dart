@@ -8,6 +8,9 @@ class FakePart implements SceneSlot {
   double x = 0;
   double depth = 0;
   double z = 0;
+
+  /// Around the axis.
+  double turn = 0;
   SceneModel? model;
   SceneLook? look;
 
@@ -26,7 +29,8 @@ class FakePart implements SceneSlot {
   }
 
   @override
-  void turnTo({required double x, required double y, required double z}) {}
+  void turnTo({required double x, required double y, required double z}) =>
+      turn = y;
   @override
   void show(SceneModel model, SceneLook look, {int part = 0}) {
     this
@@ -49,7 +53,9 @@ class FakeModel implements SceneModel {
 }
 
 class FakeGroup implements SceneGroup {
-  FakeGroup(this.parts, this.look);
+  FakeGroup(this.model, this.parts, this.look);
+
+  final SceneModel model;
 
   @override
   final List<FakePart> parts;
@@ -158,22 +164,37 @@ class FakeRenderer implements SceneRenderer {
     for (final _ in files) FakeModel(const ['land'], landTriangles),
   ];
   @override
-  void upload(SceneModel model) {}
+  void upload(SceneModel model, {int copies = 1}) {}
   @override
   SceneModel halo(double radius) => FakeModel(const ['halo']);
   @override
   SceneModel grain(double width) => FakeModel(const ['grain']);
   @override
-  SceneGroup addGroup(
-    SceneModel model,
-    SceneLook look, {
-    required int copies,
-  }) => FakeGroup(List.generate(copies, (_) => FakePart()), look);
-  @override
-  void remove(Iterable<ScenePart> parts) => slots.removeWhere(parts.contains);
+  SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
+    final group = FakeGroup(
+      model,
+      List.generate(copies, (_) => FakePart()),
+      look,
+    );
+    groups.add(group);
+    return group;
+  }
+
+  final List<FakeGroup> groups = [];
 
   @override
-  void clear() => cleared++;
+  void remove(Iterable<ScenePart> parts) {
+    slots.removeWhere(parts.contains);
+    groups.removeWhere((group) => group.parts.any(parts.contains));
+  }
+
+  @override
+  void clear() {
+    cleared++;
+    slots.clear();
+    groups.clear();
+  }
+
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) =>
       camera = depth;

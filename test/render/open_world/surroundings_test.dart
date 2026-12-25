@@ -1,11 +1,15 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/open_colours.dart';
+import 'package:smashwell/render/open_world/open_paint.dart';
 import 'package:smashwell/render/open_world/open_place.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/well_models.dart';
+import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -51,6 +55,8 @@ void main() {
     for (var i = 0; i < 40; i++) {
       kits.uploadOne(renderer);
     }
+    // The game has begun to load rooms before, so nothing was too late.
+    kits.forgetFailures();
     surroundings.draw(state, state.cameraDepth, now: 0);
   }
 
@@ -91,6 +97,7 @@ void main() {
     expect(renderer.slots.length, greaterThan(before));
     await draw(at(4, 2, 60));
     expect(renderer.slots, hasLength(before));
+    expect(renderer.groups, isEmpty);
   });
 
   test('in the app, all worlds and Endless are walled', () async {
@@ -142,6 +149,200 @@ void main() {
       expect(next.first.look, WorldLook.of(world: 3, room: 1).wall);
     },
   );
+
+  List<FakePart> frames() => [
+    for (final group in renderer.groups)
+      if (identical(group.model, kits[2]!.frame))
+        for (final part in group.parts)
+          if (part.visible) part,
+  ];
+
+  /// Where the open side of a frame points. It is at +x in the model.
+  ({double x, double z}) openSide(FakePart frame) =>
+      (x: math.cos(frame.turn), z: -math.sin(frame.turn));
+
+  test('the open side of a frame is where something needs the room', () async {
+    await start({2});
+    final rods = FakeRods(id: 1, depth: 1090, turn: 0.3);
+    final state = at(2, 3, 60)
+      ..panes.add(
+        FakePane(id: 1, depth: 1070, type: PaneType.rotating, x: 0.4, z: -0.3),
+      )
+      ..doors.add(FakeDoor(id: 1, depth: 1080))
+      ..rods.add(rods);
+    await draw(state);
+    final [pane, door, around] = frames();
+    // Opposite to the middle of the pane.
+    expect(openSide(pane).x, closeTo(-0.8, 1e-9));
+    expect(openSide(pane).z, closeTo(0.6, 1e-9));
+    // The halves slide along x.
+    expect(openSide(door).x, closeTo(0, 1e-9));
+    // In the middle between two hinges.
+    final side = openSide(around);
+    final nearest = [
+      for (var rod = 0; rod < balance.rodCount; rod++)
+        math.cos(rods.turn + rod * 2 * math.pi / balance.rodCount) * side.x +
+            math.sin(rods.turn + rod * 2 * math.pi / balance.rodCount) * side.z,
+    ].reduce(math.max);
+    expect(nearest, closeTo(math.cos(math.pi / balance.rodCount), 1e-9));
+  });
+
+  test('linked panes have one frame, at the first of them', () async {
+    await start({2});
+    final state = at(2, 3, 60);
+    for (final (i, link) in [7, 7, 7, null, 8, 8].indexed) {
+      state.panes.add(FakePane(id: i, depth: 1070.0 + 2 * i, link: link));
+    }
+    await draw(state);
+    expect(frames().map((frame) => frame.depth), [1070, 1076, 1078]);
+  });
+
+  test('the pieces of a landmark that goes on fit on each other', () async {
+    await start({2});
+    final columns = <double, FakePart>{};
+    var pieces = 0;
+    for (final (room, into) in [(1, 60.0), (2, 0.0), (3, 90.0), (6, 40.0)]) {
+      await draw(at(2, room, into, start: 1000 + 138.0 * (room - 1)));
+      final kit = kits[2]!;
+      final stem = kit.marks[kit.plan.goesOn.single - 1].model;
+      final depths = <double, List<double>>{};
+      for (final slot in shown(SceneFinish.land)) {
+        if (!identical(slot.model, stem)) continue;
+        final column = math.atan2(slot.z, slot.x);
+        final first = columns[column] ??= FakePart()
+          ..x = slot.x
+          ..z = slot.z
+          ..turn = slot.turn;
+        expect((slot.x, slot.z), (first.x, first.z));
+        expect(slot.turn, first.turn);
+        (depths[column] ??= []).add(slot.depth);
+        pieces++;
+      }
+      for (final column in depths.values) {
+        column.sort();
+        for (var i = 1; i < column.length; i++) {
+          expect(column[i] - column[i - 1], OpenPlace.markMetres);
+        }
+      }
+    }
+    expect(columns, hasLength(2));
+    expect(pieces, greaterThan(12));
+  });
+
+  test('no prop is in the way of a door, whatever stood there', () async {
+    await start({2});
+    renderer.landTriangles = 100;
+    var without = 0;
+    // Each step is longer than the pool, so that every place gets a new prop.
+    for (final hasDoor in [false, true]) {
+      for (var depth = 1000.0; depth < 9000; depth += 63) {
+        final state = at(2, 3, 0, start: depth);
+        final doors = [
+          for (var i = 0; i < 4; i++)
+            FakeDoor(id: i, depth: depth + 6 + 11 * i),
+        ];
+        if (hasDoor) state.doors.addAll(doors);
+        if (kits[2] == null) {
+          await draw(state);
+        } else {
+          surroundings.draw(state, depth, now: 0);
+        }
+        final things = {for (final thing in kits[2]!.things) thing.model};
+        final inTheWay = shown(SceneFinish.land).where(
+          (slot) =>
+              things.contains(slot.model) &&
+              slot.x.abs() < 8 &&
+              slot.z.abs() < 4.5 &&
+              doors.any(
+                (door) =>
+                    slot.depth - door.depth > -1 &&
+                    slot.depth - door.depth < 3.5,
+              ),
+        );
+        if (hasDoor) {
+          expect(inTheWay, isEmpty, reason: '$depth');
+        } else {
+          without += inTheWay.length;
+        }
+      }
+    }
+    expect(without, greaterThan(100));
+  });
+
+  test('the light changes over 3 s from room to room', () async {
+    await start({2});
+    final colours = OpenColours.of(2);
+    final own = OpenColours.kits[2];
+    final (from, to) = (RoomLight.of(2), RoomLight.of(3));
+    expect(from.glow, isNot(to.glow));
+    for (final (into, share) in [(0.0, 0.0), (6.9, 0.5), (13.8, 1.0)]) {
+      await draw(at(2, 3, into));
+      final wanted = OpenPaint(
+        colours,
+        glow: from.glow + (to.glow - from.glow) * share,
+        second: 1,
+        own: own,
+      );
+      final frame = renderer.groups.firstWhere(
+        (group) => identical(group.model, kits[2]!.frame),
+      );
+      expect(
+        frame.look.land!.received,
+        wanted.near.land!.received,
+        reason: '$into m',
+      );
+      expect(frame.look.color, own!.near.first);
+    }
+  });
+
+  test('a kit that is not there in time leaves its world walled', () async {
+    await start({2, 3});
+    // The camera is there, and nothing was loaded before.
+    final state = at(2, 1, 60);
+    surroundings.draw(state, state.cameraDepth, now: 0);
+    expect(shown(SceneFinish.wall), isNotEmpty);
+    await kits.settled(2);
+    for (var i = 0; i < 40; i++) {
+      kits.uploadOne(renderer);
+    }
+    surroundings.draw(state, state.cameraDepth, now: 0);
+    expect(shown(SceneFinish.wall), isNotEmpty);
+    expect(shown(SceneFinish.land), isEmpty);
+    // The next world comes into view.
+    final end = at(2, 6, 138 - 63);
+    surroundings.draw(end, end.cameraDepth, now: 0);
+    expect(kits.has(3), isFalse);
+    // The next run has it at once.
+    expect(surroundings.prepare(state, limit: KitLibrary.againLimit), isNull);
+    surroundings.draw(state, state.cameraDepth, now: 0);
+    expect(shown(SceneFinish.land), isNotEmpty);
+    expect(shown(SceneFinish.wall), isEmpty);
+  });
+
+  test('a gap pane has a ring in an open world, and none in a well', () async {
+    await start({2});
+    final models = await WellModels.load(renderer);
+    final scene = WellScene(renderer, models, balance, kits: kits);
+    for (final (world, rings) in [(2, 1), (1, 0)]) {
+      final state = at(world, 3, 60)
+        ..panes.add(FakePane(id: 1, depth: 1070, type: PaneType.gap));
+      scene.draw(state, 1);
+      await kits.settled(2);
+      for (var i = 0; i < 40; i++) {
+        kits.uploadOne(renderer);
+      }
+      kits.forgetFailures();
+      scene.draw(state, 1);
+      expect(
+        renderer.slots.where(
+          (slot) =>
+              slot.visible && identical(slot.model, models.obstacles.gapRing),
+        ),
+        hasLength(rings),
+        reason: 'world $world',
+      );
+    }
+  });
 
   test('props give way first if there are too many triangles', () async {
     await start({2});

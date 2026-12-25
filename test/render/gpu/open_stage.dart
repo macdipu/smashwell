@@ -68,6 +68,8 @@ class OpenStage {
     await tester.runAsync(() async {
       scene.draw(state, 1);
       await settle();
+      // The game has begun to load rooms before, so nothing was too late.
+      kits.forgetFailures();
     });
     scene.draw(state, 1);
     return await picture(name);
@@ -107,7 +109,8 @@ class OpenStage {
     ..physicalSize = const Size(width * 3.0, height * 3.0)
     ..devicePixelRatio = 3;
 
-  /// From now on [draw] gives what a phone 1080 pixels wide shows.
+  /// From now on [draw] gives what a phone 1080 pixels wide shows. The app draws
+  /// the scene at the full size of the screen: nothing sets `renderScale`.
   void lookClosely() {
     showLarge();
     density = 3;

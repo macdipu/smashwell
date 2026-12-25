@@ -12,8 +12,14 @@ import 'kits.dart';
 class _Uploads extends FakeRenderer {
   final List<SceneModel> sent = [];
 
+  /// The most copies of a model that fit into a draw call here.
+  int most = 32;
+
   @override
-  void upload(SceneModel model) => sent.add(model);
+  void upload(SceneModel model, {int copies = 1}) {
+    sent.add(model);
+    if (copies > most) throw StateError('too large');
+  }
 }
 
 void main() {
@@ -123,6 +129,52 @@ void main() {
     FlutterError.onError = report;
     expect(errors.single.exception, isA<TimeoutException>());
     expect(kits.has(2), isFalse);
+  });
+
+  test('a frame too large to be joined walls its world, once', () async {
+    final errors = <FlutterErrorDetails>[];
+    final report = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    addTearDown(() => FlutterError.onError = report);
+    renderer.most = OpenKit.framesTogether - 1;
+    kits.want(renderer, {2});
+    await kits.settled(2);
+    uploadAll();
+    expect(errors.single.exception, isStateError);
+    expect(kits.has(2), isFalse);
+    expect(kits.loaded, isEmpty);
+    // The ground and the frame.
+    expect(renderer.sent, hasLength(2));
+    kits.want(renderer, {2, 3});
+    await kits.settled(3);
+    expect(kits.loaded, {3}, reason: 'the others still load');
+  });
+
+  test('the kit where runs begin stays, all others are freed', () async {
+    kits.enter(renderer);
+    await kits.prepare(renderer, 2);
+    final kit = kits[2];
+    kits.want(renderer, {4, 3});
+    await kits.settled(3);
+    await kits.settled(4);
+    uploadAll();
+    expect(kits.loaded, {2, 3, 4});
+    kits.leave(renderer);
+    expect(kits.loaded, {2});
+    final read = source.files.length;
+    await kits.prepare(renderer, 2);
+    expect(kits[2], same(kit));
+    expect(source.files, hasLength(read));
+    // A run from another world.
+    await kits.prepare(renderer, 1);
+    expect(kits.loaded, isEmpty);
+  });
+
+  test('only the first run of the app may wait long', () {
+    expect(kits.enter(1), KitLibrary.loadLimit);
+    kits.leave(1);
+    expect(kits.enter(2), KitLibrary.againLimit);
+    expect(KitLibrary.againLimit, lessThan(const Duration(seconds: 1)));
   });
 
   test('preparing a walled world does nothing', () async {
