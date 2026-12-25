@@ -28,7 +28,7 @@ final class AnalyticsFile implements AnalyticsSink {
 
   /// In every line, because lines of different versions can share the file.
   /// Raise this when the shape of an event changes.
-  static const _version = 1;
+  static const _version = 2;
 
   static const _lineEnd = 10;
 

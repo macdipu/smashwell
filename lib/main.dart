@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_android/path_provider_android.dart';
+import 'package:smashwell/app/analytics/analytics_file.dart';
+import 'package:smashwell/app/analytics/phone_model.dart';
+import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/app.dart';
 import 'package:smashwell/app/audio/android_feedback.dart';
 import 'package:smashwell/app/audio/android_music.dart';
@@ -56,11 +59,20 @@ Future<void> main() async {
     balance,
     await WellModels.loadShards(rootBundle),
   );
-  final folder = await PathProviderAndroid().getApplicationSupportPath();
+  final folder = Directory(
+    (await PathProviderAndroid().getApplicationSupportPath())!,
+  );
+  final save = SaveStore.open(folder);
+  // The only one, because two would write over each other.
+  final analytics = RunAnalytics(
+    sink: AnalyticsFile(folder),
+    countRun: save.addRun,
+  );
+  unawaited(readPhoneModel().then((model) => analytics.phoneModel = model));
   await sounds;
   runApp(
     App(
-      save: SaveStore.open(Directory(folder!)),
+      save: save,
       feedback: feedback,
       music: music,
       newSim: () {
@@ -75,6 +87,7 @@ Future<void> main() async {
         streakLevels: balance.streakLevels,
         feedback: feedback,
         music: music,
+        analytics: analytics,
         onEvents: onEvents,
         onFailed: onFailed,
       ),

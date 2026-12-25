@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/screens/power_up_button.dart';
@@ -20,6 +21,7 @@ class PlayingView extends StatefulWidget {
     required this.streakLevels,
     required this.feedback,
     required this.music,
+    required this.analytics,
     required this.onEvents,
     required this.onFailed,
     this.renderer,
@@ -34,9 +36,10 @@ class PlayingView extends StatefulWidget {
   final int lowBalls;
   final List<int> streakLevels;
 
-  /// Both outlive this view. An error in them does not stop the run.
+  /// All three outlive this view. An error in them does not stop the run.
   final FeedbackService feedback;
   final MusicService music;
+  final RunAnalytics analytics;
   final void Function(List<GameEvent>) onEvents;
   final VoidCallback onFailed;
 
@@ -53,13 +56,15 @@ class PlayingView extends StatefulWidget {
 
 class _PlayingViewState extends State<PlayingView> {
   late final RunLog _log = RunLog(widget.name, write: widget.writeLog);
+  late final RunRecord _record;
   bool _ended = false;
   late final AppLifecycleListener _lifecycle;
 
-  /// A run never depends on its sounds, so an error in them is only reported.
-  static void _guard(VoidCallback useFeedback) {
+  /// A run never depends on its sounds or on analytics, so an error in them is
+  /// only reported.
+  static void _guard(VoidCallback use) {
     try {
-      useFeedback();
+      use();
     } on Object catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -81,6 +86,7 @@ class _PlayingViewState extends State<PlayingView> {
       ),
     );
     _guard(() => widget.music.onEvents(events));
+    _guard(() => _record.onEvents(events, widget.sim.state));
     if (events.last is RunEnded) {
       _ended = true;
       _log.end('ended', widget.sim.state);
@@ -88,14 +94,22 @@ class _PlayingViewState extends State<PlayingView> {
     widget.onEvents(events);
   }
 
+  void _onFrame() {
+    _guard(() => widget.music.onFrame(widget.sim.state));
+    final data = WidgetsBinding.instance.platformDispatcher.frameData;
+    _guard(() => _record.onFrame(data.frameNumber));
+  }
+
   void _onFailed() {
     _log.end('FAILED', widget.sim.state);
+    _guard(() => _record.failed(widget.sim.state));
     widget.onFailed();
   }
 
   bool get _standsStill => !TickerMode.valuesOf(context).enabled;
 
   void _setPaused({required bool paused}) {
+    if (paused) _record.onPause();
     if (paused != widget.music.paused) {
       _guard(() => widget.music.paused = paused);
     }
@@ -107,6 +121,7 @@ class _PlayingViewState extends State<PlayingView> {
   @override
   void initState() {
     super.initState();
+    _record = widget.analytics.start(widget.sim.state);
     // The screen around this view pauses the run when the app is left, but the
     // [TickerMode] changes only with the next frame. If the app is back before
     // that frame, nothing may sound in between.
@@ -134,6 +149,8 @@ class _PlayingViewState extends State<PlayingView> {
   void deactivate() {
     _guard(() => widget.feedback.leaveRun(ended: _ended));
     _guard(() => widget.music.leaveRun(ended: _ended));
+    // Does nothing if the run is over already.
+    _guard(() => _record.left(widget.sim.state));
     super.deactivate();
   }
 
@@ -153,7 +170,7 @@ class _PlayingViewState extends State<PlayingView> {
         sim: widget.sim,
         onEvents: _onEvents,
         onFailed: _onFailed,
-        onFrame: (_) => _guard(() => widget.music.onFrame(widget.sim.state)),
+        onFrame: (_) => _onFrame(),
         log: _log,
         renderer: widget.renderer,
       ),

@@ -48,6 +48,9 @@ class RunLog {
   /// The newest frame whose times are in.
   int? _lastTimed;
 
+  /// The newest frame in [_log].
+  int _lastAdded = 0;
+
   /// The frames around each pause: the last before it and the first after it.
   final List<(int, int)> _pauses = [];
   bool _isPaused = false;
@@ -177,12 +180,14 @@ class RunLog {
     for (final (before, after) in _pauses) {
       if (number > before && number < after) return;
       final last = _log.lastFinish;
-      if (number == after && last != null) {
+      // The first frame after a pause may never get times.
+      if (last != null && _lastAdded <= before && number >= after) {
         // As if it came right after the frame before the pause.
         _pausedTime = finish - last - _second ~/ stepsPerSecond;
       }
     }
     if (_log.length == 0) _start = finish;
+    _lastAdded = number;
     _log.add(finish: finish - _pausedTime, build: build, raster: raster);
   }
 

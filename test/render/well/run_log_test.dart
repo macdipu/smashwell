@@ -102,6 +102,18 @@ void main() {
     expect(line, contains('1 pauses'));
   });
 
+  test('a pause does not count when no times come for the frame after it', () {
+    play(100, 200);
+    log.paused();
+    play(260, 400);
+    time(100, 200);
+    clock += 60000000;
+    time(262, 400);
+    final line = log.line('ended');
+    expect(line, contains('average 60.0 fps, lowest 59'));
+    expect(line, contains('0 of 237 frames over 22 ms'));
+  });
+
   test('counts what happened', () {
     log.events(const [
       BallThrown(ballsInThrow: 1, cost: 1, ballsLeft: 29),

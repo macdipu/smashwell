@@ -75,9 +75,9 @@ class SaveStore {
   /// Raise this when an older app could no longer read the file, and convert
   /// older files in [_read].
   ///
-  /// `bestDepth`, `settings`, `worldReached` and `music` in the settings came
-  /// later, but are only extra entries. So the build of the fun test (e5fccfb)
-  /// and this one can read each other's file.
+  /// `bestDepth`, `settings`, `worldReached`, `runs` and `music` in the
+  /// settings came later, but are only extra entries. So the build of the fun
+  /// test (e5fccfb) and this one can read each other's file.
   static const _version = 3;
 
   static const PlayerCounts _newPlayer = (
@@ -98,6 +98,7 @@ class SaveStore {
   List<PlayerCounts> _players = [_newPlayer];
   double _bestDepth = 0;
   int _worldReached = 1;
+  int _runs = 0;
   Settings _settings = _defaultSettings;
   bool _countsLost = false;
   bool _unreadable = false;
@@ -114,6 +115,9 @@ class SaveStore {
   /// The world where the last finished run ended. 0 is Endless. World 1 before
   /// the first run, and in a save of an older build.
   int get worldReached => _worldReached;
+
+  /// Runs started on this phone, whoever played them and however they ended.
+  int get runs => _runs;
 
   Settings get settings => _settings;
 
@@ -171,6 +175,13 @@ class SaveStore {
       broken: now.broken,
       finishedRun: true,
     ));
+  }
+
+  /// Counts a run that starts now, and returns its number, from 1.
+  int addRun() {
+    _runs++;
+    _write();
+    return _runs;
   }
 
   void changeSettings(Settings Function(Settings now) change) {
@@ -254,6 +265,7 @@ class SaveStore {
     if (json['worldReached'] case final int world when world >= 0) {
       _worldReached = world;
     }
+    if (json['runs'] case final int runs when runs >= 0) _runs = runs;
     if (json['settings'] case final Map<String, Object?> saved) {
       bool read(String name, {required bool orElse}) => switch (saved[name]) {
         final bool value => value,
@@ -311,6 +323,7 @@ class SaveStore {
             'countsLost': _countsLost,
             'bestDepth': _bestDepth,
             'worldReached': _worldReached,
+            'runs': _runs,
             'settings': {
               'music': _settings.music,
               'sound': _settings.sound,

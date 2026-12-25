@@ -49,6 +49,7 @@ void main() {
       'countsLost': false,
       'bestDepth': 0.0,
       'worldReached': 1,
+      'runs': 0,
       'settings': {
         'music': true,
         'sound': true,
@@ -279,6 +280,25 @@ void main() {
       expect(save.bestDepth, 0);
       expect(save.players, [counts(replays: 1, ran: true)]);
     });
+
+    test('runs are counted on over restarts and players', () {
+      final save = SaveStore.open(folder);
+      expect([save.addRun(), save.addRun()], [1, 2]);
+      save.startNextPlayer();
+      expect(SaveStore.open(folder).addRun(), 3);
+      expect(SaveStore.open(folder).runs, 3);
+      expect(SaveStore.open(folder).players, [counts(), counts()]);
+    });
+
+    for (final runs in [null, -1, 2.5, 'x']) {
+      test('a run count that is $runs starts at 0 and costs nothing else', () {
+        file.writeAsStringSync(jsonEncode({...written(), 'runs': runs}));
+        final save = SaveStore.open(folder);
+        expect(save.runs, 0);
+        expect(save.bestDepth, 120);
+        expect(save.countsLost, isFalse);
+      });
+    }
 
     test('a save of the build without music has it on', () {
       final json = written();

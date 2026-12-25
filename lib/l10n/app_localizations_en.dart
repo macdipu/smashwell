@@ -135,7 +135,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyText =>
-      'Smashwell saves your best depth, your settings and how many runs were played. All of it stays on this phone.\n\nThe game does not use the internet. It has no accounts and no ads, and it does not ask who or where you are.\n\nRemoving the game from your phone deletes everything it saved.';
+      'Smashwell saves your best depth, the world you reached, your settings and how many runs were played.\n\nIt also keeps notes on your latest runs: how deep and how long they were, the balls you had in each room, what you crashed into, the power-ups you used, how each run ended, how smoothly the game ran, and the model of your phone.\n\nAll of it stays on this phone. Nothing is sent to anyone, and the game does not use the internet. It has no accounts and no ads, and it does not ask who or where you are.\n\nRemoving the game from your phone deletes everything it saved.';
 
   @override
   String get credits => 'Credits';

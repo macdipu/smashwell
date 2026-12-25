@@ -24,7 +24,7 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 | Continue offer | Watch an ad for 15 balls, No thanks | Both buttons visible at once. Closes after 6 s |
 | Game over | Depth, best depth, world reached, Play again, Home, Settings | Play again is the largest button, works within 1 s. A new best depth, in whole metres, says so and lights the well in the accent colour. A run that broke down is never one |
 | World select | 24 worlds in a scrolling list, locked or unlocked | Shows each world's start depth and says the run does not count for best depth |
-| Settings | Music, sound, vibration, reduced motion, privacy, credits | Changes apply at once and are saved. Privacy and credits open their own page. Credits list the licence of each package |
+| Settings | Music, sound, vibration, reduced motion, privacy, credits | Changes apply at once and are saved. Privacy and credits open their own page. Privacy says what the game keeps, also for analytics (`docs/release.md`), and that nothing is sent. Credits list the licence of each package |
 
 A first-time player reaches the first throw in one tap. There are no tutorial text screens.
 
