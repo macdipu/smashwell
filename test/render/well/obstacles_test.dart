@@ -162,6 +162,10 @@ void main() {
           expect(place.z, closeTo(state.z, 1e-5));
           // Turns counted from the start of the run, evenly.
           final angle = 0.7 + (sim.state.step - 1 + alpha) / 150 * 2 * math.pi;
+          // The opening is on +x in the file. At the rim, one step is 0.13 m.
+          final rim = pane.matrix.transformed3(Vector3(shaft, 0, 0));
+          expect(rim.x, closeTo(state.x + shaft * math.cos(angle), 1e-3));
+          expect(rim.z, closeTo(state.z + shaft * math.sin(angle), 1e-3));
           final x = state.x + middle * math.cos(angle);
           final z = state.z + middle * math.sin(angle);
           final opening = openingOf(pane, x, z);

@@ -19,6 +19,7 @@ import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/well_models.dart';
+import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -196,14 +197,20 @@ void main() {
       for (final wall in models.walls) wall.model,
       ...models.props,
       models.ball,
-      models.pane(PaneType.flat),
-      models.pane(PaneType.gap),
+      models.glints,
+      models.obstacles.door,
+      models.obstacles.button,
+      models.obstacles.rods,
+      models.obstacles.openingRing,
+      models.obstacles.thickLine,
       models.gem(GemKind.amber),
       models.powerUp(PowerUpKind.rain),
-      for (final pattern in WellModels.flatPatterns)
-        models.brokenPane(PaneType.flat, pattern),
-      for (final pattern in WellModels.gapPatterns)
-        models.brokenPane(PaneType.gap, pattern),
+      for (final type in PaneType.values)
+        if (models.patterns(type).isNotEmpty) ...[
+          models.pane(type),
+          for (final pattern in models.patterns(type))
+            models.brokenPane(type, pattern),
+        ],
     ].cast<LoadedModel>();
     for (final model in loaded) {
       expect(model.warm, isTrue);
@@ -215,6 +222,17 @@ void main() {
         expect(surface.recreateResource, isFalse, reason: 'on the GPU');
       }
     }
+
+    // The scene makes no shapes of its own, which would still be cold.
+    WellScene(
+      renderer,
+      models,
+      Balance.parse(File('assets/config/balance.json').readAsStringSync()),
+    );
+    renderer
+      ..warmUpDraws = 0
+      ..warmUp();
+    expect(renderer.warmUpDraws, 0);
   });
 
   gpuTest('warming up draws rims and every finish too', () async {

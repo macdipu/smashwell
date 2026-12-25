@@ -20,15 +20,8 @@ class Obstacles {
     this._balance, {
     required this.viewEnd,
     required this.tooMany,
-  }) : _openingRing = renderer.ring(
-         radius: _balance.rotatingSize * _balance.physics.shaftRadius,
-         width: _ringWidth,
-       ),
-       _thickLine = renderer.ring(
-         radius: _balance.physics.shaftRadius - _thickLineInside,
-         width: _thickLineWidth,
-       ) {
-    _lines = renderer.addSlots(_mostLines, _openingRing, ObstacleLooks.rods);
+  }) {
+    _lines = renderer.addSlots(_mostLines, _models.openingRing, _hidden);
     _halves = renderer.addSlots(2 * _mostDoors, _models.door, _hidden);
     _buttons = renderer.addSlots(2 * _mostDoors, _models.button, _hidden);
     _rods = renderer.addSlots(
@@ -49,14 +42,6 @@ class Obstacles {
   static const _mostDoors = 4;
   static const _mostRods = 8;
 
-  /// `gapRingWidth` in `tools/assets/style.json`.
-  static const _ringWidth = 0.05;
-
-  // How the second line of thick glass looks, chosen by eye: far enough from
-  // the bright rim to be seen apart from it 30 m away.
-  static const _thickLineInside = 0.45;
-  static const _thickLineWidth = 0.07;
-
   /// How far the lines are above the origin of a pane, which is 0.03 m below
   /// the top of the thickest. The rest keeps the glass from hiding them when
   /// they are far away.
@@ -69,8 +54,6 @@ class Obstacles {
 
   final ObstacleModels _models;
   final Balance _balance;
-  final SceneModel _openingRing;
-  final SceneModel _thickLine;
 
   /// Nothing further from the camera than this is drawn.
   final double viewEnd;
@@ -197,7 +180,7 @@ class Obstacles {
       final angle = _mix(pane.previousAngle, pane.angle, mix);
       _lines[used++]
         ..show(
-          turns ? _openingRing : _thickLine,
+          turns ? _models.openingRing : _models.thickLine,
           turns ? ObstacleLooks.openingRing(look) : ObstacleLooks.thickLine,
         )
         ..visible = true
