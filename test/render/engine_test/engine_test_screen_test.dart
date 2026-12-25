@@ -39,6 +39,20 @@ class _Renderer implements SceneRenderer {
   @override
   SceneModel sparks(List<double> lengths) => throw UnimplementedError();
   @override
+  SceneModel hangingLines(
+    List<double> lengths, {
+    required double radius,
+    required double width,
+    required List<double> directions,
+  }) => throw UnimplementedError();
+  @override
+  SceneModel arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) => throw UnimplementedError();
+  @override
   SceneModel ring({required double radius, required double width}) =>
       throw UnimplementedError();
   Object? failure;

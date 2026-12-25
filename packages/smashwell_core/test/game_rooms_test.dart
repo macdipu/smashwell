@@ -19,7 +19,7 @@ const _tooClose = {'w05_thick_after_door', 'w06_rods_after_door'};
 
 /// The most that the renderer can show within [_view] metres.
 const ({int panes, int rods, int doors}) _mostInView = (
-  panes: 16,
+  panes: 48,
   rods: 8,
   doors: 4,
 );

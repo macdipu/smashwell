@@ -248,11 +248,12 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
   - Rotating panes and their remains must be drawn at `x` and `z` of the pane, and their opening needs a ring like that of gap panes. Draw thick glass 0.045 m higher than its depth, whole and broken. Replace the stand-ins in `well_models.dart`, and correct the heights in the comment of `vertex_inputs.glsl`. See the open entries in `docs/decisions.md`.
   - Result: all four are drawn and follow the rules in a test room that only tests can open. Reviewed: no picture disagrees with the rules, and 16 of 17 faults made on purpose were found; the last has a test now. At most 119 draw calls and 51,692 triangles. No frame rate was measured, and nothing ran on a phone. Frames, landmarks and the door in the open w04 wait for T029c.
-- [~] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
+- [x] **T035b Draw obstacles, worlds 7 to 12** · renderer · needs T032, T033b, T035a · architecture, levels
   - Accept: every obstacle type appears and works in a test room.
   - Find blades by name and draw all 8 with one draw call. Place the Heart model 0.06 m above the middle of its glass. Show its cracked layers and the line between linked panes. See `docs/assets.md` and the open entries in `docs/decisions.md`.
   - The blades of an iris slide by `Balance.irisBlades`, and need 0.49 m beyond the shaft. The glowing line of linked panes and the dust of wind have no rules yet.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
+  - Result: all six are drawn and follow the rules in a test room that only tests can open. Reviewed: 60 simulated runs through real rooms showed no picture that disagrees with the rules, and all 25 faults made on purpose were found. Linked panes got marks after the review. At most 142 draw calls and 43,460 triangles. No frame rate was measured, and nothing ran on a phone.
 - [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
   - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
   - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
