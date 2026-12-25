@@ -30,7 +30,7 @@ import preview_gems  # noqa: E402
 import preview_play  # noqa: E402
 import shards  # noqa: E402
 
-BLADES = 8
+BLADES = shards.BLADES["iris"]
 
 
 def blade_shift(blade, opening):
@@ -43,23 +43,20 @@ def blade_shift(blade, opening):
     return far * math.cos(way), -far * math.sin(way)
 
 
-def blade_of(obj):
+def blade_of(obj, pane):
     """The blade that an object of an iris pane is, or that it lies in."""
     if obj.name.startswith("blade_"):
         return int(obj.name.split("_")[1].split(".")[0])
-    x, y = obj.location[:2]
-    return int(math.atan2(-y, x) % math.tau / (math.tau / BLADES))
+    return shards.blade_at(obj.location, pane)
 
 
-def fallen(folder, name, opening, hit):
+def fallen(folder, name, opening, hit, pane):
     """Names of the shards that a hit releases, where the blades are at this opening."""
     pieces = shards.from_data(glb.strict_json((folder / f"{name}.json").read_text("utf-8")))
     hit = hit[0], -hit[1]
 
     def distance(shard):
-        x, y = shard.centre
-        shift = (0, 0) if not opening else blade_shift(
-            int(math.atan2(-y, x) % math.tau / (math.tau / BLADES)), opening)
+        shift = blade_shift(shards.blade_at(shard.centre, pane), opening) if opening else (0, 0)
         return shards.distance_to(shard.outline, (hit[0] - shift[0], hit[1] - shift[1]))
     radius = asset_config.load_balance()[0]["physics"]["breakRadius"]
     standing = {s.id for s in pieces if distance(s) > radius}
@@ -87,16 +84,19 @@ def main():
         name, _, opening = entry.partition(":")
         opening = float(opening or 0)
         path = preview_gems.find(args.dir, name)
+        pane = shards.pane_settings(style, name.split("_")[1])
+        if opening and not pane.blades:
+            parser.error(f"{name} has no blades to open")
 
         def fill(distance):
             objects, _ = preview.add_asset(path)
-            gone = (fallen(path.parent, name, opening, args.hit)
+            gone = (fallen(path.parent, name, opening, args.hit, pane)
                     if args.hit and "_break_" in name else ())
             preview.draw_as_game(objects, style, asset_config.material_values(style, name))
             for obj in objects:
                 if obj.name in gone:
                     obj.hide_render = True
-                x, y = blade_shift(blade_of(obj), opening) if opening else (0, 0)
+                x, y = blade_shift(blade_of(obj, pane), opening) if opening else (0, 0)
                 obj.location = obj.location.x + x, obj.location.y + y, -distance
         return fill
 

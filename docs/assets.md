@@ -200,7 +200,7 @@ A broken pane passes only if its GLB and JSON agree: the same shards, centres an
 
 - **The same shape as a flat pane.** Its look comes from the colour and opacity in `style.json`. Its four patterns have seeds of their own, so it does not break like flat glass.
 
-`packages/smashwell_core/test/rotating_files_test.dart` plays the rules with the shard files of rotating panes. Until they are in `assets/`, it is skipped without `GLASS_FOLDER`:
+`packages/smashwell_core/test/rotating_files_test.dart` plays the rules with the shard files of rotating panes, and `iris_linked_heart_files_test.dart` with those of the three types below. Until they are in `assets/`, they are skipped without `GLASS_FOLDER`. The folder needs the flat and gap files too, to compare with:
 
 ```bash
 cd packages/smashwell_core
@@ -236,6 +236,9 @@ The numbers of the iris come from `irisPane` in the balance. Angles here go from
 
 - **What opens** is a regular polygon with 8 sides, `opening` from its middle to each side. Neighbours keep touching along their common line and never overlap.
 - **The whole model** has one object for each blade, `blade_0` to `blade_7`, because each moves by itself. The sides along the cuts are drawn, because the camera sees them when the pane is open.
+- **Where the blades are in the file:** all have the middle of the pane as their origin, and none has a place of its own. So move a blade by the way in the table and nothing else. Each has a bevel on every side. Closed, the cuts are 8 white lines that meet in the middle, which no other whole pane has. The side at the rim is left out: it turns away from the axis, also when the pane is open.
+- **Four patterns of its own:** each blade breaks by itself, so no crack goes from one blade to the next and the breaks look right however far the pane is open. The web has two rings, the burst splits every blade from its tip to the rim, the mosaic has slanted cracks, and in the slabs all cracks are side by side. The 8 cuts are in all of them, as cracks.
+- **`check.py`** works out every corner of each blade from the angles above and refuses any other place, number or order. It refuses a shard that reaches over a cut.
 - **At the rim** one end of an open blade reaches up to 0.49 m past the shaft, where frames start at 3.005 m. At its other end up to 0.22 m has no glass.
 - **Broken:** the shards that are left stay as far out as their blade was. The game turns the pane around the axis after the slide, by the turn from the seed.
 
@@ -297,6 +300,7 @@ blender --background --factory-startup --python-exit-code 1 \
 | Old prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
 | Whole gap or rotating pane | 420 triangles, with the side of its opening |
+| Whole iris pane | 300 triangles, 8 blades at their angles, with the sides along the cuts |
 | Broken pane | 12 to 24 shards, 76 triangles each, at most 7 corners in the JSON |
 | Gem | 80 triangles, at least 20 facets seen from above, none over 20% of the view, neighbours differ in brightness by 0.1 on average at every turn |
 | Broken gem | 8 pieces of 6% to 22% of the gem, 32 triangles each. Together they are the whole gem, with no gap |
@@ -335,6 +339,8 @@ A broken pane has 620 to 928 triangles instead of 214. It counts in full while a
 
 **Gap panes.** A whole one has 416 triangles, 202 more than a flat one, and a broken one 956 to 1,130. If all 16 panes are gap panes the total is 56,002, counting 3,234 for 60 flying shards of pattern 3. With power-ups under 320 triangles it is 54,210, and 8 broken ones fit, each adding up to 714.
 
+**Iris panes** have 280 triangles whole, 35 for each blade, and 668 to 720 broken. That is less than gap panes. A blade is an object of its own, so eight of them must share one draw call, as shards do.
+
 **Linked and Heart panes** have 214 triangles whole. Broken ones have 620 to 892 and 618 to 950, so the largest Heart pattern adds up to 736 instead of 714. There is only one Heart pane in the game.
 
 **Rotating, thick and frosted panes** cost no more than gap and flat ones. A whole rotating pane has 416 triangles and a broken one 898 to 1,112. Whole thick and frosted ones have 214, and broken ones 618 to 900.
@@ -354,7 +360,7 @@ A broken pane adds up to 714. Doors and rods count as panes in the budget of a r
 
 **Power-up models must stay under 320 triangles.** With that the total is at most 50,372, which leaves room for 13 broken flat panes.
 
-**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. The iris, linked and heart panes and the music are estimates too.
+**Size of all assets.** Open kits are not made yet. Their size is worked out from the most triangles they may have, at 41 bytes each, as in the walls of world 1. The music is an estimate too.
 
 | Part | Files | MB |
 | --- | --- | --- |

@@ -26,6 +26,11 @@ Panes with an opening
     patterns. The two are never more than OPENING_SLACK_M apart.
     The sides of the opening are drawn, because the camera sees them.
 
+Iris panes
+    `pane_settings(style, "iris")` gives a closed pane with 8 blades. Every shard lies in one of
+    them, and the whole pane is made of `whole_blades`, one object for each, called `blade_name(3)`:
+    "blade_3". The game slides each blade by itself.
+
 Coordinates in this module (Blender)
     Metres. The pane is centred on the origin and lies flat in the X-Y plane, with Z up.
     Outlines run counter-clockwise seen from above (+Z, the side the player falls from).
@@ -105,11 +110,15 @@ MERGE_M = 1e-3        # A rim corner this close to a crack is left out. It moves
 # That of a gap pane ends 0.75 m from the axis, so the camera's circle of 0.6 m is all glass, and
 # leaves 0.45 m of glass at the rim. That of a rotating pane swings over the axis.
 OPENINGS = {"gap": (0.55, 0.3), "rotating": (0.15, 0.3)}
+# How many blades an iris pane has: `irisPane.blades` in the balance. They meet in the middle, and
+# the first cut between two of them runs along +x. The rim has a corner at every cut.
+BLADES = {"iris": 8}
 OPENING_SIDES = 40     # Of the models. As round as the rim: 0.4 pixels off at 10 m.
 OPENING_SLACK_M = 0.04  # Between the opening in the shard data and the round one.
 MAX_GAP_PANE_TRIANGLES = 420  # The opening's edge adds 200 to a flat pane.
+MAX_IRIS_PANE_TRIANGLES = 300  # 8 blades of 35.
 
-Pane = namedtuple("Pane", "radius thickness bevel opening", defaults=(None,))
+Pane = namedtuple("Pane", "radius thickness bevel opening blades", defaults=(None, 0))
 Opening = namedtuple("Opening", "distance radius")  # Metres. Its middle is at (distance, 0).
 Shard = namedtuple("Shard", "id centre outline neighbours touches_rim")
 
@@ -129,7 +138,7 @@ def pane_settings(style, pane_type="flat"):
              else min(style["choices"]["bevelWidthM"], thickness / 2))
     return Pane(radius, thickness, bevel,
                 Opening(*(radius * share for share in OPENINGS[pane_type]))
-                if pane_type in OPENINGS else None)
+                if pane_type in OPENINGS else None, BLADES.get(pane_type, 0))
 
 
 def heights(pane):
@@ -139,7 +148,10 @@ def heights(pane):
 
 def _check_pane(pane):
     sizes = pane._asdict()
-    opening = sizes.pop("opening")
+    opening, blades = sizes.pop("opening"), sizes.pop("blades")
+    if type(blades) is not int or blades < 0 or blades and (opening or RIM_SIDES % blades):
+        raise ShardError(f"pane blades: {blades!r} do not fit the {RIM_SIDES} sides of the rim, "
+                         "or there is an opening")
     if opening is not None:
         if not isinstance(opening, Opening):
             raise ShardError(f"pane opening: {opening!r} is not an Opening")
@@ -193,6 +205,22 @@ def rim_outline(pane, sides=RIM_SIDES):
 def round_rim(pane):
     """The edge of the models. It has every corner of `rim_outline`, and more between them."""
     return rim_outline(pane, RIM_SIDES * ROUND_STEPS)
+
+
+def blade_outline(pane, blade, sides=RIM_SIDES):
+    """One blade of a closed iris pane, anticlockwise from the middle of the pane.
+
+    The game counts blades from +x towards +z, which is -y here.
+    """
+    rim, wide = rim_outline(pane, sides), sides // pane.blades
+    first = sides - (blade + 1) * wide
+    return [(0.0, 0.0), *(rim[(first + i) % sides] for i in range(wide + 1))]
+
+
+def blade_at(point, pane):
+    """The blade of a closed iris pane that holds this point."""
+    angle = math.atan2(-point[1], point[0]) % math.tau
+    return min(int(angle * pane.blades / math.tau), pane.blades - 1)
 
 
 def round_opening(pane):
@@ -734,6 +762,108 @@ def _ring_slabs(rng, pane, rim):
 _RING_MAKERS = {1: _gap_web, 2: _ring_burst, 3: _ring_mosaic, 4: _ring_slabs}
 
 
+# The same four styles for an iris pane. Its blades move, so each breaks by itself: its cracks stay
+# inside it, and look right however far the pane is open. The 8 cuts between blades are in all four
+# patterns, and with 24 shards at most, a blade has 3 at most.
+
+def _along(outline, at):
+    """A place on the first (at > 0) or last (at < 0) side of a blade, this far from its tip."""
+    end = outline[1] if at > 0 else outline[-1]
+    share = abs(at) / math.hypot(*end)
+    return end[0] * share, end[1] * share
+
+
+def _blade_web(rng, pane, rim):
+    """Two rings, in line from blade to blade while the pane is closed."""
+    rings = [[pane.radius * rng.uniform(low, high) for _ in range(pane.blades)]
+             for low, high in ((0.17, 0.25), (0.46, 0.60))]
+    pieces = []
+    for blade in range(pane.blades):
+        outline = rest = blade_outline(pane, blade)
+        for ring in rings:  # Its first side here is the cut to the next blade.
+            piece, rest = _split(rest, _along(outline, ring[(blade + 1) % pane.blades]),
+                                 _along(outline, -ring[blade]))
+            pieces.append(piece)
+        pieces.append(rest)
+    return pieces
+
+
+def _blade_burst(rng, pane, rim):
+    """Every blade is split from its tip to the rim: a long dagger beside a shorter wedge."""
+    pieces = []
+    for blade in range(pane.blades):
+        middle = -math.tau * (blade + rng.uniform(0.4, 0.6)) / pane.blades
+        halves = _split(blade_outline(pane, blade), (0.0, 0.0), _polar(pane, 1, middle))
+        dagger, wedge = halves if rng.random() < 0.5 else halves[::-1]
+        way = math.atan2(*centroid(wedge)[::-1])
+        start = _polar(pane, rng.uniform(0.34, 0.60), way)
+        pieces += [dagger, *_split(wedge, start, _ahead(
+            start, way + math.pi / 2 + rng.uniform(-0.35, 0.35)))]
+    return pieces
+
+
+def _blade_mosaic(rng, pane, rim):
+    """Two or three uneven Voronoi cells in every blade. Most of their cracks are slanted: they run
+    neither out like the cuts nor around like the rings of a web."""
+    def slanted(cells, cuts):
+        """The share of the cracks inside a blade that is 20 to 65 degrees off the way out."""
+        some = total = 0.0
+        for a, b in (edge for cell in cells for edge in _edges(cell)):
+            middle = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+            if any(abs(_side(p, q, middle)) <= NEAR for p, q in _edges(cuts)):
+                continue
+            off = abs((math.atan2(b[1] - a[1], b[0] - a[0]) - math.atan2(*middle[::-1])
+                       + math.pi / 2) % math.pi - math.pi / 2)
+            total += math.dist(a, b)
+            some += math.dist(a, b) * (math.radians(20) < off < math.radians(65))
+        return some / total if total else 0.0
+
+    pieces = []
+    for blade in range(pane.blades):
+        outline = blade_outline(pane, blade)
+        for _ in range(400):  # A bad blade does not spoil the others.
+            points = [_polar(pane, rng.uniform(low, high),
+                             -math.tau * (blade + rng.uniform(0.1, 0.9)) / pane.blades)
+                      for low, high in ((0.15, 0.4), (0.45, 0.95), (0.45, 0.95))]
+            points = points[:rng.choice((2, 3, 3, 3))]
+            cells = []
+            for p in points:
+                cell = outline
+                for q in points:
+                    if q is not p and cell:
+                        mid = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+                        cell = _split(cell, mid, (mid[0] + p[1] - q[1], mid[1] + q[0] - p[0]))[0]
+                cells.append(_tidy(cell))
+            if (not any(_has_chip(c) or width(c) < 0.25 for c in cells)
+                    and slanted(cells, outline) > 0.7
+                    and all(not 0 < _contact(c, other) < 2 * MIN_CONTACT_M
+                            for c in cells for other in pieces)):
+                break
+        pieces += cells
+    return pieces
+
+
+def _blade_slabs(rng, pane, rim):
+    """Four long cracks side by side, along two of the cuts. Blades slide without turning, so
+    they stay side by side."""
+    lines = []
+    for low, high in ((-0.60, -0.48), (-0.24, -0.15), (0.15, 0.24), (0.48, 0.60)):
+        start = 0.0, pane.radius * rng.uniform(low, high)
+        lines.append((start, _ahead(start, rng.uniform(-0.05, 0.05))))
+    pieces = []
+    for blade in range(pane.blades):
+        rest = blade_outline(pane, blade)
+        for line in lines:
+            if rest:
+                rest, piece = _split(rest, *line)
+                pieces.append(piece)
+        pieces.append(rest)
+    return [piece for piece in pieces if len(piece) > 2 and area(piece) > NEAR]
+
+
+_BLADE_MAKERS = {1: _blade_web, 2: _blade_burst, 3: _blade_mosaic, 4: _blade_slabs}
+
+
 # --- Cutting and checking --------------------------------------------------
 
 def make_shards(outlines, pane):
@@ -753,8 +883,8 @@ def cut_pane(pane, seed, pattern):
     _check_pane(pane)
     rng = random.Random(seed)
     rim = rim_outline(pane)
-    makers = (_RING_MAKERS if _opens_the_middle(pane) else _GAP_MAKERS if pane.opening
-              else _MAKERS)
+    makers = (_BLADE_MAKERS if pane.blades else _RING_MAKERS if _opens_the_middle(pane)
+              else _GAP_MAKERS if pane.opening else _MAKERS)
     found = []
     for _ in range(MAX_TRIES):
         outlines = makers[pattern](rng, pane, rim)
@@ -860,6 +990,20 @@ def opening_problems(shards, pane):
     return [] if abs(missing) <= NEAR else [f"{missing:+.4f} m2 of glass is missing"]
 
 
+def _across_blades(shards, pane):
+    """Shards that reach over a cut between two blades. The game refuses such a file."""
+    found = []
+    for s in shards:
+        blade = blade_at(centroid(s.outline), pane)
+        high, low = (-math.tau * (blade + side) / pane.blades for side in (0, 1))
+        inside = [min(p[1] * math.cos(low) - p[0] * math.sin(low),
+                      p[0] * math.sin(high) - p[1] * math.cos(high)) for p in s.outline]
+        if min(inside) < -NEAR:
+            found.append(f"shard {s.id}: reaches over a cut between two blades by "
+                         f"{-min(inside):.4f} m")
+    return found
+
+
 def _is_point(value):
     return (isinstance(value, (tuple, list)) and len(value) == 2
             and all(isinstance(v, (int, float)) and math.isfinite(v) for v in value))
@@ -926,6 +1070,8 @@ def problems(shards, pane):
     loose = [s.id for s in shards if s.id not in _held(shards, {s.id for s in shards})]
     if loose:
         found.append(f"no path to the rim: {loose}")
+    if pane.blades:
+        found += _across_blades(shards, pane)
     return found + (opening_problems(shards, pane) if pane.opening else [])
 
 
@@ -1150,6 +1296,35 @@ def whole_pane_shell(pane):
     return vertices, faces
 
 
+def whole_blades(pane):
+    """[(vertices, faces)] of the blades of an unbroken iris pane, each in its closed place.
+
+    Every blade has its bevel, its flat top and a side along both cuts, which the camera sees when
+    the pane is open. The side at the rim turns away from the axis, so it never shows.
+    """
+    _check_pane(pane)
+    low_z, _, top_z = heights(pane)
+    result = []
+    for blade in range(pane.blades):
+        ring = blade_outline(pane, blade, RIM_SIDES * ROUND_STEPS)
+        vertices, faces = _bevelled_top(ring, top_z, pane.bevel, 0)
+        first, last = 1, len(ring) - 1
+        low = len(vertices)
+        vertices += [(*ring[i], low_z) for i in (0, first, last)]
+        faces += [(low, low + 1, first, 0), (low + 2, low, 0, last)]
+        result.append((vertices, faces))
+    return result
+
+
+def blade_shell(pane, blade):
+    """(vertices, faces) of the bottom and the side at the rim that `whole_blades` leaves out."""
+    ring = blade_outline(pane, blade, RIM_SIDES * ROUND_STEPS)
+    count, (low_z, foot, _) = len(ring), heights(pane)
+    vertices = [(x, y, z) for z in (low_z, foot) for x, y in ring]
+    return vertices, [tuple(reversed(range(count))), *(
+        (i, i + 1, count + i + 1, count + i) for i in range(1, count - 1))]
+
+
 def triangle_count(faces):
     return sum(len(f) - 2 for f in faces)
 
@@ -1161,6 +1336,10 @@ def has_bevel(shard, pane):
 
 
 # --- JSON ------------------------------------------------------------------
+
+def blade_name(blade):
+    return f"blade_{blade}"
+
 
 def object_name(shard_id):
     return f"shard_{shard_id:02d}"

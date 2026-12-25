@@ -1750,6 +1750,132 @@ class OtherPanes(CheckTest):
                       " ".join(self.broken("linked", data={"seed": 5002})))
 
 
+class IrisPane(CheckTest):
+    """Eight blades that move by themselves. Angles go from +x towards +z, as in the game."""
+    whole, half_blade = "glass_iris_whole", 22.5
+    pane = shards.pane_settings(STYLE, "iris")
+
+    def blades(self, change=None, faces=None, nodes=None, pane=None, **options):
+        """Problems of the whole pane. change(blade, x, y, z) moves its points."""
+        meshes = []
+        for number, blade in enumerate(shards.whole_blades(pane or self.pane)):
+            points, triangles = to_model(*blade)
+            if change:
+                points = [change(number, *p) for p in points]
+            meshes.append((points, faces(number, points, triangles) if faces else triangles))
+        entries = [{"name": f"blade_{i}", "mesh": i} for i in range(len(meshes))]
+        if nodes:
+            nodes(entries)
+        change_normals = options.pop("change_normals", lambda normals: normals)
+        write_glb(self.folder / f"{self.whole}.glb",
+                  [(p, t, change_normals(n), 0) for p, t, n in (split(*m) for m in meshes)],
+                  options.pop("materials", [material(self.whole)]), entries, **options)
+        return check.check_asset(self.whole, self.folder, STYLE, MANIFEST)[0]
+
+    @staticmethod
+    def turned(degrees):
+        c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+        return lambda _, x, y, z: (x * c - z * s, y, x * s + z * c)
+
+    def cases(self):
+        def heavy(number, points, triangles):
+            return triangles * 2 if number == 0 else triangles
+        return [
+            ("objects are ['blade_1'", {"nodes": lambda nodes: nodes.pop(0)}),
+            ("triangles, the limit is 300", {"faces": heavy}),
+            ("blade_3: ", {"faces": lambda n, _, t: t[:-1] if n == 3 else t}),
+            ("transforms not applied", {"nodes": lambda nodes: nodes[2].update(
+                translation=[0.1, 0, 0])}),
+            ("uses 2 materials", {"materials": [material(self.whole)] * 2,
+                                  "edit": add_second_material}),
+            ("material colour is", {"materials": [blue_glass(self.whole)]}),
+            ("do not match their face",
+             {"change_normals": lambda normals: [(0, 0.6, 0.8) for _ in normals]}),
+            ("y size is", {"change": lambda _, x, y, z: (x, y * 0.9, z)}),
+            ("from the place of this blade", {"change": self.turned(self.half_blade)}),
+        ]
+
+    def test_good(self):
+        self.assertEqual(self.blades(), [])
+
+    def test_each_rule_is_in_use(self):
+        for text, case in self.cases():
+            with self.subTest(problem=text):
+                self.assertIn(text, " | ".join(self.blades(**case)))
+
+    def test_the_cases_cover_each_rule(self):
+        rules = check.RULES[self.whole]
+        self.assertEqual(len(rules), len(self.cases()))
+        for index, rule in enumerate(rules):
+            fewer = rules[:index] + rules[index + 1:]
+            with self.subTest(dropped=index), mock.patch.dict(check.RULES, {self.whole: fewer}):
+                self.assertTrue(any(text not in " | ".join(self.blades(**case))
+                                    for text, case in self.cases()),
+                                f"no test notices that {rule} is gone")
+
+    def test_blades_at_wrong_angles(self):
+        """The game cannot notice them. Half a blade, one side of the rim, a whole blade, and
+        blades that count the other way round, as in Blender's coordinates."""
+        text = "from the place of this blade"
+        for degrees in (self.half_blade, 5, 0.05, 45, -45, 180):
+            with self.subTest(degrees=degrees):
+                problems = self.blades(self.turned(degrees))
+                self.assertEqual(sum(text in p for p in problems), 8, problems)
+
+        def swap(nodes):
+            nodes[1]["mesh"], nodes[6]["mesh"] = 6, 1
+        self.assertEqual(sum(text in p for p in self.blades(nodes=swap)), 2)
+
+        def reverse(nodes):
+            for i, node in enumerate(nodes):
+                node["mesh"] = 7 - i
+        self.assertEqual(sum(text in p for p in self.blades(nodes=reverse)), 8)
+
+    def test_an_open_pane(self):
+        """The file holds the pane closed. This one has every blade 0.1 m on its way."""
+        def slide(blade, x, y, z):
+            way = math.radians(45 * blade + 112.5)
+            return x + 0.1 * math.cos(way), y, z + 0.1 * math.sin(way)
+        self.assertEqual(sum("from the place of this blade" in p for p in self.blades(slide)), 8)
+
+    def test_sides_along_the_cuts(self):
+        """They show when the pane is open. The side at the rim never does."""
+        def without_sides(_, points, triangles):
+            return [t for t in triangles if min(points[i][1] for i in t) > -0.001]
+        self.assertIn("edges belong to only one face", " ".join(self.blades(faces=without_sides)))
+        self.assertIn("bottom corners", " ".join(self.blades(faces=without_sides)))
+
+    def test_bevel_and_heights(self):
+        for size in (0.02, 0.024):
+            self.assertIn("top corners", " ".join(self.blades(pane=self.pane._replace(bevel=size))))
+        self.assertIn("at a wrong height",
+                      " ".join(self.blades(lambda _, x, y, z: (x, y + 0.001, z))))
+
+    def broken(self, pieces, pattern=2, data=None):
+        name = f"glass_iris_break_{pattern:02d}"
+        ready = [split(*to_model(*shards.shard_prism(s, self.pane))) for s in pieces]
+        write_glb(self.folder / f"{name}.glb", [(p, t, n, 0) for p, t, n in ready],
+                  [material(name)], [{"name": shards.object_name(s.id), "mesh": s.id,
+                                      "translation": [s.centre[0], 0, -s.centre[1]]}
+                                     for s in pieces])
+        file = shards.to_data(pieces, self.pane, name, "iris", pattern, SEEDS[name])
+        (self.folder / f"{name}.json").write_text(json.dumps(file), encoding="utf-8")
+        return check.check_asset(name, self.folder, STYLE, MANIFEST)[0]
+
+    def test_broken_panes(self):
+        for pattern in (1, 2, 4):
+            pieces = shards.cut_pane(self.pane, SEEDS[f"glass_iris_break_{pattern:02d}"], pattern)
+            self.assertEqual(self.broken(pieces, pattern), [])
+        self.assertEqual([rule.__qualname__ for rule in check.RULES["glass_iris_break_03"]],
+                         [rule.__qualname__ for rule in check.RULES["glass_flat_break_03"]])
+
+    def test_shards_across_two_blades(self):
+        """A good broken pane of flat glass, in a file that says iris."""
+        problems = self.broken(CUTS["glass_flat_break_02"])
+        self.assertIn("reaches over a cut between two blades", " ".join(problems))
+        self.assertTrue(all("reaches over" in p for p in problems), problems)
+
+
 class ShardHelpers(CheckTest):
     """Options for models with many objects."""
     MOVED = [{"name": "a", "mesh": 0, "translation": [-1, 0, 0]},

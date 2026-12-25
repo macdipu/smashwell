@@ -1,4 +1,4 @@
-"""Makes the glass panes: flat, gap, rotating, thick, frosted, linked and Heart ones so far.
+"""Makes the glass panes: flat, gap, rotating, thick, frosted, iris, linked and Heart ones.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/make_pane.py -- --type flat --state whole --out build/assets
@@ -18,16 +18,23 @@ import asset_config  # noqa: E402
 import blender_tools as tools  # noqa: E402
 import shards  # noqa: E402
 
-READY = ("flat", "gap", "rotating", "thick", "frosted", "linked", "heart")
-
 
 def whole(job, pane):
-    """Only its top and bevel, and the side of an opening: all that the game ever sees of it."""
-    obj = tools.mesh_object(job.name, *shards.whole_pane(pane))
-    points, faces = shards.whole_pane_shell(pane)
-    tools.finish(obj, centre=(0, 0, 0),
-                 shell=(points, [(f[0], *f[i:i + 2]) for f in faces for i in range(1, len(f) - 1)]))
-    return [obj]
+    """Only its top and bevel, and the side of an opening: all that the game ever sees of it.
+
+    An iris pane is one object for each blade, all with their origin in the middle of the pane.
+    """
+    parts = [(job.name, shards.whole_pane(pane), shards.whole_pane_shell(pane))]
+    if pane.blades:
+        parts = [(shards.blade_name(blade), shape, shards.blade_shell(pane, blade))
+                 for blade, shape in enumerate(shards.whole_blades(pane))]
+    objects = []
+    for name, shape, (points, faces) in parts:
+        obj = tools.mesh_object(name, *shape)
+        tools.finish(obj, centre=(0, 0, 0), shell=(
+            points, [(f[0], *f[i:i + 2]) for f in faces for i in range(1, len(f) - 1)]))
+        objects.append(obj)
+    return objects
 
 
 def broken(job, pane):
@@ -54,9 +61,6 @@ def add_args(parser):
 
 def main():
     job = tools.start(__file__, add_args)
-    if job.args.type not in READY:
-        sys.exit(f"ERROR: {job.name}: make_pane.py cannot make {job.args.type} panes yet, "
-                 f"only {', '.join(READY)}")
     try:
         pane = shards.pane_settings(job.style, job.args.type)
         objects = (whole if job.args.state == "whole" else broken)(job, pane)

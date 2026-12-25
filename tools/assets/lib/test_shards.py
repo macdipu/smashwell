@@ -771,6 +771,114 @@ class RotatingPanes(unittest.TestCase):
         self.assertEqual(geometry.surface_problems(points, all_faces), [])
 
 
+class IrisPanes(unittest.TestCase):
+    """8 blades, closed in the files. Everything here is in the coordinates of the game."""
+    KIND = Kind("iris")
+
+    def each(self):
+        for pattern, data in self.KIND.files.items():
+            with self.subTest(pattern=shards.PATTERNS[pattern]):
+                yield pattern, data["shards"]
+
+    @staticmethod
+    def beside_cuts(p, blade):
+        """How far a point is inside a blade, from the nearer of the two cuts beside it."""
+        low, high = (math.radians(45 * (blade + side)) for side in (0, 1))
+        return min(p[1] * math.cos(low) - p[0] * math.sin(low),
+                   p[0] * math.sin(high) - p[1] * math.cos(high))
+
+    @staticmethod
+    def blade_of(shard):
+        return int(math.degrees(math.atan2(shard["centre"][1], shard["centre"][0])) % 360 / 45)
+
+    def slid(self, shard, opening):
+        """The outline of a shard when the pane is open, by the table in docs/assets.md."""
+        blade = self.blade_of(shard)
+        way, far = math.radians(45 * blade + 112.5), opening / math.cos(math.radians(22.5))
+        return [(x + far * math.cos(way), z + far * math.sin(way)) for x, z in shard["outline"]]
+
+    def test_the_numbers_are_those_of_the_balance(self):
+        self.assertEqual(self.KIND.pane.blades, asset_config.load_balance()[0]["irisPane"]["blades"])
+        self.assertEqual(self.KIND.pane._replace(blades=0), PANE)
+
+    def test_every_shard_lies_in_one_blade(self):
+        for _, pieces in self.each():
+            for s in pieces:
+                self.assertGreater(min(self.beside_cuts(p, self.blade_of(s)) for p in s["outline"]),
+                                   -1e-4, s["id"])
+            count = Counter(map(self.blade_of, pieces))
+            self.assertEqual(set(count), set(range(8)))
+            self.assertLessEqual(max(count.values()), 3)
+
+    def test_shards_follow_every_rule(self):
+        for pattern, pieces in self.each():
+            self.assertEqual(shards.problems(self.KIND.cut[pattern], self.KIND.pane), [])
+            self.assertTrue(12 <= len(pieces) <= 24, len(pieces))
+            self.assertGreaterEqual(min(narrowest(s["outline"]) for s in pieces), 0.08)
+            self.assertGreater(shards.size_growth(self.KIND.cut[pattern], self.KIND.pane), 1.4)
+            total = sum(turn((0, 0), a, b) / 2 for s in pieces for a, b in edges(s["outline"]))
+            self.assertGreaterEqual(total / (math.pi * 9), 0.98)
+            self.assertFalse(shards._drops_rim_corner(self.KIND.cut[pattern], self.KIND.pane))
+
+    def test_a_hit_on_the_axis_clears_the_camera_at_every_opening(self):
+        """From 0.15 m on a ball on the axis flies through, so a little more is tried here."""
+        for _, pieces in self.each():
+            for step in range(9):
+                moved = [{**s, "outline": self.slid(s, step * 0.02)} for s in pieces]
+                hit = {s["id"] for s in moved if nearest(s["outline"], (0, 0)) <= BREAK}
+                standing = {s["id"] for s in moved} - hit
+                released = hit | (standing - reaches_rim(moved, standing))
+                self.assertEqual(camera_blockers(moved, released), set())
+                self.assertLess(len(released), len(moved), "some glass should stay on the rim")
+
+    def test_patterns_look_different(self):
+        for a in self.KIND.files:
+            for b in range(1, a):
+                self.assertGreater(look_distance(self.KIND.files[a], self.KIND.files[b]),
+                                   CLEARLY_DIFFERENT, f"{shards.PATTERNS[a]}, {shards.PATTERNS[b]}")
+
+    def test_same_seed_same_text(self):
+        for pattern, _ in self.each():
+            random.seed(pattern)
+            again = shards.cut_pane(self.KIND.pane, self.KIND.seeds[pattern], pattern)
+            self.assertEqual(again, self.KIND.cut[pattern])
+
+    def test_shards_across_a_cut_are_caught(self):
+        """The patterns of a flat pane, and those of an iris turned by half a blade or a little."""
+        def reported(pieces):
+            return any("reaches over a cut between two blades" in text
+                       for text in shards.problems(pieces, self.KIND.pane))
+        for pattern, _ in self.each():
+            self.assertTrue(reported(CUT[pattern]))
+            for degrees, wrong in ((22.5, True), (0.1, True), (45, False)):
+                c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+                turned = shards.make_shards([[(x * c - y * s, x * s + y * c) for x, y in o.outline]
+                                             for o in self.KIND.cut[pattern]], self.KIND.pane)
+                self.assertEqual(reported(turned), wrong, degrees)
+
+    def test_whole_blades(self):
+        """Closed once their hidden faces are added, and with a side along both cuts only."""
+        blades = shards.whole_blades(self.KIND.pane)
+        self.assertEqual(len(blades), 8)
+        self.assertEqual(sum(shards.triangle_count(faces) for _, faces in blades), 280)
+
+        def triangles(faces):
+            return [(f[0], *f[i:i + 2]) for f in faces for i in range(1, len(f) - 1)]
+        for number, (vertices, faces) in enumerate(blades):
+            with self.subTest(blade=number):
+                self.assertEqual({round(v[2], 9) for v in vertices}, {-0.025, 0.0, 0.025})
+                for x, y, _ in vertices:
+                    self.assertGreater(self.beside_cuts((x, -y), number), -1e-4)
+                below, others = shards.blade_shell(self.KIND.pane, number)
+                points, every = geometry.joined((vertices, triangles(faces)),
+                                                (below, triangles(others)))
+                self.assertEqual(geometry.surface_problems(points, every), [])
+                self.assertEqual(sum(round(v[2], 9) == -0.025 for v in vertices), 3)
+        rim = {p for vertices, _ in blades for *p, z in map(tuple, vertices)
+               for p in [tuple(p)] if z == 0 and math.hypot(*p) > 2.9}
+        self.assertEqual(rim, set(shards.round_rim(self.KIND.pane)))
+
+
 class Broken(unittest.TestCase):
     """Bad shards must be reported."""
 
@@ -930,6 +1038,9 @@ class Broken(unittest.TestCase):
                             lambda: shards.cut_pane(pane, 1, 1)):
                     with self.assertRaisesRegex(shards.ShardError, f"pane {field}"):
                         use()
+        for blades in (-8, 5, 7):
+            with self.assertRaisesRegex(shards.ShardError, "pane blades"):
+                shards.cut_pane(PANE._replace(blades=blades), 1, 1)
         with self.assertRaisesRegex(shards.ShardError, "bevel must be smaller"):
             shards.whole_pane(PANE._replace(bevel=PANE.thickness))
 

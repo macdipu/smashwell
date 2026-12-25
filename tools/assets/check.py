@@ -196,12 +196,13 @@ def triangles(limit, each=False):
 def solid(asset, shell=None):
     """No holes, no inside-out faces, and normals that agree with the faces.
 
-    shell is (points, triangles) that close a model with a side that nobody sees.
+    shell is (points, triangles) that close a model with a side that nobody sees, or a function
+    that gives them for each object.
     """
     problems = []
     for part in asset.model.parts:
-        found = geometry.surface_problems(
-            *geometry.joined((part.points, part.triangles), shell))
+        found = geometry.surface_problems(*geometry.joined(
+            (part.points, part.triangles), shell(part) if callable(shell) else shell))
         if len(part.normals) != len(part.points):
             found.append("normals are missing")
         else:
@@ -1151,7 +1152,11 @@ def solid_from_above(asset):
 
 
 def pane_shell(asset):
-    points, faces = shards.whole_pane_shell(pane_of(asset))
+    return _as_model(*shards.whole_pane_shell(pane_of(asset)))
+
+
+def _as_model(points, faces):
+    """Blender's axes to those of the model, and faces to triangles."""
     return ([(x, z, -y) for x, y, z in points],
             [(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
 
@@ -1571,6 +1576,58 @@ def gap_match(asset):
     return sorted(problems)
 
 
+# The whole iris pane. The game moves its blades by their numbers and the rules know their angles, but
+# nothing in the shard files says where a blade is. So this is the only place to notice a mistake.
+
+def blade_count():
+    return asset_config.load_balance()[0]["irisPane"]["blades"]
+
+
+def all_blades(asset):
+    return only_parts([f"blade_{i}" for i in range(blade_count())])(asset)
+
+
+def solid_blades(asset):
+    """No blade has a hole once its bottom and its side at the rim are added, which nobody sees."""
+    pane, names = pane_of(asset), [part.name for part in asset.model.parts]
+    return solid(asset, lambda part: _as_model(*shards.blade_shell(pane, names.index(part.name))))
+
+
+def blades_in_place(asset):
+    """Blade k lies from k x 45 to (k + 1) x 45 degrees, from +x towards +z, with its tip in the
+    middle of the pane, a bevel on every side and a side down to the bottom along both cuts.
+
+    Every corner must be one of those worked out here, and none may be missing. The angles come from
+    docs/assets.md and the balance, not from shards.py.
+    """
+    pane, wide = pane_of(asset), 360 / blade_count()
+    step = 360 / (shards.RIM_SIDES * shards.ROUND_STEPS)
+    problems = []
+    for part in asset.model.parts:
+        number = int(part.name.rpartition("_")[2])
+        angles = [math.radians(number * wide + i * step) for i in range(round(wide / step) + 1)]
+        # From the game's x and z to Blender's x and y, and so in the other order.
+        rim = [(pane.radius * math.cos(a), -pane.radius * math.sin(a)) for a in angles[::-1]]
+        outline = [(0.0, 0.0), *rim]
+        levels = {"top": (pane.bevel, inset_corners(outline, pane.bevel)),
+                  "foot": (0.0, outline),
+                  "bottom": (pane.bevel - pane.thickness, [(0.0, 0.0), rim[0], rim[-1]])}
+        lost = [p for p in part.points if all(abs(p[1] - height) > OUTLINE_TOLERANCE_M
+                                              for height, _ in levels.values())]
+        if lost:
+            problems.append(f"{part.name}: {len(lost)} corners are at a wrong height")
+        for name, (height, wanted) in levels.items():
+            count = out_of_place([seen_from_above(part, p) for p in part.points
+                                  if abs(p[1] - height) <= OUTLINE_TOLERANCE_M], wanted)
+            if count:
+                problems.append(f"{part.name}: {count} {name} corners are out of place")
+        off = max((min(math.dist(seen_from_above(part, p), q) for q in outline)
+                   for p in part.points if abs(p[1]) <= OUTLINE_TOLERANCE_M), default=math.inf)
+        if off > OUTLINE_TOLERANCE_M:
+            problems.append(f"{part.name}: is up to {off:.4f} m from the place of this blade")
+    return problems
+
+
 # --- Checks for sounds -----------------------------------------------------------
 
 @dataclass
@@ -1804,10 +1861,18 @@ def broken_open_pane_rules(pane_type):
             box(pane_size(pane_type)), hollow_bevel, gap_fill, shard_file, gap_match]
 
 
+def whole_iris_rules(pane_type):
+    """For a pane of blades. That its shards lie in one blade each is in shards.problems()."""
+    return [all_blades, triangles(shards.MAX_IRIS_PANE_TRIANGLES), solid_blades, moved(),
+            one_material, style_material, flat_normals, box(pane_size(pane_type)), blades_in_place]
+
+
 def pane_rules(pane_type):
     """The rules for the whole pane of a type and for each of its patterns."""
     whole, broken = ((whole_open_pane_rules, broken_open_pane_rules)
                      if pane_type in shards.OPENINGS else (whole_pane_rules, broken_pane_rules))
+    if pane_type in shards.BLADES:
+        whole = whole_iris_rules
     patterns = broken(pane_type)
     return {f"glass_{pane_type}_whole": whole(pane_type),
             **{f"glass_{pane_type}_break_{pattern:02d}": patterns for pattern in shards.PATTERNS}}
@@ -1840,8 +1905,7 @@ RULES = {
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
-    **{name: rules for pane_type in ("flat", "gap", "rotating", "thick", "frosted", "linked",
-                                              "heart")
+    **{name: rules for pane_type in asset_config.PANES
        for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
     **{f"gem_{kind}_break": piece_rules(kind) for kind in asset_config.GEMS},
