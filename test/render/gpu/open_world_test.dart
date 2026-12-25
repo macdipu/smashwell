@@ -261,7 +261,7 @@ void main() {
   );
 
   for (final (world, rooms) in [
-    (2, [3, 6]),
+    (2, [1, 3, 6]),
     (12, [1, 6]),
   ]) {
     openTest('everything stands out in world $world', {world}, (stage) async {
