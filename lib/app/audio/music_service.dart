@@ -19,7 +19,6 @@ class MusicService {
   MusicService({
     required this._player,
     this._loops = shippedLoops,
-    this._isCalm = _neverCalm,
     Duration Function()? now,
   }) : _now = now ?? (() => Duration(microseconds: Timeline.now)) {
     _inFront = switch (WidgetsBinding.instance.lifecycleState) {
@@ -50,13 +49,9 @@ class MusicService {
   /// Half a second. The player corrects the music once in a bar of 2.5 s.
   static const int _syncSteps = stepsPerSecond ~/ 2;
 
-  static bool _neverCalm(GameState state) => false;
-
   final MusicPlayer _player;
   final Set<int> _loops;
 
-  /// Whether the camera is in a calm room.
-  final bool Function(GameState state) _isCalm;
   final Duration Function() _now;
   late final AppLifecycleListener _lifecycle;
 
@@ -214,6 +209,10 @@ class MusicService {
     if (_loaded.contains(file)) return file;
     return _loaded.lastOrNull ?? (_loading.containsKey(file) ? file : null);
   }
+
+  /// Whether the camera is in a calm room. Endless has none.
+  static bool _isCalm(GameState state) =>
+      state.world != 0 && state.room == RoomPurpose.calm.index + 1;
 
   StepTime _place(GameState state) => (step: state.step, at: _now());
 

@@ -18,17 +18,9 @@ const _crash = Crashed(
 const _end = RunEnded(depth: 100, world: 1, room: 1, steps: 600);
 
 class _Rig {
-  _Rig({
-    Set<int> loops = shippedLoops,
-    Set<String> missing = const {},
-    bool Function(GameState)? isCalm,
-  }) : player = FakeMusic(missing: missing) {
-    service = MusicService(
-      player: player,
-      loops: loops,
-      isCalm: isCalm ?? (_) => false,
-      now: () => time,
-    );
+  _Rig({Set<int> loops = shippedLoops, Set<String> missing = const {}})
+    : player = FakeMusic(missing: missing) {
+    service = MusicService(player: player, loops: loops, now: () => time);
     addTearDown(service.dispose);
   }
 
@@ -285,7 +277,7 @@ void main() {
   });
 
   test('a calm room is 4 dB quieter', () async {
-    final rig = _Rig(isCalm: (state) => state.room == 3);
+    final rig = _Rig();
     await rig.play();
     rig.state.room = 3;
     expect(rig.frames(50), ['level -16.0 in 1000']);
@@ -296,6 +288,26 @@ void main() {
     expect(rig.player.level, -16, reason: 'also after a pause');
     rig.state.room = 4;
     expect(rig.frames(50), ['level -12.0 in 1000']);
+  });
+
+  test('every room 3 is calm, but not in Endless', () async {
+    final rig = _Rig();
+    await rig.play();
+    for (var world = 1; world <= 24; world++) {
+      rig.state.world = world;
+      for (var room = 1; room <= roomsPerWorld; room++) {
+        rig.state.room = room;
+        rig.frames(1);
+        await pumpEventQueue();
+        rig.frames(1);
+        expect(rig.player.level, room == 3 ? -16 : -12, reason: '$world $room');
+      }
+    }
+    rig.state
+      ..world = 0
+      ..room = 3;
+    rig.frames(2);
+    expect(rig.player.level, -12);
   });
 
   test('a crash lowers the music by 6 dB for half a second', () async {

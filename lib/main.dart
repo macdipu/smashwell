@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_android/path_provider_android.dart';
@@ -13,9 +14,9 @@ import 'package:smashwell/app/audio/android_music.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/app/orientation.dart';
+import 'package:smashwell/app/runs/game_runs.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
-import 'package:smashwell/app/screens/room_runs.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_view.dart';
@@ -25,6 +26,15 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///
 ///     flutter build apk --release --dart-define=SEED=123
 const _fixedSeed = int.fromEnvironment('SEED', defaultValue: -1);
+
+/// Starts every run in this world, to try it without playing for minutes. 0 is
+/// Endless. Such a run does not count for the best depth, and a release build
+/// takes no notice of it:
+///
+///     flutter build apk --profile --dart-define=WORLD=2
+const _firstWorld = kReleaseMode
+    ? 1
+    : int.fromEnvironment('WORLD', defaultValue: 1);
 
 /// Says in the log which build is on the phone:
 ///
@@ -54,10 +64,13 @@ Future<void> main() async {
   final music = MusicService(player: AndroidMusic());
   // Beside the other files, so that it hardly makes the start longer.
   final sounds = feedback.preload().timeout(_soundLimit, onTimeout: () {});
-  final runs = await RoomRuns.load(
-    rootBundle,
+  final runs = GameRuns(
     balance,
-    await WellModels.loadShards(rootBundle),
+    glass: await WellModels.loadShards(rootBundle),
+    newSeed: () => _fixedSeed >= 0 ? _fixedSeed : _newSeed(),
+    firstWorld: _firstWorld >= 0 && _firstWorld <= balance.worldCount
+        ? _firstWorld
+        : 1,
   );
   final folder = Directory(
     (await PathProviderAndroid().getApplicationSupportPath())!,
@@ -75,11 +88,7 @@ Future<void> main() async {
       save: save,
       feedback: feedback,
       music: music,
-      newSim: () {
-        final seed = _fixedSeed >= 0 ? _fixedSeed : _newSeed();
-        debugPrint('SMASHWELL RUN seed $seed: starts');
-        return runs.start(seed);
-      },
+      newSim: runs.start,
       buildPlayingView: (sim, onEvents, onFailed) => PlayingView(
         sim: sim,
         name: 'seed ${runs.seedOf(sim)}',
@@ -102,6 +111,10 @@ Future<void> main() async {
         }
       },
     ),
+  );
+  // Home does not wait for the rooms.
+  unawaited(
+    binding.waitUntilFirstFrameRasterized.then((_) => runs.load(rootBundle)),
   );
 }
 

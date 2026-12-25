@@ -162,10 +162,11 @@ class SaveStore {
     ));
   }
 
-  /// The run ended by the rules at [depth] metres, in [world].
-  void runFinished(double depth, {required int world}) {
+  /// The run ended by the rules at [depth] metres, in [world]. Its depth counts
+  /// only if it began in the first world, or [fromTop].
+  void runFinished(double depth, {required int world, bool fromTop = true}) {
     final now = _players.last;
-    final deeper = depth.isFinite && depth > _bestDepth;
+    final deeper = fromTop && depth.isFinite && depth > _bestDepth;
     if (now.finishedRun && !deeper && world == _worldReached) return;
     if (deeper) _bestDepth = depth;
     _worldReached = world;

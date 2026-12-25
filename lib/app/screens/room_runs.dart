@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart' show AssetBundle;
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Makes the runs of the gate 2 build from the one hand-made room in
-/// `assets/levels/w01_room.json`. The room builder replaces this (T021).
+/// `assets/levels/w01_room.json`. Only tests use it: the game has `GameRuns`.
 ///
 /// The room repeats. Each repeat falls at the next world's speed, up to the
 /// last world, and has fewer gems, down to the least that the file allows. It
@@ -33,13 +32,10 @@ class RoomRuns {
     }
   }
 
-  static Future<RoomRuns> load(
-    AssetBundle bundle,
-    Balance balance,
-    List<ShardLayout> glass,
-  ) async => RoomRuns(balance, glass, await bundle.loadString(roomPath));
-
   static const roomPath = 'assets/levels/w01_room.json';
+
+  /// The world whose speed is the last. The room is fair up to this one only.
+  static const lastSpeed = 12;
 
   /// A stream of the seed that the rules do not use.
   static const _turnStream = 2;
@@ -80,7 +76,7 @@ class RoomRuns {
       return RoomPlan(
         world: _room.world,
         depth: _room.depth,
-        speed: _balance.worldSpeed(math.min(_room.world + index, worldCount)),
+        speed: _balance.worldSpeed(math.min(_room.world + index, lastSpeed)),
         panes: _room.panes,
         gems: [
           for (final gem in _gems[math.min(index, _gems.length - 1)])
