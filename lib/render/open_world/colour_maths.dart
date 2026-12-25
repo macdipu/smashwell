@@ -59,7 +59,8 @@ class Oklab {
     ];
   }
 
-  /// The colour, made weaker until a screen can show it.
+  /// The colour, made weaker until a screen can show it, in 8 bits for each of
+  /// red, green and blue, like the colours in the style file.
   Color toColor() {
     bool fits(double share) =>
         _screen(share).every((v) => v >= -1e-4 && v <= 1 + 1e-4);
@@ -73,12 +74,8 @@ class Oklab {
       }
     }
     final [r, g, b] = _screen(low);
-    return Color.from(
-      alpha: 1,
-      red: r.clamp(0, 1),
-      green: g.clamp(0, 1),
-      blue: b.clamp(0, 1),
-    );
+    int byte(double v) => (v.clamp(0, 1) * 255).round();
+    return Color.fromARGB(255, byte(r), byte(g), byte(b));
   }
 }
 
@@ -86,6 +83,6 @@ class Oklab {
 double colourDistance(Color first, Color second) =>
     Oklab.of(first).distanceTo(Oklab.of(second));
 
-/// Mixes two colours as `Color.lerp` does.
+/// Mixes two colours as `Color.lerp` does, and rounds like [Oklab.toColor].
 Color between(Color first, Color second, double share) =>
-    Color.lerp(first, second, share)!;
+    Color(Color.lerp(first, second, share)!.toARGB32());

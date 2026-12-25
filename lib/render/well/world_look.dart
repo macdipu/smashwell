@@ -101,6 +101,10 @@ class WorldLook {
         gemNeedingRim: colours.gemNeedingRim,
       );
 
+  /// A [world] from 1 as an open place, for one that has its kit.
+  factory WorldLook.open(int world) =>
+      _open[world] ??= WorldLook._place(OpenColours.of(world));
+
   /// How bright [fog] is, as a share of the dark colour.
   static const fogBrightness = 0.4;
 
@@ -140,10 +144,6 @@ class WorldLook {
         : math.min(world, worldCount) - 1;
     return _walled[number];
   }
-
-  /// A [world] from 1 as an open place, for one that has its kit.
-  factory WorldLook.open(int world) =>
-      _open[world] ??= WorldLook._place(OpenColours.of(world));
 
   static final Map<int, WorldLook> _open = {};
 

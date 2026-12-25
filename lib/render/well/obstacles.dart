@@ -157,13 +157,14 @@ class Obstacles {
       rods.turn + rod * 2 * math.pi / _balance.rodCount;
 
   /// Places everything between the last two steps: at 0 as before the last one,
-  /// at 1 as after it. [now] is in seconds into the run.
+  /// at 1 as after it. [now] is in seconds into the run. [isOpen] says which
+  /// depths lie in an open world.
   void draw(
     GameState state, {
     required double camera,
     required double mix,
     required double now,
-    bool isOpen = false,
+    bool Function(double depth)? isOpen,
   }) {
     final ring = ObstacleLooks.openingRing(
       world: state.world,
@@ -193,7 +194,7 @@ class Obstacles {
     double camera,
     double mix,
     SceneLook ring, {
-    required bool isOpen,
+    required bool Function(double depth)? isOpen,
   }) {
     var used = 0;
     final panes = state.panes;
@@ -201,7 +202,8 @@ class Obstacles {
       final pane = panes[i];
       if (!pane.isWhole || !_inView(pane.depth, camera)) continue;
       final distance = switch (pane.type) {
-        PaneType.gap when isOpen => _balance.gapDistance,
+        PaneType.gap when isOpen?.call(pane.depth) ?? false =>
+          _balance.gapDistance,
         PaneType.rotating => _balance.rotatingDistance,
         _ => null,
       };

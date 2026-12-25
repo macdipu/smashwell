@@ -57,14 +57,14 @@ class Surroundings {
   /// What the last [draw] left of the triangles for open worlds.
   int get trianglesLeft => _allowance.triangles;
 
-  /// Whether the camera is in an open world.
-  bool get isOpen => _kits.has(_route.here.world);
+  /// Whether [depth] is in an open world.
+  bool isOpenAt(double depth) => _kits.has(_route.at(depth).world);
 
   /// The halos on screen, for tests and pictures.
   List<String> get shownHalos => [
     for (final h in _halos?.shown ?? const <HaloWish>[])
-      '${h.isFrame ? 'frame' : 'piece'} at ${h.depth.round()} m, '
-          'radius ${h.radius}, ${h.strength.toStringAsFixed(2)}',
+      '${h.isFrame ? 'frame' : 'piece'} at ${h.depth.round()} m: '
+          '${h.strength.toStringAsFixed(2)}',
   ];
 
   /// The look of the room that the camera of [state] is in.
@@ -98,8 +98,9 @@ class Surroundings {
     _setFog(_fogNow(look, change));
     _shaft.draw(
       camera,
-      look.wall,
-      isWalled: (depth) => !_kits.has(_route.at(depth).world),
+      // From an open world, any walls in view are those of the next one.
+      isOpenAt(camera) ? _lookOf(_route.after, _kits).wall : look.wall,
+      isWalled: (depth) => !isOpenAt(depth),
     );
     final halos = _halos!..begin();
     _allowance.triangles = Allowance.mostTriangles;

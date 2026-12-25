@@ -247,7 +247,7 @@ class WellScene {
       camera: camera,
       mix: mix,
       now: now,
-      isOpen: surroundings.isOpen,
+      isOpen: surroundings.isOpenAt,
     );
     _drawGems(state, camera, mix, now);
     _drawPowerUps(state, camera, now);
