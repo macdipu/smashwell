@@ -5,12 +5,17 @@ import 'glass.dart';
 import 'shard_geometry.dart';
 import 'well.dart';
 
-/// Glass of every type that has rules. The rotating glass is made up.
+/// Glass of every type. The rotating, iris, linked and Heart glass is made up.
 final List<ShardLayout> allGlass = [
   for (final pattern in flatPatterns) ShardLayout.parse(flatShardText(pattern)),
   for (final pattern in gapPatterns) ShardLayout.parse(gapShardText(pattern)),
   cross(type: 'thick', thickness: 0.12),
   rotatingRing(),
+  for (final pattern in frostedPatterns)
+    ShardLayout.parse(frostedShardText(pattern)),
+  irisWedges(),
+  cross(type: 'linked'),
+  cross(type: 'heart', thickness: 0.24),
 ];
 
 /// Falls at 4 m/s, so the camera is at a depth of d metres after 15 d steps.
@@ -21,6 +26,7 @@ WellGameSim courseOf(
   List<PowerUpPlacement> powerUps = const [],
   List<DoorPlacement> doors = const [],
   List<RodsPlacement> rods = const [],
+  List<WindPlacement> winds = const [],
   int seed = 1,
 }) => WellGameSim(
   balance,
@@ -37,6 +43,7 @@ WellGameSim courseOf(
           powerUps: powerUps,
           doors: doors,
           rods: rods,
+          winds: winds,
         ),
 );
 

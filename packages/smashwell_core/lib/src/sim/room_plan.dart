@@ -4,10 +4,11 @@ import 'package:smashwell_core/src/sim/kinds.dart';
 /// Where a pane is. Its [depth] is halfway through the glass, in metres from
 /// the top of its room. The rest comes from the shard files and the seed.
 class PanePlacement {
-  /// For a gap pane use [PanePlacement.gap].
+  /// For the types with more to them, use the constructors below.
   const PanePlacement({required this.type, required this.depth})
     : gapX = 0,
-      gapZ = 0;
+      gapZ = 0,
+      group = null;
 
   /// A gap pane, turned so that the middle of its opening is at ([gapX],
   /// [gapZ]). The distance from the axis must be that of the balance.
@@ -15,7 +16,8 @@ class PanePlacement {
     required this.depth,
     required this.gapX,
     required this.gapZ,
-  }) : type = PaneType.gap;
+  }) : type = PaneType.gap,
+       group = null;
 
   /// A pane that turns around its own middle, once in some beats. At the start
   /// of each turn, counted from the start of the run, the middle of its opening
@@ -25,7 +27,15 @@ class PanePlacement {
     required this.depth,
     required this.gapX,
     required this.gapZ,
-  }) : type = PaneType.rotating;
+  }) : type = PaneType.rotating,
+       group = null;
+
+  /// One pane of a linked group: all panes of the room with the same [group]
+  /// number, which can be any. The first that breaks shatters the others.
+  const PanePlacement.linked({required this.depth, required int this.group})
+    : type = PaneType.linked,
+      gapX = 0,
+      gapZ = 0;
 
   final PaneType type;
   final double depth;
@@ -33,6 +43,9 @@ class PanePlacement {
   /// Metres from the axis. 0 without an opening.
   final double gapX;
   final double gapZ;
+
+  /// Only a linked pane has one.
+  final int? group;
 }
 
 /// A closed door, halfway through it at [depth], and the middle of the button
@@ -65,6 +78,25 @@ class RodsPlacement {
   final double turn;
 }
 
+/// A part of the room in which balls are pushed sideways, across the whole
+/// shaft. Two of them cannot overlap.
+class WindPlacement {
+  const WindPlacement({
+    required this.depth,
+    required this.height,
+    required this.turn,
+  });
+
+  /// Its top, in metres from the top of the room.
+  final double depth;
+
+  /// Metres from its top to its bottom.
+  final double height;
+
+  /// The direction in which it blows in radians, from +x towards +z.
+  final double turn;
+}
+
 /// Where a gem is. Its [depth] is in metres from the top of its room, and its
 /// size comes from the balance.
 class GemPlacement {
@@ -73,12 +105,23 @@ class GemPlacement {
     required this.x,
     required this.depth,
     required this.z,
-  });
+  }) : isCircling = false;
+
+  /// A gem that circles the axis, once in some beats, always at the same
+  /// distance. At the start of each turn, counted from the start of the run,
+  /// it is at ([x], [z]).
+  const GemPlacement.circling({
+    required this.kind,
+    required this.x,
+    required this.depth,
+    required this.z,
+  }) : isCircling = true;
 
   final GemKind kind;
   final double x;
   final double depth;
   final double z;
+  final bool isCircling;
 }
 
 /// Where a power-up is, as in [GemPlacement].
@@ -111,6 +154,7 @@ class RoomPlan {
     this.powerUps = const [],
     this.doors = const [],
     this.rods = const [],
+    this.winds = const [],
   });
 
   /// From 1 to the number of worlds in the balance, or 0 for Endless.
@@ -129,6 +173,7 @@ class RoomPlan {
   final List<PowerUpPlacement> powerUps;
   final List<DoorPlacement> doors;
   final List<RodsPlacement> rods;
+  final List<WindPlacement> winds;
 
   /// How long the camera takes to fall through it at normal speed.
   int get steps => stepsIn(depth / speed);
@@ -183,6 +228,23 @@ class RoomPlan {
       _checkDepth('rods $i', item.depth);
       _checkFinite('rods $i: turn', item.turn);
     }
+    for (final (i, wind) in winds.indexed) {
+      _checkDepth('wind $i', wind.depth);
+      _checkFinite('wind $i: turn', wind.turn);
+      final bottom = wind.depth + wind.height;
+      if (!(wind.height > 0 && bottom <= depth + _rounding)) {
+        throw ArgumentError(
+          'wind $i: height must be above 0 and end in the room, not '
+          '${wind.height}',
+        );
+      }
+      for (final other in winds.take(i)) {
+        if (wind.depth < other.depth + other.height - _rounding &&
+            other.depth < bottom - _rounding) {
+          throw ArgumentError('wind $i: overlaps another');
+        }
+      }
+    }
   }
 
   void _checkDepth(String item, double place) {
@@ -206,6 +268,9 @@ const _minDepth = 1.0;
 const _maxDepth = 10000.0;
 const int _minSteps = stepsPerSecond;
 const _maxSeconds = 3600;
+
+/// Metres that adding up depths may be off.
+const _rounding = 1e-9;
 
 /// Gives the rooms of a run, counted from 0. They are asked for in order, some
 /// time before the camera gets there. There is always a next one.

@@ -932,65 +932,53 @@ void main() {
       expect((rods.depth, rods.turn), (35, 1.25));
     });
 
-    test('anything else is refused by its type and place', () {
-      for (final type in ObstacleType.values) {
-        final room = LevelRoom(
-          world: 12,
-          purpose: RoomPurpose.practise,
-          speed: 9,
-          segments: [
-            const Segment.spacer(27),
-            Segment(
-              id: 'a',
-              depth: 10,
-              minWorld: 12,
-              weight: 1,
-              maxPerRoom: 1,
-              items: [
-                switch (type) {
-                  ObstacleType.gapPane ||
-                  ObstacleType.rotatingPane => GapPaneItem(
-                    type: type,
-                    y: 5,
-                    gapX: 1.65,
-                    gapZ: 0,
-                    gapSize: 0.3,
-                  ),
-                  ObstacleType.door => const DoorItem(
-                    y: 5,
-                    buttonX: 0,
-                    buttonY: 1,
-                    buttonZ: 0,
-                  ),
-                  ObstacleType.rods => const RodsItem(y: 5, turn: 0),
-                  _ => ObstacleItem(type: type, y: 5),
-                },
-              ],
-            ),
-          ],
-        );
-        if (const {
-          ObstacleType.flatPane,
-          ObstacleType.thickPane,
-          ObstacleType.gapPane,
-          ObstacleType.rotatingPane,
-          ObstacleType.door,
-          ObstacleType.rods,
-        }.contains(type)) {
-          room.toPlan();
-          continue;
-        }
-        expect(
-          room.toPlan,
-          throwsA(
-            isA<UnsupportedError>().having(
-              (e) => e.message,
-              'message',
-              allOf(contains(type.name), contains('32.0 m')),
-            ),
+    test('the obstacles of worlds 7 to 12 keep all they have', () {
+      final plan = LevelRoom(
+        world: 12,
+        purpose: RoomPurpose.practise,
+        speed: 9,
+        segments: const [
+          Segment.spacer(27),
+          Segment(
+            id: 'a',
+            depth: 16,
+            minWorld: 12,
+            weight: 1,
+            maxPerRoom: 1,
+            items: [
+              ObstacleItem(type: ObstacleType.frostedPane, y: 1),
+              LinkedPanesItem(y: 2, count: 3, gap: 1.5),
+              LinkedPanesItem(y: 6, count: 2, gap: 1),
+              ObstacleItem(type: ObstacleType.irisPane, y: 9),
+              WindZoneItem(y: 3, height: 4, turn: 1.5),
+              GemItem(kind: GemKind.star, x: 1, y: 12, z: -1, isCircling: true),
+              GemItem(kind: GemKind.star, x: 1, y: 13, z: 0),
+              ObstacleItem(type: ObstacleType.heartPane, y: 15),
+            ],
           ),
-        );
-      }
+        ],
+      ).toPlan()..check();
+      expect(
+        [for (final pane in plan.panes) (pane.type, pane.depth)],
+        [
+          (PaneType.frosted, 28),
+          (PaneType.linked, 29),
+          (PaneType.linked, 30.5),
+          (PaneType.linked, 32),
+          (PaneType.linked, 33),
+          (PaneType.linked, 34),
+          (PaneType.iris, 36),
+          (PaneType.heart, 42),
+        ],
+      );
+      final groups = [for (final pane in plan.panes) pane.group];
+      expect(groups, [null, 0, 0, 0, 1, 1, null, null]);
+      final wind = plan.winds.single;
+      expect((wind.depth, wind.height, wind.turn), (30, 4, 1.5));
+      expect(
+        [for (final g in plan.gems) (g.x, g.depth, g.z, g.isCircling)],
+        [(1, 39, -1, true), (1, 40, 0, false)],
+      );
     });
 
     LevelRoom roomWith(PowerUpKind kind) => LevelRoom(

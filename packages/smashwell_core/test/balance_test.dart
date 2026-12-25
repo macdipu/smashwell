@@ -299,6 +299,18 @@ void main() {
       'rods.swingDegrees': [10.8, 91],
       'rods.swingBeats': [0, 0.02],
       'paneHits.rods': [0],
+      // With 0.2 the camera of 0.6 m would never fit.
+      'irisPane.size': [0.19, 1],
+      'irisPane.blades': [3, 25, 8.5],
+      'irisPane.openBeats': [0],
+      'irisPane.closedBeats': [0],
+      // It would not be fully open or closed.
+      'irisPane.moveBeats': [0, 0.02, 1.1],
+      'circlingGem.turnBeats': [0, 0.02],
+      'windZone.push': [0],
+      'linkedPanes.least': [1],
+      'linkedPanes.most': [1],
+      'levels.firstWorlds.circlingGem': [0, 25],
       'levels.doorOpenSeconds': [0],
       'physics.ballBounce': [1.1],
       'physics.ballSpeedKept': [0, 1.1],

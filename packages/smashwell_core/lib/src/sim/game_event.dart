@@ -70,7 +70,8 @@ final class BallThrown extends GameEvent {
 /// A ball hit glass while Burst was active. It is gone, and right after this
 /// comes a [PaneBroken] for everything that it cleared: first what the ball
 /// hit, then other panes and then buttons of doors, each in the order in which
-/// the state lists them.
+/// the state lists them. The rest of a linked group comes right after the first
+/// of it. A Heart pane that holds sends a [PaneCracked] instead.
 final class BallExploded extends GameEvent {
   const BallExploded({required this.x, required this.depth, required this.z});
 
@@ -83,8 +84,8 @@ final class BallExploded extends GameEvent {
   List<Object?> get _data => [x, depth, z];
 }
 
-/// Something was hit but holds: thick glass cracks, or rods swing aside. No
-/// shard is released.
+/// Something was hit but holds: thick glass or a Heart pane cracks, or rods
+/// swing aside. No shard is released.
 final class PaneCracked extends GameEvent {
   const PaneCracked({
     required this.paneId,
@@ -124,7 +125,8 @@ final class PaneCracked extends GameEvent {
 
 /// Something broke: shards of a pane came loose, rods broke, or the button of a
 /// door broke. A pane can break more than once, each time losing more. All else
-/// breaks as a whole.
+/// breaks as a whole, and so do linked panes: one event for each, first the one
+/// that was hit. All of them have the [cause], [x] and [z] of that hit.
 final class PaneBroken extends GameEvent {
   const PaneBroken({
     required this.paneId,

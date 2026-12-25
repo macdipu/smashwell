@@ -29,8 +29,14 @@ abstract final class ItemLooks {
   ];
 
   static SceneLook glass(PaneType type) => switch (type) {
-    PaneType.flat || PaneType.gap || PaneType.rotating => flatGlass,
-    PaneType.thick => thickGlass,
+    // Frosted, iris and linked glass get their own looks when they are drawn.
+    PaneType.flat ||
+    PaneType.gap ||
+    PaneType.rotating ||
+    PaneType.frosted ||
+    PaneType.iris ||
+    PaneType.linked => flatGlass,
+    PaneType.thick || PaneType.heart => thickGlass,
   };
 }
 

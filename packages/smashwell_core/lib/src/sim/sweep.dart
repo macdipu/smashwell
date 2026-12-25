@@ -1,4 +1,5 @@
-/// Swept tests: how long until a moving point touches something still.
+/// Swept tests: how long until a moving point touches something still. For
+/// something that moves, give the point's place and speed as seen from it.
 ///
 /// A ball is tested as a point, by making the other thing larger by the ball's
 /// radius. Times are seconds from now, whatever the length of a step, so

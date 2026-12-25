@@ -293,6 +293,81 @@ void main() {
     });
   });
 
+  group('what reaches further down:', () {
+    const r1 = FairnessRule.r1;
+    const r2 = FairnessRule.r2;
+    const r3 = FairnessRule.r3;
+    WindZoneItem wind(double from, double to) =>
+        WindZoneItem(y: from, height: to - from, turn: 0);
+    LinkedPanesItem linked(double from, double to) =>
+        LinkedPanesItem(y: from, count: 3, gap: (to - from) / 2);
+
+    test('R3: a first wind zone or linked group is alone from 1 s before its '
+        'top to 1 s after its bottom', () {
+      for (final (world, make) in [(10, wind), (11, linked)]) {
+        LevelRoom meet(double seconds) => timed(
+          (v) => [make(10 * v, 11.5 * v), gem(seconds * v)],
+          world: world,
+          purpose: RoomPurpose.meet,
+        );
+        for (final seconds in [9.0, 12.5]) {
+          passes(r3, meet(seconds));
+        }
+        for (final seconds in [9.1, 10.5, 11.6, 12.4]) {
+          fails(r3, meet(seconds));
+        }
+      }
+    });
+
+    test(
+      'R3: a first obstacle comes 1 s or more after the bottom of an earlier '
+      'wind zone',
+      () {
+        // Wind is not new in world 11.
+        LevelRoom meet(double seconds) => timed(
+          (v) => [wind(8 * v, 9.5 * v), linked(seconds * v, (seconds + 1) * v)],
+          world: 11,
+          purpose: RoomPurpose.meet,
+        );
+        passes(r3, meet(10.5));
+        fails(r3, meet(10.4));
+      },
+    );
+
+    test('R3: another first obstacle is not within 1 s of its bottom', () {
+      LevelRoom meet(double seconds) => timed(
+        (v) => [wind(8 * v, 9.5 * v), pane(seconds * v, ObstacleType.gapPane)],
+        world: 19,
+        purpose: RoomPurpose.meet,
+      );
+      passes(r3, meet(10.5));
+      fails(r3, meet(10.4));
+    });
+
+    test('R1 and R2 count from the top', () {
+      passes(r2, timed((v) => [wind(3 * v, 5 * v)], world: 10));
+      fails(r2, timed((v) => [wind(2.9 * v, 5 * v)], world: 10));
+      // Clear glass and wind hide nothing.
+      passes(
+        r1,
+        timed(
+          (v) => [wind(5 * v, 6 * v), linked(6 * v, 7 * v), pane(7.1 * v)],
+          world: 12,
+        ),
+      );
+      LevelRoom behind(double seconds) => timed(
+        (v) => [
+          pane(10 * v, ObstacleType.frostedPane),
+          linked((10 + seconds) * v, (11 + seconds) * v),
+        ],
+        world: 12,
+      );
+      // It is one obstacle, so all of it may be hidden.
+      passes(r1, behind(1.5));
+      fails(r1, behind(1.4));
+    });
+  });
+
   group('R4: no segment twice in a row', () {
     const r4 = FairnessRule.r4;
     Segment segment(String id) => Segment(
@@ -415,6 +490,120 @@ void main() {
       fails(r6, below(solid, 1.4));
       passes(r6, below(frosted, 2.5));
       fails(r6, below(frosted, 2.4));
+    });
+
+    test('counts how far the wind pushes the throw', () {
+      LevelRoom windy(double speed, {double x = 0.9}) => timed(
+        (v) => [
+          WindZoneItem(y: 4 * v, height: 6 * v, turn: 1),
+          door(10.7 * v, button: 10 * v, x: x),
+        ],
+        world: 0,
+        purpose: null,
+        speed: speed,
+      );
+      // At every speed that has wind.
+      for (var world = 10; world <= balance.worldCount; world++) {
+        passes(r6, windy(balance.worldSpeed(world)));
+      }
+      passes(r6, windy(balance.endlessMaxSpeed));
+      // No throw gets through a storm in time.
+      final json = balanceJson()..['windZone'] = {'push': 300};
+      fails(r6, windy(12), Balance.fromJson(json));
+      // The same storm below the button changes nothing.
+      passes(
+        r6,
+        timed(
+          (v) => [
+            door(10.7 * v, button: 10 * v, x: 0.9),
+            WindZoneItem(y: 10 * v, height: v, turn: 1),
+          ],
+          world: 0,
+          purpose: null,
+          speed: 12,
+        ),
+        Balance.fromJson(json),
+      );
+    });
+
+    group('in wind, a throw', () {
+      // Whether some throw hits a button in the middle at 10 s, [early] seconds
+      // before which it must be hit.
+      bool isHit({
+        required double push,
+        required double early,
+        double x = 0,
+        double speed = 12,
+        double? ballSpeed,
+        double view = 34,
+        (double, double) wind = (4, 10),
+      }) {
+        final json = balanceJson()..['windZone'] = {'push': push};
+        (json['levels'] as Map)['clearView'] = view;
+        if (ballSpeed != null) {
+          (json['physics'] as Map)['ballSpeedRelativeToCamera'] = ballSpeed;
+        }
+        final room = timed(
+          (v) => [
+            WindZoneItem(
+              y: wind.$1 * v,
+              height: (wind.$2 - wind.$1) * v,
+              turn: 1,
+            ),
+            door((11 - early) * v, button: 10 * v, x: x),
+          ],
+          world: 0,
+          purpose: null,
+          speed: speed,
+        );
+        // Not to be mixed up with a button that is not visible for long enough.
+        return !checkRoom(
+          room,
+          Balance.fromJson(json),
+        ).any((problem) => problem.problem.startsWith('no throw'));
+      }
+
+      test('must hit early enough for the door', () {
+        // Only flights of 0.2 s or more do, and the wind is too strong for
+        // them.
+        expect(isHit(push: 400, early: 0.3), isFalse);
+        expect(isHit(push: 400, early: 0), isTrue);
+        expect(isHit(push: 100, early: 0.3), isTrue);
+      });
+
+      test('is made before the button leaves the view', () {
+        // From then on it is 2.7 m away, too far for this wind.
+        expect(isHit(push: 300, early: 0, x: 0.9), isFalse);
+        expect(isHit(push: 300, early: 0), isTrue);
+        expect(isHit(push: 15, early: 0, x: 0.9), isTrue);
+      });
+
+      test('is made once the button is in view', () {
+        // The ball is hardly faster than the camera. It needs 2.8 s and a throw
+        // from 36 m away.
+        bool slow(double view) => isHit(
+          push: 0.01,
+          early: 0.8,
+          speed: 10,
+          ballSpeed: 12.86,
+          view: view,
+        );
+        expect(slow(34), isFalse);
+        expect(slow(40), isTrue);
+      });
+
+      test('stays off the wall on its way', () {
+        // Only flights of 0.9 s are early enough, and they go 4 m out.
+        expect(isHit(push: 40, early: 0.89, view: 60), isFalse);
+        expect(isHit(push: 40, early: 0.86, view: 60), isTrue);
+      });
+
+      test('is not changed by wind that ends before the button can be '
+          'seen', () {
+        // It is seen from 7.2 s on.
+        expect(isHit(push: 300, early: 0, x: 0.9, wind: (4, 7.1)), isTrue);
+        expect(isHit(push: 300, early: 0, x: 0.9, wind: (4, 7.3)), isFalse);
+      });
     });
 
     test('fails when a hit in the last second is all that is left', () {
@@ -564,6 +753,16 @@ void main() {
           for (var i = 0; i < 5; i++) pane(60.0 + i, ObstacleType.windZone),
         ]),
       );
+      // A linked group counts as one, however many panes it has.
+      LevelRoom linkedFor(int panes) => filled(
+        panes: panes,
+        thick: 7,
+        amber: 19,
+        world: 12,
+        extra: const [LinkedPanesItem(y: 60, count: 4, gap: 2)],
+      );
+      passes(r7, linkedFor(20));
+      fails(r7, linkedFor(21));
       final heart = pane(70, ObstacleType.heartPane);
       passes(r7, room([heart, gem(69, GemKind.star)]));
       fails(r7, room([heart]));

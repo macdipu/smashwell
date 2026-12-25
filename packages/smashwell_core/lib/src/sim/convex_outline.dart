@@ -79,6 +79,16 @@ class ConvexOutline {
     return (x / total, z / total);
   }
 
+  /// Whether all of it is on the +z side of the line from the origin in the
+  /// direction ([dx], [dz]), when that is +x. It must have length 1. A corner
+  /// may be [slack] metres off.
+  bool isBeside(double dx, double dz, double slack) {
+    for (var i = 0; i < _x.length; i++) {
+      if (dx * _z[i] - dz * _x[i] < -slack) return false;
+    }
+    return true;
+  }
+
   /// Whether the corners run the right way and there is no dent. Corners are
   /// rounded in the file, so one may be [slack] metres off.
   bool isConvex(double slack) {

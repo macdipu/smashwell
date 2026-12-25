@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:smashwell_core/src/sim/iris_blades.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 import 'package:smashwell_core/src/sim/shard_layout.dart';
 
@@ -80,6 +81,10 @@ abstract interface class GameState {
   List<PowerUpState> get powerUps;
   List<DoorState> get doors;
   List<RodsState> get rods;
+
+  /// Unlike the others, a wind zone stays until the camera has passed all of
+  /// it, and the radius of a ball more, because balls live that long.
+  List<WindState> get winds;
 }
 
 /// One place in the ball pool.
@@ -123,7 +128,20 @@ abstract interface class PaneState {
   /// never goes the long way round.
   double get previousAngle;
 
-  /// Hits needed before shards come loose.
+  /// How far an iris pane is open: metres from its middle to each side of its
+  /// opening, a regular polygon. 0 while it is closed, and for other panes.
+  /// Where each shard is then follows from `Balance.irisBlades`.
+  ///
+  /// It changes only while the pane is whole.
+  double get opening;
+  double get previousOpening;
+
+  /// The same number for all panes that are linked, and for no others: the
+  /// lowest ID among them. Null for a pane that is not linked.
+  int? get link;
+
+  /// Hits needed before shards come loose. Of a Heart pane, also how many of
+  /// its layers are not cracked.
   int get hitsLeft;
 
   /// Whether no shard has been released yet. A whole gap pane has its opening.
@@ -137,9 +155,16 @@ abstract interface class GemState {
 
   /// True once hit. A missed gem stays unbroken.
   bool get isBroken;
+
+  /// Whether it circles the axis. Until it is hit, [x] and [z] then change.
+  bool get isCircling;
   double get x;
   double get depth;
   double get z;
+
+  /// Where it was a step before.
+  double get previousX;
+  double get previousZ;
 }
 
 abstract interface class PowerUpState {
@@ -196,6 +221,19 @@ abstract interface class RodsState {
   bool get isBroken;
 }
 
+/// A part of the well in which balls are pushed sideways, across the whole
+/// shaft. How hard is the same everywhere: `Balance.windPush`.
+abstract interface class WindState {
+  int get id;
+
+  /// Its top.
+  double get depth;
+  double get bottomDepth;
+
+  /// The direction in which it blows, in radians from +x towards +z.
+  double get turn;
+}
+
 /// The state as the rules see it. Not exported from the package.
 class MutableGameState implements GameState {
   @override
@@ -243,6 +281,7 @@ class MutableGameState implements GameState {
   final List<MutablePowerUp> livePowerUps = [];
   final List<MutableDoor> liveDoors = [];
   final List<MutableRods> liveRods = [];
+  final List<MutableWind> liveWinds = [];
 
   @override
   late final List<PaneState> panes = UnmodifiableListView(livePanes);
@@ -254,6 +293,8 @@ class MutableGameState implements GameState {
   late final List<DoorState> doors = UnmodifiableListView(liveDoors);
   @override
   late final List<RodsState> rods = UnmodifiableListView(liveRods);
+  @override
+  late final List<WindState> winds = UnmodifiableListView(liveWinds);
 }
 
 class MutableBall implements BallState {
@@ -317,13 +358,34 @@ class MutablePane implements PaneState {
     this.glass,
     this.x = 0,
     this.z = 0,
+    this.link,
+    IrisBlades? blades,
   }) : _angle = angle,
        previousAngle = angle,
        _cos = math.cos(angle),
-       _sin = math.sin(angle);
+       _sin = math.sin(angle),
+       _blades = blades {
+    if (blades == null) return;
+    final glass = this.glass!;
+    _shiftX = Float64List(glass.count);
+    _shiftZ = Float64List(glass.count);
+    _bladeOf = [
+      for (var id = 0; id < glass.count; id++)
+        switch (glass.outlineOf(id).areaCentre) {
+          (final x, final z) => blades.bladeAt(x, z),
+        },
+    ];
+  }
 
   /// The pieces it breaks into. The scripted run has none.
   final ShardLayout? glass;
+
+  /// Only an iris pane has these: its blades, the blade of each shard, and how
+  /// far each shard has moved from its place in the shard file.
+  final IrisBlades? _blades;
+  List<int> _bladeOf = const [];
+  Float64List? _shiftX;
+  Float64List? _shiftZ;
   double _angle;
   double _cos;
   double _sin;
@@ -344,6 +406,12 @@ class MutablePane implements PaneState {
   double get angle => _angle;
   @override
   double previousAngle;
+  @override
+  double opening = 0;
+  @override
+  double previousOpening = 0;
+  @override
+  final int? link;
   @override
   int hitsLeft;
 
@@ -370,6 +438,30 @@ class MutablePane implements PaneState {
     _sin = math.sin(angle);
   }
 
+  /// Whether a ball or the camera can get through the whole pane.
+  bool get hasOpening =>
+      type == PaneType.gap ||
+      type == PaneType.rotating ||
+      type == PaneType.iris;
+
+  /// Moves the blades of an iris pane.
+  void openTo(double opening) {
+    previousOpening = this.opening;
+    this.opening = opening;
+    final blades = _blades!;
+    final shiftX = _shiftX!;
+    final shiftZ = _shiftZ!;
+    for (var id = 0; id < _bladeOf.length; id++) {
+      shiftX[id] = blades.shiftX(_bladeOf[id], opening);
+      shiftZ[id] = blades.shiftZ(_bladeOf[id], opening);
+    }
+  }
+
+  /// Moves a place on the glass by as much as a blade has moved away, so that
+  /// the outline of a shard in the shard file is right for it.
+  double shardX(int id, double x) => _shiftX == null ? x : x - _shiftX![id];
+  double shardZ(int id, double z) => _shiftZ == null ? z : z - _shiftZ![id];
+
   /// Turns a movement in the shaft to the axes of the shard file, the opposite
   /// of [angle].
   double alongX(double x, double z) => x * _cos + z * _sin;
@@ -395,8 +487,21 @@ class MutablePane implements PaneState {
         x: glassX(x, z),
         z: glassZ(x, z),
         radius: radius,
+        shiftX: _shiftX,
+        shiftZ: _shiftZ,
       ) !=
       0;
+
+  /// The shards that fall after a hit at ([x], [z]) on the glass, before the
+  /// pane was turned.
+  int releasedBy(double x, double z, double radius) => glass!.releasedBy(
+    _released,
+    x: x,
+    z: z,
+    radius: radius,
+    shiftX: _shiftX,
+    shiftZ: _shiftZ,
+  );
 }
 
 class MutableDoor implements DoorState {
@@ -526,7 +631,15 @@ class MutableGem implements GemState {
     required this.x,
     required this.depth,
     required this.z,
-  });
+    this.isCircling = false,
+  }) : previousX = x,
+       previousZ = z,
+       _startX = x,
+       _startZ = z;
+
+  /// Where a circling gem is at the start of each turn.
+  final double _startX;
+  final double _startZ;
 
   @override
   final int id;
@@ -535,11 +648,58 @@ class MutableGem implements GemState {
   @override
   bool isBroken = false;
   @override
-  final double x;
+  final bool isCircling;
+  @override
+  double x;
   @override
   final double depth;
   @override
-  final double z;
+  double z;
+  @override
+  double previousX;
+  @override
+  double previousZ;
+
+  /// Moves it to where it is after [angle] of a turn, from +x towards +z.
+  void circleTo(double angle) {
+    keepPlace();
+    final cos = math.cos(angle);
+    final sin = math.sin(angle);
+    x = _startX * cos - _startZ * sin;
+    z = _startX * sin + _startZ * cos;
+  }
+
+  /// Takes back this [part] of its last step, which it did not finish.
+  void goBack(double part) {
+    x -= (x - previousX) * part;
+    z -= (z - previousZ) * part;
+  }
+
+  void keepPlace() {
+    previousX = x;
+    previousZ = z;
+  }
+}
+
+class MutableWind implements WindState {
+  MutableWind({
+    required this.id,
+    required this.depth,
+    required this.bottomDepth,
+    required this.turn,
+  }) : directionX = math.cos(turn),
+       directionZ = math.sin(turn);
+
+  @override
+  final int id;
+  @override
+  final double depth;
+  @override
+  final double bottomDepth;
+  @override
+  final double turn;
+  final double directionX;
+  final double directionZ;
 }
 
 class MutablePowerUp implements PowerUpState {

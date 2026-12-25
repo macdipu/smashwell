@@ -20,6 +20,10 @@ class LevelBalance {
             worlds.count(type.name, most: worldCount),
         ],
       ),
+      circlingGemWorld = levels.group(
+        'firstWorlds',
+        (worlds) => worlds.count('circlingGem', most: worldCount),
+      ),
       clearView = levels.number('clearView', above: 0),
       narrowestScreen = levels.number('narrowestScreen', above: 0, most: 1),
       visibleSeconds = levels.number('visibleSeconds'),
@@ -112,6 +116,9 @@ class LevelBalance {
   final double leastSegmentDepth;
   final double mostSegmentDepth;
   final List<int> _firstWorlds;
+
+  /// The first world with circling gems, which are no obstacle.
+  final int circlingGemWorld;
 
   /// Metres below the camera that no fog hides.
   final double clearView;

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:smashwell_core/src/balance/level_balance.dart';
 import 'package:smashwell_core/src/json/json_fields.dart';
 import 'package:smashwell_core/src/sim/fixed_step.dart';
+import 'package:smashwell_core/src/sim/iris_blades.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 
 /// `balance.json` has a bad [field].
@@ -109,6 +110,61 @@ class Balance {
         'rods',
         (rods) => _beats(root, rods, 'swingBeats'),
       ),
+      irisSize = root.group(
+        'irisPane',
+        (iris) => iris.number(
+          'size',
+          // Else the camera never fits.
+          above: root.group(
+            'physics',
+            (physics) =>
+                _insideShaft(physics, 'cameraRadius') / _shaftRadius(physics),
+          ),
+          below: 1,
+        ),
+      ),
+      irisBlades = IrisBlades(
+        root.group(
+          'irisPane',
+          // At least a square, and a shard for each blade.
+          (iris) => iris.count('blades', least: 4, most: 24),
+        ),
+      ),
+      irisOpenBeats = root.group(
+        'irisPane',
+        (iris) => _beats(root, iris, 'openBeats'),
+      ),
+      irisClosedBeats = root.group(
+        'irisPane',
+        (iris) => _beats(root, iris, 'closedBeats'),
+      ),
+      irisMoveBeats = root.group('irisPane', (iris) {
+        final beats = _beats(root, iris, 'moveBeats');
+        // Else it would turn back before it is fully open or closed.
+        final most =
+            math.min(
+              iris.number('openBeats', above: 0),
+              iris.number('closedBeats', above: 0),
+            ) /
+            2;
+        if (beats > most) {
+          iris.fail('moveBeats', 'must be $most or less, not $beats');
+        }
+        return beats;
+      }),
+      circlingGemTurnBeats = root.group(
+        'circlingGem',
+        (gem) => _beats(root, gem, 'turnBeats'),
+      ),
+      windPush = root.group(
+        'windZone',
+        (wind) => wind.number('push', above: 0),
+      ),
+      leastLinkedPanes = root.group('linkedPanes', _leastLinked),
+      mostLinkedPanes = root.group(
+        'linkedPanes',
+        (panes) => panes.count('most', least: _leastLinked(panes)),
+      ),
       maxThrowsPerSecond = root.count(
         'maxThrowsPerSecond',
         most: stepsPerSecond,
@@ -210,6 +266,30 @@ class Balance {
 
   /// How long they are on the way, there and back.
   final double rodSwingBeats;
+
+  /// The widest opening of an iris pane: from its middle to each side, as a
+  /// share of the shaft radius.
+  final double irisSize;
+  final IrisBlades irisBlades;
+
+  /// How long the opening of an iris pane is wide enough for the camera, and
+  /// how long it is not.
+  final double irisOpenBeats;
+  final double irisClosedBeats;
+
+  /// How long its blades take from closed to fully open, or back.
+  final double irisMoveBeats;
+
+  /// How long a circling gem takes to go round once.
+  final double circlingGemTurnBeats;
+
+  /// How much sideways speed a wind zone gives a ball: metres per second, every
+  /// second.
+  final double windPush;
+
+  /// How many panes can be linked.
+  final int leastLinkedPanes;
+  final int mostLinkedPanes;
   final int maxThrowsPerSecond;
   final int continueBalls;
   final double continueWaitSeconds;
@@ -299,6 +379,8 @@ double _beats(JsonFields root, JsonFields group, String key) {
   }
   return beats;
 }
+
+int _leastLinked(JsonFields panes) => panes.count('least', least: 2);
 
 double _rodRadius(JsonFields root, JsonFields rods) => rods.number(
   'radius',

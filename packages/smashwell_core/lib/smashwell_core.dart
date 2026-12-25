@@ -28,7 +28,9 @@ export 'src/sim/game_state.dart'
         RodsState,
         RunEndReason,
         RunPhase,
+        WindState,
         maxLiveBalls;
+export 'src/sim/iris_blades.dart';
 export 'src/sim/kinds.dart';
 export 'src/sim/room_plan.dart'
     show
@@ -38,6 +40,7 @@ export 'src/sim/room_plan.dart'
         PowerUpPlacement,
         RodsPlacement,
         RoomPlan,
-        RoomSource;
+        RoomSource,
+        WindPlacement;
 export 'src/sim/shard_layout.dart' show ShardDataException, ShardLayout;
 export 'src/sim/well_game_sim.dart' show WellGameSim;

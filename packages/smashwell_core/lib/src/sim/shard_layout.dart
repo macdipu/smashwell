@@ -1,7 +1,10 @@
 import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:smashwell_core/src/json/repeated_field.dart';
 import 'package:smashwell_core/src/sim/convex_outline.dart';
+import 'package:smashwell_core/src/sim/iris_blades.dart';
 import 'package:smashwell_core/src/sim/kinds.dart';
 
 /// A shard file has a bad [field].
@@ -64,21 +67,52 @@ class ShardLayout {
 
   ConvexOutline outlineOf(int id) => _shards[id].outline;
 
+  /// A shard that reaches over an edge between two of [blades] equal parts of
+  /// a turn, the first of which starts at +x. Null if there is none.
+  int? shardAcross(IrisBlades blades) {
+    final part = 2 * math.pi / blades.count;
+    for (final (id, shard) in _shards.indexed) {
+      final (x, z) = shard.outline.areaCentre;
+      final from = blades.bladeAt(x, z) * part;
+      final to = from + part;
+      if (!shard.outline.isBeside(
+            math.cos(from),
+            math.sin(from),
+            _fileRounding,
+          ) ||
+          !shard.outline.isBeside(
+            -math.cos(to),
+            -math.sin(to),
+            _fileRounding,
+          )) {
+        return id;
+      }
+    }
+    return null;
+  }
+
   /// The shards that have not fallen.
   int remaining(int released) => _all & ~released;
 
   /// The shards not in [released] that touch the circle around ([x], [z]), edge
-  /// included.
+  /// included. If the shards have moved, [shiftX] and [shiftZ] say how far, by
+  /// their ID.
   int touching(
     int released, {
     required double x,
     required double z,
     required double radius,
+    Float64List? shiftX,
+    Float64List? shiftZ,
   }) {
     var found = 0;
     for (var id = 0; id < _shards.length; id++) {
       if (released & (1 << id) != 0) continue;
-      if (_shards[id].outline.distance(x, z) <= radius + _rounding) {
+      final distance = _shards[id].outline.distance(
+        shiftX == null ? x : x - shiftX[id],
+        shiftZ == null ? z : z - shiftZ[id],
+      );
+      if (distance <= radius + _rounding) {
         found |= 1 << id;
       }
     }
@@ -92,8 +126,17 @@ class ShardLayout {
     required double x,
     required double z,
     required double radius,
+    Float64List? shiftX,
+    Float64List? shiftZ,
   }) {
-    final hit = touching(released, x: x, z: z, radius: radius);
+    final hit = touching(
+      released,
+      x: x,
+      z: z,
+      radius: radius,
+      shiftX: shiftX,
+      shiftZ: shiftZ,
+    );
     final left = remaining(released) & ~hit;
     return hit | (left & ~_held(left));
   }

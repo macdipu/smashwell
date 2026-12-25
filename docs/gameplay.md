@@ -45,6 +45,8 @@ Missing a power-up does not reset the streak.
 - While it is active, a ball explodes at the first glass it hits: a pane, what is left of one, or the button of a door. The ball is then gone. It does not matter when it was thrown.
 - The explosion clears all glass within 1.5 m of the point that the ball touched, above and below, whatever is in between. Every shard that touches this sphere falls, and so do those left without a path to the rim. A pane counts as flat, halfway through its thickness.
 - Thick glass breaks at once, whole or cracked, also if another pane was hit.
+- The Heart pane does not: an explosion that reaches it is one of its four hits, also if another pane was hit. The fourth breaks it.
+- If an explosion reaches one pane of a linked group, the whole group shatters.
 - A door button breaks if any of it is in reach, unless the camera has gone by.
 - Nothing else is touched: gems and power-ups must still be hit, and doors and rods are not glass. A ball that hits one of these, or the wall, does the same as without Burst, and can explode later.
 - It pays no balls and does not count for the streak, like all glass.
@@ -121,6 +123,16 @@ Create `assets/config/balance.json` with these values. The economy values come f
     "swingDegrees": 60,
     "swingBeats": 4
   },
+  "irisPane": {
+    "size": 0.3,
+    "blades": 8,
+    "openBeats": 2,
+    "closedBeats": 2,
+    "moveBeats": 0.5
+  },
+  "circlingGem": { "turnBeats": 8 },
+  "windZone": { "push": 15.0 },
+  "linkedPanes": { "least": 2, "most": 4 },
   "maxThrowsPerSecond": 8,
   "continueBalls": 15,
   "continueWaitSeconds": 3.0,
@@ -158,7 +170,7 @@ Create `assets/config/balance.json` with these values. The economy values come f
 
 `gapPane` is the opening of a gap pane: the distance of its middle from the axis, and its radius, as shares of the shaft radius. The gap models are made for these two numbers, so change them together.
 
-`rotatingPane` is the same for the opening of a rotating pane, but `distance` is from the middle of the pane. The middle of the pane is just as far from the axis. The sizes of `door` and `rods` are metres, and the asset scripts have copies of them in `sharedSizes`. `beatsPerMinute` gives the length of a beat for everything that moves. How long a door takes to open is `levels.doorOpenSeconds`.
+`rotatingPane` is the same for the opening of a rotating pane, but `distance` is from the middle of the pane. The middle of the pane is just as far from the axis. The sizes of `door` and `rods` are metres, and the asset scripts have copies of them in `sharedSizes`. `irisPane.size` is the widest opening from its middle to its sides, as a share of the shaft radius, and `blades` the number of blades. The iris models are made for these two. `openBeats` and `closedBeats` say how long the camera fits and does not fit, and `moveBeats` how long the blades take from closed to fully open. `windZone.push` is in metres per second, every second. `linkedPanes` holds the fewest and the most panes of a group. `beatsPerMinute` gives the length of a beat for everything that moves. How long a door takes to open is `levels.doorOpenSeconds`.
 
 ## Glass breaking
 
@@ -166,16 +178,30 @@ Create `assets/config/balance.json` with these values. The economy values come f
 - A hit releases every shard that touches a 0.9 m circle around the hit point.
 - Shards with no remaining path to the rim fall as well. The list of neighbours comes from the asset data.
 - When the camera reaches the pane, it is a crash if any remaining shard overlaps the 0.6 m circle at the centre.
-- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits. Every ball counts, also two of one throw. Cracked glass is still a crash. Burst breaks thick glass at once.
+- Thick glass: the first hit only cracks it, the second breaks it. The Heart pane needs four hits. Every ball counts, also two of one throw. Cracked glass is still a crash. Burst breaks thick glass at once, but not the Heart pane.
 - A ball that breaks glass keeps 60% of its speed and can hit something else.
 - Gap glass: a ball flies through the opening if the whole ball fits. It then breaks nothing and keeps its speed. If any part of it touches the edge, that is a hit where it touches the glass. Everywhere else the pane breaks at the first hit, like flat glass.
 - The edge of the opening is that of the shards, also while the pane is whole. A ball falling straight down fits if its middle is within 0.71 m of the middle of the opening, and never from 0.78 m on. In between it depends on the pattern, because the sides there are straight. A slanted ball needs a little more room.
 - The opening never reaches the 0.6 m circle of the camera, so a gap pane with an unbroken middle is a crash.
 - A gap pane is turned so that its opening is where the level file says. The seed chooses only its pattern.
 
+- Frosted glass follows the rules of flat glass. It only hides what is below it.
+
+**Linked panes**
+
+- 2 to 4 full panes, one above the other. When one of them breaks, all of them lose all their glass in the same step, however far away they are. So a hit anywhere on one clears the way through the whole group.
+- A crash into one costs as much as any crash, once, and shatters the others too.
+- There is one `PaneBroken` for each pane: first the one that was hit, then the others from top to bottom. All have the same cause and the `x` and `z` of the hit.
+
+**Heart pane**
+
+- One pane with four layers. The first three hits crack one layer each, and the ball bounces off. The fourth breaks the pane like thick glass: what is near that hit falls.
+- It keeps its place and thickness until it breaks. A crash into it costs the same as with other glass and breaks all of it, however many hits were left.
+- The star gem before it is a normal one.
+
 ## Things that move
 
-All of them move by the step count, 60 steps a second. Music does not move them, and Feather does not slow them. For one step they stand still while balls and the camera meet them. Only gems count for the streak or pay balls. Hits on glass, buttons, doors and rods do neither.
+All of them move by the step count, 60 steps a second. Music does not move them, and Feather does not slow them. For one step they stand still while balls and the camera meet them. Only circling gems move on during it, because they may be faster than a ball. Only gems count for the streak or pay balls. Hits on glass, buttons, doors and rods do neither.
 
 **Rotating pane**
 
@@ -185,6 +211,31 @@ All of them move by the step count, 60 steps a second. Music does not move them,
 - A ball flies through the opening as with a gap pane. Elsewhere it breaks the pane at the first hit, like flat glass.
 - The pane stops turning when it first breaks. So a way that is clear stays clear.
 - On the side away from its middle, a strip of the shaft up to 0.45 m wide has no glass.
+
+**Iris pane**
+
+- A full pane of 8 equal blades. Closed, they meet in the middle. To open, each blade slides without turning, at a right angle to its own middle line. The blades always touch their neighbours along the whole line between them, so the only hole is the opening: a regular polygon with 8 sides in the middle. Where the blades lie in the files and where each one slides to is in `docs/assets.md`, "Iris, linked and Heart panes".
+- The size of the opening is the distance from its middle to its sides. It goes from 0 to 0.9 m or back in half a beat, 0.31 s, at an even speed.
+- It is closed for 2 beats and then open for 2 beats, 1.25 s each. "Open" means that the camera of 0.6 m fits. Exactly at the first and the last moment of these beats the opening is as wide as the camera, so its sides touch the camera. That is a crash, as any touch is. One step inside these beats it fits. The blades start 0.21 s before a change and stop 0.1 s after it when they open, and the other way round when they close.
+- All iris panes move together. Their beats are counted from the start of the run, like the turns of rotating panes: closed on the first and second beat, open on the third and fourth. The pane does not turn, and its direction comes from the seed.
+- A ball flies through if all of it fits. For a ball that falls down the axis, that is from an opening of 0.15 m on. Anywhere else it breaks the pane at the first hit, whether that is closed, open or moving.
+- It stops when it first breaks, and stays as wide as it was. So a way that is clear stays clear.
+- At the rim, one end of each open blade reaches up to 0.49 m past the shaft. At the other end, up to 0.22 m has no glass, too little for a ball.
+
+**Circling gems**
+
+- They go round the axis once in 8 beats: 5 s, or 300 steps. They keep their depth and their distance from the axis, and all go from +x towards +z.
+- The level file gives the place at the start of a turn. Turns are counted from the start of the run.
+- A hit pays and counts for the streak like that of any gem, and the gem stops where the ball touched it. So does a miss.
+- They move at up to 3.2 m/s, near the wall. A ball needs about 0.35 s to a gem 14 m further down, so the player must aim up to 1.1 m ahead of it.
+
+**Wind zones**
+
+- Inside a zone, every ball gets faster sideways by 15 m/s each second, in the direction of the wind. That holds from its top to its bottom, across the whole shaft, also for balls that bounce back up. A ball keeps that speed when it leaves the zone.
+- What counts is where the middle of the ball is at the start of a step. The wind still blows on a ball just above the camera when the camera has left the zone.
+- Nothing else is pushed: not the camera, gems, power-ups or glass, nor shards, which are only a picture.
+- A ball that falls straight down a zone is 0.6 to 0.7 m off after 12 m, just past the edge of a gem. The aim must go against the wind by as much. At every speed up to 12 m/s and in the longest zone of 16 m, some throw hits any place.
+- Wind that presses a ball to the wall makes it bounce there again and again, so it soon loses its speed.
 
 **Door**
 

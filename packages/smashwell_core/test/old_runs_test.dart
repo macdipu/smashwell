@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
 import 'support/obstacles.dart';
+import 'support/old_obstacle_runs.dart';
 import 'support/old_runs.dart';
 import 'support/well.dart';
 
@@ -16,6 +17,15 @@ void main() {
       for (var seed = 0; seed < _before.length; seed++)
         digestOfOldRun(balance, glass, seed),
     ], _before);
+  });
+
+  test('rooms with everything from worlds 1 to 6 play to the last bit as they '
+      'did before the obstacles of worlds 7 to 12', () {
+    final glass = oldObstacleGlass();
+    expect([
+      for (var seed = 0; seed < _beforeWorld7.length; seed++)
+        digestOfObstacleRun(balance, glass, seed),
+    ], _beforeWorld7);
   });
 
   test('the same seed and throws give the same run with rotating panes, doors '
@@ -137,4 +147,33 @@ const _before = [
   17318068554888,
   270131125020404,
   206194178960367,
+];
+
+/// Written down at commit 7f922ca, before the obstacles of worlds 7 to 12, with
+/// `dart run test/support/old_obstacle_runs.dart 0 24`.
+const _beforeWorld7 = [
+  197607422863149,
+  10337760567644,
+  112014244126451,
+  186529624093984,
+  255196708529350,
+  248554677538398,
+  252365265486417,
+  83886071783145,
+  216769757266632,
+  34192703883228,
+  48032894130450,
+  130573076516490,
+  157015085360880,
+  109200859499831,
+  252327252094855,
+  108991679793463,
+  42262976174206,
+  181788395059500,
+  13025623562081,
+  10792302516924,
+  59825309760641,
+  259161197108993,
+  255753931535536,
+  52423630731427,
 ];
