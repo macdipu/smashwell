@@ -1,0 +1,15 @@
+{
+  "world": 2,
+  "room": 4,
+  "segments": [
+    "w02_gap_same_side",
+    "w02_gap_then_flat",
+    "w02_gems_against_gap",
+    "w02_jade_in_arc",
+    "w02_gap_gem_gap",
+    "w02_feather_rest",
+    "w02_gap_quarter_turn",
+    "w02_gap_alone",
+    "w02_jade_long_fall"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "w02_flat_gap_flat",
+  "depth": 16,
+  "minWorld": 2,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2.5 },
+    { "type": "gapPane", "y": 8, "gapX": 0.232, "gapZ": 0.498, "gapSize": 0.3 },
+    { "type": "flatPane", "y": 13.5 }
+  ]
+}

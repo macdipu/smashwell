@@ -1,0 +1,10 @@
+{
+  "id": "w01_gem_deep",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.04, "y": 13, "z": -0.5 }
+  ]
+}

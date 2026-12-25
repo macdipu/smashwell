@@ -1,0 +1,11 @@
+{
+  "id": "w01_flat_quick",
+  "depth": 10,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "flatPane", "y": 2 },
+    { "type": "flatPane", "y": 6.5 }
+  ]
+}

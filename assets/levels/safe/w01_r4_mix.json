@@ -1,0 +1,14 @@
+{
+  "world": 1,
+  "room": 4,
+  "segments": [
+    "w01_gem_flat_flat",
+    "w01_gems_then_flat",
+    "w01_flat_far_apart",
+    "w01_gems_triangle",
+    "w01_flat_alone",
+    "w01_flat_gem_flat",
+    "w01_gems_wide",
+    "w01_gem_easy"
+  ]
+}

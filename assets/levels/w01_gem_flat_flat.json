@@ -1,0 +1,12 @@
+{
+  "id": "w01_gem_flat_flat",
+  "depth": 13,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.29, "y": 1.5, "z": 0.34 },
+    { "type": "flatPane", "y": 5.5 },
+    { "type": "flatPane", "y": 11 }
+  ]
+}

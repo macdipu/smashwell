@@ -1,0 +1,11 @@
+{
+  "id": "w01_flat_far_apart",
+  "depth": 16,
+  "minWorld": 1,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 3 },
+    { "type": "flatPane", "y": 14 }
+  ]
+}
