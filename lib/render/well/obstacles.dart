@@ -3,13 +3,15 @@ import 'dart:math' as math;
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_metal.dart';
 import 'package:smashwell/render/well/glass_place.dart';
+import 'package:smashwell/render/well/link_lines.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/obstacle_models.dart';
+import 'package:smashwell/render/well/wind_dust.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Draws doors with their buttons, rods, and the lines on panes that say what
-/// kind of glass it is.
+/// Draws doors with their buttons, rods, the dust of wind, and the lines on
+/// panes and between them that say what kind of glass it is.
 ///
 /// Like the rest of the scene, what is in the state is drawn from the state
 /// alone. Events only start the pieces that fly apart.
@@ -22,6 +24,18 @@ class Obstacles {
     required this.tooMany,
   }) {
     _lines = renderer.addSlots(_mostLines, _models.openingRing, _hidden);
+    _heartLines = renderer.addSlots(
+      _models.heartLines.length,
+      _models.thickLine,
+      _hidden,
+    );
+    _links = LinkLines(renderer, _models, viewEnd: viewEnd, tooMany: tooMany);
+    _dust = WindDust(
+      renderer,
+      _models.dust,
+      viewEnd: viewEnd,
+      shaftRadius: _balance.physics.shaftRadius,
+    );
     _halves = renderer.addSlots(2 * _mostDoors, _models.door, _hidden);
     _buttons = renderer.addSlots(2 * _mostDoors, _models.button, _hidden);
     _rods = renderer.addSlots(
@@ -43,9 +57,12 @@ class Obstacles {
   static const _mostRods = 8;
 
   /// How far the lines are above the origin of a pane, which is 0.03 m below
-  /// the top of the thickest. The rest keeps the glass from hiding them when
+  /// the top of thick glass. The rest keeps the glass from hiding them when
   /// they are far away.
   static const _lineLift = 0.05;
+
+  /// The same for the Heart pane, whose top is 0.06 m above its origin.
+  static const _heartLineLift = 0.08;
 
   /// From this share of the way out on, the halves of an opening door fade.
   /// They are gone when they are out of the shaft, so they do not cut through
@@ -62,6 +79,9 @@ class Obstacles {
   final void Function(String what, int most) tooMany;
 
   late final List<SceneSlot> _lines;
+  late final List<SceneSlot> _heartLines;
+  late final LinkLines _links;
+  late final WindDust _dust;
   late final List<SceneSlot> _halves;
   late final List<SceneSlot> _buttons;
   late final List<SceneSlot> _rods;
@@ -147,6 +167,9 @@ class Obstacles {
     required WorldLook look,
   }) {
     _drawLines(state, camera, mix, look);
+    _drawHeartLines(state, camera);
+    _links.draw(state, camera, look);
+    _dust.draw(state, camera, now: now);
     _drawDoors(state, camera, mix);
     _drawRods(state, camera, mix);
     _flying.draw(now: now, cameraDepth: camera);
@@ -172,8 +195,10 @@ class Obstacles {
           pane.type == PaneType.thick &&
           pane.hitsLeft == _balance.thickPaneHits;
       if (!turns && !isThick) continue;
-      // The scene says so itself if there are too many whole panes.
-      if (used == _lines.length) break;
+      if (used == _lines.length) {
+        tooMany('panes with lines', _mostLines);
+        break;
+      }
       final reach = turns
           ? _balance.rotatingDistance * _balance.physics.shaftRadius
           : 0.0;
@@ -191,6 +216,32 @@ class Obstacles {
         );
     }
     _hideFrom(_lines, used);
+  }
+
+  /// One line for each hit that the Heart pane takes, with its rim, as on thick
+  /// glass. The inner ones go first. Its glass is all there until it breaks, so
+  /// no line can lie where there is none.
+  void _drawHeartLines(GameState state, double camera) {
+    var used = 0;
+    final panes = state.panes;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (pane.type != PaneType.heart || !_inView(pane.depth, camera)) continue;
+      // There is only one in a run.
+      while (used < math.min(pane.hitsLeft - 1, _heartLines.length)) {
+        _heartLines[used]
+          ..show(_models.heartLines[used], ObstacleLooks.thickLine)
+          ..visible = true
+          ..moveTo(
+            x: pane.x,
+            depth: glassOriginDepth(pane) - _heartLineLift,
+            z: pane.z,
+          );
+        used++;
+      }
+      break;
+    }
+    _hideFrom(_heartLines, used);
   }
 
   void _drawDoors(GameState state, double camera, double mix) {

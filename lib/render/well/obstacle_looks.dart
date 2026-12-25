@@ -22,6 +22,13 @@ abstract final class ObstacleLooks {
     color: ItemLooks.thickGlass.edgeColor,
   );
 
+  /// The dust in wind: pale, but dimmer than glass and balls. The same in every
+  /// world, because parts that share a draw call cannot change their look.
+  static const dust = SceneLook(color: Color(0xFF8FA3B3));
+
+  /// The lines between linked panes glow like the ring at an opening.
+  static SceneLook linkLine(WorldLook world) => openingRing(world);
+
   /// The ring at the opening of a rotating pane in this world.
   static SceneLook openingRing(WorldLook world) => _rings[world]!;
 

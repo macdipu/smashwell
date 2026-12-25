@@ -216,6 +216,10 @@ void main() {
             PaneType.gap,
             PaneType.rotating,
             PaneType.thick,
+            PaneType.frosted,
+            PaneType.iris,
+            PaneType.linked,
+            PaneType.heart,
           ])
             for (var pattern = 1; pattern <= 4; pattern++) (type, pattern),
         ],
@@ -660,8 +664,8 @@ void main() {
         reported.add(details.exceptionAsString());
     addTearDown(() => FlutterError.onError = before);
     final state = FakeState();
-    for (var i = 0; i < 16; i++) {
-      state.panes.add(FakePane(id: i, depth: 1.0 + i));
+    for (var i = 0; i < 48; i++) {
+      state.panes.add(FakePane(id: 1000 + i, depth: 1.0 + i));
     }
     for (var i = 0; i < 20; i++) {
       state.gems.add(FakeGem(id: 100 + i, depth: 1.0 + i));
@@ -673,14 +677,14 @@ void main() {
     }
     scene.draw(state, 1);
     expect(reported, isEmpty, reason: 'exactly full');
-    state.panes.add(FakePane(id: 50, depth: 30));
+    state.panes.add(FakePane(id: 50, depth: 60));
     state.gems.add(FakeGem(id: 150, depth: 30));
     state.powerUps.add(FakePowerUp(id: 250, depth: 30, kind: PowerUpKind.rain));
     scene
       ..draw(state, 1)
       ..draw(state, 1);
     expect(reported, [
-      contains('16 whole panes'),
+      contains('48 whole panes'),
       contains('20 gems'),
       contains('4 power-ups'),
     ]);
@@ -695,12 +699,12 @@ void main() {
     FlutterError.onError = (_) {};
     addTearDown(() => FlutterError.onError = before);
     final state = FakeState();
-    for (var i = 0; i < 18; i++) {
+    for (var i = 0; i < 50; i++) {
       state.panes.add(FakePane(id: i, depth: 1.0 + i));
     }
-    state.panes.add(FakePane(id: 50, depth: 30)..released.add(0));
+    state.panes.add(FakePane(id: 50, depth: 60)..released.add(0));
     scene.draw(state, 1);
-    expect(renderer.showing(models.pane(PaneType.flat)), hasLength(16));
+    expect(renderer.showing(models.pane(PaneType.flat)), hasLength(48));
     expect(renderer.inPlace, hasLength(21));
   });
 
@@ -710,10 +714,14 @@ void main() {
     final merged = [
       for (final r in [renderer, again]) ...r.units.whereType<MergedUnit>(),
     ];
-    // 3 sets each of 4 patterns of flat, gap, rotating and thick glass, and the
-    // glints, twice.
-    expect(merged, hasLength(2 * (3 * 16 + 1)));
-    expect(merged.map((unit) => unit.surface).toSet(), hasLength(16 + 1));
+    // Of each of 4 patterns, 3 sets for flat, gap, rotating, thick, frosted and
+    // iris glass and 1 for the Heart pane. Then 12 whole iris panes, 4 batches
+    // of dust and the glints. All twice.
+    expect(merged, hasLength(2 * (4 * (6 * 3 + 1) + 12 + 4 + 1)));
+    expect(
+      merged.map((unit) => unit.surface).toSet(),
+      hasLength(4 * 7 + 1 + 1 + 1),
+    );
   });
 
   group('balls', () {
@@ -906,7 +914,7 @@ void main() {
         var shardFrames = 0;
         final slots = renderer.slots;
         final ballSlots = slots
-            .sublist(Shaft.sections + 6 + 16 + 20 + 4)
+            .sublist(Shaft.sections + 6 + 48 + 20 + 4)
             .take(maxLiveBalls);
 
         for (var i = 0; sim.state.phase == RunPhase.playing; i++) {

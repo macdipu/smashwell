@@ -12,6 +12,17 @@ abstract final class ItemLooks {
     color: Color(0x66BFE0F2),
     edgeStrength: 1,
   );
+
+  /// It hides the next obstacle, so it does not get clearer with depth.
+  static const frostedGlass = SceneLook(
+    color: Color(0xD9F2F8FB),
+    edgeStrength: 1,
+    isFrosted: true,
+  );
+  static const heartGlass = SceneLook(
+    color: Color(0x66FFC2C3),
+    edgeStrength: 1,
+  );
   static const ball = SceneLook(color: Color(0xFFD9DDE2));
 
   /// By the index of the [GemKind].
@@ -29,14 +40,14 @@ abstract final class ItemLooks {
   ];
 
   static SceneLook glass(PaneType type) => switch (type) {
-    // Frosted, iris and linked glass get their own looks when they are drawn.
     PaneType.flat ||
     PaneType.gap ||
     PaneType.rotating ||
-    PaneType.frosted ||
     PaneType.iris ||
     PaneType.linked => flatGlass,
-    PaneType.thick || PaneType.heart => thickGlass,
+    PaneType.thick => thickGlass,
+    PaneType.frosted => frostedGlass,
+    PaneType.heart => heartGlass,
   };
 }
 

@@ -15,6 +15,7 @@ uniform SurfaceLook {
   vec4 light;       // xyz direction towards the light, fog end in metres
   // Walls: rgb in the shade. Metal: rgb of the walls it mirrors.
   // Gem: xyz of its heart, then 1 / radius squared.
+  // Glass: 1 if it is frosted, otherwise 0.
   vec4 detail;
 } look;
 
@@ -92,6 +93,13 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     float outer = min(dot(position.xz, position.xz) / 5.8, 1.0);
     alpha *= mix(1.05, 0.1 + 1.02 * outer * outer, far);
     rgb *= mix(vec3(1.0), vec3(0.75, 0.9, 1.0), far);
+
+    // Frosted glass has to hide what is behind it until the camera is there. So
+    // it is the same at every distance, and takes away most of what still
+    // shows: at the 85% of its colour, the lines of other glass could be read
+    // through it.
+    alpha = mix(alpha, mix(look.color.a, 1.0, 0.87), look.detail.x);
+    rgb = mix(rgb, look.color.rgb * light, look.detail.x);
 
     // More of the light above shows at flat angles. Two soft stripes, like the
     // reflection of a window, add light and leave the opacity alone. They end

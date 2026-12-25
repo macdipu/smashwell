@@ -69,12 +69,15 @@ class WellModels {
         PaneType.gap: await model('glass_gap_whole'),
         PaneType.rotating: await model('glass_rotating_whole'),
         PaneType.thick: await model('glass_thick_whole'),
+        for (final type in _lateTypes)
+          type: await model('glass_${type.name}_whole'),
       },
       brokenPanes: {
         PaneType.flat: await broken(PaneType.flat, flatPatterns),
         PaneType.gap: await broken(PaneType.gap, gapPatterns),
         PaneType.rotating: await broken(PaneType.rotating, rotatingPatterns),
         PaneType.thick: await broken(PaneType.thick, thickPatterns),
+        for (final type in _lateTypes) type: await broken(type, latePatterns),
       },
       gem: await model('gem_amber_whole'),
       ring: await model('test_ring'),
@@ -91,6 +94,15 @@ class WellModels {
   /// The same for rotating panes and for thick glass.
   static const rotatingPatterns = [1, 2, 3, 4];
   static const thickPatterns = [1, 2, 3, 4];
+
+  /// The same for each kind of glass that is new in worlds 7 to 12.
+  static const List<int> latePatterns = [1, 2, 3, 4];
+  static const List<PaneType> _lateTypes = [
+    PaneType.frosted,
+    PaneType.iris,
+    PaneType.linked,
+    PaneType.heart,
+  ];
 
   /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
   static const wallCount = 4;
@@ -116,11 +128,12 @@ class WellModels {
   /// How each of the patterns above breaks, for the rules.
   static Future<List<ShardLayout>> loadShards(AssetBundle bundle) =>
       Future.wait([
-        for (final (type, patterns) in const [
+        for (final (type, patterns) in [
           (PaneType.flat, flatPatterns),
           (PaneType.gap, gapPatterns),
           (PaneType.rotating, rotatingPatterns),
           (PaneType.thick, thickPatterns),
+          for (final type in _lateTypes) (type, latePatterns),
         ])
           for (final pattern in patterns)
             bundle
@@ -140,18 +153,18 @@ class WellModels {
   /// One part for each place in the pool of [Glints].
   final SceneModel glints;
 
-  /// Doors, their buttons and rods.
+  /// Doors, their buttons and rods, lines and dust.
   final ObstacleModels obstacles;
   final Map<PaneType, SceneModel> _panes;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
   final SceneModel _gem;
   final SceneModel _ring;
 
-  /// The whole pane.
+  /// The whole pane. An iris pane has a part for each blade, and all others
+  /// have one.
   SceneModel pane(PaneType type) => _panes[type]!;
 
-  /// The patterns that [brokenPane] has for this type. None for a type that is
-  /// not drawn yet.
+  /// The patterns that [brokenPane] has for this type.
   Iterable<int> patterns(PaneType type) => _brokenPanes[type]?.keys ?? const [];
 
   /// One part for each shard, in the order of their IDs.

@@ -136,6 +136,22 @@ class Flame3dSceneRenderer implements SceneRenderer {
       ]);
 
   @override
+  SceneModel hangingLines(
+    List<double> lengths, {
+    required double radius,
+    required double width,
+    required List<double> directions,
+  }) => _models['lines $lengths $radius $width $directions'] ??= LoadedModel([
+    for (final length in lengths)
+      ModelShape.hangingLines(
+        length,
+        radius: radius,
+        width: width,
+        directions: directions,
+      ),
+  ]);
+
+  @override
   void abandonLoading() {
     if (!_ready) _started = null;
     _loading.clear();

@@ -323,7 +323,9 @@ class SceneBatch extends Object3D {
         );
       case SceneFinish.wall:
         material.detail.setColor(unit.look.shadeColor, 0);
-      case SceneFinish.matte || SceneFinish.glass || SceneFinish.spark:
+      case SceneFinish.glass:
+        material.detail.setValues(unit.look.isFrosted ? 1 : 0, 0, 0, 0);
+      case SceneFinish.matte || SceneFinish.spark:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

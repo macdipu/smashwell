@@ -39,6 +39,17 @@ abstract interface class SceneRenderer {
   /// from above. It begins [radius] metres from there and is [width] wide.
   SceneModel ring({required double radius, required double width});
 
+  /// Makes glowing lines that run straight down from the depth where they are
+  /// placed, [radius] metres from the axis in each of the [directions], in
+  /// radians from +x towards +z. There is one part for each of [lengths], in
+  /// metres, with all directions in it. They are seen only from the axis.
+  SceneModel hangingLines(
+    List<double> lengths, {
+    required double radius,
+    required double width,
+    required List<double> directions,
+  });
+
   /// Adds one copy of every part of [model], each with its own draw call.
   List<ScenePart> add(SceneModel model, SceneLook look);
 
@@ -148,6 +159,7 @@ class SceneLook {
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
     this.rimWidth = 0,
+    this.isFrosted = false,
   }) : finish =
            finish ?? (edgeStrength > 0 ? SceneFinish.glass : SceneFinish.matte);
 
@@ -176,6 +188,10 @@ class SceneLook {
   /// gems that are close to the colour of the wall. It costs one more draw
   /// call. Only for solid parts that are not batched.
   final double rimWidth;
+
+  /// Glass that is as hard to see through from afar as from close by. Other
+  /// glass gets clearer with depth. Only for [SceneFinish.glass].
+  final bool isFrosted;
 
   bool get isSeeThrough => color.a < 1;
 }

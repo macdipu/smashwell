@@ -5,6 +5,7 @@ import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/glints.dart';
+import 'package:smashwell/render/well/iris_panes.dart';
 import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
 import 'package:smashwell/render/well/shaft.dart';
@@ -23,11 +24,16 @@ class WellScene {
     List<SceneSlot> slots(int count) =>
         _renderer.addSlots(count, _models.ball, hidden);
     _shaft = Shaft(_renderer, _models, hidden);
-    _panes = slots(16);
+    _panes = slots(48);
+    _irises = IrisPanes(
+      _renderer,
+      _models.pane(PaneType.iris),
+      _balance.irisBlades,
+    );
     _gems = slots(20);
     _powerUps = slots(4);
     _balls = slots(maxLiveBalls);
-    _remains = PaneRemains(_renderer, _models);
+    _remains = PaneRemains(_renderer, _models, _balance.irisBlades);
     _obstacles = Obstacles(
       _renderer,
       _models.obstacles,
@@ -37,6 +43,7 @@ class WellScene {
     );
     _shards = FlyingShards(
       slots(FlyingShards.capacity),
+      _balance.irisBlades,
       gravity: _balance.physics.ballGravity,
     );
     _glints = Glints(
@@ -67,7 +74,11 @@ class WellScene {
   final Balance _balance;
 
   late final Shaft _shaft;
+
+  /// The densest rooms have about 11 obstacles in view, and each can be a group
+  /// of four linked panes.
   late final List<SceneSlot> _panes;
+  late final IrisPanes _irises;
   late final List<SceneSlot> _gems;
   late final List<SceneSlot> _powerUps;
   late final List<SceneSlot> _balls;
@@ -139,13 +150,20 @@ class WellScene {
       _newBalls[i] = id != _ballIds[i];
       _ballIds[i] = id;
     }
+    _shareShards(events);
+    var linked = 0;
     for (var i = 0; i < events.length; i++) {
       switch (events[i]) {
         case final PaneBroken event:
           event.type == null
               ? _obstacles.broke(state, event, now: _steps / stepsPerSecond)
               : _release(state, event);
-          if (!_reducedMotion) {
+          // A linked group sends one event for each pane, the one that was hit
+          // first. Glints of its other panes must not take the place of these.
+          final isExtra =
+              event.type == PaneType.linked &&
+              ++linked > Glints.panesAtOnce(event.cause);
+          if (!_reducedMotion && !isExtra) {
             _glints.burst(
               event,
               fallSpeed: state.fallSpeed,
@@ -161,6 +179,21 @@ class WellScene {
     }
   }
 
+  /// How many of the shards that come loose in this step can fly.
+  double _shardShare = 1;
+
+  /// A linked group can break into more shards than there may be. Then each of
+  /// its panes shows some, or the first would show none.
+  void _shareShards(List<GameEvent> events) {
+    var count = 0;
+    for (var i = 0; i < events.length; i++) {
+      if (events[i] case PaneBroken(:final releasedShards)) {
+        count += releasedShards.length;
+      }
+    }
+    _shardShare = math.min(1, FlyingShards.capacity / math.max(1, count));
+  }
+
   void _release(GameState state, PaneBroken event) {
     final panes = state.panes;
     for (var i = 0; i < panes.length; i++) {
@@ -169,6 +202,9 @@ class WellScene {
       final model = _models.brokenPane(pane.type, pane.pattern);
       final released = event.releasedShards;
       for (var s = 0; s < released.length; s++) {
+        if (((s + 1) * _shardShare).floor() == (s * _shardShare).floor()) {
+          continue;
+        }
         _shards.release(
           pane: pane,
           shard: released[s],
@@ -200,7 +236,7 @@ class WellScene {
     _drawWalls(state, camera);
     _drawPanes(state, camera, mix);
     _obstacles.draw(state, camera: camera, mix: mix, now: now, look: _look!);
-    _drawGems(state, camera, now);
+    _drawGems(state, camera, mix, now);
     _drawPowerUps(state, camera, now);
     _drawBalls(state, camera, mix);
     _shards.draw(now: now, cameraDepth: camera);
@@ -238,6 +274,7 @@ class WellScene {
   void _drawPanes(GameState state, double camera, double mix) {
     var used = 0;
     _remains.begin();
+    _irises.begin();
     final panes = state.panes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
@@ -259,6 +296,8 @@ class WellScene {
         // Cracked glass is all of its shards in place, so the cracks are the
         // white edges between them.
         _remains.show(pane);
+      } else if (pane.type == PaneType.iris) {
+        _irises.show(pane, mix);
       } else if (used < _panes.length) {
         _panes[used++]
           ..show(_models.pane(pane.type), ItemLooks.glass(pane.type))
@@ -270,10 +309,11 @@ class WellScene {
       }
     }
     _remains.end();
+    _irises.end();
     _hideFrom(_panes, used);
   }
 
-  void _drawGems(GameState state, double camera, double now) {
+  void _drawGems(GameState state, double camera, double mix, double now) {
     var used = 0;
     final gems = state.gems;
     for (var i = 0; i < gems.length; i++) {
@@ -286,7 +326,11 @@ class WellScene {
       _gems[used++]
         ..show(_models.gem(gem.kind), _look!.gems[gem.kind.index])
         ..visible = true
-        ..moveTo(x: gem.x, depth: gem.depth, z: gem.z)
+        ..moveTo(
+          x: _mix(gem.previousX, gem.x, mix),
+          depth: gem.depth,
+          z: _mix(gem.previousZ, gem.z, mix),
+        )
         ..turnTo(
           x: 0,
           y: gem.id + now * _gemTurnsPerSecond * 2 * math.pi,
