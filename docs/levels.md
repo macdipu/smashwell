@@ -185,7 +185,10 @@ How the builder reads the rules. `checkPurpose` checks them for built and safe r
 
 Worlds 13 to 24 and Endless use the segments of all worlds before. In 10,000 rooms each, under 1% need the safe room. Only world 13 has segments of its own, four of them. Its room 1 shows a gap pane and a frosted pane, each with nothing within 9.6 m, and each of the four has both that far apart. Without them this room failed in 70% of runs. The two that begin with the frosted pane do not fit any faster world, because rule R1 wants 1.5 s between the two.
 
-Worlds 1 and 2 have 27 and 20 segments. They have no `minWorld` limit upwards, because the format has none, so they also come in all later worlds: about half of the segments in world 3, 20% in world 7 and 2% in world 24. They have no thick panes and little gem value, so they make tries fail in the fast worlds. World 24 is the limit: with these it needs the safe room in just under 1% of its rooms, against 0.7% without them. So each new segment for an early world needs a new measurement of world 24. What helps there: weight 1, few segments with one pane and no or one gem, and two amber gems instead of a jade one.
+Worlds 1 and 2 have 27 and 20 segments of their own. The format has no last world for a segment, so they also come in all later worlds: 37% of the segments of a room in world 3, 13% in world 7 and 2% in world 24. When you add or change a segment of an early world, measure the later ones again (`game_rooms_later_test.dart` with `--run-skipped`):
+
+- World 24 is the tightest. It needs the safe room in about 0.95% of its rooms, and in about 0.75% without the segments of worlds 1 and 2. The limit is 1%.
+- Do not make a segment with more of something, in all or per metre, than the segments of later worlds have. The room for an uneven spread follows from the densest segment, so one with three gap panes made room 1 of world 13 fail in 6% of runs instead of 1.6%.
 
 The fairness check still judges one room at a time. The same segment can end one room and begin the next.
 
