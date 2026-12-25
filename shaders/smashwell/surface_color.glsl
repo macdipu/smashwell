@@ -9,6 +9,7 @@ uniform SurfaceLook {
   vec4 color;       // rgb, opacity
   // Glass and rims: rgb of the edge, strength (0 turns the edge off).
   // Walls: rgb of the light on their upper edges. Sparks: rgb of the glow.
+  // Land: rgb of the parts that glow. Halos: where the ring is, or 0.
   vec4 edge_color;
   vec4 fog_color;   // rgb, which surface it is: one of the numbers below
   vec4 camera;      // xyz, fog start in metres
@@ -16,7 +17,11 @@ uniform SurfaceLook {
   // Walls: rgb in the shade. Metal: rgb of the walls it mirrors.
   // Gem: xyz of its heart, then 1 / radius squared.
   // Glass: 1 if it is frosted, otherwise 0.
+  // Halos: xyz of the middle, then 1 / radius. Land: rgb of the second colour,
+  // and the haze over the far ground, or -1.
   vec4 detail;
+  vec4 land_third;     // Land: rgb of the third colour
+  vec4 land_received;  // Land: rgb of the light near parts that glow
 } look;
 
 // The same numbers as SceneFinish in lib/render/scene_renderer.dart, in its
@@ -27,7 +32,9 @@ uniform SurfaceLook {
 #define METAL 3.0
 #define GEM 4.0
 #define SPARK 5.0
-#define RIM 6.0
+#define LAND 6.0
+#define HALO 7.0
+#define RIM 8.0
 
 // Whether this draw is of one kind of surface. It is the same for every pixel
 // of a draw call, so a phone runs only the branch it needs.
@@ -37,9 +44,10 @@ bool isSurface(float kind) {
 
 // Returns premultiplied colour, because flame_3d blends
 // `src * 1 + dst * (1 - src alpha)`. `detail` is surfaceDetail() from
-// vertex_inputs.glsl, with the fade in front. tools/assets/preview.py copies
+// vertex_inputs.glsl, with the fade in front, and `paint` is the green and
+// blue of the vertex colour. tools/assets/preview.py copies
 // the glass and preview_well.py the walls and gems, so change them together.
-vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
+vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
   float fade = detail.x;
   vec3 to_camera = look.camera.xyz - position;
   float distance_m = length(to_camera);
@@ -68,6 +76,49 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail) {
     // Colours are richer close to the camera.
     rgb += (rgb - dot(rgb, vec3(0.333))) * (0.35 * near);
     return vec4(mix(look.fog_color.rgb, rgb, near) * fade, fade);
+  }
+
+  // The ground and things of an open world. Blue says which of four colours a
+  // face has, green how much light of glowing things falls on it and red its
+  // baked shadow.
+  if (isSurface(LAND)) {
+    float slot = paint.y * 3.0;
+    float glows = step(2.5, slot);
+    vec3 own = slot < 0.5 ? look.color.rgb
+      : slot < 1.5 ? look.detail.rgb : look.land_third.rgb;
+    float open = detail.w;
+    // Wraps around, like the light on walls, so that no side is flat.
+    float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
+    float side = max(dot(normal, vec3(-0.74, 0.1, -0.66)), 0.0);
+    vec3 lit = own * ((0.35 + 0.75 * wrap + 0.2 * side) * (0.35 + 0.65 * open))
+      + look.land_received.rgb * paint.x;
+    vec3 rgb = mix(lit, look.edge_color.rgb, glows);
+    float haze;
+    if (look.detail.w < 0.0) {
+      // All of it at four fifths of the way to the end of the fog.
+      float way = min(distance_m / (0.8 * look.light.w), 1.0);
+      haze = way * (0.4 + 0.6 * way);
+      haze = mix(haze, way * way * way, glows);
+    } else {
+      // More in the middle, so that it is calm behind gems and glass.
+      float beside = length(position.xz) / distance_m;
+      float middle = exp(-beside * beside * 30.0);
+      haze = 1.0 - (1.0 - look.detail.w * mix(1.0, 0.5, glows))
+        * (1.0 - 0.6 * middle);
+    }
+    return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
+  }
+
+  // Soft light, bright in the middle or on a ring around it, and 0 at the edge.
+  // Alpha 0 adds it to what is behind.
+  if (isSurface(HALO)) {
+    float out_there = distance(position.xz, look.detail.xz) * look.detail.w;
+    float ring = look.edge_color.a;
+    float strength = out_there < ring ? out_there / max(ring, 0.0001)
+      : (1.0 - out_there) / (1.0 - ring);
+    strength = max(strength, 0.0);
+    strength *= strength;
+    return vec4(look.color.rgb * (strength * look.color.a), 0.0);
   }
 
   float fog = clamp(

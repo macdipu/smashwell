@@ -417,7 +417,7 @@ void main() {
         expect(rest.reduce(math.min), closeTo(last + 3, 1e-4));
         expect(rest.reduce(math.max), closeTo(last + 4, 1e-4));
         for (final part in links()) {
-          expect(part.look, ObstacleLooks.linkLine(_look(12)));
+          expect(part.look, ObstacleLooks.openingRing(world: 12, room: 1));
           for (final corner in _cornersOf(part)) {
             expect(_length(corner.x, corner.z), inInclusiveRange(2.7, 2.9));
           }
@@ -440,7 +440,7 @@ void main() {
         for (final (i, part) in parts.indexed) {
           // Just above the glass.
           expect(placeOf(part).y, inInclusiveRange(depths[i] - 0.1, depths[i]));
-          expect(part.look, ObstacleLooks.linkLine(_look(12)));
+          expect(part.look, ObstacleLooks.openingRing(world: 12, room: 1));
           final covered = <int>{};
           for (final corner in _cornersOf(part)) {
             expect(_length(corner.x, corner.z), inInclusiveRange(2.5, 2.95));
@@ -893,8 +893,6 @@ void main() {
     expect(ItemLooks.glass(PaneType.flat).isFrosted, isFalse);
   });
 }
-
-WorldLook _look(int world) => WorldLook.of(world: world, room: 1);
 
 extension on WellModels {
   int shardCount(PaneState pane) =>

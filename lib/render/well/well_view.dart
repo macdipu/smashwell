@@ -5,13 +5,14 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/throw_area.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Plays [sim] at 60 steps a second and draws it.
@@ -125,6 +126,12 @@ class _WellViewState extends State<WellView>
       final models = await WellView.prepare(_renderer)
           .timeout(WellView.loadLimit);
       if (!mounted) return;
+      // An open world is read before its run begins, and not after.
+      final world = widget.sim.state.world;
+      if (KitLibrary.shared.has(world)) {
+        await KitLibrary.shared.prepare(_renderer, world);
+        if (!mounted) return;
+      }
       setState(() {
         _scene = WellScene(_renderer, models, balance)
           ..reducedMotion = MediaQuery.disableAnimationsOf(context);
@@ -272,9 +279,8 @@ class _WellViewState extends State<WellView>
   @override
   Widget build(BuildContext context) {
     if (_scene == null) {
-      final state = widget.sim.state;
       return ColoredBox(
-        color: WorldLook.of(world: state.world, room: state.room).fog,
+        color: Surroundings.lookOf(widget.sim.state, KitLibrary.shared).fog,
         child: const SizedBox.expand(),
       );
     }

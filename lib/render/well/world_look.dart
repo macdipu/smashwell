@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -53,32 +55,51 @@ abstract final class ItemLooks {
 
 /// The colours of one world.
 class WorldLook {
-  WorldLook._(int main, int dark, int accent, [this.gemNeedingRim])
-    : wall = SceneLook(
-        color: Color(main),
-        finish: SceneFinish.wall,
-        shadeColor: Color(dark),
-        // White light with a hint of the accent.
-        edgeColor: Color.lerp(
-          const Color(0xFFFFFFFF),
-          Color(accent),
-          _accentInLight,
-        )!,
-      ),
-      ball = SceneLook(
-        color: ItemLooks.ball.color,
-        finish: SceneFinish.metal,
-        mirrorColor: Color(main),
-      ),
-      fog = Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
-      gems = [
-        for (final kind in GemKind.values)
-          SceneLook(
-            color: ItemLooks.gemColors[kind.index],
-            finish: SceneFinish.gem,
-            rimWidth: kind == gemNeedingRim ? _rimWidth : 0,
-          ),
-      ];
+  WorldLook._({
+    required this.wall,
+    required this.fog,
+    required Color mirror,
+    required this.gemNeedingRim,
+  }) : ball = SceneLook(
+         color: ItemLooks.ball.color,
+         finish: SceneFinish.metal,
+         mirrorColor: mirror,
+       ),
+       gems = [
+         for (final kind in GemKind.values)
+           SceneLook(
+             color: ItemLooks.gemColors[kind.index],
+             finish: SceneFinish.gem,
+             rimWidth: kind == gemNeedingRim ? _rimWidth : 0,
+           ),
+       ];
+
+  WorldLook._well(int main, int dark, int accent, [GemKind? gemNeedingRim])
+    : this._(
+        wall: SceneLook(
+          color: Color(main),
+          finish: SceneFinish.wall,
+          shadeColor: Color(dark),
+          // White light with a hint of the accent.
+          edgeColor: Color.lerp(
+            const Color(0xFFFFFFFF),
+            Color(accent),
+            _accentInLight,
+          )!,
+        ),
+        mirror: Color(main),
+        fog: Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
+        gemNeedingRim: gemNeedingRim,
+      );
+
+  /// The look of an open world. It has no walls.
+  WorldLook._place(OpenColours colours)
+    : this._(
+        wall: SceneLook(color: colours.ground),
+        mirror: colours.haze,
+        fog: colours.haze,
+        gemNeedingRim: colours.gemNeedingRim,
+      );
 
   /// How bright [fog] is, as a share of the dark colour.
   static const fogBrightness = 0.4;
@@ -89,40 +110,67 @@ class WorldLook {
   /// Chosen by eye. The specs give no width.
   static const _rimWidth = 0.06;
 
+  /// Only drawn in a walled well.
   final SceneLook wall;
 
-  /// [ItemLooks.ball], mirroring this world's walls.
+  /// [ItemLooks.ball], mirroring this world's walls, or the haze of an open
+  /// world.
   final SceneLook ball;
 
-  /// The world's dark colour, but darker still. The middle of the well has this
-  /// colour, so that glass and gems stand out in front of it.
+  /// In a walled well the world's dark colour, but darker still. The middle of
+  /// the well has this colour, so that glass and gems stand out in front of it.
+  /// In an open world its haze.
   final Color fog;
 
-  /// The gem whose colour is too close to the wall's.
+  /// The gem whose colour is too close to what is behind it.
   final GemKind? gemNeedingRim;
 
   /// By the index of the [GemKind].
   final List<SceneLook> gems;
 
-  /// The look of a [world] from 1 to 12, or of a room of Endless, world 0.
+  /// How many worlds have a look of their own.
+  static int get worldCount => _walled.length;
+
+  /// The walled well of a [world] from 1, or of a room of Endless, world 0. A
+  /// world after the last has the look of the last.
   static WorldLook of({required int world, required int room}) {
-    // Every 12 rooms of Endless show each world once, in a mixed order.
-    final number = world == 0 ? room * 5 % worldCount : world - 1;
-    return _all[number];
+    // Endless shows each world once before one returns, in a mixed order.
+    final number = world == 0
+        ? room * 5 % worldCount
+        : math.min(world, worldCount) - 1;
+    return _walled[number];
   }
 
-  static final List<WorldLook> _all = [
-    WorldLook._(0xFFA9D3EE, 0xFF35566E, 0xFFFFD9A0),
-    WorldLook._(0xFF7FB069, 0xFF23402B, 0xFFF2E8B6, GemKind.jade),
-    WorldLook._(0xFF8A5A3C, 0xFF1F1626, 0xFFFFB347),
-    WorldLook._(0xFF3FA7A3, 0xFF0F3D4C, 0xFFF6F1D1, GemKind.jade),
-    WorldLook._(0xFFC8402F, 0xFF1C0F12, 0xFFFFC14D),
-    WorldLook._(0xFF7C5CD6, 0xFF170F35, 0xFFF7E27C),
-    WorldLook._(0xFFDCEFF8, 0xFF46718A, 0xFF7FE3FF),
-    WorldLook._(0xFFB98B4B, 0xFF33251A, 0xFFE8E3D5),
-    WorldLook._(0xFFC3CAD3, 0xFF2D3340, 0xFFE68AB8),
-    WorldLook._(0xFF5D6B7A, 0xFF14181F, 0xFFF4F06B),
-    WorldLook._(0xFFF07C9B, 0xFF16204A, 0xFF66F2D5, GemKind.star),
-    WorldLook._(0xFFF1D9A0, 0xFF6B4A1E, 0xFFFFFFFF, GemKind.amber),
+  /// A [world] from 1 as an open place, for one that has its kit.
+  factory WorldLook.open(int world) =>
+      _open[world] ??= WorldLook._place(OpenColours.of(world));
+
+  static final Map<int, WorldLook> _open = {};
+
+  static final List<WorldLook> _walled = [
+    WorldLook._well(0xFFA9D3EE, 0xFF35566E, 0xFFFFD9A0),
+    WorldLook._well(0xFF7FB069, 0xFF23402B, 0xFFF2E8B6, GemKind.jade),
+    WorldLook._well(0xFF8A5A3C, 0xFF1F1626, 0xFFFFB347),
+    WorldLook._well(0xFF3FA7A3, 0xFF0F3D4C, 0xFFF6F1D1, GemKind.jade),
+    WorldLook._well(0xFFC8402F, 0xFF1C0F12, 0xFFFFC14D),
+    WorldLook._well(0xFF7C5CD6, 0xFF170F35, 0xFFF7E27C),
+    WorldLook._well(0xFFDCEFF8, 0xFF46718A, 0xFF7FE3FF),
+    WorldLook._well(0xFFB98B4B, 0xFF33251A, 0xFFE8E3D5),
+    WorldLook._well(0xFFC3CAD3, 0xFF2D3340, 0xFFE68AB8),
+    WorldLook._well(0xFF5D6B7A, 0xFF14181F, 0xFFF4F06B),
+    WorldLook._well(0xFFF07C9B, 0xFF16204A, 0xFF66F2D5, GemKind.star),
+    WorldLook._well(0xFFF1D9A0, 0xFF6B4A1E, 0xFFFFFFFF, GemKind.amber),
+    WorldLook._well(0xFF285CC2, 0xFF12193D, 0xFFFFB797),
+    WorldLook._well(0xFFFFC1CE, 0xFF5A3252, 0xFF79E5EB),
+    WorldLook._well(0xFF7B8034, 0xFF2E2210, 0xFFFFC0AA, GemKind.jade),
+    WorldLook._well(0xFF913474, 0xFF210F2C, 0xFFF3D392),
+    WorldLook._well(0xFFE6B700, 0xFF4F2011, 0xFFF6F0CA, GemKind.amber),
+    WorldLook._well(0xFF115E77, 0xFF071725, 0xFFF0BC89),
+    WorldLook._well(0xFFF87724, 0xFF4B1428, 0xFFA0F0E5, GemKind.amber),
+    WorldLook._well(0xFFBF51C7, 0xFF0E2043, 0xFF97FBBB, GemKind.star),
+    WorldLook._well(0xFF584A43, 0xFF140E0C, 0xFFFFA571),
+    WorldLook._well(0xFFBEA1E8, 0xFF4C2449, 0xFFD1F492),
+    WorldLook._well(0xFF007950, 0xFF072018, 0xFFF6C668),
+    WorldLook._well(0xFF31CEF7, 0xFF211D50, 0xFFFDDB72),
   ];
 }

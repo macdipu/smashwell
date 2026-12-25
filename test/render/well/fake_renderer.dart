@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -30,6 +31,17 @@ class FakeModel implements SceneModel {
   int get triangleCount => 0;
   @override
   ({double x, double z}) originOf(int part) => (x: 0, z: 0);
+  @override
+  double standOff({required double turn, required double free}) => free;
+}
+
+class FakeGroup implements SceneGroup {
+  FakeGroup(this.parts, this.look);
+
+  @override
+  final List<FakePart> parts;
+  @override
+  SceneLook look;
 }
 
 /// Draws nothing. Remembers what it was told.
@@ -124,6 +136,25 @@ class FakeRenderer implements SceneRenderer {
     slots.addAll(added);
     return added;
   }
+
+  @override
+  Future<List<SceneModel>> readLand(List<Uint8List> files) async => [
+    for (final _ in files) FakeModel(const ['land']),
+  ];
+  @override
+  void upload(SceneModel model) {}
+  @override
+  SceneModel halo(double radius) => FakeModel(const ['halo']);
+  @override
+  SceneModel grain(double width) => FakeModel(const ['grain']);
+  @override
+  SceneGroup addGroup(
+    SceneModel model,
+    SceneLook look, {
+    required int copies,
+  }) => FakeGroup(List.generate(copies, (_) => FakePart()), look);
+  @override
+  void remove(Iterable<ScenePart> parts) => slots.removeWhere(parts.contains);
 
   @override
   void clear() => cleared++;

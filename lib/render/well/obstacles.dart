@@ -7,7 +7,6 @@ import 'package:smashwell/render/well/link_lines.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/obstacle_models.dart';
 import 'package:smashwell/render/well/wind_dust.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Draws doors with their buttons, rods, the dust of wind, and the lines on
@@ -52,7 +51,7 @@ class Obstacles {
   static const SceneLook _hidden = ObstacleLooks.door;
 
   // As many as can be in view. Doors are 4 s apart. Rods have no such rule.
-  static const _mostLines = 16;
+  static const _mostLines = 24;
   static const _mostDoors = 4;
   static const _mostRods = 8;
 
@@ -164,11 +163,15 @@ class Obstacles {
     required double camera,
     required double mix,
     required double now,
-    required WorldLook look,
+    bool isOpen = false,
   }) {
-    _drawLines(state, camera, mix, look);
+    final ring = ObstacleLooks.openingRing(
+      world: state.world,
+      room: state.room,
+    );
+    _drawLines(state, camera, mix, ring, isOpen: isOpen);
     _drawHeartLines(state, camera);
-    _links.draw(state, camera, look);
+    _links.draw(state, camera, ring);
     _dust.draw(state, camera, now: now);
     _drawDoors(state, camera, mix);
     _drawRods(state, camera, mix);
@@ -181,33 +184,43 @@ class Obstacles {
   bool _inView(double depth, double camera) =>
       depth >= camera && depth - camera < viewEnd;
 
-  /// A ring at the opening of a rotating pane, and a second line inside the rim
-  /// of thick glass: one line for each hit that it takes. Only whole glass has
-  /// them, because a line could lie where the glass has gone.
-  void _drawLines(GameState state, double camera, double mix, WorldLook look) {
+  /// A ring at the opening of a gap or rotating pane, and a second line inside
+  /// the rim of thick glass: one line for each hit that it takes. Only whole
+  /// glass has them, because a line could lie where the glass has gone. A gap
+  /// pane has its ring only in an open world.
+  void _drawLines(
+    GameState state,
+    double camera,
+    double mix,
+    SceneLook ring, {
+    required bool isOpen,
+  }) {
     var used = 0;
     final panes = state.panes;
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
       if (!pane.isWhole || !_inView(pane.depth, camera)) continue;
-      final turns = pane.type == PaneType.rotating;
+      final distance = switch (pane.type) {
+        PaneType.gap when isOpen => _balance.gapDistance,
+        PaneType.rotating => _balance.rotatingDistance,
+        _ => null,
+      };
       final isThick =
           pane.type == PaneType.thick &&
           pane.hitsLeft == _balance.thickPaneHits;
-      if (!turns && !isThick) continue;
+      if (distance == null && !isThick) continue;
       if (used == _lines.length) {
         tooMany('panes with lines', _mostLines);
         break;
       }
-      final reach = turns
-          ? _balance.rotatingDistance * _balance.physics.shaftRadius
-          : 0.0;
+      final reach = (distance ?? 0) * _balance.physics.shaftRadius;
       final angle = _mix(pane.previousAngle, pane.angle, mix);
       _lines[used++]
-        ..show(
-          turns ? _models.openingRing : _models.thickLine,
-          turns ? ObstacleLooks.openingRing(look) : ObstacleLooks.thickLine,
-        )
+        ..show(switch (pane.type) {
+          PaneType.gap => _models.gapRing,
+          PaneType.rotating => _models.openingRing,
+          _ => _models.thickLine,
+        }, distance == null ? ObstacleLooks.thickLine : ring)
         ..visible = true
         ..moveTo(
           x: pane.x + reach * math.cos(angle),

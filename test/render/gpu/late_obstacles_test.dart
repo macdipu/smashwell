@@ -15,7 +15,6 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../well/obstacle_room.dart';
@@ -350,8 +349,7 @@ void main() {
         ..play(world, panes: ObstacleRooms.linked(14, gap: 4))
         ..playTo(10);
       final image = await stage.draw();
-      final wanted = ObstacleLooks.linkLine(WorldLook.of(world: world, room: 1))
-          .color;
+      final wanted = ObstacleLooks.openingRing(world: world, room: 1).color;
       final none = await stage.without(stage.named('line'));
       expect(stage.named('arcs'), hasLength(3));
       var seen = 0;

@@ -190,7 +190,7 @@ void main() {
       final edge = balance.rotatingSize * shaft;
       expect(reaches.reduce(math.min), closeTo(edge, 1e-5));
       expect(reaches.reduce(math.max), closeTo(edge + (width as num), 1e-5));
-      expect(ring.look, ObstacleLooks.openingRing(_look(6)));
+      expect(ring.look, ObstacleLooks.openingRing(world: 6, room: 1));
     });
 
     test('remains and flying shards start where the glass was', () {
@@ -761,7 +761,7 @@ void main() {
               const Color(0xFFFFFFFF),
               number('gapRingWhite'),
             )!;
-      final ring = ObstacleLooks.openingRing(_look(world)).color;
+      final ring = ObstacleLooks.openingRing(world: world, room: 1).color;
       for (final (a, b) in [
         (ring.r, wanted.r),
         (ring.g, wanted.g),
@@ -772,8 +772,6 @@ void main() {
     }
   });
 }
-
-WorldLook _look(int world) => WorldLook.of(world: world, room: 1);
 
 double _length(double x, double z) => math.sqrt(x * x + z * z);
 

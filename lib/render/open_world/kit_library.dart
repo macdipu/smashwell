@@ -1,0 +1,175 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:smashwell/render/open_world/kit.dart';
+import 'package:smashwell/render/scene_renderer.dart';
+
+/// Where the files of kits come from.
+abstract interface class KitSource {
+  /// The worlds that have a kit there, from 1.
+  Set<int> get worlds;
+
+  /// The bytes of a file such as `w02_mark_01.glb`.
+  Future<Uint8List> read(String file);
+}
+
+/// The kits in the app.
+class AssetKits implements KitSource {
+  AssetKits(this.worlds, {this._given});
+
+  @override
+  final Set<int> worlds;
+  final AssetBundle? _given;
+
+  @override
+  Future<Uint8List> read(String file) async => Uint8List.sublistView(
+    await (_given ?? rootBundle).load('assets/models/$file'),
+  );
+}
+
+/// Kits in a folder of this device, to look at them before they are approved.
+class FolderKits implements KitSource {
+  FolderKits(this.folder);
+
+  final String folder;
+
+  @override
+  late final Set<int> worlds = {
+    for (final file in Directory(folder).listSync())
+      if (RegExp(r'[/\\]w(\d\d)_kit\.json$').firstMatch(file.path)
+          case final match?)
+        int.parse(match[1]!),
+  };
+
+  @override
+  Future<Uint8List> read(String file) => File('$folder/$file').readAsBytes();
+}
+
+/// Holds the kits of the worlds near the camera, and no others.
+class KitLibrary {
+  KitLibrary(this._source);
+
+  /// The worlds whose kit is approved and in `assets/models/`. All others are
+  /// drawn as the walled well. Add a world together with its files.
+  static const Set<int> made = {};
+
+  /// Takes the kits from this folder instead, as in
+  /// `--dart-define=KIT=C:/smashwell/docs/handoff/kit02`.
+  static const _folder = String.fromEnvironment('KIT');
+
+  /// The one of the app. Every view of the well uses it, so that the next run
+  /// does not read the same files again.
+  static final KitLibrary shared = KitLibrary(
+    _folder == '' ? AssetKits(made) : FolderKits(_folder),
+  );
+
+  /// A load that takes longer than this counts as failed.
+  static const loadLimit = Duration(seconds: 10);
+
+  final KitSource _source;
+  final Map<int, OpenKit> _kits = {};
+  final Map<int, Future<void>> _loading = {};
+
+  /// The models of a kit that is read but not on the GPU yet.
+  final Map<int, (OpenKit, int)> _uploading = {};
+  final Set<int> _failed = {};
+
+  /// The worlds that are wanted now. A kit that arrives for another is dropped.
+  final Set<int> _wanted = {};
+
+  /// Whether no world is open, now or later.
+  bool get isEmpty => _source.worlds.isEmpty;
+
+  /// Whether [world] is an open place. If not, it is drawn as a walled well.
+  bool has(int world) =>
+      _source.worlds.contains(world) && !_failed.contains(world);
+
+  /// The kit of [world], or null while it is not ready.
+  OpenKit? operator [](int world) => _kits[world];
+
+  /// The worlds whose kit is in memory.
+  Set<int> get loaded => {..._kits.keys, ..._uploading.keys};
+
+  /// Tries again what failed. Only between runs, because a world would change
+  /// its look.
+  void forgetFailures() => _failed.clear();
+
+  /// Loads what is missing of these worlds and frees all others. Costs nothing
+  /// if nothing has changed, so call it in every frame.
+  void want(SceneRenderer renderer, Set<int> worlds) {
+    _wanted
+      ..clear()
+      ..addAll(worlds);
+    _kits.removeWhere((world, _) => !worlds.contains(world));
+    _uploading.removeWhere((world, _) => !worlds.contains(world));
+    for (final world in worlds) {
+      if (has(world) &&
+          !_kits.containsKey(world) &&
+          !_uploading.containsKey(world)) {
+        _loading[world] ??= _load(renderer, world);
+      }
+    }
+  }
+
+  /// Sends one model to the GPU, if one is waiting. Call it once in a frame, so
+  /// that no frame does more, and nothing is slow when it is first drawn.
+  void uploadOne(SceneRenderer renderer) {
+    final world = _uploading.keys.firstOrNull;
+    if (world == null) return;
+    final (kit, next) = _uploading[world]!;
+    renderer.upload(kit.all[next]);
+    if (next + 1 < kit.all.length) {
+      _uploading[world] = (kit, next + 1);
+    } else {
+      _uploading.remove(world);
+      _kits[world] = kit;
+    }
+  }
+
+  /// Ends when the kit of [world] is ready or has failed.
+  Future<void> prepare(SceneRenderer renderer, int world) async {
+    if (!has(world)) return;
+    want(renderer, {world});
+    await _loading[world];
+    while (_uploading.containsKey(world)) {
+      uploadOne(renderer);
+    }
+  }
+
+  /// Ends when nothing is read for [world] any more.
+  @visibleForTesting
+  Future<void> settled(int world) async => await _loading[world];
+
+  /// Never fails: a world without a kit is drawn as a walled well.
+  Future<void> _load(SceneRenderer renderer, int world) async {
+    try {
+      final kit = await _read(renderer, world).timeout(loadLimit);
+      if (_wanted.contains(world)) _uploading[world] = (kit, 0);
+    } on Object catch (error, stack) {
+      _failed.add(world);
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'smashwell render',
+          context: ErrorDescription('while loading the kit of world $world'),
+        ),
+      );
+    } finally {
+      // Not awaited: it is this same future.
+      // ignore: unawaited_futures
+      _loading.remove(world);
+    }
+  }
+
+  Future<OpenKit> _read(SceneRenderer renderer, int world) async {
+    Future<Uint8List> file(String rest) =>
+        _source.read(KitPlan.fileName(world, rest));
+    final plan = KitPlan.parse(String.fromCharCodes(await file('kit.json')));
+    final models = await renderer.readLand(
+      await Future.wait([for (final name in plan.models) file('$name.glb')]),
+    );
+    return OpenKit(world, plan, models);
+  }
+}

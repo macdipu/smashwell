@@ -33,6 +33,9 @@ class _Model implements SceneModel {
   int get triangleCount => 1;
   @override
   ({double x, double z}) originOf(int part) => (x: 0, z: 0);
+  @override
+  double standOff({required double turn, required double free}) =>
+      throw UnimplementedError();
 }
 
 class _Renderer implements SceneRenderer {
@@ -100,6 +103,23 @@ class _Renderer implements SceneRenderer {
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
       throw UnimplementedError();
+  @override
+  Future<List<SceneModel>> readLand(List<Uint8List> files) =>
+      throw UnimplementedError();
+  @override
+  void upload(SceneModel model) => throw UnimplementedError();
+  @override
+  SceneModel halo(double radius) => throw UnimplementedError();
+  @override
+  SceneModel grain(double width) => throw UnimplementedError();
+  @override
+  SceneGroup addGroup(
+    SceneModel model,
+    SceneLook look, {
+    required int copies,
+  }) => throw UnimplementedError();
+  @override
+  void remove(Iterable<ScenePart> parts) => throw UnimplementedError();
   @override
   void clear() {}
   @override
