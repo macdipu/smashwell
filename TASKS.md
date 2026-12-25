@@ -209,7 +209,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
   - Result: w02 is drawn from its approved kit, worlds without one as walled wells. Off in the app until T022c; `--dart-define=KIT=assets/models` turns it on for tests. The fullest test room has 190 of 200 draw calls and 57,134 of 60,000 triangles. 128 pictures of the default game are unchanged. Reviewed twice, and the findings are fixed. Not run on a phone, and the real app was never started with an open world.
-  - The app has looks for 12 worlds only (`worldCount` in `kinds.dart`, `WorldLook.of`). The fallback must cover worlds 13 to 24 before the app plays built rooms, or it crashes at world 13.
+  - The renderer now covers worlds 13 to 24. `worldCount` in `kinds.dart` still says 12, and `room_runs.dart` uses it: see T022c.
 - [ ] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
   - Accept: the second light leads in the Test room as `docs/style.md` says, shown in pictures, with all contrast limits kept.
   - `OpenPaint` holds its share for each room, but no colour uses it.
