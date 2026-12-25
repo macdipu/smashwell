@@ -82,6 +82,79 @@ class ModelShape {
     );
   }
 
+  /// Level pieces of a ring, made here for the same reason.
+  factory ModelShape.arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) {
+    const steps = 6;
+    return ModelShape(
+      name: 'arcs',
+      surface: Surface(
+        vertices: [
+          for (final direction in directions)
+            for (var i = 0; i <= steps; i++)
+              for (final reach in [radius, radius + width])
+                Vertex(
+                  position: Vector3(
+                    reach * math.cos(direction + (i / steps - 0.5) * span),
+                    0,
+                    reach * math.sin(direction + (i / steps - 0.5) * span),
+                  ),
+                  texCoord: Vector2.zero(),
+                ),
+        ],
+        indices: [
+          for (var arc = 0; arc < directions.length; arc++)
+            for (var i = 0; i < steps; i++)
+              for (final corner in [0, 3, 1, 0, 2, 3])
+                2 * (arc * (steps + 1) + i) + corner,
+        ],
+      ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
+  /// Upright strips that face the axis, made here for the same reason. They are
+  /// lit like something level, so that they glow evenly all the way down.
+  factory ModelShape.hangingLines(
+    double length, {
+    required double radius,
+    required double width,
+    required List<double> directions,
+  }) => ModelShape(
+    name: 'line',
+    surface: Surface(
+      vertices: [
+        for (final direction in directions)
+          for (final (side, y) in [
+            (-1, 0.0),
+            (1, 0.0),
+            (1, -length),
+            (-1, -length),
+          ])
+            Vertex(
+              position: Vector3(
+                radius * math.cos(direction) -
+                    side * width / 2 * math.sin(direction),
+                y,
+                radius * math.sin(direction) +
+                    side * width / 2 * math.cos(direction),
+              ),
+              texCoord: Vector2.zero(),
+              normal: Vector3(0, 1, 0),
+            ),
+      ],
+      indices: [
+        for (var i = 0; i < directions.length; i++)
+          for (final corner in [0, 2, 1, 0, 3, 2]) 4 * i + corner,
+      ],
+    ),
+    restTransform: Matrix4.identity(),
+  );
+
   final String name;
   final Surface surface;
   final Matrix4 restTransform;

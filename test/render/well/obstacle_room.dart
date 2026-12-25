@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Runs through rooms with the obstacles of worlds 3 to 6, with the real rules
+/// Runs through rooms with the obstacles of worlds 3 to 12, with the real rules
 /// and the real glass. Only for tests. The game never plays these rooms.
 class ObstacleRooms {
   ObstacleRooms(this.balance);
@@ -17,6 +17,10 @@ class ObstacleRooms {
       ('gap', WellModels.gapPatterns),
       ('rotating', WellModels.rotatingPatterns),
       ('thick', WellModels.thickPatterns),
+      ('frosted', WellModels.latePatterns),
+      ('iris', WellModels.latePatterns),
+      ('linked', WellModels.latePatterns),
+      ('heart', WellModels.latePatterns),
     ])
       for (final pattern in patterns)
         ShardLayout.parse(
@@ -48,6 +52,25 @@ class ObstacleRooms {
   static PanePlacement thick(double depth) =>
       PanePlacement(type: PaneType.thick, depth: depth);
 
+  static PanePlacement iris(double depth) =>
+      PanePlacement(type: PaneType.iris, depth: depth);
+
+  static PanePlacement frosted(double depth) =>
+      PanePlacement(type: PaneType.frosted, depth: depth);
+
+  static PanePlacement heart(double depth) =>
+      PanePlacement(type: PaneType.heart, depth: depth);
+
+  static List<PanePlacement> linked(
+    double depth, {
+    int count = 3,
+    double gap = 2,
+    int group = 0,
+  }) => [
+    for (var i = 0; i < count; i++)
+      PanePlacement.linked(depth: depth + i * gap, group: group),
+  ];
+
   /// With its button 8 m above it.
   static DoorPlacement door(double depth, {double x = 1, double z = 1.5}) =>
       DoorPlacement(
@@ -67,6 +90,62 @@ class ObstacleRooms {
     rods: const [
       RodsPlacement(depth: 57, turn: 0.4),
       RodsPlacement(depth: 92, turn: 1.5),
+    ],
+  );
+
+  /// The same for worlds 7 to 12: frosted glass that hides linked panes, iris
+  /// panes, wind with gems that circle in it, and the Heart pane at the end.
+  RoomPlan lateRoom({int world = 12}) => RoomPlan(
+    world: world,
+    depth: 130,
+    speed: 7.8,
+    panes: [
+      frosted(24),
+      ...linked(37),
+      iris(50),
+      iris(58),
+      frosted(64),
+      iris(77),
+      ...linked(84, count: 4, gap: 1.2, group: 1),
+      heart(114),
+    ],
+    gems: const [
+      GemPlacement.circling(kind: GemKind.jade, x: 1.6, depth: 45, z: 0),
+      GemPlacement.circling(kind: GemKind.amber, x: -1, depth: 95, z: 1.2),
+      GemPlacement.circling(kind: GemKind.jade, x: 0, depth: 100, z: -2),
+      GemPlacement(kind: GemKind.star, x: 0.8, depth: 110, z: 0.8),
+    ],
+    winds: const [
+      WindPlacement(depth: 42, height: 14, turn: 0.6),
+      WindPlacement(depth: 90, height: 16, turn: 3.6),
+    ],
+  );
+
+  /// More than a built room of worlds 7 to 24 can have in view: 12 obstacles in
+  /// 64 m, of which 5 are groups of four linked panes, and wind everywhere.
+  RoomPlan fullLateRoom() => RoomPlan(
+    world: 12,
+    depth: 120,
+    speed: 9.4,
+    panes: [
+      for (var i = 0; i < 5; i++)
+        ...linked(4 + 11.5 * i, count: 4, gap: 1.2, group: i),
+      for (var i = 0; i < 5; i++) iris(9.5 + 11.5 * i),
+      thick(13),
+      heart(62),
+    ],
+    gems: [
+      for (var i = 0; i < 9; i++)
+        GemPlacement.circling(
+          kind: GemKind.values[i % 3],
+          x: 1.8 * math.cos(i * 2),
+          depth: 11 + 5.75 * i,
+          z: 1.8 * math.sin(i * 2),
+        ),
+    ],
+    winds: [
+      for (var i = 0; i < 7; i++)
+        WindPlacement(depth: 1 + 16.0 * i, height: 16, turn: i * 1.0),
     ],
   );
 

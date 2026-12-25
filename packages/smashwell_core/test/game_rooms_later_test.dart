@@ -20,10 +20,6 @@ const _endlessLength = 50;
 /// The most rooms that may need the safe room, of [_allRooms].
 const _mostSafe = 0.01;
 
-/// Whole panes that the renderer can show within 64 m once T035b is merged.
-/// Before that it is 16, and these rooms need up to 18.
-const _mostPanes = 48;
-
 /// The worlds after the last new obstacle, and Endless.
 void main() {
   final balance = Balance.parse(balanceText());
@@ -66,7 +62,7 @@ void main() {
       top += depth;
     }
     printOnFailure('safe rooms by room: $safe, in view: ${inView.most}');
-    inView.expectWithinLimits(panes: _mostPanes);
+    inView.expectWithinLimits();
     return safe.values.fold(0, (sum, count) => sum + count);
   }
 

@@ -28,7 +28,7 @@ class _Flight {
 /// Where a shard is follows from its age alone, so its motion is smooth at any
 /// frame rate.
 class FlyingShards {
-  FlyingShards(this._slots, {required this.gravity});
+  FlyingShards(this._slots, this._blades, {required this.gravity});
 
   // From docs/architecture.md.
   static const capacity = 60;
@@ -46,6 +46,7 @@ class FlyingShards {
   static const _nearFade = 0.3;
 
   final List<SceneSlot> _slots;
+  final IrisBlades _blades;
   final double gravity;
   final List<_Flight> _flights = List.generate(capacity, (_) => _Flight());
 
@@ -80,10 +81,7 @@ class FlyingShards {
     _slots[id].show(model, look, part: shard);
 
     final origin = model.originOf(shard);
-    final cos = math.cos(pane.angle);
-    final sin = math.sin(pane.angle);
-    final x = pane.x + origin.x * cos - origin.z * sin;
-    final z = pane.z + origin.x * sin + origin.z * cos;
+    final (:x, :z) = shardPlace(pane, model, shard, _blades);
     final awayX = x - hitX;
     final awayZ = z - hitZ;
     final away = math.sqrt(awayX * awayX + awayZ * awayZ);

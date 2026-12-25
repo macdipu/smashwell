@@ -324,7 +324,7 @@ class FaultsInside(LoopTest):
 
     def test_turned_loops_pass(self):
         """With the loop point in the middle, and not on a whole ms: no rule may depend on that."""
-        for name in (f"music_w{world:02}" for world in range(1, 8)):
+        for name in (f"music_w{world:02}" for world in range(13)):
             clip = sounds.read(asset_config.REPO / "assets" / "audio" / f"{name}.ogg")
             clip.every = np.roll(clip.every, music.LENGTH // 2 + 1019, axis=0)
             sound = mock.Mock(clip=clip)

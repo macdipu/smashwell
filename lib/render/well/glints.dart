@@ -49,6 +49,10 @@ class Glints {
   static const _forBall = 12;
   static const _forCrash = 24;
 
+  /// How many panes that break in one step can have all their glints.
+  static int panesAtOnce(BreakCause cause) =>
+      capacity ~/ (cause == BreakCause.crash ? _forCrash : _forBall);
+
   /// Length of each spark in metres.
   static final List<double> lengths = [
     for (var i = 0; i < capacity; i++) 0.25 + 0.3 * _mix(i, 0.618034),

@@ -78,13 +78,30 @@ class FakeRenderer implements SceneRenderer {
   Future<SceneModel> loadModel(
     String assetPath, {
     bool openEnds = false,
-  }) async => FakeModel();
+  }) async => FakeModel([
+    if (assetPath.endsWith('glass_iris_whole.glb'))
+      for (var blade = 0; blade < 8; blade++) 'blade_$blade',
+  ]);
   @override
   SceneModel sparks(List<double> lengths) =>
       FakeModel(List.filled(lengths.length, 'spark'));
   @override
   SceneModel ring({required double radius, required double width}) =>
       FakeModel(const ['ring']);
+  @override
+  SceneModel arcs({
+    required double radius,
+    required double width,
+    required double span,
+    required List<double> directions,
+  }) => FakeModel(const ['arcs']);
+  @override
+  SceneModel hangingLines(
+    List<double> lengths, {
+    required double radius,
+    required double width,
+    required List<double> directions,
+  }) => FakeModel(List.filled(lengths.length, 'line'));
   @override
   List<ScenePart> add(SceneModel model, SceneLook look) => [FakePart()];
   @override

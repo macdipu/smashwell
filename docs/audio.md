@@ -99,21 +99,27 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 | w05 Ember Core | Dry, low and driving over a pulsing drone | Dark lute that repeats notes fast | Quarter beats on tuned drums |
 | w06 Star Floor | Floats over a very low tone | Theremin | Electric quarter beats that turn in threes over the bars |
 | w07 Frost Vault | High, clear and brisk, with almost nothing low | Hammered dulcimer over plucked fiddles | Quick half beats, rolls |
+| w08 Clockwork Drop | A machine that starts wheel by wheel. It jams in bars 11 and 12 | Bassoon in short, limping notes | Damped strings that repeat every 5, 7 and 3 steps against the bar, ticks, steam on beats 2 and 4 |
+| w09 Mirror Hall | The tune and its reflection: right as written, left upside down. Bars 13 to 24 are bars 12 to 1 backwards | Two felt pianos | Even half beats that open and close, soft low beats |
+| w10 Storm Throat | Dark, rough and full. In bars 17 to 19 it falls into the eye of the storm | Wild fiddle over rough low strings | Pushes a quarter beat before beat 3, great drums, thunder that rolls up to the bar |
+| w11 Coral Night | Warm, with a lilt. Bars 17 to 20 dive to the bottom | Steel pan | Chords on every off beat, bubbles, a bass that leaves gaps |
+| w12 Glass Heart | Grows every 4 bars from a heart and a choir to the great bars 17 to 20 | Choir on "ah" | A heart that beats twice and rests, harp in half beats |
+| w00 Endless | Steady and light, with no climax, to bear many repeats. Chords last 2 or 3 bars, and the rhythm of the piano comes back after 5 | Electric piano, with a few words from a clarinet | A bass that walks on every beat, brushes |
 
 ### What the checks refuse
 
 `check.py` measures the decoded file. Besides length, loudness, peaks, size, the loop point, repeats, the scale, the level above 2 kHz and likeness to other loops, these faults are refused anywhere in a loop:
 
-| Fault | Limit | Worst of the 7 loops |
+| Fault | Limit | Worst of the 13 loops |
 | --- | --- | --- |
 | Click | A corner in the wave at most 6 times as sharp as the sharpest within 5 ms | 4.1 (w05) |
 | Crackle, clicks that hide each other | A corner at most 8 times as sharp as the usual one within 10 ms | 6.0 (w05) |
 | Short gap | One channel at most 20 dB under the sound on both sides, in 5 ms | 15.3 (w03) |
-| Long gap | One channel at most 35 dB under the mean of the loop, in 5 ms | 28.3 (w05) |
+| Long gap | One channel at most 35 dB under the mean of the loop, in 5 ms | 29.1 (w08) |
 | Off the beat | At least 50% of the attacks on a quarter beat at 96 BPM (from 10 ms before to 26 ms after it), and 40% in every 4 bars. Chance gives 27% | 61%, 53% (w04) |
 | Wrong start | The strongest attacks of the bar are on beat 1 | Beat 1 |
 | Lost in mono | At most 2 dB less on one speaker, and 6 dB in any third of an octave | 1.6, 4.5 (w04) |
-| Wrong note | A tone out of the scale at most -17 dB compared with the loop within 0.6 s, and -28 dB held for 10 s. Tones between two notes count only when held | -21.5 (w02), -31.6 (w07) |
+| Wrong note | A tone out of the scale at most -17 dB compared with the loop within 0.6 s, and -28 dB held for 10 s. Tones between two notes count only when held | -21.5 (w02), -29.2 (w00) |
 
 The loop is measured as a ring, so clicks and gaps at the loop point count too. The worst values hold wherever the loop starts.
 
@@ -128,6 +134,8 @@ What they cannot find:
 - A tone between two notes that lasts less than about 5 s, is more than 18 dB under the loop, or is less than about 30 cents off its note.
 - A wrong note that is also the third or fifth partial of a louder note of the scale, such as B over E.
 - Whether the music is pleasant.
+
+A held tone without vibrato can lose one note to the echo of its own room, as the clarinet of Endless did: E4 was gone and its third partial, a B, was refused. Give such a lead less echo.
 
 Deep drums must keep their pitch and ring for about a second. A short or sliding low beat spreads over the notes beside its own, and then too little of the loop is in the scale.
 

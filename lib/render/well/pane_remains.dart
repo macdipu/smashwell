@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/well_models.dart';
@@ -19,17 +17,16 @@ class _Remains {
   int? pane;
   bool seen = false;
 
-  void take(PaneState state) {
+  void take(PaneState state, IrisBlades blades) {
     pane = state.id;
-    final cos = math.cos(state.angle);
-    final sin = math.sin(state.angle);
     for (var i = 0; i < parts.length; i++) {
       final origin = model.originOf(i);
+      final place = shardPlace(state, model, i, blades);
       parts[i]
         ..moveTo(
-          x: state.x + origin.x * cos - origin.z * sin - origin.x,
+          x: place.x - origin.x,
           depth: glassOriginDepth(state),
-          z: state.z + origin.x * sin + origin.z * cos - origin.z,
+          z: place.z - origin.z,
         )
         // The state turns from +x towards +z, the renderer the other way.
         ..turnTo(x: 0, y: -state.angle, z: 0);
@@ -49,10 +46,10 @@ class _Remains {
 /// Shards in place lie side by side and never overlap, so the shards of one
 /// pane can share draw calls.
 class PaneRemains {
-  PaneRemains(this._renderer, this._models) {
+  PaneRemains(this._renderer, this._models, this._blades) {
     for (final type in PaneType.values) {
       for (final pattern in _models.patterns(type)) {
-        for (var i = 0; i < _setsAtStart; i++) {
+        for (var i = 0; i < _setsAtStart(type); i++) {
           _add(type, pattern);
         }
       }
@@ -60,11 +57,17 @@ class PaneRemains {
   }
 
   /// How many panes of one type and pattern can be broken at once before
-  /// another set is needed in the middle of a run.
-  static const _setsAtStart = 3;
+  /// another set is needed in the middle of a run. Nothing is ever left of a
+  /// linked pane, and there is only one Heart pane.
+  static int _setsAtStart(PaneType type) => switch (type) {
+    PaneType.linked => 0,
+    PaneType.heart => 1,
+    _ => 3,
+  };
 
   final SceneRenderer _renderer;
   final WellModels _models;
+  final IrisBlades _blades;
   final List<_Remains> _sets = [];
 
   _Remains _add(PaneType type, int pattern) {
@@ -119,6 +122,6 @@ class PaneRemains {
     // Rarely more are needed. Adding one is better than losing glass that the
     // player can crash into, and it is cheap, because sets of the same model
     // share their shape.
-    return (free ?? _add(pane.type, pane.pattern))..take(pane);
+    return (free ?? _add(pane.type, pane.pattern))..take(pane, _blades);
   }
 }

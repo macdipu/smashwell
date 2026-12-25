@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 /// What the renderer draws a limited number of.
 enum Drawn {
   /// Each of a linked group counts.
-  panes(16),
+  panes(48),
   rods(8),
   doors(4),
   irises(12),
@@ -67,11 +67,9 @@ class InView {
     }
   }
 
-  /// [panes] is another limit for these.
-  void expectWithinLimits({int? panes}) {
+  void expectWithinLimits() {
     for (final MapEntry(key: thing, value: count) in most.entries) {
-      final limit = thing == Drawn.panes ? panes ?? thing.limit : thing.limit;
-      expect(count, lessThanOrEqualTo(limit), reason: thing.name);
+      expect(count, lessThanOrEqualTo(thing.limit), reason: thing.name);
     }
   }
 
