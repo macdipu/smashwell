@@ -1,0 +1,11 @@
+{
+  "id": "w13_gap_late_frost",
+  "depth": 16,
+  "minWorld": 13,
+  "weight": 10,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 3.5, "gapX": -0.39, "gapZ": -0.39, "gapSize": 0.3 },
+    { "type": "frostedPane", "y": 13.2 }
+  ]
+}

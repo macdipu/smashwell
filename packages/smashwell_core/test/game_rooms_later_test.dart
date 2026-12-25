@@ -20,18 +20,11 @@ const _endlessLength = 50;
 /// The most rooms that may need the safe room, of [_allRooms].
 const _mostSafe = 0.01;
 
-/// Room 1 of world 13 needs the safe room in 70% of runs. It shows a gap pane
-/// and then a frosted pane, each with nothing within 9.6 m, or the other way
-/// round. Only one segment has each of them alone, and none has both. So the
-/// first two take much of the room and of its gems, and the rest seldom fits.
-/// Segments made for it would mend that.
-const _mostSafeOfWorld13 = 0.13;
-
 /// Whole panes that the renderer can show within 64 m once T035b is merged.
 /// Before that it is 16, and these rooms need up to 18.
 const _mostPanes = 48;
 
-/// The worlds without segments of their own, and Endless.
+/// The worlds after the last new obstacle, and Endless.
 void main() {
   final balance = Balance.parse(balanceText());
   final segments = gameSegments(balance);
@@ -77,6 +70,21 @@ void main() {
     return safe.values.fold(0, (sum, count) => sum + count);
   }
 
+  test('room 1 of world 13 seldom needs the safe room, and begins in several '
+      'ways', () {
+    const rooms = 1000;
+    final openers = <String>{};
+    var safe = 0;
+    for (var seed = 0; seed < rooms; seed++) {
+      final built = builder.build(seed: seed, world: 13, room: 1);
+      if (built.isSafe) safe++;
+      openers.add(built.room.segments.firstWhere((one) => !one.isSpacer).id);
+    }
+    // Before it had segments of its own, 70% of them did.
+    expect(safe / rooms, lessThan(0.02));
+    expect(openers.length, greaterThanOrEqualTo(4));
+  });
+
   test('$_endlessRooms rooms of Endless from the real segments pass the '
       'checker', () {
     expect(build(0, _endlessRooms) / _endlessRooms, lessThan(2 * _mostSafe));
@@ -90,11 +98,10 @@ void main() {
   }
 
   for (final world in [...worlds, 0]) {
-    final most = world == 13 ? _mostSafeOfWorld13 : _mostSafe;
     test(
       '$_allRooms rooms of ${world == 0 ? 'Endless' : 'world $world'} pass '
-      'the checker, and at most ${(100 * most).round()}% are safe rooms',
-      () => expect(build(world, _allRooms) / _allRooms, lessThan(most)),
+      'the checker, and at most ${(100 * _mostSafe).round()}% are safe rooms',
+      () => expect(build(world, _allRooms) / _allRooms, lessThan(_mostSafe)),
       skip: 'takes long, run it with --run-skipped',
       timeout: const Timeout(Duration(minutes: 10)),
     );

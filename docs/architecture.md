@@ -72,7 +72,7 @@ When the shard pool is full, reuse the oldest shard.
 
 Load the next world's assets during room 5 of the current world. Free the previous world's assets in room 2 of the new one. The change must never show a loading screen or drop a frame below 45 fps.
 
-**Rooms.** `RunRooms` in `core` builds the rooms of a run. The simulation asks for the first two when it is made, and for one more in the step after each room begins, 30 s before the camera gets there. Building a room there and then took up to 42 ms on a PC, too long for a frame on a phone. So call `prepare()` once in each frame, and while Home or the countdown is shown. It makes one try, mostly 0.25 ms on that PC and seldom over 1 ms, so a room is ready after 50 frames at the latest. A step that takes in a ready room took under 0.3 ms.
+**Rooms.** `RunRooms` in `core` builds the rooms of a run. The simulation asks for the first two when it is made, and for one more in the step after each room begins, 30 s before the camera gets there. Building a room there and then took up to 48 ms on a PC, too long for a frame on a phone. So call `prepare()` once in each frame, and while Home or the countdown is shown. It makes one try, mostly 0.25 ms on that PC and seldom over 1 ms, so a room is ready after 50 frames at the latest. A step that takes in a ready room took under 0.3 ms.
 
 ```dart
 final segments = loadSegments(segmentTexts, balance);

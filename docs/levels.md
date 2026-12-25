@@ -174,7 +174,7 @@ How the builder reads the rules. `checkPurpose` checks them for built and safe r
 - **Gems:** besides the total value (R7), a room has no more gems of a kind than its budget, plus one amber gem. A kind with a budget of 0 is not in that world.
 - **Even spread:** while a room is built, its panes, gem value and so on stay near an even spread from top to bottom. They may differ from it by 0.7 of the most that one segment has. What room 1 shows first does not count, and room 5 is different as said above. Without this, most tries fail.
 
-Worlds 13 to 24 and Endless have no segments of their own and use those of all worlds before. In 10,000 rooms each, under 1% need the safe room, but in world 13 it is about 12%. There, room 1 shows a gap pane and a frosted pane, each with nothing within 9.6 m. Only one segment has each of them alone and none has both, so this room fails in 70% of runs. Segments with both, 9.6 m or more apart, would mend that.
+Worlds 13 to 24 and Endless use the segments of all worlds before. In 10,000 rooms each, under 1% need the safe room. Only world 13 has segments of its own, four of them. Its room 1 shows a gap pane and a frosted pane, each with nothing within 9.6 m, and each of the four has both that far apart. Without them this room failed in 70% of runs. The two that begin with the frosted pane do not fit any faster world, because rule R1 wants 1.5 s between the two.
 
 The fairness check still judges one room at a time. The same segment can end one room and begin the next.
 
