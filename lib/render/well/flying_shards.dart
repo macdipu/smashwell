@@ -50,6 +50,7 @@ class FlyingShards {
 
   // The same for the pieces of a gem. Gravity soon adds to [_gemPush].
   static const _gemOutward = 1.7;
+  static const _gemInward = 0.7;
   static const _gemUpward = 4.0;
   static const _gemPush = 1.0;
 
@@ -143,8 +144,8 @@ class FlyingShards {
       ..nearest = _nearestGem
       ..nearFade = _nearGemFade
       // Away from the middle, but near the wall inwards, like glass.
-      ..speedX = _gemOutward * besideX / (beside + 0.01) - _inward * gem.x
-      ..speedZ = _gemOutward * besideZ / (beside + 0.01) - _inward * gem.z
+      ..speedX = _gemOutward * besideX / (beside + 0.01) - _gemInward * gem.x
+      ..speedZ = _gemOutward * besideZ / (beside + 0.01) - _gemInward * gem.z
       ..speedDown = _gemPush - _gemUpward * flight.fileUp
       ..turn = turn
       ..spinX = piece.isEven ? spin : -spin

@@ -164,14 +164,39 @@ class OpenStage {
     }
   }
 
+  /// Gems break in this step, with as many pieces as fit. Then their pieces
+  /// fly for [steps], because only then they are see-through.
+  void breakGems(FakeState state, {int steps = 12}) {
+    scene.afterStep(state, [
+      for (var i = 0; i < 8; i++)
+        GemBroken(
+          gemId: 100 + i,
+          kind: GemKind.values[i % 3],
+          ballsGained: 1,
+          ballsLeft: 30,
+          streak: 1,
+          x: 1.5 * math.cos(i * math.pi / 4),
+          depth: state.cameraDepth + 5 + i,
+          z: 1.5 * math.sin(i * math.pi / 4),
+        ),
+    ]);
+    for (var i = 0; i < steps; i++) {
+      scene.afterStep(state, const []);
+    }
+  }
+
   /// How far the pixels that differ are from what is [behind] them, on average.
   /// Looks only near a gem, ball or power-up [down] metres below, or at the
-  /// [rim] of a pane there.
+  /// [rim] of a pane there. With several things in the picture, [x], [z] and
+  /// [within] say which one, in metres.
   double contrast(
     ByteData behind,
     ByteData image,
     double down, {
     bool rim = false,
+    double x = 0,
+    double z = 0,
+    double within = 2.3,
   }) {
     final scale = scaleAt(down) * density;
     final (across, along) = (width * density, height * density);
@@ -179,29 +204,33 @@ class OpenStage {
     var count = 0;
     Color colour(List<int> p) => Color.fromARGB(255, p[0], p[1], p[2]);
     // Only the square around the pane or thing, as far as it is on screen.
-    final reach = ((rim ? 3.1 : 2.3) * scale).ceil();
+    final reach = ((rim ? 3.1 : within) * scale).ceil();
+    final (middleX, middleY) = (
+      (across / 2 + x * scale).floor(),
+      (along / 2 + z * scale).floor(),
+    );
     for (
-      var y = math.max(0, along ~/ 2 - reach);
-      y < math.min(along, along ~/ 2 + reach);
-      y++
+      var py = math.max(0, middleY - reach);
+      py < math.min(along, middleY + reach);
+      py++
     ) {
       for (
-        var x = math.max(0, across ~/ 2 - reach);
-        x < math.min(across, across ~/ 2 + reach);
-        x++
+        var px = math.max(0, middleX - reach);
+        px < math.min(across, middleX + reach);
+        px++
       ) {
         final (dx, dy) = (
-          (x - (across - 1) / 2) / scale,
-          (y - (along - 1) / 2) / scale,
+          (px - (across - 1) / 2) / scale - x,
+          (py - (along - 1) / 2) / scale - z,
         );
         final away = math.sqrt(dx * dx + dy * dy);
         // The bright band is at most 0.06 m wide, but never under a pixel.
         final inside = rim
             ? (away - 2.97).abs() < math.max(0.03, 0.6 / scale)
-            : away < 2.3;
+            : away < within;
         if (!inside) continue;
-        final p = pixel(behind, x, y, across);
-        final q = pixel(image, x, y, across);
+        final p = pixel(behind, px, py, across);
+        final q = pixel(image, px, py, across);
         if (!rim &&
             (p[0] - q[0]).abs() < 6 &&
             (p[1] - q[1]).abs() < 6 &&

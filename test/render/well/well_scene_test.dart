@@ -783,9 +783,11 @@ void main() {
         FakeGem(id: 2, depth: 7, x: -1, kind: GemKind.star),
       ]);
     scene.draw(state, 1);
-    expect(renderer.showing(models.gem(GemKind.amber)), hasLength(2));
+    expect(renderer.showing(models.gem(GemKind.amber)), hasLength(1));
+    expect(renderer.showing(models.gem(GemKind.star)), hasLength(1));
     state.gems.first.isBroken = true;
     scene.draw(state, 1);
+    expect(renderer.showing(models.gem(GemKind.amber)), isEmpty);
     final left = renderer.showing(models.gem(GemKind.star)).single;
     expect(left.look.color, ItemLooks.gemColors[GemKind.star.index]);
     expect(placeOf(left), Vector3(-1, 7, 0));
@@ -990,8 +992,9 @@ void main() {
         for (var s = 0; s < 5; s++) {
           final events = sim.step();
           scene.afterStep(sim.state, events);
-          for (final event in events.whereType<PaneBroken>()) {
-            released += event.releasedShards.length;
+          for (final event in events) {
+            if (event is PaneBroken) released += event.releasedShards.length;
+            if (event is GemBroken) released += WellModels.gemPieces;
           }
         }
         if (released > 0) {
@@ -1019,8 +1022,8 @@ void main() {
           hasLength(inPlace.length + 22 * cracked.length),
         );
       }
-      // 17 of the crash at step 1320 and 8 of the next pane.
-      expect(most, 25);
+      // 17 of the crash at step 1320, 8 of the next pane and 8 of a gem.
+      expect(most, 33);
     });
 
     test('the picture stands still after the end, but shards still fall', () {
