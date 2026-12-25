@@ -35,6 +35,10 @@ abstract interface class SceneRenderer {
   /// place at its origin. Give them [SceneFinish.spark].
   SceneModel sparks(List<double> lengths);
 
+  /// Makes a thin flat ring that lies level around its origin and is seen only
+  /// from above. It begins [radius] metres from there and is [width] wide.
+  SceneModel ring({required double radius, required double width});
+
   /// Adds one copy of every part of [model], each with its own draw call.
   List<ScenePart> add(SceneModel model, SceneLook look);
 

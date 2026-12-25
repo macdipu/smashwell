@@ -130,6 +130,12 @@ class Flame3dSceneRenderer implements SceneRenderer {
       LoadedModel([for (final length in lengths) ModelShape.spark(length)]);
 
   @override
+  SceneModel ring({required double radius, required double width}) =>
+      _models['ring $radius $width'] ??= LoadedModel([
+        ModelShape.ring(radius: radius, width: width),
+      ]);
+
+  @override
   void abandonLoading() {
     if (!_ready) _started = null;
     _loading.clear();
@@ -169,9 +175,10 @@ class Flame3dSceneRenderer implements SceneRenderer {
       }
     }
     for (final finish in SceneFinish.values) {
-      // Side by side and in front, so that none of them is hidden.
+      // Side by side and in front, so that none of them is hidden. All are
+      // inside the view, or they would be skipped.
       final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 2.0 * finish.index - 4, depth: metresAway / 2, z: 0);
+        ..moveTo(x: 1.6 * finish.index - 4, depth: metresAway / 2, z: 0);
       batch
         ..addUnit(
           SingleUnit(

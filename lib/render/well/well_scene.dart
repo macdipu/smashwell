@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
+import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/glints.dart';
+import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
 import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
@@ -26,6 +28,13 @@ class WellScene {
     _powerUps = slots(4);
     _balls = slots(maxLiveBalls);
     _remains = PaneRemains(_renderer, _models);
+    _obstacles = Obstacles(
+      _renderer,
+      _models.obstacles,
+      _balance,
+      viewEnd: fogEnd,
+      tooMany: _reportTooMany,
+    );
     _shards = FlyingShards(
       slots(FlyingShards.capacity),
       gravity: _balance.physics.ballGravity,
@@ -63,6 +72,7 @@ class WellScene {
   late final List<SceneSlot> _powerUps;
   late final List<SceneSlot> _balls;
   late final PaneRemains _remains;
+  late final Obstacles _obstacles;
   late final FlyingShards _shards;
   late final Glints _glints;
 
@@ -112,6 +122,7 @@ class WellScene {
     _shards.clear();
     _glints.clear();
     _remains.clear();
+    _obstacles.clear();
     _tooMany.clear();
   }
 
@@ -130,11 +141,10 @@ class WellScene {
     }
     for (var i = 0; i < events.length; i++) {
       switch (events[i]) {
-        // Doors and rods are not drawn yet.
-        case PaneBroken(type: null):
-          break;
         case final PaneBroken event:
-          _release(state, event);
+          event.type == null
+              ? _obstacles.broke(state, event, now: _steps / stepsPerSecond)
+              : _release(state, event);
           if (!_reducedMotion) {
             _glints.burst(
               event,
@@ -188,7 +198,8 @@ class WellScene {
     );
     _shake(now);
     _drawWalls(state, camera);
-    _drawPanes(state, camera);
+    _drawPanes(state, camera, mix);
+    _obstacles.draw(state, camera: camera, mix: mix, now: now, look: _look!);
     _drawGems(state, camera, now);
     _drawPowerUps(state, camera, now);
     _drawBalls(state, camera, mix);
@@ -224,7 +235,7 @@ class WellScene {
     _shaft.draw(camera, look.wall);
   }
 
-  void _drawPanes(GameState state, double camera) {
+  void _drawPanes(GameState state, double camera, double mix) {
     var used = 0;
     _remains.begin();
     final panes = state.panes;
@@ -252,8 +263,8 @@ class WellScene {
         _panes[used++]
           ..show(_models.pane(pane.type), ItemLooks.glass(pane.type))
           ..visible = true
-          ..moveTo(x: 0, depth: pane.depth, z: 0)
-          ..turnTo(x: 0, y: -pane.angle, z: 0);
+          ..moveTo(x: pane.x, depth: glassOriginDepth(pane), z: pane.z)
+          ..turnTo(x: 0, y: -_mix(pane.previousAngle, pane.angle, mix), z: 0);
       } else {
         _reportTooMany('whole panes', _panes.length);
       }

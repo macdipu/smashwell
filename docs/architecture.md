@@ -102,6 +102,17 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 
 They use the finish `spark`: white in the middle, `edgeColor` towards the tips, and mostly added light, so they hide little.
 
+**Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
+
+- **Panes:** the origin of a file goes to `glassOriginDepth`, which is 0.045 m higher for thick glass. Whole panes, remains and flying shards all use it, and all use the `x`, `z` and turn of the pane.
+- **Lines:** a rotating pane has a ring at its opening, in the colour of `gap_ring` in `looks.py`. Whole thick glass has a second white line 0.4 m inside its rim, so it shows one line for each hit that it takes. Both are gone after the first hit. They are flat rings of 96 triangles from `SceneRenderer.ring`, one draw call each. `ObstacleModels` makes them while loading, so they are warmed up like the sparks.
+- **Doors:** the halves are solid until they are 1.2 m out. Then they fade, and are gone at 3 m, so that they do not cut through what stands around the shaft. While they fade they cost two draw calls each. A ball can still bounce off a half that has nearly faded, until it is 3 m out, because only the picture fades. The button disappears with the hit, and glints show it.
+- **Rods:** all are the first rod of the file, turned.
+- **Broken metal:** `FlyingMetal` has its own pool of 8 pieces beside the 60 shards. Rods drop from their hinges. The halves of a door that the camera bursts through swing open ahead of it. They fade within 1.5 s and touch nothing.
+- **Pools:** 16 lines, 4 doors and 8 sets of rods. If more are in view, an error says so.
+
+The fullest test room has 16 rotating panes, 3 doors, 4 sets of rods and 9 gems in 60 m, more than any real room. It takes at most 119 draw calls and 51,692 triangles in the walled well.
+
 The numbers are in `shaders/smashwell/surface_color.glsl`, and a test checks that the finishes have the same order there and in `SceneFinish`.
 
 **Still not known:** how many meshes a cheap phone draws at 60 fps. Only gate 1 can answer this.

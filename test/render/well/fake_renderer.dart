@@ -83,6 +83,9 @@ class FakeRenderer implements SceneRenderer {
   SceneModel sparks(List<double> lengths) =>
       FakeModel(List.filled(lengths.length, 'spark'));
   @override
+  SceneModel ring({required double radius, required double width}) =>
+      FakeModel(const ['ring']);
+  @override
   List<ScenePart> add(SceneModel model, SceneLook look) => [FakePart()];
   @override
   List<ScenePart> addBatched(

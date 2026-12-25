@@ -38,6 +38,9 @@ class _Model implements SceneModel {
 class _Renderer implements SceneRenderer {
   @override
   SceneModel sparks(List<double> lengths) => throw UnimplementedError();
+  @override
+  SceneModel ring({required double radius, required double width}) =>
+      throw UnimplementedError();
   Object? failure;
   final List<double> cameraDepths = [];
 
