@@ -7,8 +7,8 @@ import 'package:smashwell/app/audio/music_player.dart';
 import 'package:smashwell/app/audio/sound_player.dart' show StepTime;
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// The worlds whose loop is in `assets/audio/`. T039c adds the others here.
-const Set<int> shippedLoops = {1, 2, 3, 4, 5, 6, 7};
+/// The worlds whose loop is in `assets/audio/`. World 0 is Endless.
+const Set<int> shippedLoops = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 
 /// Plays the loop of the running world, by `docs/audio.md`.
 ///

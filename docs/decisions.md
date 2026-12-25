@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | The leads are bassoon (w08), felt piano (w09), fiddle (w10), steel pan (w11), choir (w12), and electric piano with clarinet (Endless) | None is used before or kept free for worlds 13 to 24 |
+| 2026-12-25 | The loop of Endless has no climax, few phrases of the lead and a piano rhythm that comes back after 5 bars | It is heard the longest |
+| 2026-12-25 | Bassoon, choir, damped and rough strings have weaker partials that sound like B and F sharp, and the clarinet of Endless has little echo | The check refused them: these partials, or an echo that cancelled the note, made a tone out of the scale stand out |
+| 2026-12-25 | Open, judge by ear: `music_w09` may sound muddy, the held low note in bars 11 and 12 of `music_w08` may pass for a stuck sound, and Endless is about 4 dB quieter than w07 on a small speaker | Measured by `asset-checker`. If needed, raise or thin the left hand in w09 |
+| 2026-12-25 | Open, judge by ear: w10 (bars 5 to 7) and w05 (bars 17 and 18) share a phrase of 10 notes | Instruments differ. Changing two notes in w10 would remove it |
 | 2026-12-25 | Frosted glass is drawn about 98% opaque, not 85% | An iris below it could be read at 85%, and it must hide what comes next |
 | 2026-12-25 | The Heart pane shows one line for each hit that it still takes: its rim and 3 rings. The innermost goes first | The same language as thick glass |
 | 2026-12-25 | Linked panes are joined by 4 upright strips near the rim, and each pane has 4 broad marks where they meet it, all in the colour of the opening rings of that world | A line on the axis is a dot from above, and in most groups the strips are only a few pixels long. The marks can be seen from 24 m |
@@ -166,7 +171,7 @@ Agents use the default until the owner answers.
 | 2026-12-24 | Music loops are 48 kHz stereo Ogg Vorbis. The effects stay mono | Music gets width from stereo, and effects are short and many |
 | 2026-12-24 | A loop file starts and ends in the middle of the same Vorbis block, made by `closed` in `lib/music.py`. Never save a loop again with another program. The player must restart its decoder on each loop, or loop decoded samples | An ordinary Vorbis file of w01 clicks at the join |
 | 2026-12-24 | Limits of music loops: -16 LUFS within 1 dB, at most 760 kB, peak at most -1 dBFS also between samples, at most -20 dB above 2 kHz, and at least 8 dB unlike the other loops. The rest is in `lib/music.py` | `docs/audio.md` gives targets but no tolerances. Glass must be heard over the music |
-| 2026-12-24 | Open, settle in T039b by listening: bright, full loops of later worlds may break the limit above 2 kHz | Test versions with brass or more drums measured -15.8 to -21.2 dB |
+| 2026-12-24 | Settled in T039c, where worlds 8 to 12 measured -23 dB or less: bright, full loops of later worlds may break the limit above 2 kHz | Test versions with brass or more drums measured -15.8 to -21.2 dB |
 | 2026-12-24 | Rebuilt sounds may differ slightly from the committed files on another computer. Keep the committed ones, and compare bytes only on one computer | `sfx_break_01`, `sfx_break_02` and `sfx_crash_02` differ by -44 dB or less, also with the old code. The cause is not proven |
 | 2026-12-24 | The jade gem is a pointed diamond of 0.90 x 0.59 m with 8 sides, not a regular octagon | From above, amber's cropped square looks almost like an octagon, so 30 m away only colour would tell them apart |
 | 2026-12-24 | A broken gem has 8 pieces of at most 32 triangles, split along its facets, that together are exactly the whole gem. Objects are named like shards, each with its origin at its centre of volume. No JSON | Nothing jumps at the hit, a piece costs less than an average flying shard (44), and the rules break a gem as a whole |

@@ -279,9 +279,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 5 loops pass the checks.
   - First add rules to `lib/music.py`: clicks and gaps anywhere in the file, beats on the 96 BPM grid, the loss in mono, and the strongest tone outside the scale. Altered loops with these faults passed the review of T025.
   - Result: 5 loops pass, and `asset-checker` approved each. It refused the first version of the new rules, which then got better at the loop point and at crackle. The app plays the loops of worlds 1 to 7. Judged by measurement only, so the owner still has to listen. Not run on a phone.
-- [~] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
+- [x] **T039c Music, worlds 8 to 12 and Endless** · sound-maker · needs GATE 3 · audio
   - Accept: 6 loops pass the checks, and all 13 have matching loudness.
   - Hard attacks may be refused as crackle: the limit is 8, and w05 reaches 6.0. Then soften the attack, and do not raise the limit.
+  - Result: 6 loops pass, `asset-checker` approved each, and all 13 are within 0.1 dB of each other. The app plays each in its world, and worlds 13 to 24 use that of world 12. Judged by measurement only, so the owner still has to listen. Not run on a phone.
 - [ ] **T040 Beat timing** · renderer · needs T035, T039 · audio
   - Accept: moving panes stay within 50 ms of the beat for 5 minutes.
 - [ ] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
