@@ -256,10 +256,10 @@ _gemLimits = [
 
 typedef _Corner = ({double x, double z});
 
-/// The outline of each shard in the file of a flat pattern.
-List<List<_Corner>> _outlines(int pattern) {
+/// The outline of each shard in the file of a pattern.
+List<List<_Corner>> _outlines(int pattern, {String type = 'flat'}) {
   final json = jsonDecode(
-    File('assets/models/glass_flat_break_0$pattern.json').readAsStringSync(),
+    File('assets/models/glass_${type}_break_0$pattern.json').readAsStringSync(),
   ) as Map<String, dynamic>;
   return [
     for (final shard in (json['shards'] as List).cast<Map<String, dynamic>>())
@@ -533,8 +533,15 @@ void main() {
     stage,
   ) async {
     final shards = _outlines(1);
+    final thickShards = _outlines(1, type: 'thick');
     double white(ByteData image, PaneState pane, Iterable<int> ids) =>
-        _brightEdges(stage, image, pane, shards, ids);
+        _brightEdges(
+          stage,
+          image,
+          pane,
+          pane.type == PaneType.thick ? thickShards : shards,
+          ids,
+        );
     final all = [for (var id = 0; id < shards.length; id++) id];
     PaneState thick() =>
         stage.sim.state.panes.firstWhere((p) => p.type == PaneType.thick);

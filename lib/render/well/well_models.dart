@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/glints.dart';
+import 'package:smashwell/render/well/obstacle_models.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// A place for a prop in a wall section: where the middle of its base goes, in
@@ -21,6 +22,7 @@ class WellModels {
     required this.props,
     required this.ball,
     required this.glints,
+    required this.obstacles,
     required this._panes,
     required this._brokenPanes,
     required this._gem,
@@ -37,8 +39,6 @@ class WellModels {
       for (final pattern in patterns)
         pattern: await model(_brokenName(type, pattern)),
     };
-    final flat = await broken(PaneType.flat, flatPatterns);
-    final wholeFlat = await model('glass_flat_whole');
     final walls = <WallModel>[
       for (final name in _numbered('w01_wall', wallCount))
         (
@@ -63,17 +63,18 @@ class WellModels {
       ],
       ball: await model('item_ball_01'),
       glints: renderer.sparks(Glints.lengths),
+      obstacles: await ObstacleModels.load(renderer),
       panes: {
-        PaneType.flat: wholeFlat,
-        // Thick glass uses the flat pane until it has its own.
-        PaneType.thick: wholeFlat,
+        PaneType.flat: await model('glass_flat_whole'),
         PaneType.gap: await model('glass_gap_whole'),
+        PaneType.rotating: await model('glass_rotating_whole'),
+        PaneType.thick: await model('glass_thick_whole'),
       },
       brokenPanes: {
-        PaneType.flat: flat,
-        // Thick glass uses the first flat pattern until it has its own.
-        PaneType.thick: {1: flat[1]!},
+        PaneType.flat: await broken(PaneType.flat, flatPatterns),
         PaneType.gap: await broken(PaneType.gap, gapPatterns),
+        PaneType.rotating: await broken(PaneType.rotating, rotatingPatterns),
+        PaneType.thick: await broken(PaneType.thick, thickPatterns),
       },
       gem: await model('gem_amber_whole'),
       ring: await model('test_ring'),
@@ -86,6 +87,10 @@ class WellModels {
 
   /// The same for gap panes, with their `glass_gap_break_<number>` files.
   static const gapPatterns = [1, 2, 3, 4];
+
+  /// The same for rotating panes and for thick glass.
+  static const rotatingPatterns = [1, 2, 3, 4];
+  static const thickPatterns = [1, 2, 3, 4];
 
   /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
   static const wallCount = 4;
@@ -108,12 +113,14 @@ class WellModels {
       ),
   ];
 
-  /// How each of [flatPatterns] and [gapPatterns] breaks, for the rules.
+  /// How each of the patterns above breaks, for the rules.
   static Future<List<ShardLayout>> loadShards(AssetBundle bundle) =>
       Future.wait([
         for (final (type, patterns) in const [
           (PaneType.flat, flatPatterns),
           (PaneType.gap, gapPatterns),
+          (PaneType.rotating, rotatingPatterns),
+          (PaneType.thick, thickPatterns),
         ])
           for (final pattern in patterns)
             bundle
@@ -132,6 +139,9 @@ class WellModels {
 
   /// One part for each place in the pool of [Glints].
   final SceneModel glints;
+
+  /// Doors, their buttons and rods.
+  final ObstacleModels obstacles;
   final Map<PaneType, SceneModel> _panes;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
   final SceneModel _gem;

@@ -154,9 +154,7 @@ void main() {
 
     test('a pattern without a model fails as soon as its pane appears', () {
       for (final type in PaneType.values) {
-        // Thick glass borrows only the first pattern of flat glass.
-        final missing = type == PaneType.thick ? [0, 2, 3, 4, 5] : [0, 5];
-        for (final pattern in missing) {
+        for (final pattern in [0, 5]) {
           // Whole, and still hidden by the fog.
           final state = FakeState()
             ..panes.add(
@@ -185,10 +183,14 @@ void main() {
     test('every listed pattern has its own model, like its shard file', () {
       expect(WellModels.flatPatterns, [1, 2, 3, 4]);
       expect(WellModels.gapPatterns, [1, 2, 3, 4]);
+      expect(WellModels.rotatingPatterns, [1, 2, 3, 4]);
+      expect(WellModels.thickPatterns, [1, 2, 3, 4]);
       final seen = <Object>{};
       for (final (type, patterns) in [
         (PaneType.flat, WellModels.flatPatterns),
         (PaneType.gap, WellModels.gapPatterns),
+        (PaneType.rotating, WellModels.rotatingPatterns),
+        (PaneType.thick, WellModels.thickPatterns),
       ]) {
         expect(models.patterns(type), patterns);
         for (final pattern in patterns) {
@@ -204,12 +206,17 @@ void main() {
       }
     });
 
-    test('the shard files for the rules cover flat and gap glass', () async {
+    test('the shard files for the rules cover all glass drawn', () async {
       final shards = await WellModels.loadShards(rootBundle);
       expect(
         [for (final layout in shards) (layout.type, layout.pattern)],
         [
-          for (final type in [PaneType.flat, PaneType.gap])
+          for (final type in [
+            PaneType.flat,
+            PaneType.gap,
+            PaneType.rotating,
+            PaneType.thick,
+          ])
             for (var pattern = 1; pattern <= 4; pattern++) (type, pattern),
         ],
       );
@@ -703,10 +710,10 @@ void main() {
     final merged = [
       for (final r in [renderer, again]) ...r.units.whereType<MergedUnit>(),
     ];
-    // 3 sets each of 4 flat patterns, 4 gap ones and 1 thick one, and the
+    // 3 sets each of 4 patterns of flat, gap, rotating and thick glass, and the
     // glints, twice.
-    expect(merged, hasLength(2 * (3 * 9 + 1)));
-    expect(merged.map((unit) => unit.surface).toSet(), hasLength(8 + 1));
+    expect(merged, hasLength(2 * (3 * 16 + 1)));
+    expect(merged.map((unit) => unit.surface).toSet(), hasLength(16 + 1));
   });
 
   group('balls', () {

@@ -48,6 +48,40 @@ class ModelShape {
     );
   }
 
+  /// A level ring of one face, made here for the same reason.
+  factory ModelShape.ring({required double radius, required double width}) {
+    const steps = 48;
+    final outer = radius + width;
+    return ModelShape(
+      name: 'ring',
+      surface: Surface(
+        vertices: [
+          for (var i = 0; i < steps; i++)
+            for (final reach in [radius, outer])
+              Vertex(
+                position: Vector3(
+                  reach * math.cos(i * 2 * math.pi / steps),
+                  0,
+                  reach * math.sin(i * 2 * math.pi / steps),
+                ),
+                texCoord: Vector2.zero(),
+              ),
+        ],
+        indices: [
+          for (var i = 0; i < steps; i++)
+            if ((2 * i, 2 * ((i + 1) % steps)) case (
+              final here,
+              final next,
+            )) ...[
+              here, next + 1, here + 1, //
+              here, next, next + 1,
+            ],
+        ],
+      ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
   final String name;
   final Surface surface;
   final Matrix4 restTransform;

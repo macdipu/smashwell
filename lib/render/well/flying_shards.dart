@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/shard_pool.dart';
+import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Where one shard started and how it moves. Reused, never replaced.
@@ -81,8 +82,8 @@ class FlyingShards {
     final origin = model.originOf(shard);
     final cos = math.cos(pane.angle);
     final sin = math.sin(pane.angle);
-    final x = origin.x * cos - origin.z * sin;
-    final z = origin.x * sin + origin.z * cos;
+    final x = pane.x + origin.x * cos - origin.z * sin;
+    final z = pane.z + origin.x * sin + origin.z * cos;
     final awayX = x - hitX;
     final awayZ = z - hitZ;
     final away = math.sqrt(awayX * awayX + awayZ * awayZ);
@@ -94,7 +95,7 @@ class FlyingShards {
       ..fileZ = origin.z
       ..x = x
       ..z = z
-      ..depth = pane.depth
+      ..depth = glassOriginDepth(pane)
       // Away from the hit, but near the wall inwards, or a turning shard would
       // go through the wall.
       ..speedX = _outward * awayX / (away + 0.3) - _inward * x

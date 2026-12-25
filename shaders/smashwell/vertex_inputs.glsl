@@ -23,7 +23,10 @@ float usedVertexAlpha() {
 //    uses the normal from the model file, so a shard keeps its edges while it
 //    tumbles. Panes lie flat in their files, with y up.
 // z: where on such an edge, from 0 at its outer side to 1 at the flat glass.
-//    The bevel and the side of a pane are both 0.025 m high and meet at y 0.
+//    The bevel and the side of a pane meet at y 0. The bevel goes up from
+//    there: 0.025 m on flat glass, 0.03 m on thick and 0.06 m on Heart glass.
+//    The side goes down: 0.025, 0.12 and 0.18 m. All that is more than 0.025 m
+//    away from y 0 counts as 1, so it is part of the bright line.
 // w: the baked shadow, from 0 in the shade to 1 in the open.
 vec4 surfaceDetail(float fade) {
   return vec4(

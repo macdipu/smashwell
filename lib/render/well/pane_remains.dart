@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -26,9 +27,9 @@ class _Remains {
       final origin = model.originOf(i);
       parts[i]
         ..moveTo(
-          x: origin.x * cos - origin.z * sin - origin.x,
-          depth: state.depth,
-          z: origin.x * sin + origin.z * cos - origin.z,
+          x: state.x + origin.x * cos - origin.z * sin - origin.x,
+          depth: glassOriginDepth(state),
+          z: state.z + origin.x * sin + origin.z * cos - origin.z,
         )
         // The state turns from +x towards +z, the renderer the other way.
         ..turnTo(x: 0, y: -state.angle, z: 0);
