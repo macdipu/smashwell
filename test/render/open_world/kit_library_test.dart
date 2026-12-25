@@ -177,6 +177,23 @@ void main() {
     expect(KitLibrary.againLimit, lessThan(const Duration(seconds: 1)));
   });
 
+  testWidgets('a run that was replaced does not wall the next one', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    source.gate = gate.future;
+    const limit = KitLibrary.againLimit;
+    unawaited(kits.prepare(renderer, 2, limit: limit));
+    await tester.pump(limit ~/ 2);
+    final second = kits.prepare(renderer, 2, limit: limit);
+    // The limit of the first run is over, that of the second is not.
+    await tester.pump(limit * 0.6);
+    expect(kits.has(2), isTrue);
+    gate.complete();
+    await tester.runAsync(() => second);
+    expect(kits[2], isNotNull);
+  });
+
   test('preparing a walled world does nothing', () async {
     await kits.prepare(renderer, 1);
     await kits.prepare(renderer, 0);

@@ -771,6 +771,24 @@ void main() {
       expect(tester.takeException(), isA<TimeoutException>());
     });
 
+    testWidgets('lets go of the other kits when the view closes', (
+      tester,
+    ) async {
+      final sim = runIn(2);
+      await show(tester, sim, kits: kits);
+      await read(tester);
+      // Paused, because a last frame would free the kit by itself.
+      await show(tester, sim, kits: kits, ticking: false);
+      kits.want(renderer, {2, 3});
+      await tester.runAsync(() => kits.settled(3));
+      for (var i = 0; i < 9; i++) {
+        kits.uploadOne(renderer);
+      }
+      expect(kits.loaded, {2, 3});
+      await tester.pumpWidget(const SizedBox());
+      expect(kits.loaded, {2});
+    });
+
     testWidgets('is walled if its kit fails, and tries again', (tester) async {
       for (final newView in [false, true]) {
         source.broken.add(2);

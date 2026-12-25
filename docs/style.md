@@ -288,7 +288,7 @@ Fine texture on lava and see-through jellyfish bells, as in the pictures that th
 
 - The loader refuses a world, a room or a rule that breaks a limit. This compares the plain colours of the plan.
 - **Limits for small lights** were set just below what the 24 worlds have. The main light of w02 is only 0.127 from jade, so just outside "near a gem's colour". It stays bright because jade was readable beside such spots in the engine's picture. If the finished kit shows otherwise, raise `nearGem`.
-- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. In the prototype's place like w02, with all lights bright, it found at least 0.324 for a gem (jade), 0.269 for the ball and 0.267 for glass.
+- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. It measures at 1080 pixels across, the size at which the app draws. With the kit of w02 it found at least 0.257 for the ball and 0.255 for flat glass, both at 7 m. All values are in `docs/architecture.md`.
 - **Power-ups** can be as bright as a small light of the same colour: Feather in w01, w04, w06, w07, w18, w19 and w24, and Burst in w03. Only size and shape tell them apart there. Judge it when their models are made.
 - **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. So all lava stays at 0.50, also thin cracks.
 - **Jade on green (w02, w20, w23):** it differs by brightness, and by its white rim.

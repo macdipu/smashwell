@@ -141,6 +141,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
   - Made again since 2026-12-26, because the branch `t022-segments` never reached GitHub. Its first version had 56 segments and 13 safe rooms, passed 10,000 rooms per world, and left the simulated player about 4 to 5 balls a room above the budget.
   - The Endless safe room exists since T038, so 12 safe rooms are needed, for worlds 1 and 2.
+- [ ] **T022b Last world of a segment** · game-core, then level-designer · needs T022 · levels
+  - Accept: a segment can say in which world it is used last, with tests, and world 24 needs its safe room in clearly under 1% of 20,000 rooms with seeds outside the tests.
+- [ ] **T022c The app plays the real rooms** · app-ui · needs T022, T029c · levels, architecture
+  - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
+  - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
@@ -165,8 +170,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the loop of the running world plays without a gap or click, measured on a device, follows the pause, call, crash and calm room rules of `docs/audio.md`, and has a switch in Settings that is saved.
   - The music is louder than the effects in the files. Start near -12 dB and judge it by ear on a phone. `SoundDecoder.kt` refuses stereo. A decoded loop takes 11.5 MB.
   - Result: the loop of the world plays during a run, with a saved Music switch in Settings and Paused. Reviewed. On an emulator only: first music 0.2 to 2 s after Play, and no difference and no underrun at the joins of the long runs. 1,069 core, 612 app, 75 GPU and 47 Kotlin tests passed. Open: the check on a phone (`docs/testing.md`), the effect on the frame rate, and the calm rooms, which wait for T022.
-- [~] **T026a World loader** · renderer · needs GATE 2 · architecture
+- [x] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
+  - Result: done together with T029c. Kits are read in an isolate, one model goes to the GPU per frame, and old kits are freed, shown by weak references over 75 runs. Reviewed twice. On this PC a kit is read in about 44 ms and no draw took over 1 ms. Not run on a phone.
 - [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
   - Accept: world 1 to 2 shows no loading screen.
 - [x] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
@@ -200,10 +206,13 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T026c Open worlds in the engine, a prototype** · renderer · needs stage 1 assets · architecture
   - Accept: pictures and numbers from the real engine show whether open worlds in the chosen direction can be drawn inside the limits.
   - Result: yes, without an extra render pass. Most triangles 27,357 of 30,000, draw calls 58 to 77 until rings and points are batched (target 55). Frame rate not measured, nothing ran on a phone. The code goes on in T029c.
-- [~] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
+- [x] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
-  - Made again since 2026-12-26, together with T026a, because the branch `t029c-open-kits` never reached GitHub. It uses the kit in `docs/handoff/kit02/`.
+  - Result: w02 is drawn from its approved kit, worlds without one as walled wells. Off in the app until T022c; `--dart-define=KIT=assets/models` turns it on for tests. The fullest test room has 190 of 200 draw calls and 57,134 of 60,000 triangles. 128 pictures of the default game are unchanged. Reviewed twice, and the findings are fixed. Not run on a phone, and the real app was never started with an open world.
   - The app has looks for 12 worlds only (`worldCount` in `kinds.dart`, `WorldLook.of`). The fallback must cover worlds 13 to 24 before the app plays built rooms, or it crashes at world 13.
+- [ ] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
+  - Accept: the second light leads in the Test room as `docs/style.md` says, shown in pictures, with all contrast limits kept.
+  - `OpenPaint` holds its share for each room, but no colour uses it.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
 - [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay

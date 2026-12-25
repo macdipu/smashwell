@@ -86,6 +86,10 @@ class KitLibrary {
   /// on, so that Play again finds it.
   int? _start;
 
+  /// Counts the runs, so that one that was replaced while it waited does not
+  /// wall the world of the next.
+  int _runs = 0;
+
   /// Whether a run has been shown since the app began.
   bool _entered = false;
 
@@ -193,10 +197,12 @@ class KitLibrary {
     int world, {
     Duration limit = loadLimit,
   }) async {
+    final run = ++_runs;
     _start = world;
     want(renderer, {world});
     if (isReady(world)) return;
     await _loading[world]?.timeout(limit, onTimeout: () {});
+    if (run != _runs) return;
     while (_uploading.containsKey(world)) {
       uploadOne(renderer);
     }
