@@ -648,6 +648,13 @@ HALOS = {
 
 # --- Picture of Home ---------------------------------------------------------------------
 
+def darker_down(share):
+    """The shade of a stem from its foot, at 0, up to where the light of the caps reaches it, at 1.
+    It changes slowly at both ends, so no edge shows. The buttons lie before the dark part."""
+    share = min(1.0, share)
+    return 0.45 + 0.55 * share * share * (3 - 2 * share)
+
+
 # The lower of its two side caps in the picture of Home, as in GREAT_CAPS. Seen from there its stem
 # leaves the great one to the left, so that it grows out of the side.
 HOME_LOWER = ((-2.28, 10.27, 1.48), 1.72, None, 12, 2,
@@ -661,7 +668,8 @@ def whole_mushroom(shape):
     main = curve([(0.1, -1.5, 0.0), (0.0, 3.0, 0.0), (-0.3, 7.5, 0.1), (-0.35, 11.5, 0.1),
                   (0.2, 15.0, 0.0), (0.5, 18.0, 0.0)], 18)
     thick = [0.68 + 0.65 * (1 - n / 17) ** 1.5 for n in range(18)]
-    shape.tube(main, thick, 18, BARK, light=[0.8 * (n / 17) ** 1.8 for n in range(18)], bumps=0.025)
+    shape.tube(main, thick, 18, BARK, light=[0.8 * (n / 17) ** 1.8 for n in range(18)], bumps=0.025,
+               shade=[darker_down(n / 12) for n in range(18)])
     caps = [(shape.cap((0.55, 19.1, 0.0), 4.7, (-0.09, 1, -0.02), 24, CAP, 3, high=0.42), 0.68,
              main, thick, None)]
     top, *sizes, path, thickness, collar = GREAT_CAPS[1]
@@ -671,8 +679,8 @@ def whole_mushroom(shape):
             (upper, HOME_LOWER), ((0.2, 1, -0.24), (-0.15, 1, 0.06))):
         points = curve(path, 12)
         radii = [thin + (wide - thin) * (1 - n / 11) ** 1.6 for n in range(12)]
-        shape.tube(points, radii, 14, BARK, light=[0.8 * (n / 11) ** 2.6 for n in range(12)],
-                   shade=[min(1.0, 0.6 + 0.05 * n) for n in range(12)])
+        shape.tube(points, radii, 14, BARK, light=[0.8 * (n / 11) ** 3.2 for n in range(12)],
+                   shade=[darker_down(n / 11) for n in range(12)])
         ring(shape, points, radii, collar)
         caps.append((shape.cap(top, radius * 1.1, up, sectors + 4, CAP, 2), thin, points, radii,
                      collar))
