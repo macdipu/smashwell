@@ -10,6 +10,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/glints.dart';
@@ -64,7 +65,13 @@ void main() {
   setUp(() async {
     renderer = _Renderer();
     models = await WellModels.load(renderer);
-    scene = WellScene(renderer, models, balance);
+    scene = WellScene(
+      renderer,
+      models,
+      balance,
+      // The places of the slots below are those of the walled well.
+      kits: KitLibrary(AssetKits(const {})),
+    );
   });
 
   void step(GameSim sim) => scene.afterStep(sim.state, sim.step());
