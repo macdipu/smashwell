@@ -1,0 +1,25 @@
+{
+  "world": 15,
+  "room": 5,
+  "segments": [
+    "w11_jade_inside_link",
+    "w11_iris_link",
+    "w11_link_two",
+    "w09_ring_round_star",
+    "w11_link_ring",
+    "w10_wind_two_ways",
+    "w11_wind_inside_link",
+    "w12_thick_low_ring",
+    "w04_door_high_button",
+    "w06_amber_after_wait",
+    "w05_thick_under_turn",
+    "w07_frost_hides_star",
+    "w03_turn_alone",
+    "w11_link_thick",
+    "w08_rain_rest",
+    "w12_pulse",
+    "w09_ring_rods",
+    "w09_ring_partners",
+    "w07_rods_quick_thick"
+  ]
+}

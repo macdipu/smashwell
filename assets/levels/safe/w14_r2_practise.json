@@ -1,0 +1,24 @@
+{
+  "world": 14,
+  "room": 2,
+  "segments": [
+    "w12_ring_in_wind",
+    "w09_flat_ring_thick",
+    "w10_wind_then_jade",
+    "w09_ring_amber",
+    "w10_star_in_lee",
+    "w09_flat_thick_flat",
+    "w09_ring_two_turns",
+    "w12_thick_low_ring",
+    "w10_wind_then_burst",
+    "w09_ring_chase",
+    "w10_wind_over_flat",
+    "w10_wind_then_flat",
+    "w12_pulse",
+    "w08_star_then_thick",
+    "w09_feather_rest",
+    "w08_thick_far_jade",
+    "w10_wind_alone",
+    "w03_turn_quick"
+  ]
+}

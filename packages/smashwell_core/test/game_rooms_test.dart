@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 
 import 'support/balance_file.dart';
 import 'support/game_levels.dart';
+import 'support/in_view.dart';
 
 /// Rooms of each world, as `docs/testing.md` asks.
 const _rooms = 10000;
@@ -16,14 +17,6 @@ const _worlds = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 /// Segments that no room can have from world 7 on. Their door hides what is
 /// 11 m below it, and above 7.3 m/s that is then in sight for under 2.5 s.
 const _tooClose = {'w05_thick_after_door', 'w06_rods_after_door'};
-
-/// The most that the renderer can show within [_view] metres.
-const ({int panes, int rods, int doors}) _mostInView = (
-  panes: 48,
-  rods: 8,
-  doors: 4,
-);
-const _view = 64.0;
 
 /// Room 1 can begin with at least this many segments, from world 7 on.
 const _leastOpeners = 6;
@@ -40,7 +33,7 @@ void main() {
       final failed = <int, int>{};
       final used = <String>{};
       final openers = <String>{};
-      final inView = _InView();
+      final inView = InView();
       var firstRooms = 0;
       var withCircling = 0;
       var withFourCircling = 0;
@@ -92,9 +85,7 @@ void main() {
         world < 7 ? isEmpty : _tooClose,
         reason: 'no room uses these',
       );
-      expect(inView.mostPanes, lessThanOrEqualTo(_mostInView.panes));
-      expect(inView.mostRods, lessThanOrEqualTo(_mostInView.rods));
-      expect(inView.mostDoors, lessThanOrEqualTo(_mostInView.doors));
+      inView.expectWithinLimits();
       if (world >= 7) {
         expect(openers.length, greaterThanOrEqualTo(_leastOpeners));
       }
@@ -165,56 +156,3 @@ void main() {
 }
 
 bool _isCircling(SegmentItem item) => item is GemItem && item.isCircling;
-
-/// Counts what is close together in the rooms of a run, also where one room
-/// ends and the next begins.
-class _InView {
-  final List<double> _panes = [];
-  final List<double> _rods = [];
-  final List<double> _doors = [];
-  int mostPanes = 0;
-  int mostRods = 0;
-  int mostDoors = 0;
-
-  void startRun() {
-    _panes.clear();
-    _rods.clear();
-    _doors.clear();
-  }
-
-  /// Adds a room that begins [top] metres down. The rooms come in order.
-  void add(LevelRoom room, double top) {
-    for (final (depth, item) in room.items) {
-      switch (item) {
-        case DoorItem():
-          _doors.add(top + depth);
-        case RodsItem():
-          _rods.add(top + depth);
-        case LinkedPanesItem(:final count, :final gap):
-          for (var i = 0; i < count; i++) {
-            _panes.add(top + depth + i * gap);
-          }
-        case ObstacleItem(:final type) when type != ObstacleType.windZone:
-          _panes.add(top + depth);
-        case _:
-          break;
-      }
-    }
-    mostPanes = math.max(mostPanes, _most(_panes));
-    mostRods = math.max(mostRods, _most(_rods));
-    mostDoors = math.max(mostDoors, _most(_doors));
-  }
-
-  static int _most(List<double> depths) {
-    depths.sort();
-    var most = 0;
-    var first = 0;
-    for (final (i, depth) in depths.indexed) {
-      while (depth - depths[first] > _view) {
-        first++;
-      }
-      most = math.max(most, i - first + 1);
-    }
-    return most;
-  }
-}

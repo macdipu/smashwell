@@ -26,6 +26,10 @@ const Map<(Hand, int), String> _notMet = {
   (Hand.exact, 10): '14.5',
   (Hand.exact, 11): '15.8',
   (Hand.exact, 12): '16.6',
+  (Hand.exact, 13): '17.7',
+  (Hand.exact, 18): '18.6',
+  (Hand.exact, 24): '20.9',
+  (Hand.exact, 0): '21.3',
   (Hand.unsteady, 3): '3.9',
   (Hand.unsteady, 5): '3.7',
   (Hand.unsteady, 6): '3.8',
@@ -35,6 +39,10 @@ const Map<(Hand, int), String> _notMet = {
   (Hand.unsteady, 10): '8.8',
   (Hand.unsteady, 11): '12.5',
   (Hand.unsteady, 12): '13.2',
+  (Hand.unsteady, 13): '10.1',
+  (Hand.unsteady, 18): '11.4',
+  (Hand.unsteady, 24): '13.4',
+  (Hand.unsteady, 0): '13.0',
 };
 
 void main() {
@@ -93,13 +101,19 @@ void main() {
   }
 
   for (final hand in Hand.values) {
-    for (final world in [for (var world = 3; world <= 12; world++) world]) {
+    for (final world in [
+      for (var world = 3; world <= 12; world++) world,
+      // Some of those without segments of their own, and Endless.
+      ...[13, 18, 24, 0],
+    ]) {
       final off = _notMet[(hand, world)];
       test(
         'the simulated player with an ${hand.name} hand ends the average room '
-        'of world $world within 2 balls of the budget',
+        'of ${world == 0 ? 'Endless' : 'world $world'} within 2 balls of the '
+        'budget',
         () {
           final net = List<double>.filled(roomsPerWorld, 0);
+          final budget = List<double>.filled(roomsPerWorld, 0);
           var gems = 0;
           var gemsHit = 0;
           var crashes = 0;
@@ -116,14 +130,14 @@ void main() {
             ).play();
             for (final (i, tally) in tallies.indexed) {
               net[i] += tally.net / _runs;
+              budget[i] = budgetNet(world, rooms[i].purpose, balance);
               gems += tally.gems;
               gemsHit += tally.gemsHit;
               crashes += tally.crashes;
             }
           }
           final away = [
-            for (final (i, balls) in net.indexed)
-              balls - budgetNet(world, RoomPurpose.values[i], balance),
+            for (final (i, balls) in net.indexed) balls - budget[i],
           ];
           final average = away.reduce((a, b) => a + b) / roomsPerWorld;
           final text =

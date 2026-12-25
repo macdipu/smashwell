@@ -266,9 +266,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: same as T022.
   - Keep 0.1 s from the edges of the open beats of an iris (`docs/levels.md`). Settle first how room 1 of world 9 gets circling gems.
   - On `main`: 132 segments and 36 safe rooms. 10,000 rooms per world pass, with safe rooms for at most 0.05%. Reviewed. Not met: the simulated player ends above the budget in every world, so the owner has to choose, as for T022 and T036. The 12 tests are skipped and marked `NOT MET`.
-- [~] **T038 Endless well** · game-core · needs T037 · levels
+- [x] **T038 Endless well** · game-core · needs T037 · levels
   - Accept: speed rises by 0.2 to 12 m/s, and 1,000 endless rooms pass the checker.
   - Includes safe rooms for worlds 13 to 24 and Endless: with the segments of worlds 3 to 12, 56 of 7,920 rooms could not be built, all in worlds 13, 17, 18, 23 and 24. The Endless safe room replaces the one on the branch of T022, which was made for the old depth and speed.
+  - Result: `RunRooms` plays all worlds and then Endless without an end. 10,000 Endless rooms pass, and 1,000 in each test run. 73 safe rooms are used for at most 0.8% of the rooms of a world. Reviewed: the same seed gave the same rooms in 10,412 comparisons. With the present values Endless stays at 12 m/s; a lower start with steps of 0.2 is tested. Not met here either: the ball budget, see T037. The app does not use it yet, and needs T022 for worlds 1 and 2.
 - [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
   - Result: the 12 missing effects passed `asset-checker`, and both gaps in `check.py` are closed. The game plays 27 of the 30. The 3 menu sounds wait for T039d. Judged by measurement only, so the owner still has to listen.

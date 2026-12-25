@@ -1,0 +1,24 @@
+{
+  "world": 13,
+  "room": 5,
+  "segments": [
+    "w03_gap_thread",
+    "w09_ring_gaps",
+    "w09_ring_rods",
+    "w10_star_in_storm",
+    "w09_ring_long_thick",
+    "w11_link_long",
+    "w09_ring_jade_late",
+    "w07_turn_into_frost",
+    "w09_ring_amber",
+    "w09_frost_iris_quick",
+    "w08_star_then_thick",
+    "w07_frost_after_amber",
+    "w09_ring_on_thick",
+    "w07_thick_late",
+    "w12_wind_link_thick",
+    "w05_thick_under_gap",
+    "w10_wind_iris",
+    "w04_door_alone"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "world": 17,
+  "room": 2,
+  "segments": [
+    "w03_gem_late",
+    "w12_pulse",
+    "w11_link_then_link",
+    "w12_thick_low_ring",
+    "w11_jade_inside_link",
+    "w12_star_long_fall",
+    "w11_ring_inside_link",
+    "w09_ring_under_flat",
+    "w11_link_two_flat",
+    "w11_link_long",
+    "w09_ring_jade_late",
+    "w11_flat_link_thick",
+    "w11_link_two",
+    "w08_thick_far_jade",
+    "w09_ring_on_thick",
+    "w12_gap_link_star",
+    "w05_thick_alone",
+    "w09_feather_rest",
+    "w08_rain_rest"
+  ]
+}

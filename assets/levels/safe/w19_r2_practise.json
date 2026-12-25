@@ -1,0 +1,26 @@
+{
+  "world": 19,
+  "room": 2,
+  "segments": [
+    "w09_ring_jade_late",
+    "w03_gap_opposites",
+    "w12_ring_in_wind",
+    "w07_flat_thick_rods",
+    "w09_flat_ring_thick",
+    "w10_wind_on_jade",
+    "w09_ring_on_thick",
+    "w10_star_in_storm",
+    "w10_wind_alone",
+    "w03_gap_then_flat",
+    "w10_wind_then_burst",
+    "w09_ring_long_thick",
+    "w10_wind_then_jade",
+    "w10_wind_in_vault",
+    "w10_wind_two_ways",
+    "w09_ring_under_flat",
+    "w10_wind_rods",
+    "w12_pulse",
+    "w05_star_over_flat",
+    "w10_wind_then_flat"
+  ]
+}

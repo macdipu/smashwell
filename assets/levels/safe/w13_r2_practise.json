@@ -1,0 +1,24 @@
+{
+  "world": 13,
+  "room": 2,
+  "segments": [
+    "w09_ring_jade_late",
+    "w09_ring_wide_jade",
+    "w08_star_then_thick",
+    "w12_pulse",
+    "w03_gem_late",
+    "w09_ring_under_flat",
+    "w03_flat_then_side",
+    "w07_gap_amber_frost",
+    "w09_feather_rest",
+    "w12_thick_pair_jade",
+    "w09_flat_ring_thick",
+    "w03_gap_opposites",
+    "w07_frost_alone",
+    "w07_thick_late",
+    "w07_frost_hides_jade",
+    "w12_star_long_fall",
+    "w05_flat_gap_quick",
+    "w08_rain_rest"
+  ]
+}

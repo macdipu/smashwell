@@ -1,0 +1,24 @@
+{
+  "world": 15,
+  "room": 3,
+  "segments": [
+    "w11_link_turn",
+    "w11_link_two",
+    "w09_ring_rods",
+    "w10_wind_then_jade",
+    "w09_ring_long_thick",
+    "w10_wind_then_ring",
+    "w11_ring_inside_link",
+    "w10_star_in_lee",
+    "w11_link_far_star",
+    "w09_ring_amber",
+    "w09_ring_iris",
+    "w10_wind_then_thick",
+    "w10_wind_alone",
+    "w10_wind_on_button",
+    "w12_star_long_fall",
+    "w10_wind_on_jade",
+    "w10_wind_then_burst",
+    "w10_wind_cross"
+  ]
+}

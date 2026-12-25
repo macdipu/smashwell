@@ -10,6 +10,7 @@ export 'src/levels/level_room.dart';
 export 'src/levels/room_builder.dart';
 export 'src/levels/room_check.dart' hide FairBeginning;
 export 'src/levels/room_recipe.dart' show checkPurpose;
+export 'src/levels/run_rooms.dart';
 export 'src/levels/safe_room.dart' show SafeRoom, loadSafeRooms;
 export 'src/levels/segment.dart';
 export 'src/random/seeded_random.dart';

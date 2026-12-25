@@ -111,12 +111,28 @@ class RoomBuilder {
         : (world, index % roomsPerWorld + 1);
   }
 
+  /// The place of the first room of a [world] in a run that goes through all
+  /// worlds: the other way round from [roomOfRun]. 0 is Endless.
+  int firstRoomOf(int world) {
+    RangeError.checkValueInInterval(world, 0, _balance.worldCount, 'world');
+    return (world == 0 ? _balance.worldCount : world - 1) * roomsPerWorld;
+  }
+
   /// Builds a room of the run with this [seed], from 0 to 2^32 - 1. The [room]
   /// is 1 to [roomsPerWorld], or in Endless, [world] 0, any number from 1 to
   /// 2^24 - 1.
   ///
   /// Throws a [RoomBuildException] if all tries fail and there is no safe room.
   BuiltRoom build({required int seed, required int world, required int room}) {
+    final work = begin(seed: seed, world: world, room: room);
+    while (true) {
+      if (work.tryOnce() case final built?) return built;
+    }
+  }
+
+  /// The same as [build], but one try at a time, so that the work can be spread
+  /// over many frames. The room is the same.
+  RoomWork begin({required int seed, required int world, required int room}) {
     RangeError.checkValueInInterval(world, 0, _balance.worldCount, 'world');
     RangeError.checkValueInInterval(
       room,
@@ -135,32 +151,62 @@ class RoomBuilder {
       purpose,
       _balance.levels.paceSlack,
     );
-    final tries = _balance.levels.roomTries;
-    final attempt = _Attempt(_balance, random, stock, world, room);
-    for (var i = 1; i <= tries; i++) {
+    return RoomWork._(
+      _balance,
+      _Attempt(_balance, random, stock, world, room),
+      seed,
+      _safeRooms[(world, world == 0 ? 1 : room)],
+    );
+  }
+}
+
+/// A room that is being built. Made by [RoomBuilder.begin].
+class RoomWork {
+  RoomWork._(this._balance, this._attempt, this._seed, this._safe);
+
+  final Balance _balance;
+  final _Attempt _attempt;
+  final int _seed;
+  final SafeRoom? _safe;
+  int _tries = 0;
+
+  /// Makes one try. Gives the room if that worked, or the safe room if it was
+  /// the last try, and null if there are tries left. Do not call it again once
+  /// it gave a room.
+  ///
+  /// Throws a [RoomBuildException] if all tries failed and there is no safe
+  /// room.
+  BuiltRoom? tryOnce() {
+    final most = _balance.levels.roomTries;
+    final world = _attempt._world;
+    final number = _attempt._number;
+    if (_tries < most) {
+      _tries++;
       // Each try goes on where the last one stopped in the random numbers.
-      final built = attempt.run();
-      if (built == null) continue;
-      return BuiltRoom(
-        room: built,
-        seed: seed,
-        number: room,
-        tries: i,
-        isSafe: false,
-      );
+      final built = _attempt.run();
+      if (built != null) {
+        return BuiltRoom(
+          room: built,
+          seed: _seed,
+          number: number,
+          tries: _tries,
+          isSafe: false,
+        );
+      }
+      if (_tries < most) return null;
     }
-    final safe = _safeRooms[(world, world == 0 ? 1 : room)];
+    final safe = _safe;
     if (safe == null) {
       throw RoomBuildException(
-        '${_name(seed, world, room)}: $tries tries failed, and there is no '
+        '${_name(_seed, world, number)}: $most tries failed, and there is no '
         'safe room',
       );
     }
     return BuiltRoom(
-      room: fillRoom(world, room, safe.segments, _balance),
-      seed: seed,
-      number: room,
-      tries: tries,
+      room: fillRoom(world, number, safe.segments, _balance),
+      seed: _seed,
+      number: number,
+      tries: most,
       isSafe: true,
     );
   }

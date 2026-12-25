@@ -1,0 +1,26 @@
+{
+  "world": 21,
+  "room": 2,
+  "segments": [
+    "w07_jade_far_down",
+    "w12_pulse",
+    "w06_long_breath",
+    "w12_door_then_jade",
+    "w05_star_wide",
+    "w05_thick_flat",
+    "w11_link_two",
+    "w11_link_ring",
+    "w11_link_four_jade",
+    "w12_thick_pair_jade",
+    "w09_flat_thick_flat",
+    "w09_ring_amber",
+    "w08_thick_far_jade",
+    "w11_link_two_flat",
+    "w11_link_long",
+    "w11_link_far_star",
+    "w12_thick_low_ring",
+    "w11_link_door",
+    "w09_feather_rest",
+    "w07_thick_late"
+  ]
+}

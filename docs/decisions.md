@@ -22,6 +22,15 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | Open, the owner decides, best together with the ball budget: from about world 11 on, a tap right on a gem far from the axis misses it, because the ball flies straight on the screen while the gem moves outwards. At 12 m/s this begins 2.0 m from the axis. Taps on the middle of gems that stand still hit 100% in world 11, 91% in 12, 74% in 18 and 54% in 24, from 14 m | It breaks "A tap throws one ball towards that point". If the ball flies along the tapped line at 30 m/s plus the fall speed, every such gem is hit, but the surplus grows, in world 12 from +13.6 to +26.1 balls a room. Proposal: one trial of this together with fewer balls from gems |
+| 2026-12-25 | Endless is one world for the rules. Its look follows from the seed of the run and the number of the room | `RoomRuns.seedOf` and `RunRooms.seed` give it, so `GameState` needs no seed. T029d must pass it on |
+| 2026-12-25 | Rooms are built one try per frame with `RunRooms.prepare()`, two rooms ahead. The rooms do not depend on when that happens | A whole room took up to 48 ms on this PC, too long for a frame |
+| 2026-12-25 | A run can begin in a later world, for tests. Its depth then counts from 0 | Rooms of worlds 1 and 2 are on a missing branch |
+| 2026-12-25 | World 13 has four segments of its own, with weight 45 for frost first and 10 for the gap first | Its room 1 failed in 70% of runs. More weight for those with the gap first crowds world 23 |
+| 2026-12-25 | The simulated player aims ahead from world 13 on. Its numbers there do not compare exactly with those of worlds 3 to 12 | Without it, no aim reaches 70% of gems in world 24 |
+| 2026-12-25 | 10,000 rooms of worlds 13 to 24 and Endless are tested only with `--run-skipped`. Each normal run tests 300 of each world and 1,000 of Endless | Test time |
+| 2026-12-25 | Open: room 1 of worlds 14, 19 and 22 begins with `w10_wind_alone` in about 80% of runs, and worlds 13 to 24 use nearly the same segments | Few segments show an obstacle alone. More of them would help, and the look must tell these worlds apart |
+| 2026-12-25 | Open, judge in play: in Endless one gem in six is behind frost or a door and in sight for 1 s in the middle, and 2% of those not at all unless the cover is broken early | No rule covers gems behind something |
 | 2026-12-25 | The leads are bassoon (w08), felt piano (w09), fiddle (w10), steel pan (w11), choir (w12), and electric piano with clarinet (Endless) | None is used before or kept free for worlds 13 to 24 |
 | 2026-12-25 | The loop of Endless has no climax, few phrases of the lead and a piano rhythm that comes back after 5 bars | It is heard the longest |
 | 2026-12-25 | Bassoon, choir, damped and rough strings have weaker partials that sound like B and F sharp, and the clarinet of Endless has little echo | The check refused them: these partials, or an echo that cancelled the note, made a tone out of the scale stand out |

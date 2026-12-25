@@ -647,6 +647,32 @@ void main() {
       expect(builder.build(seed: 9, world: 4, room: 1).tries, 3);
     });
 
+    test('every try is made, also the last one', () {
+      final work = RoomBuilder(
+        balance,
+        segments: few,
+        safeRooms: safe(),
+      ).begin(seed: 9, world: 4, room: 1);
+      var calls = 1;
+      while (work.tryOnce() == null) {
+        calls++;
+      }
+      expect(calls, balance.levels.roomTries);
+
+      // A room that the third try gives is built with 3 tries, not with 2.
+      final seed = Iterable<int>.generate(1000).firstWhere(
+        (seed) => builder.build(seed: seed, world: 4, room: 1).tries == 3,
+      );
+      BuiltRoom withTries(int tries) => RoomBuilder(
+        tuned('roomTries', tries),
+        segments: segments,
+        safeRooms: safe(),
+      ).build(seed: seed, world: 4, room: 1);
+      expect(withTries(3).isSafe, isFalse);
+      expect(_text(withTries(3).room), _text(built(seed, 4, 1)));
+      expect(withTries(2).isSafe, isTrue);
+    });
+
     test('without a safe room, the error names the room', () {
       final builder = RoomBuilder(balance, segments: few);
       expect(

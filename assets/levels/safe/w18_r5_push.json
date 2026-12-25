@@ -1,0 +1,26 @@
+{
+  "world": 18,
+  "room": 5,
+  "segments": [
+    "w10_wind_then_flat",
+    "w10_wind_alone",
+    "w10_star_in_lee",
+    "w09_ring_long_thick",
+    "w11_iris_link",
+    "w10_wind_on_button",
+    "w12_jades_far_apart",
+    "w11_link_long",
+    "w03_turn_after_gem",
+    "w09_ring_chase",
+    "w09_ring_gaps",
+    "w12_thick_pair_jade",
+    "w10_wind_two_ways",
+    "w12_link_wind_thick",
+    "w11_link_rods",
+    "w10_wind_iris",
+    "w10_wind_rods",
+    "w07_rods_quick_thick",
+    "w11_link_two",
+    "w09_ring_star"
+  ]
+}

@@ -4,6 +4,9 @@
 
 This replaces the update of 2026-12-24.
 
+- **Later on 2026-12-25, also done:** T035a and b (all obstacles are drawn, in test rooms only), T038 (rooms of all worlds and Endless in the rules), T039b and c (13 music loops). T036 and T037 (rooms of worlds 3 to 12) are on `main` but open, because they miss the ball budget. The newest test counts are in the commits and in `TASKS.md`.
+- **The owner decides next:** the trial of throws that hit what is tapped, together with fewer balls from gems. See the top of `docs/decisions.md`. With the present values, a fair player who starts at world 7 hardly ever runs out of balls.
+- **To play real rooms, the app must** list `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Without T022 this works only with `firstWorld: 3`.
 - **Done, reviewed and on `main`:** T024b, T025, T025b (music plays), T027b (Paused, Game over, power-up button), T028b and T028c (events to a local file), T029b, T029e, T030, T031 and T032 (rules of all obstacles and power-ups), T033a to c (all glass, door, button, rods, Burst and Rain as models), T039a (all sound effects), T039d (menu sounds). 1,225 core, 685 app, 75 GPU and 48 Kotlin tests passed.
 - **What a player sees:** still the one test room of world 1. The new obstacles, gems and power-ups have rules and models, but nothing draws them.
 - **Not passed:** gates 2 and 3. The owner asked for more parallel work, so tasks of stage 4 started early. Nothing of this has run on a phone, and nobody has listened to the music and sounds in the game.

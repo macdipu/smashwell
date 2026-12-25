@@ -1,0 +1,25 @@
+{
+  "world": 16,
+  "room": 6,
+  "segments": [
+    "w12_thick_low_ring",
+    "w04_door_thread",
+    "w09_ring_amber",
+    "w11_iris_link",
+    "w06_thick_quick",
+    "w07_rods_quick_thick",
+    "w11_link_four_jade",
+    "w07_frost_after_amber",
+    "w09_ring_chase",
+    "w10_wind_alone",
+    "w06_rods_under_turn",
+    "w10_wind_in_vault",
+    "w11_link_long",
+    "w11_link_two",
+    "w05_thick_alone",
+    "w08_iris_two_open",
+    "w09_ring_star",
+    "w09_ring_on_thick",
+    "w07_jade_then_star"
+  ]
+}
