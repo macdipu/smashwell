@@ -101,7 +101,7 @@ void main() {
     );
     run(sim, 1);
     // It moves by 0.042 m a step, and touches the ball 0.02 m after this one.
-    final angle = 2 * math.pi / 300 + 0.31;
+    const angle = 2 * math.pi / 300 + 0.31;
     final (x, z) = (2 * math.cos(angle), 2 * math.sin(angle));
     ballAt(sim, x, 30, z, down: 0);
     final event = run(sim, 20).whereType<GemBroken>().single;
