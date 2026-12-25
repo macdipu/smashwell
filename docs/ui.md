@@ -48,7 +48,7 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 
 **Text can always be read:**
 
-- Every text lies on a dark fill, also SETTINGS, the best depth and the counters. No text lies straight on the world. Only the name may, and the picture of Home is at most 0.35 light (OKLCH) behind it.
+- Every text lies on a dark fill, also SETTINGS, the best depth and the counters. No text lies straight on the world. Only the name may, and the picture of Home is at most 0.35 light (OKLCH) behind it. Only stars, 0.2% of the pixels there, may reach 0.5.
 - The fill is 84% clear of what is behind it on screens and 82% above the game. The contrast is at least 4.5 to 1 even with pure white behind the fill. The loader measures it for every world.
 - All words and numbers are real text in the bold font, at 100% to 130% of the system size. Only the name is drawn.
 - A button grows with its text. The outline stretches, but its ends keep their shape. If the text is wider than 62% of the outline, the button gets wider first, then the text goes on two lines, and never gets smaller than 16 dp.

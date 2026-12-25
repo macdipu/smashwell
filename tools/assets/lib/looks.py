@@ -252,6 +252,18 @@ def open_stand_out(style, world, room=None, small=False):
             for name, (group, colour) in things.items()}
 
 
+def faint_before(style, colour):
+    """The things that do not stand out enough before a large area of this colour, each with its
+    distance and the limit."""
+    limits = style["openWorlds"]["standOut"]
+    things = [("glass", "glass", style["glass"]["glass"]["edgeColour"]),
+              *((name, "gems", gem["colour"]) for name, gem in style["gems"].items()),
+              *((name, "ball" if name == "ball" else "powerUps", item["colour"])
+                for name, item in style["items"].items())]
+    found = [(name, distance(colour, own), limits[group]) for name, group, own in things]
+    return [one for one in found if one[1] < one[2]]
+
+
 def open_too_faint(style, world, room=None):
     faint = []
     for small, limits in ((False, "standOut"), (True, "standOutSmall")):
