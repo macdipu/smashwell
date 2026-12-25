@@ -1,0 +1,10 @@
+{
+  "id": "w04_door_alone",
+  "depth": 16,
+  "minWorld": 4,
+  "weight": 5,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "door", "y": 8, "buttonX": 0.0, "buttonY": 3, "buttonZ": 0.4 }
+  ]
+}

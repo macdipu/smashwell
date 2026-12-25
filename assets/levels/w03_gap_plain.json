@@ -1,0 +1,10 @@
+{
+  "id": "w03_gap_plain",
+  "depth": 9,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gapPane", "y": 5, "gapX": -0.389, "gapZ": 0.389, "gapSize": 0.3 }
+  ]
+}

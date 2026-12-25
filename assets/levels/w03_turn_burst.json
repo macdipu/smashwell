@@ -1,0 +1,13 @@
+{
+  "id": "w03_turn_burst",
+  "depth": 16,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "powerUp", "kind": "burst", "x": 0.09, "y": 2, "z": 0.25 },
+    { "type": "rotatingPane", "y": 8, "gapX": 0.3, "gapZ": 0.0, "gapSize": 0.3 },
+    { "type": "flatPane", "y": 11.5 },
+    { "type": "rotatingPane", "y": 15, "gapX": -0.15, "gapZ": 0.26, "gapSize": 0.3 }
+  ]
+}

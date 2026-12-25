@@ -1,0 +1,19 @@
+{
+  "world": 5,
+  "room": 3,
+  "segments": [
+    "w03_gap_thread",
+    "w05_thick_flat",
+    "w04_door_or_gem",
+    "w05_star_clear",
+    "w03_gem_late",
+    "w04_door_high_button",
+    "w03_turn_after_gem",
+    "w04_gap_jade_low",
+    "w03_gem_low_side",
+    "w04_door_alone",
+    "w03_gem_at_rim",
+    "w03_gems_across",
+    "w03_gem_early"
+  ]
+}

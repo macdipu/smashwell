@@ -1,0 +1,13 @@
+{
+  "id": "w06_gems_spiral",
+  "depth": 16,
+  "minWorld": 6,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.45, "y": 2, "z": 0.45 },
+    { "type": "gem", "kind": "jade", "x": -0.52, "y": 6.5, "z": 0.52 },
+    { "type": "gem", "kind": "amber", "x": -0.57, "y": 11, "z": -0.57 },
+    { "type": "gem", "kind": "amber", "x": 0.57, "y": 14.5, "z": -0.57 }
+  ]
+}

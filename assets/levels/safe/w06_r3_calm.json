@@ -1,0 +1,20 @@
+{
+  "world": 6,
+  "room": 3,
+  "segments": [
+    "w03_gem_early",
+    "w05_thick_under_gap",
+    "w05_star_after_turn",
+    "w03_turn_alone",
+    "w06_long_breath",
+    "w04_door_behind_flat",
+    "w03_gems_jade_arc",
+    "w06_rods_alone",
+    "w06_amber_after_wait",
+    "w04_door_high_button",
+    "w03_gem_at_rim",
+    "w03_turn_after_gem",
+    "w03_gem_late",
+    "w04_jades_facing"
+  ]
+}

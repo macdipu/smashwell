@@ -1,0 +1,19 @@
+{
+  "world": 6,
+  "room": 6,
+  "segments": [
+    "w04_door_alone",
+    "w06_rods_alone",
+    "w05_thick_alone",
+    "w06_flat_turn_gap",
+    "w06_rods_after_door",
+    "w03_turn_reward",
+    "w05_thick_then_amber",
+    "w03_turn_after_gem",
+    "w03_turn_burst",
+    "w03_gap_guarded",
+    "w06_rods_thick",
+    "w06_jades_apart",
+    "w06_star_and_jade"
+  ]
+}

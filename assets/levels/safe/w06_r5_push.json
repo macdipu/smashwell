@@ -1,0 +1,19 @@
+{
+  "world": 6,
+  "room": 5,
+  "segments": [
+    "w06_rods_then_amber",
+    "w05_thick_after_door",
+    "w06_long_breath",
+    "w03_gems_across",
+    "w03_spark_then_gap",
+    "w04_door_behind_turn",
+    "w05_star_clear",
+    "w06_rods_two",
+    "w06_rods_under_turn",
+    "w06_rods_thick",
+    "w03_turn_jade_behind",
+    "w03_turn_under_flat",
+    "w05_thick_jade_guard"
+  ]
+}

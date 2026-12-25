@@ -1,0 +1,10 @@
+{
+  "id": "w06_long_breath",
+  "depth": 16,
+  "minWorld": 6,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.12, "y": 9, "z": -0.69 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "w03_turn_alone",
+  "depth": 12,
+  "minWorld": 3,
+  "weight": 6,
+  "maxPerRoom": 3,
+  "items": [
+    { "type": "rotatingPane", "y": 6, "gapX": 0.0, "gapZ": 0.3, "gapSize": 0.3 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w05_thick_after_door",
+  "depth": 16,
+  "minWorld": 5,
+  "weight": 6,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "door", "y": 4, "buttonX": 0.25, "buttonY": 0.8, "buttonZ": 0.43 },
+    { "type": "thickPane", "y": 15 }
+  ]
+}

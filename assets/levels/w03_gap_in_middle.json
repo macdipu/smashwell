@@ -1,0 +1,12 @@
+{
+  "id": "w03_gap_in_middle",
+  "depth": 15,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.0, "y": 2, "z": 0.7 },
+    { "type": "gapPane", "y": 7.5, "gapX": -0.517, "gapZ": -0.188, "gapSize": 0.3 },
+    { "type": "gem", "kind": "amber", "x": 0.12, "y": 12.5, "z": -0.69 }
+  ]
+}

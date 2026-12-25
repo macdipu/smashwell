@@ -1,0 +1,17 @@
+{
+  "world": 3,
+  "room": 3,
+  "segments": [
+    "w03_flat_after_side",
+    "w03_gap_thread",
+    "w03_gap_in_middle",
+    "w03_gem_low_side",
+    "w03_turn_after_gem",
+    "w03_turn_reward",
+    "w03_gems_across",
+    "w03_gem_breather",
+    "w03_turn_alone",
+    "w03_gap_guarded",
+    "w03_gem_late"
+  ]
+}

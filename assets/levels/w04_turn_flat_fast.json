@@ -1,0 +1,11 @@
+{
+  "id": "w04_turn_flat_fast",
+  "depth": 10,
+  "minWorld": 4,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rotatingPane", "y": 2.5, "gapX": 0.15, "gapZ": 0.26, "gapSize": 0.3 },
+    { "type": "flatPane", "y": 8 }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "world": 4,
+  "room": 6,
+  "segments": [
+    "w03_turn_burst",
+    "w04_door_alone",
+    "w03_flat_after_side",
+    "w03_flat_jade_far",
+    "w03_turn_opposites",
+    "w03_gem_early",
+    "w03_turn_quick",
+    "w03_turn_reward",
+    "w04_jade_flat_open",
+    "w04_door_thread",
+    "w03_gems_jade_arc"
+  ]
+}

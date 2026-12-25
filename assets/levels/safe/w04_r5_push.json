@@ -1,0 +1,17 @@
+{
+  "world": 4,
+  "room": 5,
+  "segments": [
+    "w04_door_behind_turn",
+    "w04_jade_over_flat",
+    "w03_gems_zigzag",
+    "w04_amber_steps",
+    "w04_gap_jade_low",
+    "w03_gem_breather",
+    "w03_turn_alone",
+    "w04_door_alone",
+    "w04_turn_three",
+    "w04_door_thread",
+    "w03_turn_jade_behind"
+  ]
+}

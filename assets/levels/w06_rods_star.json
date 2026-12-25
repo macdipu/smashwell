@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_star",
+  "depth": 16,
+  "minWorld": 6,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rods", "y": 3.5, "turn": 100 },
+    { "type": "gem", "kind": "star", "x": 0.69, "y": 12, "z": 0.4 }
+  ]
+}

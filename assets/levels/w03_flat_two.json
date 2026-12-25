@@ -1,0 +1,11 @@
+{
+  "id": "w03_flat_two",
+  "depth": 12,
+  "minWorld": 3,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 2.5 },
+    { "type": "flatPane", "y": 9 }
+  ]
+}

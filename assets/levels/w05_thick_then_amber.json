@@ -1,0 +1,11 @@
+{
+  "id": "w05_thick_then_amber",
+  "depth": 13,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 4 },
+    { "type": "gem", "kind": "amber", "x": 0.56, "y": 10, "z": 0.47 }
+  ]
+}

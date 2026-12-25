@@ -1,0 +1,11 @@
+{
+  "id": "w03_spark_then_turn",
+  "depth": 10,
+  "minWorld": 3,
+  "weight": 4,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.26, "y": 4, "z": 0.72 },
+    { "type": "rotatingPane", "y": 8, "gapX": 0.15, "gapZ": -0.26, "gapSize": 0.3 }
+  ]
+}

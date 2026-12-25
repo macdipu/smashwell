@@ -1,0 +1,11 @@
+{
+  "id": "w03_turn_quick",
+  "depth": 11,
+  "minWorld": 3,
+  "weight": 2,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "rotatingPane", "y": 2, "gapX": 0.212, "gapZ": -0.212, "gapSize": 0.3 },
+    { "type": "rotatingPane", "y": 7.5, "gapX": -0.212, "gapZ": -0.212, "gapSize": 0.3 }
+  ]
+}

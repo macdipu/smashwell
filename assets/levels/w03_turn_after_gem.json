@@ -1,0 +1,11 @@
+{
+  "id": "w03_turn_after_gem",
+  "depth": 12,
+  "minWorld": 3,
+  "weight": 6,
+  "maxPerRoom": 3,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.24, "y": 2, "z": -0.66 },
+    { "type": "rotatingPane", "y": 9, "gapX": 0.212, "gapZ": 0.212, "gapSize": 0.3 }
+  ]
+}

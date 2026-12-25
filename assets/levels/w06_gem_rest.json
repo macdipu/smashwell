@@ -1,0 +1,11 @@
+{
+  "id": "w06_gem_rest",
+  "depth": 13,
+  "minWorld": 6,
+  "weight": 1,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": 0.74, "y": 3, "z": -0.2 },
+    { "type": "gem", "kind": "jade", "x": -0.66, "y": 10, "z": 0.38 }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "w04_door_thread",
+  "depth": 16,
+  "minWorld": 4,
+  "weight": 5,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gapPane", "y": 1.5, "gapX": 0.142, "gapZ": 0.531, "gapSize": 0.3 },
+    { "type": "door", "y": 10.5, "buttonX": 0.18, "buttonY": 4.5, "buttonZ": 0.68 }
+  ]
+}

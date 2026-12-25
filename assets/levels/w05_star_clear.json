@@ -1,0 +1,11 @@
+{
+  "id": "w05_star_clear",
+  "depth": 15,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.69, "y": 3, "z": -0.12 },
+    { "type": "gem", "kind": "star", "x": -0.4, "y": 10, "z": 0.69 }
+  ]
+}

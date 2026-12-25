@@ -1,0 +1,18 @@
+{
+  "world": 4,
+  "room": 4,
+  "segments": [
+    "w03_gem_breather",
+    "w03_turn_under_flat",
+    "w04_door_behind_turn",
+    "w03_gap_plain",
+    "w04_gap_turn_gem",
+    "w03_gap_in_middle",
+    "w03_turn_after_gem",
+    "w03_gem_early",
+    "w03_spark_then_gap",
+    "w04_door_jade_hall",
+    "w03_gem_low_side",
+    "w04_door_high_button"
+  ]
+}

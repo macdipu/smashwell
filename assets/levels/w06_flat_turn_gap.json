@@ -1,0 +1,12 @@
+{
+  "id": "w06_flat_turn_gap",
+  "depth": 15,
+  "minWorld": 6,
+  "weight": 2,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "flatPane", "y": 1.5 },
+    { "type": "rotatingPane", "y": 7, "gapX": -0.26, "gapZ": 0.15, "gapSize": 0.3 },
+    { "type": "gapPane", "y": 13, "gapX": 0.476, "gapZ": -0.275, "gapSize": 0.3 }
+  ]
+}

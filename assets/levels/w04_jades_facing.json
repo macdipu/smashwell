@@ -1,0 +1,11 @@
+{
+  "id": "w04_jades_facing",
+  "depth": 14,
+  "minWorld": 4,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "gem", "kind": "jade", "x": 0.37, "y": 3, "z": 0.64 },
+    { "type": "gem", "kind": "jade", "x": -0.37, "y": 11, "z": -0.64 }
+  ]
+}

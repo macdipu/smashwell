@@ -1,0 +1,17 @@
+{
+  "world": 3,
+  "room": 4,
+  "segments": [
+    "w03_gap_opposites",
+    "w03_turn_alone",
+    "w03_turn_trail",
+    "w03_gems_zigzag",
+    "w03_flat_then_side",
+    "w03_gem_at_rim",
+    "w03_turn_opposites",
+    "w03_gem_early",
+    "w03_gem_late",
+    "w03_spark_then_turn",
+    "w03_turn_burst"
+  ]
+}

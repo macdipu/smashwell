@@ -1,0 +1,11 @@
+{
+  "id": "w03_spark_then_gap",
+  "depth": 11,
+  "minWorld": 3,
+  "weight": 3,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "gem", "kind": "amber", "x": -0.13, "y": 5.5, "z": -0.76 },
+    { "type": "gapPane", "y": 9, "gapX": 0.517, "gapZ": 0.188, "gapSize": 0.3 }
+  ]
+}

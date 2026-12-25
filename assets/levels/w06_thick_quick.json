@@ -1,0 +1,11 @@
+{
+  "id": "w06_thick_quick",
+  "depth": 12,
+  "minWorld": 6,
+  "weight": 4,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 2 },
+    { "type": "rotatingPane", "y": 9.5, "gapX": 0.295, "gapZ": 0.052, "gapSize": 0.3 }
+  ]
+}

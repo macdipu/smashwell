@@ -1,0 +1,12 @@
+{
+  "id": "w05_turn_jade_turn",
+  "depth": 15,
+  "minWorld": 5,
+  "weight": 1,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "rotatingPane", "y": 2, "gapX": 0.15, "gapZ": -0.26, "gapSize": 0.3 },
+    { "type": "gem", "kind": "jade", "x": 0.13, "y": 7, "z": 0.76 },
+    { "type": "rotatingPane", "y": 13, "gapX": -0.15, "gapZ": 0.26, "gapSize": 0.3 }
+  ]
+}

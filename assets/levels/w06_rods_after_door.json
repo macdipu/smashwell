@@ -1,0 +1,11 @@
+{
+  "id": "w06_rods_after_door",
+  "depth": 16,
+  "minWorld": 6,
+  "weight": 6,
+  "maxPerRoom": 2,
+  "items": [
+    { "type": "door", "y": 4, "buttonX": -0.0, "buttonY": 0.8, "buttonZ": -0.5 },
+    { "type": "rods", "y": 15, "turn": 50 }
+  ]
+}

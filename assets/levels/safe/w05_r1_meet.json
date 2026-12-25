@@ -1,0 +1,19 @@
+{
+  "world": 5,
+  "room": 1,
+  "segments": [
+    "w05_thick_alone",
+    "w03_flat_after_side",
+    "w03_flat_jade_far",
+    "w03_flat_plain",
+    "w05_star_vault",
+    "w03_turn_burst",
+    "w04_jades_facing",
+    "w05_thick_under_gap",
+    "w03_turn_alone",
+    "w03_gap_guarded",
+    "w03_turn_after_gem",
+    "w05_thick_then_amber",
+    "w03_gem_breather"
+  ]
+}
