@@ -22,6 +22,18 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-25 | T039d starts before gate 3, like T032 and T033c. Gates 2 and 3 have not passed | The owner asked for more work in parallel, and the sounds and screens exist |
+| 2026-12-25 | `run_end` has the world and room, and `crash` names the obstacle as the level files do. The version of the events is 2 | Shows which room ends the most runs. Later obstacles need no change |
+| 2026-12-25 | A run whose app is killed has a `run_start` and no `run_end`. Leaving the app and coming back sends nothing | Nothing can be written reliably at a kill |
+| 2026-12-25 | The run number is `runs` in the save, one for the phone. The save version stays 3. Numbers can repeat if the save cannot be read, or after the gate 2 build has written it | An older save simply lacks it |
+| 2026-12-25 | One `perf_sample` for each run, just before `run_end`, without pauses and without the frames whose times are not in yet (up to 1 s) | No timer, and nothing is lost when the app is left after the end |
+| 2026-12-25 | The phone model is `Build.MODEL` only | The same for every phone of that kind, and needs no permission |
+| 2026-12-25 | `data_extraction_rules.xml` excludes everything from cloud backup and from a transfer to a new phone. Checked in the APK, not with a real transfer | From Android 12, `allowBackup="false"` does not stop such a transfer on every phone, and the privacy text promises it |
+| 2026-12-25 | Open, look at it in T053: transfer to iOS (Android 16 QPR2) has no rule | A rule needs the IDs of an iOS app, and there is none |
+| 2026-12-25 | `RunLog` counted a pause as a slow frame when the first frame after it got no times. Fixed. Frame rates logged before this for runs with pauses may be too low | Seen on the emulator: lowest 0 where 57 was right |
+| 2026-12-25 | `RunLog` and `FrameRates` measure the same thing apart for now | Sharing them is a later task |
+| 2026-12-25 | Open: a release build has no way to export `analytics.jsonl` | Needed if gate 3 is to use it |
+| 2026-12-25 | Open, settle in T050: `run_end` must wait until the offer to continue is over | It is now sent at `RunEnded`, and nothing after it counts |
 | 2026-12-25 | Door, button and rods look the same in every world. Their colours are in `mechanical` in `style.json`: door #717D8B, rods #95A0AE, sign in the button #F2F5F8 | No spec gave colours. Steel keeps glass and what is to be hit brightest |
 | 2026-12-25 | A door is a large area behind other things, so its colour keeps the `openWorlds.standOut` distances from glass, ball, gems and power-ups, and the loader checks it. Near a large light its rim and grooves show it | The first, lighter steel failed the review |
 | 2026-12-25 | When the button is hit, its glass and sign vanish with glints and no shards. Broken rods and a crashed door have no models of their own: the whole parts fly off | The asset list has none, and balls fly through afterwards |

@@ -181,10 +181,11 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T028c Room and run ends in the rules** · game-core · needs T023, T028a · release, gameplay
   - Accept: the simulation reports the end of each room, with its world, number and balls at start and end, and why a run ended, both with tests. No rule and no stored run changes. Split from T028b.
   - Result: `RoomEnded` and `endReason`, with 22 new tests. 3,000 random runs on the old and new rules were identical in every step, and the balls added up in 9,075 rooms. Reviewed. 876 core, 559 app and 75 GPU tests passed.
-- [~] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
+- [x] **T028b Send the events** · app-ui · needs T027b, T028a, T028c · release
   - Accept: every event except `continue_offer` is written to a local file during a run.
   - The run number is counted by the app. Make one `AnalyticsFile` at app start, and update the privacy text.
   - `run_end` also needs the world and room, or nobody can see which room ends the most runs. Take the world and room of each event from the order of events, not from the state after the step. See `docs/release.md`.
+  - Result: all six events are written to `analytics.jsonl` on the phone, and nothing is sent. Reviewed, and the findings are fixed. 1,069 core, 649 app, 75 GPU and 47 Kotlin tests passed. Five events were also written on an emulator; `powerup_used` only in tests, because the test room has no power-up. Not run on a phone.
 - [x] **T029a Plan of the 24 worlds** · art-director · needs none · style, levels, assets, ui
   - Accept: `docs/style.md`, `style.json` and `manifest.json` hold 24 worlds that differ in shape, props and colour, a look of the screens for each, and the rules by which a seed makes an endless world. The loader and its tests pass. Started before gate 2 by the owner.
   - Result: worlds 13 to 24 have their own name, wall shape, props and colours, and all 24 a look of the screens and an ornament. The loader refuses a world where glass, gems or the ball stand out too little. The endless rules gave no fault in 10,000 seeds, and about 3,000 clearly different worlds by a colour estimate. Judged on drawn sketches, not on models.
@@ -262,7 +263,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T039a Remaining sound effects** · sound-maker · needs GATE 3 · audio
   - Accept: all 30 effects pass the checks.
   - Result: the 12 missing effects passed `asset-checker`, and both gaps in `check.py` are closed. The game plays 27 of the 30. The 3 menu sounds wait for T039d. Judged by measurement only, so the owner still has to listen.
-- [ ] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
+- [~] **T039d Play the menu sounds** · app-ui · needs T025b, T039a · audio, ui
   - Accept: tap, back and new record are played by the screens, follow the Sound switch, and never sound like a throw during a run.
 - [ ] **T039b Music, worlds 3 to 7** · sound-maker · needs GATE 3 · audio
   - Accept: 5 loops pass the checks.
