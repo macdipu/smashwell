@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | T022, T024a (w02 only) and T029c with T026a are made again from the specs, the handoff notes and the finished models of Moss Valley. If the old branches turn up, they are compared and not merged blindly | They never reached GitHub, and the owner asked for the work to be redone. Gate 2 has still not passed |
 | 2026-12-25 | Open, the owner decides, best together with the ball budget: from about world 11 on, a tap right on a gem far from the axis misses it, because the ball flies straight on the screen while the gem moves outwards. At 12 m/s this begins 2.0 m from the axis. Taps on the middle of gems that stand still hit 100% in world 11, 91% in 12, 74% in 18 and 54% in 24, from 14 m | It breaks "A tap throws one ball towards that point". If the ball flies along the tapped line at 30 m/s plus the fall speed, every such gem is hit, but the surplus grows, in world 12 from +13.6 to +26.1 balls a room. Proposal: one trial of this together with fewer balls from gems |
 | 2026-12-25 | Endless is one world for the rules. Its look follows from the seed of the run and the number of the room | `RoomRuns.seedOf` and `RunRooms.seed` give it, so `GameState` needs no seed. T029d must pass it on |
 | 2026-12-25 | Rooms are built one try per frame with `RunRooms.prepare()`, two rooms ahead. The rooms do not depend on when that happens | A whole room took up to 48 ms on this PC, too long for a frame |
