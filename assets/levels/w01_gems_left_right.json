@@ -2,6 +2,7 @@
   "id": "w01_gems_left_right",
   "depth": 11,
   "minWorld": 1,
+  "maxWorld": 12,
   "weight": 1,
   "maxPerRoom": 2,
   "items": [

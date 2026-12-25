@@ -20,7 +20,7 @@ void main() {
       rooms: (index) => RoomPlan(
         world: 1,
         depth: balance.roomDepth(1),
-        speed: balance.worldSpeed(math.min(index + 1, worldCount)),
+        speed: balance.worldSpeed(math.min(index + 1, balance.worldCount)),
         panes: const [
           PanePlacement(type: PaneType.flat, depth: 16),
           PanePlacement(type: PaneType.flat, depth: 30),

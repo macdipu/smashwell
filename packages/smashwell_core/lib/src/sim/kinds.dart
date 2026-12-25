@@ -1,7 +1,8 @@
-/// The worlds that the app has looks for so far. World 0 is Endless.
+/// The worlds at whose speeds the one room of the gate 2 build repeats. Only that
+/// part of the app needs this, and it can go when that goes.
 ///
 /// How many worlds the game has is `Balance.worldCount`, from the balance file.
-/// The rules here use only that.
+/// The rules here use only that. World 0 is Endless.
 const worldCount = 12;
 
 enum GemKind { amber, jade, star }

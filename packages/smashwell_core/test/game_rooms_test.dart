@@ -79,8 +79,7 @@ void main() {
       expect(
         {
           for (final segment in segments)
-            if (segment.minWorld <= world && !used.contains(segment.id))
-              segment.id,
+            if (segment.isIn(world) && !used.contains(segment.id)) segment.id,
         },
         world < 7 ? isEmpty : _tooClose,
         reason: 'no room uses these',
@@ -110,6 +109,15 @@ void main() {
     for (final segment in segments) {
       final world = int.parse(segment.id.substring(1, 3));
       expect(segment.minWorld, greaterThanOrEqualTo(world), reason: segment.id);
+    }
+  });
+
+  test('the easy segments of worlds 1 and 2 are used last in world 12', () {
+    // They do not suit the speed and the thick glass of the worlds after it.
+    for (final segment in segments) {
+      final isEasy =
+          segment.id.startsWith('w01') || segment.id.startsWith('w02');
+      expect(segment.maxWorld, isEasy ? 12 : isNull, reason: segment.id);
     }
   });
 

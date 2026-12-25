@@ -2,6 +2,7 @@
   "id": "w02_flat_then_gap",
   "depth": 12,
   "minWorld": 2,
+  "maxWorld": 12,
   "weight": 1,
   "maxPerRoom": 2,
   "items": [

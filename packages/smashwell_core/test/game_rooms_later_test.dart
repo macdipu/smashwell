@@ -14,10 +14,14 @@ const _endlessRooms = 1000;
 /// `dart test --run-skipped test/game_rooms_later_test.dart` builds them.
 const _allRooms = 10000;
 
+/// World 24 needs its safe room most often after a change of the segments, so
+/// it gets more rooms. Then the choice of the seeds matters less.
+const _lastWorldRooms = 30000;
+
 /// Rooms of Endless that are built for one seed.
 const _endlessLength = 50;
 
-/// The most rooms that may need the safe room, of [_allRooms].
+/// The share of rooms that may need the safe room.
 const _mostSafe = 0.01;
 
 /// The worlds after the last new obstacle, and Endless.
@@ -81,6 +85,19 @@ void main() {
     expect(openers.length, greaterThanOrEqualTo(4));
   });
 
+  test('room 5 of worlds 17, 18 and 24 seldom needs the safe room', () {
+    const rooms = 1000;
+    for (final world in [17, 18, 24]) {
+      var safe = 0;
+      for (var seed = 0; seed < rooms; seed++) {
+        if (builder.build(seed: seed, world: world, room: 5).isSafe) safe++;
+      }
+      // Before w16_thick_far_pair, 3.2 to 4.5% of them did: at the end there
+      // was too little thick glass.
+      expect(safe / rooms, lessThan(0.02), reason: 'world $world');
+    }
+  });
+
   test('$_endlessRooms rooms of Endless from the real segments pass the '
       'checker', () {
     expect(build(0, _endlessRooms) / _endlessRooms, lessThan(2 * _mostSafe));
@@ -94,10 +111,11 @@ void main() {
   }
 
   for (final world in [...worlds, 0]) {
+    final rooms = world == balance.worldCount ? _lastWorldRooms : _allRooms;
     test(
-      '$_allRooms rooms of ${world == 0 ? 'Endless' : 'world $world'} pass '
+      '$rooms rooms of ${world == 0 ? 'Endless' : 'world $world'} pass '
       'the checker, and at most ${(100 * _mostSafe).round()}% are safe rooms',
-      () => expect(build(world, _allRooms) / _allRooms, lessThan(_mostSafe)),
+      () => expect(build(world, rooms) / rooms, lessThan(_mostSafe)),
       skip: 'takes long, run it with --run-skipped',
       timeout: const Timeout(Duration(minutes: 10)),
     );

@@ -2,6 +2,7 @@
   "id": "w02_gap_quarter_turn",
   "depth": 15,
   "minWorld": 2,
+  "maxWorld": 12,
   "weight": 1,
   "maxPerRoom": 2,
   "items": [

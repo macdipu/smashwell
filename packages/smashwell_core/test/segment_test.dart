@@ -35,7 +35,7 @@ void main() {
   /// The example with other items, open to every world.
   Segment withItem(Map<String, Object?> item) => parseJson(
     json()..addAll({
-      'minWorld': worldCount,
+      'minWorld': balance.worldCount,
       'items': [item],
     }),
   );

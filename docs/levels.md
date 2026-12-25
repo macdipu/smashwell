@@ -163,7 +163,7 @@ About 35% of the gems of Endless are that far out. The segments have few gems at
 
 1. Seed = run seed combined with the world and room number.
 2. Place an empty spacer of 3 s x speed at the top (R2).
-3. Pick segments by weight, respecting `minWorld`, `maxPerRoom`, R4 and the remaining budget.
+3. Pick segments by weight, respecting `minWorld`, `maxWorld`, `maxPerRoom`, R4 and the remaining budget.
 4. Fill any remainder under 8 m with an empty spacer at the bottom, so the depth is exact.
 5. Run the fairness check. On failure, retry with the next seed step, up to 50 times.
 6. If all fail, use the hand-listed safe room for that room in `assets/levels/safe/` and log it.
@@ -183,11 +183,11 @@ How the builder reads the rules. `checkPurpose` checks them for built and safe r
 - **Gems:** besides the total value (R7), a room has no more gems of a kind than its budget, plus one amber gem. A kind with a budget of 0 is not in that world.
 - **Even spread:** while a room is built, its panes, gem value and so on stay near an even spread from top to bottom. They may differ from it by 0.7 of the most that one segment has. What room 1 shows first does not count, and room 5 is different as said above. Without this, most tries fail.
 
-Worlds 13 to 24 and Endless use the segments of all worlds before. In 10,000 rooms each, under 1% need the safe room, but world 24 is at that limit, see below. Only world 13 has segments of its own, four of them. Its room 1 shows a gap pane and a frosted pane, each with nothing within 9.6 m, and each of the four has both that far apart. Without them this room failed in 70% of runs. The two that begin with the frosted pane do not fit any faster world, because rule R1 wants 1.5 s between the two.
+Worlds 13 to 24 and Endless use the segments of worlds 3 to 12, and have few of their own: four from world 13 on, and one from world 16 on. In 30,000 rooms each, at most 0.4% need the safe room (see below). Room 1 of world 13 shows a gap pane and a frosted pane, each with nothing within 9.6 m, and each of the four segments of world 13 has both that far apart. Without them this room failed in 70% of runs. The two that begin with the frosted pane do not fit any faster world, because rule R1 wants 1.5 s between the two.
 
-Worlds 1 and 2 have 27 and 20 segments of their own. The format has no last world for a segment, so they also come in all later worlds: 37% of the segments of a room in world 3, 13% in world 7 and 2% in world 24. When you add or change a segment of an early world, measure the later ones again (`game_rooms_later_test.dart` with `--run-skipped`):
+Worlds 1 and 2 have 27 and 20 segments of their own. They also come in later worlds, as 37% of the segments of a room in world 3, 13% in world 7 and 2% in world 12. World 12 is their last (`maxWorld`): they have no thick glass, which the fast worlds need most. When you add or change a segment, measure the later worlds again (`game_rooms_later_test.dart` with `--run-skipped`):
 
-- World 24 is the tightest. It needs the safe room in about 1% of its rooms, and in about 0.75% without the segments of worlds 1 and 2. The limit is 1%.
+- Room 5 is tight in worlds 16, 17, 18 and 24. Most of its thick panes must come near the end, and most tries fail in the last tenth of the room, because few segments have enough thick glass for the space that is left. `w16_thick_far_pair`, two thick panes and nothing else, is for this. With it, world 24 needs its safe room in 0.12% of its rooms instead of 0.93%. Taking out the segments of worlds 1 and 2 alone does little. The limit is 1%.
 - Do not make a segment with more of something, in all or per metre, than the segments of later worlds have. The room for an uneven spread follows from the densest segment, so one with three gap panes made room 1 of world 13 fail in 6% of runs instead of 1.6%.
 
 The fairness check still judges one room at a time. The same segment can end one room and begin the next.
@@ -222,6 +222,10 @@ One JSON file per segment in `assets/levels/`. Depth is 8 to 16 m. `y` is metres
 | `linkedPanes` | `count`: 2 to 4. `gap`: metres from one pane to the next, above 0.9, so that a gem fits between them. `y` is the first pane, and the last is inside the segment too. Gems, power-ups and wind may be between them, but no other obstacle |
 | `circlingGem` | The same as `gem`. `x` and `z` are its place at the start of each turn, and it keeps that distance from the axis. In depth it is 1.05 m or more from the ends of the segment and from everything else in it but wind and other circling gems. `minWorld` must be 9 or more |
 | `flatPane`, `thickPane`, `frostedPane`, `irisPane`, `heartPane` | None |
+
+`maxWorld` may follow `minWorld`. It is the last world that uses the segment, from `minWorld` to the number of worlds. Without it there is no last world. The builder never picks the segment after that world, and a safe room there may not name it.
+
+Endless counts as the last world of the game for both fields, now world 24. So a segment with `"maxWorld": 12` is not in Endless, and one with `"maxWorld": 24` is, like one without the field.
 
 `y` is above 0 and below the segment's depth. Ids are unique. `minWorld` is not before the first world of any obstacle in the segment. Nothing checks this for power-ups, so set it by hand to the world in the table above: 2 for `feather`, 3 for `burst` and 5 for `rain`.
 
