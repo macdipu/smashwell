@@ -109,6 +109,7 @@ class _PlayingViewState extends State<PlayingView> {
   bool get _standsStill => !TickerMode.valuesOf(context).enabled;
 
   void _setPaused({required bool paused}) {
+    if (paused) _record.onPause();
     if (paused != widget.music.paused) {
       _guard(() => widget.music.paused = paused);
     }

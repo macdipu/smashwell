@@ -84,6 +84,9 @@ class RunRecord {
     }
   }
 
+  /// The run stands still until the next [onFrame].
+  void onPause() => _rates.pause();
+
   /// Call for each frame that the run plays in, with Flutter's own number.
   void onFrame(int number) {
     if (!_over) _rates.frame(number);

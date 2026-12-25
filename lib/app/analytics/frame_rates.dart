@@ -20,15 +20,22 @@ class FrameRates {
   final List<({int first, int last})> _stretches = [];
   int _start = 0;
 
-  /// The newest frame whose times are in.
-  int? _lastTimed;
+  /// The one of the newest frame whose times are in.
+  int _timedStretch = 0;
+
+  bool _standsStill = true;
 
   /// Time in pauses so far, taken off the clock of the frames.
   int _paused = 0;
 
-  /// Call for each frame that the run plays in, with Flutter's own number.
+  /// The run stands still until the next [frame].
+  void pause() => _standsStill = true;
+
+  /// Call for each frame that the run plays in, with Flutter's own number. It
+  /// leaves out numbers when the phone is slow, so a gap is not a pause.
   void frame(int number) {
-    if (_stretches.isEmpty || number > _stretches.last.last + 1) {
+    if (_standsStill) {
+      _standsStill = false;
       _stretches.add((first: number, last: number));
     } else {
       _stretches.last = (first: _stretches.last.first, last: number);
@@ -38,14 +45,16 @@ class FrameRates {
   void _onTimings(List<FrameTiming> timings) {
     for (final timing in timings) {
       final number = timing.frameNumber;
-      for (final (:first, :last) in _stretches) {
-        if (number < first || number > last) continue;
-        _add(
-          timing.timestampInMicroseconds(FramePhase.rasterFinish),
-          startsStretch: number == first && number != _lastTimed,
-        );
-        _lastTimed = number;
-      }
+      final stretch = _stretches.indexWhere(
+        (stretch) => number >= stretch.first && number <= stretch.last,
+      );
+      if (stretch < 0) continue;
+      _add(
+        timing.timestampInMicroseconds(FramePhase.rasterFinish),
+        // Its first frame may never get times.
+        startsStretch: stretch != _timedStretch,
+      );
+      _timedStretch = stretch;
     }
   }
 
