@@ -146,7 +146,8 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
 - [~] **T024a Open kits, worlds 1 and 2** · modeller · needs GATE 2 · assets, style
   - Accept: the open kits of w02, then w01, in `docs/assets.md` (ground, landmarks, frame, props, picture of Home) are approved or replaced by a listed fallback, with their rules in `check.py`. The planned walls and props of w02 to w24 leave `manifest.json`.
-  - The script for w02 is written again since 2026-12-26, because the branch `t024a-open-kit-w02` never reached GitHub. The finished models in `docs/handoff/kit02/` are the reference. w01 is not started and waits for the look of w02.
+  - w02 is done since 2026-12-26: a script builds its 9 models, the picture of Home and `w02_kit.json`, the same bytes each time. All 11 parts passed `asset-checker`, two of them (Home, curled fern) at the second try, with no fallback. They are in `assets/`, and Home shows the picture once a run has ended in world 2. 1,280 core, 723 app and 91 GPU tests passed. Not run on a phone.
+  - w01 is not started and waits until the owner likes the look of w02.
   - w02 comes first: it is the first complete world shown to the owner. The old stone kit on the branch `t024a-world2-kit` is not used.
 - [x] **T024b Remaining gems and Feather** · modeller · needs GATE 2 · assets, style
   - Accept: broken amber, whole and broken jade and star, and Feather approved or replaced by a listed fallback.
