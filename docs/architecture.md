@@ -106,7 +106,7 @@ The code is in `lib/render/open_world/`. `Surroundings` draws everything around 
 | `wNN_thing_MM.glb` | Props from 01 on |
 | `wNN_kit.json` | The rest, see below |
 
-All shapes of a file become one part, so it costs one draw call. Every corner needs a `COLOR_0`, whose layout is in `docs/assets.md`. No file may have more than 65,535 corners.
+All shapes of a file become one part, so it costs one draw call. Every corner needs a `COLOR_0`, whose layout is in `docs/assets.md`. No file may have more than 65,535 corners. Six frames share a draw call, so together they may not have more either.
 
 ```json
 {
@@ -121,13 +121,13 @@ All shapes of a file become one part, so it costs one draw call. Every corner ne
 
 - `landmarks` and `props`: how many files there are, 1 to 9.
 - `goesOn`: numbers of the landmarks whose pieces of 24 m stand on each other. They stand in every room, or a stem would end in the air.
-- `halos`: for `mark_NN` or `thing_NN`, the middle of each soft light in metres from the origin of the file, with y up, and its radius. The light of frames comes from the renderer.
+- `halos`: for `mark_NN` or `thing_NN`, the middle of each soft light in metres from the origin of the file, with y up, and its radius, up to 8 m. The light of frames comes from the renderer.
 
-A file with a mistake is refused, and the world is walled until the next run.
+A kit with a mistake is refused while it loads, also one whose frame is too large, and the world is walled until the next run. A bad kit never stops a run.
 
 ### Colours
 
-The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that a test compares. `OpenPaint` makes the looks from them. The blue channel of a corner chooses one of these:
+The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that a test compares. `OpenPaint` makes the looks from them. A world with a kit has `kitColours` there: three colours for `near` (frames, landmarks and props) and three for `ground`, for slots 0, 1/3 and 2/3. They do not change with the light of the room. A world without them gets the colours in the table, until its kit has its own. The blue channel of a corner chooses one of these:
 
 | Slot | Frames, landmarks, props | Far ground |
 | --- | --- | --- |
@@ -140,6 +140,21 @@ The large main light is mixed with the haze by the share of the room. The second
 
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
 
+### How well things stand out
+
+The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.renderScale` is 1 and nothing sets it. A phone 1080 pixels wide shows 1080, so `open_world_test.dart` measures there. These are the lowest values at 7, 15 and 30 m, with the kit of w02 (which w12 borrows), and the same at 360 pixels, which no phone draws unless `renderScale` is lowered to a third:
+
+| What | Limit | 1080 pixels | 360 pixels |
+| --- | --- | --- | --- |
+| Ball, w02 | 0.22 | 0.325, 0.438, 0.428 | 0.311, 0.415, 0.341 |
+| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.380 | 0.246, 0.378, 0.299 |
+| Ball, w12 | 0.22 | 0.348, 0.475, 0.468 | 0.333, 0.451, 0.376 |
+| Ball on Heart glass, w12 | 0.22 | 0.260, 0.420, 0.391 | 0.246, 0.398, 0.309 |
+| Edge of flat glass, w02 | 0.25 | 0.255, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
+| Edge of Heart glass, w12 | 0.25 | 0.354, 0.531, 0.704 | 0.353, 0.526, 0.593 |
+
+In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
+
 ### Where things stand
 
 - **By number:** place, turn and model follow from the number of a piece, counted from depth 0, through `SeededRandom`. `Route` knows which room is at which depth, one room ahead and one back. So nothing moves at a border.
@@ -151,13 +166,17 @@ Two finishes were added. `land` is solid and takes these colours, the baked shad
 
 ### Loading a kit
 
-`KitLibrary` holds the kits near the camera: the next one from room 5 on, the last one until room 2. A run that starts in an open world waits for its kit.
+`KitLibrary` holds the kits near the camera: the next one from room 5 on, the last one until room 2. The kit of the world in which the last run began stays in memory from then on, so there are at most three.
+
+A run that starts in an open world waits for its kit, also when it is a new run in the same view: `WellScene.prepare` comes before `restart`, and the haze of the world covers the screen. If the kit is in memory, nothing waits. The first run of the app waits up to 10 s, any later one 0.7 s, so that Play again works within 1 s.
 
 1. The files are read, and `LandReader` turns them into packed numbers in an isolate. flame_3d's own loader drops vertex colours and works beside the frames.
 2. One model goes to the GPU in each frame, so none is sent when it is first drawn.
 3. Freeing takes the parts out of the scene and lets go of the models. flame_3d has no call that frees GPU memory at once.
 
-If a kit fails or takes over 10 s, its world is walled until the next run.
+If a kit fails, or is not there when its world comes into view, the world is walled until the next run, which tries again. So no world is ever empty or changes in the middle of a run.
+
+When the view of a run goes, all kits are freed except that of the world where runs begin. The app takes the view away at the end of a run, so otherwise Play again would read that kit anew.
 
 ## flame_3d
 
