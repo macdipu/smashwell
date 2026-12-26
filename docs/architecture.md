@@ -86,13 +86,13 @@ final sim = WellGameSim(
   balance, seed: seed, glass: glass, rooms: rooms.planOf);
 ```
 
-Both loaders take the texts of the files by name. `w01_room.json` is not a segment, so leave it out. Keep one `RoomBuilder` for all runs, and make a new `RunRooms` for each. The look of a room of Endless follows from the seed of the run and `room` in the state.
+Both loaders take the texts of the files by name. `w01_room.json` is not a segment, so leave it out. Keep one `RoomBuilder` for all runs, and make a new `RunRooms` for each. The look of a room of Endless follows from the seed of the run and `room` in the state, see "Endless worlds" below. `GameRuns.seedOf` gives that seed to `WellView`, the screens and the save.
 
 ## Kits of open worlds
 
 The code is in `lib/render/open_world/`. `Surroundings` draws everything around the play zone: an open world from its kit, and the walled well for every world without one. Glass, gems, balls and obstacles are drawn by the same code in both.
 
-**Which worlds are open.** `KitLibrary.made` lists the worlds whose kit is drawn from `assets/models/`. So far that is only world 2, Moss Valley. All others are walled. To switch a world on, add its files and its number. To switch it off, take the number out. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.
+**Which worlds are open.** `KitLibrary.made` lists the worlds whose kit is drawn from `assets/models/`. So far that is only world 2, Moss Valley. All others are walled. A room of Endless is open only if all kits are made that it takes things from, see "Endless worlds" below. To switch a world on, add its files and its number. To switch it off, take the number out. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.
 
 **The rooms come from `RunRooms`**, through `GameRuns` in `lib/app/runs/`. The renderer expects the next world after room 6, so a run that repeats a world would show a false border.
 
@@ -205,6 +205,21 @@ In an open world the ball mirrors a pale haze, 75% of the way to white. With the
 - **Halos:** the share of the picture, the overlap and the distance follow `docs/style.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
 - **Borders:** walls end where an open world begins. Fog and the shares of light change over the first 3 s of a room. Between two walled worlds the fog changes at once, as before. From one open world to the next, both far grounds go into the haze at the border.
 
+### Endless worlds
+
+Each room of Endless is a world of its own, by "Endless worlds" in `docs/style.md`.
+
+- **`EndlessWorld.of(seed, room)`** in `endless_world.dart` works out all of it: the kits, the colours of its open place, and those of its walled well. It is `endless_world` and `endless_open` of `tools/assets/lib/looks.py` in Dart. Python is the truth. Its numbers come from `style.json` through `endless_data.dart`, which a test compares and can write again. The random generator is that of the project.
+- **Both give the same worlds.** `tools/assets/lib/endless_values.txt` holds 138 worlds that `looks.py --write-values` wrote, and tests in Python and Dart compare them. 40,000 more were compared once with `--dart-define=ENDLESS_VALUES=<file>`.
+- **Id:** the renderer knows a designed world by its number, 1 to 24, and an endless one by a negative id made from seed and room. `KitLibrary`, `OpenColours.of` and `WorldLook.open` take both.
+- **Open or walled:** it is open if every kit is made that it takes things from: the ground, the guest landmark and the three props. Otherwise it is a walled well in its own colours. So with fewer than three kits all of Endless is walled, and from then on some rooms are open. Nothing has to be switched on.
+- **Models:** `KitPlan.mixed` puts one kit together from the others: ground, frame, landmarks 1 and 2 and one prop from the first, landmark 3 from the guest in half of the worlds, and two more props from two kits. Only these files are read. What comes from another kit is a dark shape without glow, halos or light from the ground. The own colours of a kit (`kitColours`) are not used, because they belong to its designed world.
+- **Light:** the rooms go through the light of the six kinds of room in turn, with all three landmarks in each, because a room is a whole world. The ground comes as near in one room as it does in the six of a designed world.
+- **Kits in memory:** the kit of the next room loads from the start of a room, and that of the last one goes at once. The first one loads from room 5 of the last world on.
+- **Worked out ahead:** from 1 s into a room on, the next two worlds, one in a frame. One took at most 3.4 ms on the PC in debug mode, with 9 tries, and was not measured on a phone. A run that starts in Endless works out its first world behind the cover.
+- **Screens** use the colours of the open place, as they do for designed worlds that are still walled, with the button, letters and landmark of its first kit. Rings of openings do too.
+- **Measured** in `endless_test.dart`, with the shapes of w02 for all kits: the fullest rooms have at most 191 draw calls and 54,626 triangles, the lowest edge of glass is 0.280, the ball 0.291, a gem 0.204 and a power-up 0.185 (29 worlds). In walled wells a gem has at least 0.188 and a power-up 0.172. `ENDLESS_WORLDS=24` measures all 29, otherwise 8 at 7 m. When a third kit is made, measure again: other shapes give other values.
+
 ### Loading a kit
 
 `KitLibrary` holds the kits near the camera: the next one from room 5 on, the last one until room 2. The kit of the world in which the last run began stays in memory from then on, so there are at most three.
@@ -244,7 +259,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | `gem` | Two lamps give each facet its own brightness, three more make facets flash as it turns, and a line cuts each facet in two. The line of sight bends at each facet, so the small glow at its middle shows in another place in each. All facets get brighter with depth, by 0.005 of the way to the full colour for each metre and at most 0.2, so that a far gem stands out while its facets still differ. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
 | `land`, `halo` | Only in open worlds, see "Kits of open worlds" |
 
-**Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. All other worlds, also 13 to 24, use the shapes of world 1 in their own colours until they have an open kit. Endless takes the colours of all 24 in turn, a new one in each room. The wall texture is not used.
+**Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. All other worlds, also 13 to 24, use the shapes of world 1 in their own colours until they have an open kit. Each room of Endless has the colours that its seed gives, see "Endless worlds" above. The wall texture is not used.
 
 **Glints (T018c).** `Glints` in `lib/render/well/glints.dart` shows sparks at every `PaneBroken`: 12 for a ball and 24 for a crash, from a pool of 24. When the pool is full, the oldest make room. Where a glint is follows from the event and its age alone, so it is the same at any frame rate. All glints are one batch and cost one draw call and 192 triangles while any is live. Their shape, 8 triangles each, is made in code by `SceneRenderer.sparks`, because it is too simple for a file. They are hidden within 1.5 m of the camera and left out with reduced motion.
 

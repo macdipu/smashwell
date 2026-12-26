@@ -28,6 +28,7 @@ class WellView extends StatefulWidget {
   const WellView({
     required this.sim,
     required this.onEvents,
+    required this.seed,
     this.onFailed,
     this.renderer,
     this.kits,
@@ -51,6 +52,10 @@ class WellView extends StatefulWidget {
   static const loadLimit = Duration(seconds: 10);
 
   final GameSim sim;
+
+  /// The seed of [sim], from which the worlds of Endless follow. Nothing else
+  /// is drawn by it. Read when a run starts.
+  final int seed;
 
   /// Called right after each step in which something happened, before the next
   /// step, so what the events name can still be looked up in the state. Never
@@ -163,6 +168,7 @@ class _WellViewState extends State<WellView>
     _lastTick = null;
     _broken = false;
     final sim = widget.sim;
+    scene.seed = widget.seed;
     final ready = scene.prepare(sim.state, limit: limit);
     _waiting = ready != null;
     if (ready == null) {
@@ -307,7 +313,11 @@ class _WellViewState extends State<WellView>
   Widget build(BuildContext context) {
     final haze = _scene == null || _waiting
         ? ColoredBox(
-            color: Surroundings.lookOf(widget.sim.state, _kits).fog,
+            color: Surroundings.lookOf(
+              widget.sim.state,
+              _kits,
+              seed: widget.seed,
+            ).fog,
             child: const SizedBox.expand(),
           )
         : null;

@@ -20,6 +20,7 @@ void main() {
     WidgetTester tester,
     FakeState state, {
     bool still = false,
+    int seed = 0,
     VoidCallback? onTap,
     Color? behind,
   }) => tester.pumpWidget(
@@ -45,6 +46,7 @@ void main() {
             ),
             RunCounters(
               state: state,
+              seed: seed,
               lowBalls: 5,
               streakLevels: const [8, 16, 24],
             ),
@@ -366,6 +368,20 @@ void main() {
     expect(taps, 1);
   });
 
+  testWidgets('take the look of the seed in Endless', (tester) async {
+    final looks = [
+      for (final seed in [7, 8])
+        ScreenLook.of(0, endless: (seed: seed, room: 1)),
+    ];
+    expect(looks.first.text, isNot(looks.last.text));
+    for (final (i, seed) in [7, 8].indexed) {
+      final state = FakeState()..world = 0;
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, state, seed: seed);
+      expect(colorOf(tester, balls(state)), looks[i].text);
+    }
+  });
+
   testWidgets('take the look of the world that the run is in', (tester) async {
     final state = FakeState()..ballCount = 20;
     await show(tester, state);
@@ -384,10 +400,17 @@ void main() {
       state.world = world;
       await tester.pump();
       await tester.pump();
-      final look = ScreenLook.of(world);
+      final look = ScreenLook.of(world, endless: (seed: 0, room: 1));
       expect(fill(), look.playFill);
       expect(colorOf(tester, balls(state)), look.text);
       expect(colorOf(tester, findLabel(l10n.depthMetres(0))), look.number);
     }
+    // Each room of Endless has its own.
+    final before = fill();
+    state.room = 2;
+    await tester.pump();
+    await tester.pump();
+    expect(fill(), isNot(before));
+    expect(fill(), ScreenLook.of(0, endless: (seed: 0, room: 2)).playFill);
   });
 }

@@ -55,6 +55,7 @@ Future<void> showWorldScreen(
         else
           ColoredBox(color: behind),
         RunCounters(
+          seed: 0,
           state: state
             ..world = look.world
             ..cameraDepth = 412,

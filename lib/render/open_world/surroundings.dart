@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/halos.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
-import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/open_world/open_place.dart';
 import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/scene_renderer.dart';
@@ -38,6 +38,10 @@ class Surroundings {
   /// From here on, the kit of the next world is loaded.
   static const RoomPurpose _loadFrom = RoomPurpose.push;
 
+  /// An endless world is worked out this long after a room began, because more
+  /// changes in the first frame of a room than in any other.
+  static const _aheadAfterSeconds = 1.0;
+
   final SceneRenderer _renderer;
   final Balance _balance;
   final KitLibrary _kits;
@@ -49,6 +53,11 @@ class Surroundings {
   final Map<int, OpenPlace> _places = {};
   final Allowance _allowance = Allowance();
   Color? _fog;
+
+  /// The seed of the run, from which the worlds of Endless follow. Set it
+  /// before [prepare].
+  int get seed => _route.seed;
+  set seed(int value) => _route.seed = value;
 
   /// How glass, gems and balls look now.
   WorldLook get look => _look!;
@@ -62,7 +71,7 @@ class Surroundings {
   int get trianglesLeft => _allowance.triangles;
 
   /// Whether [depth] is in an open world.
-  bool isOpenAt(double depth) => _kits.has(_route.at(depth).world);
+  bool isOpenAt(double depth) => _kits.has(_route.idAt(depth));
 
   /// The halos on screen, for tests and pictures.
   List<String> get shownHalos => [
@@ -70,14 +79,28 @@ class Surroundings {
       '${h.isFrame ? 'frame' : 'piece'} ${h.strength.toStringAsFixed(2)}',
   ];
 
-  /// The look of the room that the camera of [state] is in.
-  static WorldLook lookOf(GameState state, KitLibrary kits) =>
-      _lookOf((world: state.world, room: state.room), kits);
+  /// The look of the room that the camera of [state] is in, in the run with
+  /// this [seed].
+  static WorldLook lookOf(
+    GameState state,
+    KitLibrary kits, {
+    required int seed,
+  }) {
+    final place = (world: state.world, room: state.room);
+    final id = place.idIn(seed);
+    return kits.has(id)
+        ? WorldLook.open(id)
+        : WorldLook.of(world: place.world, room: place.room, seed: seed);
+  }
 
-  static WorldLook _lookOf(RoomPlace place, KitLibrary kits) =>
-      kits.has(place.world)
-      ? WorldLook.open(place.world)
-      : WorldLook.of(world: place.world, room: place.room);
+  WorldLook _lookOf(RoomPlace place) {
+    final id = _idOf(place);
+    return _kits.has(id)
+        ? WorldLook.open(id)
+        : WorldLook.of(world: place.world, room: place.room, seed: seed);
+  }
+
+  int _idOf(RoomPlace place) => place.idIn(seed);
 
   /// Makes the world ready in which the run of [state] begins. Null if it is
   /// ready already. Call it before each run: what failed in the last one is
@@ -85,39 +108,41 @@ class Surroundings {
   Future<void>? prepare(GameState state, {required Duration limit}) {
     if (_kits.isEmpty) return null;
     _kits.forgetFailures();
-    final ready = _kits.isReady(state.world);
-    final done = _kits.prepare(_renderer, state.world, limit: limit);
+    final id = _idOf((world: state.world, room: state.room));
+    final ready = _kits.isReady(id);
+    final done = _kits.prepare(_renderer, id, limit: limit);
     return ready ? null : done;
   }
 
   void draw(GameState state, double camera, {required double now}) {
+    _route.follow(state);
+    _lookAhead(camera - state.roomStartDepth);
     if (_kits.isEmpty) {
-      final look = _look = lookOf(state, _kits);
+      final look = _look = _lookOf(_route.here);
       _setFog(look.fog);
       _shaft.draw(camera, look.wall);
       return;
     }
-    _route.follow(state);
     _loadAndFree(state.roomEndDepth - camera);
-    final look = _look = lookOf(state, _kits);
+    final look = _look = _lookOf(_route.here);
     // From 0 to 1 at the beginning of a room.
     final change = _share(camera - state.roomStartDepth);
     _setFog(_fogNow(look, change));
     _shaft.draw(
       camera,
       // From an open world, any walls in view are those of the next one.
-      isOpenAt(camera) ? _lookOf(_route.after, _kits).wall : look.wall,
+      isOpenAt(camera) ? _lookOf(_route.after).wall : look.wall,
       isWalled: (depth) => !isOpenAt(depth),
     );
     final halos = _halos!..begin();
     _allowance.triangles = Allowance.mostTriangles;
-    final here = _places[_route.here.world];
-    final next = _places[_route.after.world];
+    final here = _places[_idOf(_route.here)];
+    final next = _places[_idOf(_route.after)];
     if (here != null) {
-      final now = RoomLight.of(_route.here.room);
+      final now = _route.here.light;
       final before = _route.before;
-      final from = before?.world == here.world
-          ? RoomLight.of(before!.room)
+      final from = before != null && _idOf(before) == here.world
+          ? before.light
           : now;
       here
         ..light(
@@ -133,7 +158,7 @@ class Surroundings {
         );
     }
     if (next != null && !identical(next, here)) {
-      final light = RoomLight.of(_route.after.room);
+      final light = _route.after.light;
       next.light(light.glow, light.second, light.lead);
       // Seen past the end of a well. From one open place to the next, both
       // grounds hide in the haze at the border instead.
@@ -142,7 +167,7 @@ class Surroundings {
         camera,
         _allowance,
         progress: 0,
-        extraHaze: _kits.has(_route.here.world)
+        extraHaze: _kits.has(_idOf(_route.here))
             ? 1
             : ((away - 20) / 40).clamp(0, 1),
       );
@@ -154,7 +179,19 @@ class Surroundings {
         place.hide();
       }
     }
-    halos.end(camera, RoomLight.of(_route.here.room).halos);
+    halos.end(camera, _route.here.light.halos);
+  }
+
+  /// Works out the next two worlds of Endless, at most one in a frame. So the
+  /// one behind the border is always there before it comes into view.
+  void _lookAhead(double into) {
+    final (:world, :room) = _route.here;
+    if (world != 0 && world != _balance.worldCount) return;
+    if (into < _aheadAfterSeconds * _speed) return;
+    final next = world == 0 ? room + 1 : 1;
+    if (!EndlessWorld.prepare(seed, next)) {
+      EndlessWorld.prepare(seed, next + 1);
+    }
   }
 
   /// How much of the time after the start of a room, or before its end, the
@@ -176,10 +213,10 @@ class Surroundings {
   Color _fogNow(WorldLook look, double change) {
     final before = _route.before;
     if (change == 1 || before == null) return look.fog;
-    if (!_kits.has(before.world) && !_kits.has(_route.here.world)) {
+    if (!_kits.has(_idOf(before)) && !_kits.has(_idOf(_route.here))) {
       return look.fog;
     }
-    return Color.lerp(_lookOf(before, _kits).fog, look.fog, change)!;
+    return Color.lerp(_lookOf(before).fog, look.fog, change)!;
   }
 
   void _setFog(Color color) {
@@ -193,41 +230,50 @@ class Surroundings {
     final share =
         (camera - state.roomStartDepth) /
         (state.roomEndDepth - state.roomStartDepth);
+    // A room of Endless is a whole world.
+    if (_route.here.world == 0) return share.clamp(0, 1);
     return ((room - 1 + share) / roomsPerWorld).clamp(0, 1);
   }
 
   /// Hides the ground where that of another world takes its place.
   double _groundHaze(GameState state, double camera, double change) {
     var haze = 0.0;
-    final (:world, room: _) = _route.here;
-    if (_route.after.world != world) {
+    final world = _idOf(_route.here);
+    if (_idOf(_route.after) != world) {
       haze = 1 - _share(state.roomEndDepth - camera);
     }
     final before = _route.before;
-    if (before != null && before.world != world && _kits.has(before.world)) {
+    if (before != null && _idOf(before) != world && _kits.has(_idOf(before))) {
       haze = math.max(haze, 1 - change);
     }
     return haze;
   }
 
   /// Keeps the kits near the camera: that of the next world from room 5 on, and
-  /// that of the last world until room 2. The room ends [left] metres below.
+  /// that of the last world until room 2. In Endless each room is a world, so
+  /// the next kit is loaded from its start on, and the last one goes at once:
+  /// all of it is above the camera. The room ends [left] metres below.
   void _loadAndFree(double left) {
-    final (:world, :room) = _route.here;
-    final last = _route.before?.world;
+    final (world: number, :room) = _route.here;
+    final world = _idOf(_route.here);
+    final next = _idOf(_route.after);
+    final before = _route.before;
     _wanted
       ..clear()
       ..add(world);
-    if (room > _loadFrom.index && room <= roomsPerWorld) {
-      _wanted.add(world == 0 || world == _balance.worldCount ? 0 : world + 1);
+    if (number == 0) {
+      _wanted.add(next);
+    } else {
+      if (room > _loadFrom.index && room <= roomsPerWorld) {
+        _wanted.add(_idOf(_route.nextWorldAfter(number)));
+      }
+      if (room == 1 && before != null) _wanted.add(_idOf(before));
     }
-    if (room == 1 && last != null) _wanted.add(last);
     _kits
       ..want(_renderer, _wanted)
       ..uploadOne(_renderer);
     // Too late: what is in view now stays walled.
     if (!_kits.isReady(world)) _kits.giveUp(world);
-    final next = _route.after.world;
     if (left < fogEnd && !_kits.isReady(next)) _kits.giveUp(next);
     _places.removeWhere((world, place) {
       final gone =

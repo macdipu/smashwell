@@ -142,6 +142,11 @@ class WellScene {
 
   int get liveFlashes => _flashes.live;
 
+  /// The seed of the run, from which the worlds of Endless follow. Set it
+  /// before [prepare].
+  int get seed => surroundings.seed;
+  set seed(int value) => surroundings.seed = value;
+
   /// Makes the world ready in which the run of [state] begins, for at most
   /// [limit]. Null if there is nothing to wait for. Call it before [restart].
   Future<void>? prepare(GameState state, {required Duration limit}) =>
@@ -318,6 +323,7 @@ class WellScene {
       camera: camera,
       mix: mix,
       now: now,
+      seed: seed,
       isOpen: surroundings.isOpenAt,
     );
     _drawGems(state, camera, mix, now);

@@ -81,12 +81,6 @@ void main() {
     }
   });
 
-  test('24 rooms of Endless show every world once', () {
-    expect({
-      for (var room = 1; room <= 24; room++) WorldLook.of(world: 0, room: room),
-    }, hasLength(24));
-  });
-
   test('a world after the last looks like the last', () {
     final last = WorldLook.of(world: 24, room: 1);
     expect(WorldLook.of(world: 25, room: 1), same(last));

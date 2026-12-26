@@ -600,7 +600,10 @@ void main() {
     final app = TestApp(tester);
     await app.launch();
     await app.play();
-    app.sendEvents.last(const [WorldEntered(world: 2)]);
+    app.sendEvents.last(const [
+      WorldEntered(world: 2),
+      RoomEntered(world: 2, room: 1),
+    ]);
     await tester.settle();
     // World 2 has the only round main button of the first worlds.
     await app.pause();

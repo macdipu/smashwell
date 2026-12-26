@@ -1,7 +1,18 @@
+import 'package:smashwell/render/open_world/endless_world.dart';
+import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// A room by its world and its number there. World 0 is Endless.
 typedef RoomPlace = ({int world, int room});
+
+extension RoomPlaceLook on RoomPlace {
+  RoomLight get light =>
+      world == 0 ? RoomLight.ofEndless(room) : RoomLight.of(room);
+
+  /// The world as it is drawn, in the run with this [seed]. Each room of
+  /// Endless is one of its own: see [EndlessWorld.id].
+  int idIn(int seed) => world == 0 ? EndlessWorld.idOf(seed, room) : world;
+}
 
 /// Which room lies at which depth, as far as the camera sees.
 ///
@@ -13,6 +24,9 @@ class Route {
 
   /// How many worlds there are before Endless.
   final int _worlds;
+
+  /// The seed of the run, from which the worlds of Endless follow.
+  int seed = 0;
 
   RoomPlace here = (world: 1, room: 1);
 
@@ -38,16 +52,20 @@ class Route {
   RoomPlace at(double depth) =>
       depth >= _end ? after : (depth < _start ? before ?? here : here);
 
+  /// The same as [RoomPlaceLook.idIn], for the room at [depth].
+  int idAt(double depth) => at(depth).idIn(seed);
+
   RoomPlace _after(RoomPlace room) => switch (room) {
     // More rooms than a world has: this run stays in one world.
     (:final world, room: final number)
         when world == 0 || number != roomsPerWorld =>
       (world: world, room: number + 1),
-    (:final world, room: _) => (
-      world: world < _worlds ? world + 1 : 0,
-      room: 1,
-    ),
+    (:final world, room: _) => nextWorldAfter(world),
   };
+
+  /// The first room of the world after the designed one with this number.
+  RoomPlace nextWorldAfter(int world) =>
+      (world: world < _worlds ? world + 1 : 0, room: 1);
 
   RoomPlace? _before(RoomPlace room) => switch (room) {
     (:final world, room: 1) => switch (world) {

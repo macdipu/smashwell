@@ -33,8 +33,8 @@ final l10n = AppLocalizationsEn();
 Balance loadBalance() =>
     Balance.parse(File('assets/config/balance.json').readAsStringSync());
 
-RunEnded runEnded([double depth = 110, int world = 1]) =>
-    RunEnded(depth: depth, world: world, room: 1, steps: 1800);
+RunEnded runEnded([double depth = 110, int world = 1, int room = 1]) =>
+    RunEnded(depth: depth, world: world, room: room, steps: 1800);
 
 /// The text [label] as it is written or, for a title in capitals, as it is
 /// read aloud. Also a prepared number, or the drawn name of the game.
@@ -99,6 +99,9 @@ class TestApp {
 
   /// Makes the runs, if set. The scripted run is used otherwise.
   GameSim Function()? makeSim;
+
+  /// The seed of all runs.
+  int? seed;
 
   /// Says that the current run broke down.
   late void Function() sendFailure;
@@ -182,6 +185,7 @@ class TestApp {
 
           return levels == null ? make() : levels!.future.then((_) => make());
         },
+        seedOf: (_) => seed,
         buildPlayingView:
             buildView ??
             (sim, onEvents, onFailed) {
@@ -206,6 +210,7 @@ class TestApp {
       soundFiles: soundFiles,
       buildView: (sim, onEvents, onFailed) => PlayingView(
         sim: sim,
+        seed: seed ?? 0,
         name: 'test',
         lowBalls: loadBalance().lowBalls,
         streakLevels: loadBalance().streakLevels,
@@ -248,15 +253,19 @@ class TestApp {
   }
 
   /// Ends the run and waits until game over is there.
-  Future<void> endRun([double depth = 110, int world = 1]) async {
-    sendEvents.last([runEnded(depth, world)]);
+  Future<void> endRun([double depth = 110, int world = 1, int room = 1]) async {
+    sendEvents.last([runEnded(depth, world, room)]);
     await tester.pump(GameFlow.endHold);
     await tester.pump();
   }
 
   /// Ends the run and waits until Play again can be tapped.
-  Future<void> reachGameOver([double depth = 110, int world = 1]) async {
-    await endRun(depth, world);
+  Future<void> reachGameOver([
+    double depth = 110,
+    int world = 1,
+    int room = 1,
+  ]) async {
+    await endRun(depth, world, room);
     await tester.pump(GameOverScreen.tapGuard);
     await tester.settle();
   }

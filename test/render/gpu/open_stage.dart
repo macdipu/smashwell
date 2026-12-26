@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
+import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -71,6 +72,8 @@ class OpenStage {
       // The game has begun to load rooms before, so nothing was too late.
       kits.forgetFailures();
     });
+    final place = (world: state.world, room: state.room);
+    if (!kits.isReady(place.idIn(scene.seed))) fail('No kit for $place');
     scene.draw(state, 1);
     return await picture(name);
   }
@@ -78,9 +81,7 @@ class OpenStage {
   /// Waits until every kit that was asked for is on the GPU. Not in the time of
   /// the test.
   Future<void> settle() async {
-    for (final world in source.worlds) {
-      await kits.settled(world);
-    }
+    await kits.allSettled();
     for (var i = 0; i < 40; i++) {
       kits.uploadOne(renderer);
     }

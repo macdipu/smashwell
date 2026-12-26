@@ -1,9 +1,14 @@
 """The look of a world: how well things stand out in it, the colours of its screens, and the
-endless worlds that a seed makes. Plain Python, a prototype for the same rules in Dart (T029d).
+endless worlds that a seed makes. Plain Python. The game has the same steps in Dart, in
+lib/render/open_world/endless_world.dart, and must come to the same worlds.
 
     python3 tools/assets/lib/looks.py --seeds 10000
 
-tests that many seeds against the limits in style.json. The rules and ranges are in style.json
+tests that many seeds against the limits in style.json. After a change of the steps or numbers,
+
+    python3 tools/assets/lib/looks.py --write-values
+
+writes the worlds again that a test on each side compares with its own. The rules and ranges are in style.json
 under `openWorlds`, and in words in docs/style.md. Those under `standOut`, `screens` and
 `endless` belong to the walled well, until the open kits replace it.
 """
@@ -347,6 +352,29 @@ def endless_open(style, seed, number):
         "name": f"{word} {style['openWorlds']['worlds'][kit]['endlessName']}"}
 
 
+VALUES = Path(__file__).resolve().parent / "endless_values.txt"
+SHARED = [(seed, number) for seed in range(30) for number in range(4)]
+SHARED += [(seed, number) for seed in (2**32 - 1, 2**31, 1767225600)
+           for number in (0, 1, 23, 24, 137, 100000)]
+
+
+def endless_line(style, seed, number):
+    """One endless world as a line of text, for the test in Dart."""
+    walls, place = endless_world(style, seed, number), endless_open(style, seed, number)
+    kits = [walls["wallKit"], walls["guestKit"] or "-",
+            *(name.replace("_prop_", "/") for name in walls["props"])]
+    return " ".join([str(seed), str(number), *kits,
+                     walls["main"], walls["dark"], walls["accent"], f"{walls['fogBrightness']:.2f}",
+                     "+".join(walls["gemsNeedingRim"]) or "-", str(walls["tries"]),
+                     *(place[key] for key in
+                       ("light", "second", "groundColour", "groundColour2", "haze")),
+                     open_rim(style, place) or "-", gap_ring(style, place), str(place["tries"])])
+
+
+def endless_values(style, places=SHARED):
+    return "".join(endless_line(style, *place) + "\n" for place in places)
+
+
 def test_open(style, seeds, count):
     """Tries many seeds and returns the faults."""
     least, faults, near, texts, most = {}, [], [], [], 0
@@ -383,8 +411,13 @@ def main():
     parser = argparse.ArgumentParser(prog="looks.py")
     parser.add_argument("--seeds", type=int, default=10000)
     parser.add_argument("--worlds", type=int, default=4, help="in a row, for each seed")
+    parser.add_argument("--write-values", nargs="?", const=VALUES, type=Path,
+                        help="write the worlds that the test in Dart compares")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else None)
     style = json.loads((Path(__file__).resolve().parents[1] / "style.json").read_text("utf-8"))
+    if args.write_values:
+        args.write_values.write_text(endless_values(style), "utf-8", newline="\n")
+        return
     rules = style["endless"]
     least, faults, tries, neighbours, texts = {}, [], [], [], []
     palettes, shapes = [], set()

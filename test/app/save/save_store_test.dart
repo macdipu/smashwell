@@ -245,6 +245,64 @@ void main() {
       expect((jsonDecode(file.readAsStringSync()) as Map)['version'], 3);
     });
 
+    test('the room of Endless is in the file, and only if the last run ended '
+        'there', () {
+      const place = (seed: 0xffffffff, room: 7);
+      SaveStore.open(folder).runFinished(9000, world: 0, endless: place);
+      expect(SaveStore.open(folder).endlessReached, place);
+      expect((jsonDecode(file.readAsStringSync()) as Map)['version'], 3);
+      // Neither deeper nor in another world.
+      const other = (seed: 3, room: 2);
+      SaveStore.open(folder).runFinished(8000, world: 0, endless: other);
+      expect(SaveStore.open(folder).endlessReached, other);
+      SaveStore.open(folder).runFinished(90, world: 2);
+      expect(SaveStore.open(folder).endlessReached, isNull);
+      expect(file.readAsStringSync(), isNot(contains('endless')));
+    });
+
+    test('a save of the build before seeds were kept loses nothing', () {
+      SaveStore.open(folder)
+        ..runFinished(9000, world: 0, endless: (seed: 1, room: 1))
+        ..changeSettings((_) => quiet);
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>
+        ..remove('endlessReached');
+      file.writeAsStringSync(jsonEncode(json));
+      final save = SaveStore.open(folder);
+      expect(save.worldReached, 0);
+      expect(save.endlessReached, isNull);
+      expect(save.bestDepth, 9000);
+      expect(save.settings, quiet);
+      expect(save.countsLost, isFalse);
+      expect(damagedCopy.existsSync(), isFalse);
+    });
+
+    for (final place in [
+      'deep',
+      <String, Object?>{},
+      {'seed': 1},
+      {'seed': -1, 'room': 1},
+      {'seed': 0x100000000, 'room': 1},
+      {'seed': 1, 'room': 0},
+      {'seed': 1, 'room': 1000001},
+      {'seed': 1.5, 'room': 1},
+    ]) {
+      test('a room of Endless that is $place costs nothing else', () {
+        file.writeAsStringSync(
+          jsonEncode({
+            ...written(),
+            'worldReached': 0,
+            'endlessReached': place,
+          }),
+        );
+        final save = SaveStore.open(folder);
+        expect(save.endlessReached, isNull);
+        expect(save.worldReached, 0);
+        expect(save.bestDepth, 120);
+        expect(save.settings, quiet);
+        expect(save.countsLost, isFalse);
+      });
+    }
+
     test('a save of the build before worlds were kept loses nothing', () {
       final json = written()..remove('worldReached');
       file.writeAsStringSync(jsonEncode(json));

@@ -50,6 +50,16 @@ class OpenPaint {
     );
     near = lit(dim);
     frame = lit(1);
+    borrowed = SceneLook(
+      color: near.color,
+      finish: SceneFinish.land,
+      land: LandColours(
+        second: near.land!.second,
+        third: near.land!.third,
+        glow: near.land!.second,
+        received: dark,
+      ),
+    );
     _groundColour = own?.ground[0] ?? _colours.ground;
     _ground = LandColours(
       second: own?.ground[1] ?? _colours.ground2,
@@ -133,6 +143,10 @@ class OpenPaint {
 
   /// Landmarks and props.
   late final SceneLook near;
+
+  /// Things that an endless world has from another kit: dark shapes without any
+  /// light of their own.
+  late final SceneLook borrowed;
 
   /// Frames, which stay as bright as the room has them. A frame comes with its
   /// pane and shows where the edge is, so a darker one would weaken the edge.

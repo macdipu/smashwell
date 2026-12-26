@@ -16,6 +16,7 @@ class App extends StatefulWidget {
     required this.feedback,
     required this.music,
     required this.newSim,
+    required this.seedOf,
     required this.buildPlayingView,
     required this.prepareWell,
     super.key,
@@ -29,6 +30,9 @@ class App extends StatefulWidget {
 
   /// Makes the simulation for one run, see [GameFlow.newSim].
   final FutureOr<GameSim> Function() newSim;
+
+  /// The seed of a run that [newSim] made, see [GameFlow.seedOf].
+  final int? Function(GameSim sim) seedOf;
   final PlayingViewBuilder buildPlayingView;
 
   /// Gets ready what the first run draws, behind the start screen. Music loads
@@ -80,6 +84,7 @@ class _AppState extends State<App> {
       home: GameFlow(
         save: widget.save,
         newSim: widget.newSim,
+        seedOf: widget.seedOf,
         buildPlayingView: widget.buildPlayingView,
         motionReducedByPhone: media.disableAnimations,
         onSettingsChanged: _changeSettings,

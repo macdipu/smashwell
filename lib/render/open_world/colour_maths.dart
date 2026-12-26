@@ -32,6 +32,10 @@ class Oklab {
   double get strength => math.sqrt(a * a + b * b);
   double get hue => math.atan2(b, a) * 180 / math.pi % 360;
 
+  /// Degrees between two hues, from 0 to 180.
+  static double hueGap(double first, double second) =>
+      ((first - second + 180) % 360 - 180).abs();
+
   double distanceTo(Oklab other) => math.sqrt(
     math.pow(light - other.light, 2) +
         math.pow(a - other.a, 2) +
@@ -68,7 +72,8 @@ class Oklab {
     if (!fits(1)) {
       low = 0;
       var high = 1.0;
-      for (var step = 0; step < 20; step++) {
+      // As many as colours.py takes, so that both find the same colour.
+      for (var step = 0; step < 19; step++) {
         final middle = (low + high) / 2;
         fits(middle) ? low = middle : high = middle;
       }

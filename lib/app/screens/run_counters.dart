@@ -21,12 +21,16 @@ class RunCounters extends StatefulWidget {
   const RunCounters({
     required this.state,
     required this.lowBalls,
+    required this.seed,
     this.streakLevels = const [],
     super.key,
   });
 
   final GameState state;
   final int lowBalls;
+
+  /// The seed of the run, which gives the looks of Endless.
+  final int seed;
 
   /// The streaks that give one more ball per throw, from the balance. Without
   /// them there are no dots.
@@ -57,7 +61,7 @@ class _RunCountersState extends State<RunCounters>
   final ValueNotifier<_Motion> _motion = ValueNotifier(_rest);
   late int _balls = widget.state.ballCount;
   late int _metres = wholeMetres(widget.state.cameraDepth);
-  late int _world = widget.state.world;
+  late ScreenLook _look = _lookNow();
   late int _streak = widget.state.streak;
   late int _ballsPerThrow = widget.state.ballsPerThrow;
   bool _still = false;
@@ -65,6 +69,11 @@ class _RunCountersState extends State<RunCounters>
   /// When the ball count last changed, and where the count was put then.
   Duration? _changedAt;
   double _nudgeFrom = 0;
+
+  ScreenLook _lookNow() {
+    final GameState(:world, :room) = widget.state;
+    return ScreenLook.of(world, endless: (seed: widget.seed, room: room));
+  }
 
   bool get _low => _balls <= widget.lowBalls;
 
@@ -90,7 +99,7 @@ class _RunCountersState extends State<RunCounters>
   void _onFrame(Duration time) {
     final balls = widget.state.ballCount;
     final metres = wholeMetres(widget.state.cameraDepth);
-    final world = widget.state.world;
+    final look = _lookNow();
     final streak = widget.state.streak;
     final ballsPerThrow = widget.state.ballsPerThrow;
     if (balls != _balls) {
@@ -99,7 +108,7 @@ class _RunCountersState extends State<RunCounters>
     }
     if (balls != _balls ||
         metres != _metres ||
-        world != _world ||
+        look != _look ||
         streak != _streak ||
         ballsPerThrow != _ballsPerThrow) {
       setState(() {
@@ -107,7 +116,7 @@ class _RunCountersState extends State<RunCounters>
         _ballsPerThrow = ballsPerThrow;
         _balls = balls;
         _metres = metres;
-        _world = world;
+        _look = look;
       });
     }
     _motion.value = _still ? _rest : _motionAt(time);
@@ -132,7 +141,7 @@ class _RunCountersState extends State<RunCounters>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final look = ScreenLook.of(_world);
+    final look = _look;
     return LookScope(
       look: look,
       child: IgnorePointer(

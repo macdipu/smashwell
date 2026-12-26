@@ -100,6 +100,17 @@ void main() {
       expect(room.points, wanted['points']);
       expect(room.props, wanted['props']);
       expect(RoomLight.of(i + 7), same(room));
+      // A room of Endless is a whole world, so all its landmarks stand there.
+      final endless = RoomLight.ofEndless(i + 7);
+      expect(endless.landmarks, [1, 2, 3]);
+      expect(
+        (endless.glow, endless.second, endless.lead),
+        (room.glow, room.second, room.lead),
+      );
+      expect(
+        (endless.halos, endless.points, endless.props),
+        (room.halos, room.points, room.props),
+      );
     }
   });
 
@@ -143,20 +154,6 @@ void main() {
     for (final (i, color) in wanted.indexed) {
       final ring = ObstacleLooks.openingRing(world: i + 1, room: 1);
       expect(ring.color, Color(color), reason: 'world ${i + 1}');
-    }
-  });
-
-  test('a room of Endless has the ring of the world whose walls it has', () {
-    for (var room = 1; room <= 30; room++) {
-      final walls = WorldLook.of(world: 0, room: room);
-      final world = [
-        for (var world = 1; world <= WorldLook.worldCount; world++)
-          if (identical(WorldLook.of(world: world, room: 1), walls)) world,
-      ].single;
-      expect(
-        ObstacleLooks.openingRing(world: 0, room: room),
-        same(ObstacleLooks.openingRing(world: world, room: 1)),
-      );
     }
   });
 

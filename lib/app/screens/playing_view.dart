@@ -25,12 +25,16 @@ class PlayingView extends StatefulWidget {
     required this.analytics,
     required this.onEvents,
     required this.onFailed,
+    required this.seed,
     this.renderer,
     this.writeLog,
     super.key,
   });
 
   final GameSim sim;
+
+  /// The seed of [sim], which gives the looks of Endless.
+  final int seed;
 
   /// Tells this run from others in the log.
   final String name;
@@ -154,6 +158,7 @@ class _PlayingViewState extends State<PlayingView> {
     children: [
       WellView(
         sim: widget.sim,
+        seed: widget.seed,
         onEvents: _onEvents,
         onFailed: _onFailed,
         onFrame: (_) => _onFrame(),
@@ -162,6 +167,7 @@ class _PlayingViewState extends State<PlayingView> {
       ),
       RunCounters(
         state: widget.sim.state,
+        seed: widget.seed,
         lowBalls: widget.lowBalls,
         streakLevels: widget.streakLevels,
       ),

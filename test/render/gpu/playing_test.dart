@@ -71,6 +71,7 @@ void main() {
         child: WellView(
           key: ObjectKey(sim),
           sim: sim,
+          seed: 3,
           renderer: renderer,
           onEvents: (_, _) {},
           onFailed: onFailed,

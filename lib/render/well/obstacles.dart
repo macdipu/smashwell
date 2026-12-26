@@ -157,18 +157,20 @@ class Obstacles {
       rods.turn + rod * 2 * math.pi / _balance.rodCount;
 
   /// Places everything between the last two steps: at 0 as before the last one,
-  /// at 1 as after it. [now] is in seconds into the run. [isOpen] says which
-  /// depths lie in an open world.
+  /// at 1 as after it. [now] is in seconds into the run, whose [seed] gives the
+  /// colours of Endless. [isOpen] says which depths lie in an open world.
   void draw(
     GameState state, {
     required double camera,
     required double mix,
     required double now,
+    int seed = 0,
     bool Function(double depth)? isOpen,
   }) {
     final ring = ObstacleLooks.openingRing(
       world: state.world,
       room: state.room,
+      seed: seed,
     );
     _drawLines(state, camera, mix, ring, isOpen: isOpen);
     _drawHeartLines(state, camera);
