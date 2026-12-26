@@ -12,7 +12,8 @@ private const val RATE = LoopFormat.RATE
 
 /**
  * A phone that plays [speed] times as fast as its other clock says, and is heard [delayMs] after
- * its start. It remembers what it was given until that is heard.
+ * its start. It remembers what it was given until that is heard. Now and then it tells a wrong
+ * time, as the emulator does.
  */
 private class PhoneOutput(
     private val time: FakeTime,
@@ -22,6 +23,7 @@ private class PhoneOutput(
     private val samples = FloatArray(RATE)
     private var began = 0L
     private var written = 0L
+    private var asked = 0
 
     override val underruns = 0
 
@@ -37,7 +39,7 @@ private class PhoneOutput(
     override fun setVolume(volume: Float) = Unit
 
     override fun readTime(stamp: AudioTimestamp): Boolean {
-        stamp.nanoTime = time.nanos()
+        stamp.nanoTime = time.nanos() - if (++asked % 37 == 0) 150_000_000 else 0
         stamp.framePosition = heard()
         return stamp.framePosition > 0
     }
@@ -70,7 +72,7 @@ private class PhoneOutput(
 
 /**
  * The run as the Dart side has it: FrameClock makes steps of the time of the frames, and
- * MusicService tells where the run is. music_service_test.dart holds it to that.
+ * MusicService tells where the run is. beat_timing_test.dart holds it to that.
  */
 private class PhoneRun(private val framesPerSecond: Int = 60) {
     private val random = Random(1)
@@ -126,8 +128,7 @@ class BeatTimingTest {
     /**
      * Plays [run] on for [seconds] and returns how many ms the music that is heard is from the
      * panes, at each ms. It is the larger one of the ways to where the rules have them and to where
-     * they are drawn. NaN is silence. The first frame of each second in [stalls] takes
-     * that many ms.
+     * they are drawn. NaN is silence. The first frame of each second in [stalls] takes that long.
      */
     private fun play(
         run: PhoneRun,
@@ -140,7 +141,8 @@ class BeatTimingTest {
     ): DoubleArray {
         val time = FakeTime()
         val audio = FakeAudio()
-        val end = seconds * 1_000
+        // Or up to 83 ms later, with a late frame before it.
+            val end = seconds * 1_000
         val far = DoubleArray(end) { Double.NaN }
         lateinit var output: PhoneOutput
         run.begin()
@@ -210,8 +212,9 @@ class BeatTimingTest {
         val stalls = (5..110 step 7).associateWith { 300 }
         val far = play(PhoneRun(), 120, stalls = stalls)
         for (second in stalls.keys) {
-            val end = second * 1_000 + 400
-            assertTrue("the run lost 0.2 s", far.most(end, end + 100) > 150)
+            // Or up to 83 ms later, with a late frame before it.
+            val end = second * 1_000 + 300
+            assertTrue("the run lost 0.2 s", far.most(end, end + 200) > 150)
             val most = far.most(end + 1_000, end + 5_000)
             assertTrue("$most ms after the stall at $second s", most <= 50)
         }
