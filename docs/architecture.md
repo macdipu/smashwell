@@ -189,7 +189,7 @@ The last metres of a room are left out for the worlds without a kit, see below. 
 
 **Known to be under 0.25:**
 
-- **Panes nearer than 6 m in w02.** 6 m is the near end of all these scans: nearer, more and more of the edge is off the screen, and the band of thick glass gets wide enough to show its darker tint. Of 155 places each in rooms 1 to 5, none is under 0.25 at 5.5 m (lowest 0.2574) or 5 m (0.2519), one at 4.5 m (0.2324) and ten at 4 m (0.2392).
+- **Panes nearer than 6 m in w02.** 6 m is the near end of all these scans: nearer, more and more of the edge is off the screen, and the band of thick glass gets wide enough to show its darker tint. Of 155 places each in rooms 1 to 5, none is under 0.25 at 5.5 m (lowest 0.2574) or 5 m (0.2519), one at 4.5 m (0.2324) and ten at 4 m (0.2392). A review found one more at 5 m, in Calm (0.2424).
 - **With the frame hidden** the edge in w02 has 0.234 to 0.257 at 14 of the worst places. It had 0.212 to 0.239 before T029h. So a part of what stands out is the frame. Of linked panes only the first has one, and the edges of the others were not measured in all rooms.
 - **Worlds without a kit** have few measured places. Before T029h, Calm of seven of them was under 0.25. At the same 12 places at 7 m the lowest now is 0.2517 in w07 and 0.2663 in the others (w04, w14, w15, w17, w19, w24). The kit task of each world must measure all its rooms again, also at 6 m, where the edge is weaker.
 - **The last metres before a walled world**, where the pane is already in that world: down to 0.184 (w06) in 11 of the worlds without a kit. The walls behind the pane are probably the reason, so measure it again when the next world has its kit.
