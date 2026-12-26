@@ -220,7 +220,7 @@ The rooms use the same models. Light, landmarks and small things change, and the
 | Push | 70% | 50% | 1, 2 | 4 | 24 | 50% |
 | Test | 50% | 100% | 1, 2, 3 | 4 | 16 | 25% |
 
-- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once.
+- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once. There halos and the light on things nearby have its colour instead of that of the main light. Surfaces take at most 50% of it and the far ground none, or the edges of glass would not stand out. Parts that glow keep their own light.
 - `Landmarks` are the numbers of the landmarks that appear. A world with two of them leaves out the third.
 - The shares are for large areas and halos. Small lights stay as bright as they are, and only their number changes.
 - Change all of it slowly over the first 3 s of a room.
@@ -288,7 +288,7 @@ Fine texture on lava and see-through jellyfish bells, as in the pictures that th
 
 - The loader refuses a world, a room or a rule that breaks a limit. This compares the plain colours of the plan.
 - **Limits for small lights** were set just below what the 24 worlds have. The main light of w02 is only 0.127 from jade, so just outside "near a gem's colour". It stays bright because jade was readable beside such spots in the engine's picture. If the finished kit shows otherwise, raise `nearGem`.
-- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. It measures at 1080 pixels across, the size at which the app draws. With the kit of w02 it found at least 0.257 for the ball and 0.255 for flat glass, both at 7 m. All values are in `docs/architecture.md`.
+- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. It measures at 1080 pixels across, the size at which the app draws. In w02 the ball has at least 0.257 at the places measured, and flat glass 0.253 in the whole Test room. A few places in rooms 1 to 5 of w02, and in worlds without a kit, are under 0.25 for flat glass. They and all values are in `docs/architecture.md`.
 - **Power-ups** can be as bright as a small light of the same colour: Feather in w01, w04, w06, w07, w18, w19 and w24, and Burst in w03. Only size and shape tell them apart there. Judge it when their models are made.
 - **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. So all lava stays at 0.50, also thin cracks.
 - **Jade on green (w02, w20, w23):** it differs by brightness, and by its white rim.

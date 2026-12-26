@@ -66,7 +66,7 @@ class _GrainPlace {
 class OpenPlace {
   OpenPlace(this._renderer, this.kit, this._balance)
     : _colours = OpenColours.of(kit.world) {
-    paint = _paint(1, 1);
+    paint = _paint(1, 1, 0);
     List<_Spot> spots(int count, SceneModel model) => [
       for (final slot in _renderer.addSlots(count, model, paint.near))
         _Spot(slot),
@@ -141,10 +141,11 @@ class OpenPlace {
 
   int get world => kit.world;
 
-  OpenPaint _paint(double glow, double second) => OpenPaint(
+  OpenPaint _paint(double glow, double second, double lead) => OpenPaint(
     _colours,
     glow: glow,
     second: second,
+    lead: lead,
     own: OpenColours.kits[world],
   );
 
@@ -168,10 +169,12 @@ class OpenPlace {
     for (final group in [..._frames, ..._grains]) ...group.parts,
   ]);
 
-  /// Sets how strong the two lights are now.
-  void light(double glow, double second) {
-    if (glow == paint.glow && second == paint.second) return;
-    paint = _paint(glow, second);
+  /// Sets how strong the two lights are now, and how far the second one leads.
+  void light(double glow, double second, double lead) {
+    if (glow == paint.glow && second == paint.second && lead == paint.lead) {
+      return;
+    }
+    paint = _paint(glow, second, lead);
     for (final group in _frames) {
       group.look = paint.near;
     }
@@ -259,7 +262,7 @@ class OpenPlace {
         ..radius = OpenPaint.frameHaloRadius
         ..isFrame = true
         ..look = paint.frameHalo
-        ..strength = _frameHaloPeak * paint.glow * _clear(down);
+        ..strength = _frameHaloPeak * paint.strength * _clear(down);
     }
 
     int? link;
@@ -536,7 +539,7 @@ class OpenPlace {
         ..radius = halo.radius
         ..isFrame = false
         ..look = paint.halo
-        ..strength = _haloPeak * paint.glow * _clear(down);
+        ..strength = _haloPeak * paint.strength * _clear(down);
     }
   }
 }

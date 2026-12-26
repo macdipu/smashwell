@@ -32,12 +32,13 @@ void main() {
   void openTest(
     String name,
     Set<int> open,
-    Future<void> Function(OpenStage stage) body,
-  ) => testWidgets(name, (tester) async {
+    Future<void> Function(OpenStage stage) body, {
+    Timeout? timeout,
+  }) => testWidgets(name, (tester) async {
     final stage = OpenStage(tester, open);
     await stage.open();
     await body(stage);
-  });
+  }, timeout: timeout);
 
   openTest('every room of world 2 in play', {2}, (stage) async {
     if (OpenStage.large) stage.showLarge();
@@ -327,7 +328,123 @@ void main() {
       await _expectContrast(stage, world, rooms);
     });
   }
+
+  // The places are the worst of a scan of the whole room, every 1.5 m with
+  // panes 6.5, 7, 7.5 and 8 m away in three turns. To repeat that scan, about
+  // a quarter of an hour: --dart-define=EDGE_SCAN=true. EDGE_WORLD scans
+  // another world, with the models of world 2.
+  openTest(
+    'the edge of glass stands out in all of the Test room of world '
+    '$_edgeWorld',
+    {_edgeWorld},
+    (stage) async {
+      stage.lookClosely();
+      final world = stage.source.worlds.single;
+      final length = stage.balance.roomDepth(world);
+      final places = _edgeScan
+          ? [
+              for (var into = 0.0; into < length; into += 1.5)
+                for (final down in [6.5, 7.0, 7.5, 8.0])
+                  for (final id in [1, 4, 6]) (into, down, id),
+            ]
+          : _worstEdges;
+      final start = _startOf(stage, world) + 5 * length;
+      final found = <String, double>{};
+      double? drawn;
+      late ByteData empty;
+      for (final (into, down, id) in places) {
+        FakeState state() => openState(
+          world: world,
+          room: 6,
+          start: start,
+          depth: length,
+          into: into,
+        );
+        if (into != drawn) empty = await stage.draw(state());
+        drawn = into;
+        final now = state();
+        now.panes.add(FakePane(id: id, depth: now.cameraDepth + down));
+        final image = await stage.draw(now);
+        found['$into m into the room, pane $id $down m away'] = stage.contrast(
+          empty,
+          image,
+          down,
+          rim: true,
+        );
+      }
+      final worst = found.entries.toList()
+        ..sort((a, b) => a.value.compareTo(b.value));
+      for (final MapEntry(:key, :value) in worst.take(12)) {
+        debugPrint('world $world, $key: ${value.toStringAsFixed(4)}');
+      }
+      expect(
+        worst.first.value,
+        greaterThanOrEqualTo(0.25),
+        reason: worst.first.key,
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 40)),
+  );
+
+  // Its second light leads there. Worlds 2 and 12 are measured above. Only the
+  // edge of glass at 7 m comes near its limit, so one place is enough for each
+  // world: in 7 and 24, the nearest to it, the worst of 24 places.
+  for (var world = 1; world <= 24; world++) {
+    if (world == 2 || world == 12) continue;
+    openTest(
+      'everything stands out in the Test room of world $world',
+      {world},
+      (stage) async {
+        if (OpenStage.large) {
+          stage.showLarge();
+          final length = stage.balance.roomDepth(world);
+          final state = openState(
+            world: world,
+            room: 6,
+            into: 60,
+            start: _startOf(stage, world) + 5 * length,
+            depth: length,
+          );
+          _fill(state);
+          await stage.draw(state, 'w${'$world'.padLeft(2, '0')}_test');
+        }
+        await _expectContrast(
+          stage,
+          world,
+          [6],
+          places: [if (world == 7) 0.52 else 0.4],
+          depths: const [7],
+        );
+      },
+    );
+  }
 }
+
+/// Scans the whole Test room instead of its worst places.
+const _edgeScan = bool.fromEnvironment('EDGE_SCAN');
+const _edgeWorld = int.fromEnvironment('EDGE_WORLD', defaultValue: 2);
+
+/// Metres into the Test room of world 2, how far below the camera the pane is,
+/// and its number, from which the turn of its frame follows.
+const _worstEdges = [
+  // Still in the light of Push, then while the lights change.
+  (0.0, 7.5, 1),
+  (0.0, 8.0, 4),
+  (4.5, 8.0, 1),
+  (42.0, 7.0, 1),
+  (42.0, 7.0, 4),
+  (43.5, 7.0, 6),
+  (93.0, 6.5, 1),
+  (103.5, 7.0, 6),
+  (106.5, 6.5, 1),
+];
+
+/// Where [world] begins in a run from world 1. What stands around the play zone
+/// follows from the depth, so other depths show places that never occur.
+double _startOf(OpenStage stage, int world) => [
+  for (var before = 1; before < world; before++)
+    roomsPerWorld * stage.balance.roomDepth(before),
+].fold(0, (sum, depth) => sum + depth);
 
 /// What a player usually sees.
 void _fill(FakeState state) {
@@ -377,18 +494,17 @@ double _fromAxis(PlacedPart part) {
 Future<void> _expectContrast(
   OpenStage stage,
   int world,
-  List<int> rooms,
-) async {
-  final start = switch (world) {
-    1 => 0.0,
-    2 => 720.0,
-    _ => 13320.0,
-  };
+  List<int> rooms, {
+  List<double> places = const [0.15, 0.4, 0.65, 0.9],
+  List<double> depths = const [7, 15, 30],
+}) async {
+  final isWalled = !stage.source.worlds.contains(world);
+  final start = _startOf(stage, world);
   stage.lookClosely();
   final length = stage.balance.roomDepth(world);
   final found = <String, double>{};
   for (final room in rooms) {
-    for (final (place, part) in [0.15, 0.4, 0.65, 0.9].indexed) {
+    for (final (place, part) in places.indexed) {
       // So that gems show other facets, and power-ups rock from level to their
       // steepest.
       stage.scene.restart();
@@ -404,7 +520,7 @@ Future<void> _expectContrast(
         into: camera - start - (room - 1) * length,
       );
       final empty = await stage.draw(state());
-      for (final depth in [7.0, 15.0, 30.0]) {
+      for (final depth in depths) {
         Future<void> measure(
           String what,
           void Function(FakeState state) put, {
@@ -521,7 +637,8 @@ Future<void> _expectContrast(
         final type = world == 12 ? PaneType.heart : PaneType.flat;
         void pane(FakeState s) => s.panes.add(
           FakePane(
-            id: 1,
+            // Another turn of the frame at each place.
+            id: 1 + 3 * place,
             depth: camera + depth,
             type: type,
             hitsLeft: type == PaneType.heart ? 4 : 1,
@@ -559,7 +676,7 @@ Future<void> _expectContrast(
     // The limits of glass and ball are for open worlds. In the walled well,
     // whose glass has limits of its own in well_scene_test.dart, the edge of
     // flat glass has only 0.197 at 7 m.
-    if (world == 1 && (key.startsWith('edge') || key.startsWith('ball'))) {
+    if (isWalled && (key.startsWith('edge') || key.startsWith('ball'))) {
       continue;
     }
     final least = key.startsWith('edge')

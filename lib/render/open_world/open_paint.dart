@@ -6,19 +6,32 @@ import 'package:smashwell/render/scene_renderer.dart';
 
 /// The looks of the things in an open world, for how strong its two lights are
 /// now. The own colours of a kit are given for a world that has one, and made
-/// from the colours of the world for the others. `docs/architecture.md` says which part of a model has which colour.
+/// from the colours of the world for the others. `docs/architecture.md` says
+/// which part of a model has which colour.
 class OpenPaint {
   OpenPaint(
     this._colours, {
     required this.glow,
     required this.second,
+    required this.lead,
     KitColours? own,
   }) {
     final light = _colours.light;
-    final wide = OpenColours.shown(light, small: false);
-    final large = between(_colours.haze, wide, glow);
     final bright = OpenColours.shown(light, small: true);
-    final received = between(const Color(0xFF000000), wide, 0.75 * glow);
+    strength = glow + (second - glow) * lead;
+    // On surfaces the main light goes out before the second one comes in. Both
+    // together would be too light behind the edges of glass.
+    final isMain = lead < 0.5;
+    final wide = OpenColours.shown(
+      isMain ? light : _colours.second,
+      small: false,
+    );
+    final share = isMain
+        ? glow * (1 - 2 * lead)
+        : second * (own == null ? _heldMade : _heldKit) * (2 * lead - 1);
+    large = between(_colours.haze, wide, share);
+    const dark = Color(0xFF000000);
+    final received = between(dark, wide, 0.75 * share);
     near = SceneLook(
       // The widest shapes, such as caps and leaves, near the main light.
       color: own?.near[0] ?? between(_colours.ground2, large, 0.25),
@@ -36,7 +49,8 @@ class OpenPaint {
       second: own?.ground[1] ?? _colours.ground2,
       third: own?.ground[2] ?? between(_colours.ground2, large, 0.5),
       glow: bright,
-      received: received,
+      // It fills most of the picture, so the second light does not reach it.
+      received: isMain ? received : dark,
     );
     grains = [
       for (final own in [light, _colours.second])
@@ -52,7 +66,11 @@ class OpenPaint {
         ),
     ];
     // Always see-through, so that it is drawn with the glass.
-    final glowing = bright.withValues(alpha: 0.99);
+    final glowing = between(
+      bright,
+      OpenColours.shown(_colours.second, small: true),
+      lead,
+    ).withValues(alpha: 0.99);
     halo = SceneLook(color: glowing, finish: SceneFinish.halo);
     frameHalo = SceneLook(
       color: glowing,
@@ -70,6 +88,24 @@ class OpenPaint {
   /// How strong the lights are, from 0 to 1.
   final double glow;
   final double second;
+
+  /// How much of the light of large areas and halos is the second one, from 0
+  /// to 1. See [RoomLight.lead].
+  final double lead;
+
+  /// How much of the second light things nearby take when it leads. With all of
+  /// it the edge of glass 7 m away does not stand out from stems and caps. The
+  /// colours made for a world without a kit are lighter, so they take less
+  /// until its kit brings its own.
+  static const _heldKit = 0.5;
+  static const _heldMade = 0.3;
+
+  /// How strong halos are, from 0 to 1: the share of the light that leads.
+  late final double strength;
+
+  /// A large area in the light that leads. The colours made for a world without
+  /// a kit have some of it.
+  late final Color large;
 
   /// Frames, landmarks and props.
   late final SceneLook near;

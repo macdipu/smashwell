@@ -231,6 +231,11 @@ class RoomLight {
   final double glow;
   final double second;
 
+  /// How far the second light takes the place of the main one, from 0 to 1. It
+  /// leads completely when its share is larger by half, as in Test, and
+  /// not at all in rooms where the main light has at least the same share.
+  double get lead => ((second - glow) / 0.5).clamp(0, 1);
+
   /// The numbers of the landmarks that stand here.
   final List<int> landmarks;
   final int halos;

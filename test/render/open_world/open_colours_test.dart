@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,7 @@ void main() {
         OpenColours.of(2),
         glow: glow,
         second: 1,
+        lead: 0,
         own: own,
       );
       for (final (look, wanted) in [
@@ -169,6 +171,173 @@ void main() {
         } else {
           expect(least, lessThan(OpenColours.rimBelow));
           expect(look.gems[kind.index].rimWidth, greaterThan(0));
+        }
+      }
+    }
+  });
+
+  /// The looks of a world while room [room] begins, from the light of the room
+  /// before it to its own.
+  Iterable<OpenPaint> changeTo(int room, OpenColours colours) sync* {
+    final (from, to) = (
+      RoomLight.of(room == 1 ? 6 : room - 1),
+      RoomLight.of(room),
+    );
+    for (var step = 0; step <= 50; step++) {
+      yield OpenPaint(
+        colours,
+        glow: from.glow + (to.glow - from.glow) * step / 50,
+        second: from.second + (to.second - from.second) * step / 50,
+        lead: from.lead + (to.lead - from.lead) * step / 50,
+      );
+    }
+  }
+
+  /// The most of its light that a halo shows beside the thing that glows.
+  final shows = OpenColours.haloPeak * math.pow(1 - OpenColours.haloCovered, 2);
+
+  /// What a halo adds in its middle.
+  List<double> added(OpenPaint paint) => [
+    for (final v in [
+      paint.halo.color.r,
+      paint.halo.color.g,
+      paint.halo.color.b,
+    ])
+      v * paint.strength * shows,
+  ];
+
+  test('the second light leads in the Test room, and in no other', () {
+    for (final (world, own) in [
+      for (var world = 1; world <= 24; world++) (world, null),
+      for (final MapEntry(:key, :value) in OpenColours.kits.entries)
+        (key, value),
+    ]) {
+      final colours = OpenColours.of(world);
+      for (var room = 1; room <= 6; room++) {
+        final RoomLight(:glow, :second, :lead) = RoomLight.of(room);
+        final paint = OpenPaint(
+          colours,
+          glow: glow,
+          second: second,
+          lead: lead,
+          own: own,
+        );
+        final isTest = room == 6;
+        expect(lead, isTest ? 1 : 0);
+        final leads = isTest ? colours.second : colours.light;
+        final reason = 'world $world, room $room, kit ${own != null}';
+        // Halos have the whole share of the room.
+        expect(paint.strength, isTest ? 1 : glow, reason: reason);
+        for (final halo in [paint.halo, paint.frameHalo]) {
+          expect(
+            halo.color.withValues(alpha: 1),
+            OpenColours.shown(leads, small: true),
+            reason: reason,
+          );
+        }
+        // Surfaces have less of the second light, so that glass stands out.
+        final share = !isTest
+            ? glow
+            : own == null
+            ? 0.3
+            : 0.5;
+        final wide = OpenColours.shown(leads, small: false);
+        expect(paint.large, between(colours.haze, wide, share), reason: reason);
+        final received = between(const Color(0xFF000000), wide, 0.75 * share);
+        for (final look in [paint.near, paint.ground(0)]) {
+          // The far ground takes none of the second light.
+          expect(
+            look.land!.received,
+            isTest && look != paint.near ? const Color(0xFF000000) : received,
+            reason: reason,
+          );
+          // Small lights stay as they are.
+          expect(
+            look.land!.glow,
+            OpenColours.shown(colours.light, small: true),
+            reason: reason,
+          );
+        }
+      }
+    }
+  });
+
+  test('the light never jumps while a room begins', () {
+    for (var world = 1; world <= 24; world++) {
+      for (var room = 2; room <= 6; room++) {
+        OpenPaint? last;
+        for (final paint in changeTo(room, OpenColours.of(world))) {
+          if (last != null) {
+            final reason = 'world $world, room $room';
+            // One of 50 steps in 3 s, so about three frames.
+            expect(
+              colourDistance(paint.large, last.large),
+              lessThan(0.02),
+              reason: reason,
+            );
+            for (final (look, before) in [
+              (paint.near, last.near),
+              (paint.ground(0), last.ground(0)),
+            ]) {
+              final (a, b) = (look.land!.received, before.land!.received);
+              for (final (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)]) {
+                expect(x, closeTo(y, 0.025), reason: reason);
+              }
+            }
+            final (now, before) = (added(paint), added(last));
+            for (var i = 0; i < 3; i++) {
+              expect(now[i], closeTo(before[i], 0.015), reason: reason);
+            }
+          }
+          last = paint;
+        }
+      }
+    }
+  });
+
+  test('all things stand out from the light at every moment of a room', () {
+    final limits = open['standOut'] as _Json;
+    final items = style['items'] as _Json;
+    final things = [
+      (
+        'glass',
+        limits['glass'] as num,
+        _hex(((style['glass'] as _Json)['glass'] as _Json)['edgeColour']),
+      ),
+      for (final MapEntry(:key, :value) in (style['gems'] as _Json).entries)
+        (key, limits['gems'] as num, _hex((value as _Json)['colour'])),
+      for (final MapEntry(:key, :value) in items.entries)
+        (
+          key,
+          limits[key == 'ball' ? 'ball' : 'powerUps'] as num,
+          _hex((value as _Json)['colour']),
+        ),
+    ];
+    expect(things, hasLength(8));
+    for (var world = 1; world <= 24; world++) {
+      final own = OpenColours.of(world);
+      for (var room = 1; room <= 6; room++) {
+        for (final paint in changeTo(room, own)) {
+          final light = added(paint);
+          final behind = [
+            paint.large,
+            for (final under in [own.ground, own.ground2])
+              Color.from(
+                alpha: 1,
+                red: math.min(1, under.r + light[0]),
+                green: math.min(1, under.g + light[1]),
+                blue: math.min(1, under.b + light[2]),
+              ),
+          ];
+          for (final (name, limit, colour) in things) {
+            for (final under in behind) {
+              expect(
+                colourDistance(colour, under),
+                greaterThanOrEqualTo(limit),
+                reason: 'world $world, room $room, $name',
+              );
+            }
+          }
         }
       }
     }

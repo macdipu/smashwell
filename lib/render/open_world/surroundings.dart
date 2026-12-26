@@ -123,6 +123,7 @@ class Surroundings {
         ..light(
           from.glow + (now.glow - from.glow) * change,
           from.second + (now.second - from.second) * change,
+          from.lead + (now.lead - from.lead) * change,
         )
         ..drawGround(
           camera,
@@ -133,7 +134,7 @@ class Surroundings {
     }
     if (next != null && !identical(next, here)) {
       final light = RoomLight.of(_route.after.room);
-      next.light(light.glow, light.second);
+      next.light(light.glow, light.second, light.lead);
       // Seen past the end of a well. From one open place to the next, both
       // grounds hide in the haze at the border instead.
       final away = state.roomEndDepth - camera;

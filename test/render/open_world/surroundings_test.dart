@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/open_world/halos.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/open_world/open_paint.dart';
 import 'package:smashwell/render/open_world/open_place.dart';
+import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/well_models.dart';
@@ -273,25 +276,112 @@ void main() {
     await start({2});
     final colours = OpenColours.of(2);
     final own = OpenColours.kits[2];
-    final (from, to) = (RoomLight.of(2), RoomLight.of(3));
-    expect(from.glow, isNot(to.glow));
-    for (final (into, share) in [(0.0, 0.0), (6.9, 0.5), (13.8, 1.0)]) {
-      await draw(at(2, 3, into));
+    // In room 6, Test, the second light takes over.
+    for (final room in [3, 6]) {
+      final (from, to) = (RoomLight.of(room - 1), RoomLight.of(room));
+      expect(from.glow, isNot(to.glow));
+      expect(from.second, isNot(to.second));
+      final seen = <Color>{};
+      for (final (into, share) in [(0.0, 0.0), (6.9, 0.5), (13.9, 1.0)]) {
+        await draw(at(2, room, into));
+        final wanted = OpenPaint(
+          colours,
+          glow: from.glow + (to.glow - from.glow) * share,
+          second: from.second + (to.second - from.second) * share,
+          lead: from.lead + (to.lead - from.lead) * share,
+          own: own,
+        );
+        final frame = renderer.groups.firstWhere(
+          (group) => identical(group.model, kits[2]!.frame),
+        );
+        final received = frame.look.land!.received;
+        expect(
+          received,
+          wanted.near.land!.received,
+          reason: 'room $room, $into m',
+        );
+        seen.add(received);
+        expect(frame.look.color, own!.near.first);
+      }
+      expect(seen, hasLength(3));
+    }
+  });
+
+  test('halos are as strong as the light that leads', () async {
+    await start({2});
+    final state = at(2, 6, 60)..panes.add(FakePane(id: 1, depth: 1084));
+    await draw(state);
+    final place = OpenPlace(renderer, kits[2]!, balance);
+    final route = Route(balance.worldCount)..follow(state);
+    final halos = Halos(
+      renderer,
+      fovDegrees: balance.physics.verticalFovDegrees,
+      aspect: balance.levels.narrowestScreen,
+    );
+    List<(bool, double)> show(double glow, double second, double lead) {
+      place.light(glow, second, lead);
+      halos.begin();
+      place.draw(state, route, state.cameraDepth, Allowance(), halos, now: 0);
+      halos.end(state.cameraDepth, Halos.most);
+      return [for (final halo in halos.shown) (halo.isFrame, halo.strength)];
+    }
+
+    final full = show(1, 0.5, 0);
+    expect(full.where((halo) => halo.$1), isNotEmpty);
+    expect(full.where((halo) => !halo.$1), isNotEmpty);
+    // The share of the main light no longer counts in Test.
+    expect(show(0.5, 1, 1), full);
+    expect(show(0.5, 1, 0), isNot(full));
+  });
+
+  test('a change of either light or the lead reaches all looks', () async {
+    await start({2});
+    await draw(at(2, 6, 60));
+    final colours = OpenColours.of(2);
+    final kit = kits[2]!;
+    renderer.slots.clear();
+    renderer.groups.clear();
+    final place = OpenPlace(renderer, kit, balance);
+    final frame = renderer.groups.first;
+    final points = renderer.groups.skip(renderer.groups.length - 2);
+    final ground = renderer.slots.first;
+    for (final (glow, second, lead) in [
+      (0.5, 0.4, 1.0),
+      // Only the second light, then only the lead, then only the main one.
+      (0.5, 1.0, 1.0),
+      (0.5, 1.0, 0.2),
+      (0.9, 1.0, 0.2),
+    ]) {
+      place
+        ..light(glow, second, lead)
+        ..drawGround(1000, Allowance(), progress: 0, extraHaze: 0);
       final wanted = OpenPaint(
         colours,
-        glow: from.glow + (to.glow - from.glow) * share,
-        second: 1,
-        own: own,
+        glow: glow,
+        second: second,
+        lead: lead,
+        own: OpenColours.kits[2],
       );
-      final frame = renderer.groups.firstWhere(
-        (group) => identical(group.model, kits[2]!.frame),
-      );
+      final reason = '$glow, $second, $lead';
       expect(
         frame.look.land!.received,
         wanted.near.land!.received,
-        reason: '$into m',
+        reason: reason,
       );
-      expect(frame.look.color, own!.near.first);
+      expect(ground.model, same(kit.ground));
+      expect(
+        ground.look!.land!.received,
+        wanted.ground(0).land!.received,
+        reason: reason,
+      );
+      // The points of the main light, then those of the second.
+      expect(
+        [for (final group in points) group.look.land!.glow],
+        [
+          for (final light in [colours.light, colours.second])
+            OpenColours.shown(light, small: true),
+        ],
+      );
     }
   });
 

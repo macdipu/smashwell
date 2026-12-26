@@ -136,7 +136,14 @@ The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that
 | 2/3 | `groundColour2` with 18% of the second light: stems, wood and stone | `groundColour2` with 50% of the large main light |
 | 1 | The small main light. It has less haze | The same |
 
-The large main light is mixed with the haze by the share of the room. The second light shows in points and in slot 2/3. A model cannot say that a glowing part has the second light or is a large one.
+The large main light is mixed with the haze by the share of the room. A model cannot say that a glowing part has the second light or is a large one, so parts in slot 1 always have the main light.
+
+**The light that leads (T029g).** `RoomLight.lead` says how far the second light takes the place of the main one: the difference of their shares, divided by 0.5, from 0 to 1. That is 1 in Test and 0 in all other rooms, which look exactly as they would without a second light. In the first 3 s of a room it changes with the shares, without a step. `OpenPaint` works out the colours, so it costs no draw call and nothing in the shader.
+
+- **Halos** go from one light to the other and have its full share: 100% in Test, where the main light has 50%.
+- **What is near** receives the main light until the middle of the change, and the second one after it. Both together would be too light behind the edges of glass. It takes 50% of the second light with the own colours of a kit, and 30% with the colours of the table.
+- **The far ground** receives none of the second light. It is behind most of the edge of a pane, and a lit river there was the main reason for places under the limit.
+- The points of each light, slot 2/3 of what is near, and all small lights stay as they are.
 
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
 
@@ -147,11 +154,11 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 | What | Limit | 1080 pixels | 360 pixels |
 | --- | --- | --- | --- |
 | Ball, w02 | 0.22 | 0.325, 0.438, 0.428 | 0.311, 0.415, 0.341 |
-| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.380 | 0.246, 0.378, 0.299 |
+| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.385 | 0.246, 0.378, 0.299 |
 | Ball, w12 | 0.22 | 0.348, 0.475, 0.468 | 0.333, 0.451, 0.376 |
 | Ball on Heart glass, w12 | 0.22 | 0.260, 0.420, 0.391 | 0.246, 0.398, 0.309 |
-| Edge of flat glass, w02 | 0.25 | 0.255, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
-| Edge of Heart glass, w12 | 0.25 | 0.354, 0.531, 0.704 | 0.353, 0.526, 0.593 |
+| Edge of flat glass, w02 | 0.25 | 0.265, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
+| Edge of Heart glass, w12 | 0.25 | 0.345, 0.531, 0.704 | 0.353, 0.526, 0.593 |
 
 Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
 
@@ -159,8 +166,29 @@ Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30
 | --- | --- | --- | --- |
 | Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
 | Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
-| Star | 0.301, 0.226, 0.193 | 0.363, 0.251, 0.249 | 0.279, 0.198, 0.183 |
+| Star | 0.301, 0.226, 0.193 | 0.366, 0.247, 0.251 | 0.279, 0.198, 0.183 |
 | Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+
+The 360 pixels are from before the second light led. Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
+
+**Edges of glass in Test (T029g).** Limit 0.25, at 1080 pixels:
+
+| World | Measured | Lowest |
+| --- | --- | --- |
+| w02 | All of Test: every 1.5 m, panes 6.5, 7, 7.5 and 8 m away, three turns | 0.2529, 42 m into the room, 7 m away; then 0.2545 at 0 m, 7.5 m away |
+| w07 | 24 places at 7 m, and the worst ones again at 6.5 and 7 m in two turns | 0.2503, 117.1 m into the room, 6.5 m away |
+| w24 | The same | 0.2530, 162.8 m into the room, 7 m away |
+| The other 20 without a kit, not w12 | 24 places at 7 m, one turn | 0.2682, w17 |
+
+The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.184 for a power-up beside glass (Rain, w24).
+
+`open_world_test.dart` repeats the nine worst places of w02 and one place of each other world. For the whole scan add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about a quarter of an hour.
+
+**Known to be under 0.25.** The second light does not cause the first two, since those rooms look as they did before it:
+
+- **w02, rooms 1 to 5**, 46 places in each at 7 and 8 m: Calm 0.2370 at 37.5 m, Push 0.2448 at 97.5 m (8 m away), Meet 0.2458 at 133.5 m and 0.2492 at 109.5 m, Mix 0.2463 at 7.5 m.
+- **Calm of worlds without a kit**, 12 places at 7 m: w07 0.229, w17 0.244, w15 0.245, w19 0.248, w04 0.248, w24 0.249, w14 0.249; w07 also in Meet 0.234 and Push 0.236. The kit task of each world must measure all its rooms again.
+- **The last metres before a walled world**, where the pane is already in that world: down to 0.184 (w06) in 11 of the worlds without a kit. The walls behind the pane are probably the reason, so measure it again when the next world has its kit.
 
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
 
