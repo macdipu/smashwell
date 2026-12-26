@@ -138,10 +138,11 @@ The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that
 
 The large main light is mixed with the haze by the share of the room. A model cannot say that a glowing part has the second light or is a large one, so parts in slot 1 always have the main light.
 
-**The light that leads (T029g).** `OpenPaint` works out which of the two lights gives halos, the light received (green channel) and the parts of the large light in the table. That is the main light while its share of the room is at least that of the second, so in all rooms but Test. In Test the second light takes over. How much it leads is the difference of the shares, divided by 0.5 and at most 1, so the colours go over without a step while the shares change in the first 3 s. It costs no draw call and nothing in the shader.
+**The light that leads (T029g).** `RoomLight.lead` says how far the second light takes the place of the main one: the difference of their shares, divided by 0.5, from 0 to 1. That is 1 in Test and 0 in all other rooms, which look exactly as they would without a second light. In the first 3 s of a room it changes with the shares, without a step. `OpenPaint` works out the colours, so it costs no draw call and nothing in the shader.
 
-- Halos have the full share of the light that leads: 100% in Test, where the main light has 50%.
-- Surfaces take 60% of the second light with the own colours of a kit, and 30% with the colours of the table. With 100% the edge of flat glass at 7 m had 0.242 in w02 and down to 0.206 in other worlds, and it needs 0.25. When a world gets its own `kitColours`, it takes the 60%, so measure its Test room again.
+- **Halos** go from one light to the other and have its full share: 100% in Test, where the main light has 50%.
+- **What is near** receives the main light until the middle of the change, and the second one after it. Both together would be too light behind the edges of glass. It takes 50% of the second light with the own colours of a kit, and 30% with the colours of the table.
+- **The far ground** receives none of the second light. It is behind most of the edge of a pane, and a lit river there was the main reason for places under the limit.
 - The points of each light, slot 2/3 of what is near, and all small lights stay as they are.
 
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
@@ -168,19 +169,7 @@ Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30
 | Star | 0.301, 0.226, 0.193 | 0.362, 0.244, 0.243 | 0.279, 0.198, 0.183 |
 | Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
 
-The Test room, where the second light leads, was measured in the colours of all 24 worlds with the kit of w02, at four places and 7, 15 and 30 m. These are the lowest values at 1080 pixels:
-
-| What | Limit | Lowest | In |
-| --- | --- | --- | --- |
-| Edge of flat glass | 0.25 | 0.255 | w24, then w02 0.256 and w07 0.257 |
-| Edge of Heart glass | 0.25 | 0.377 | w12 |
-| Ball, on flat glass | 0.22 | 0.354, 0.269 | w01 |
-| Gems, alone | 0.14 | 0.264 | w01, jade |
-| Gems, with glass above or below | 0.14 | 0.174 | w01, jade |
-| Power-ups, with glass above or below | 0.14 | 0.183 | w24, Rain |
-
-The 360 pixels in the first table are from before the second light led.
-
+@@TEST@@
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
 
 ### Where things stand
