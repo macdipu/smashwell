@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 /// Light that a model of a kit throws around itself: the middle of the disc in
@@ -14,7 +16,44 @@ class KitPlan {
     required this.props,
     required this.goesOn,
     required this.halos,
+    this._borrowed = const {},
   });
+
+  /// The plan of an endless world, from the [plans] of the [kits] that it takes
+  /// things from. Only what is of its first kit has halos.
+  factory KitPlan.mixed(EndlessKits kits, Map<int, KitPlan> plans) {
+    final own = plans[kits.kit]!;
+    final guest = plans[kits.landmarkKit];
+    final marks = guest == null ? own.landmarks : math.min(own.landmarks, 2);
+    final borrowed = <String, (int, String)>{
+      if (guest != null)
+        markName(marks + 1): (
+          kits.landmarkKit!,
+          markName(math.min(guest.landmarks, 3)),
+        ),
+      for (final (i, (:kit, :prop)) in kits.props.indexed)
+        thingName(i + 1): (kit, thingName(math.min(prop, plans[kit]!.props))),
+    };
+    return KitPlan._(
+      landmarks: guest == null ? marks : marks + 1,
+      props: kits.props.length,
+      goesOn: List.unmodifiable([
+        for (final number in own.goesOn)
+          if (number <= marks) number,
+        // Its pieces stand on each other here too.
+        if (guest != null &&
+            guest.goesOn.contains(math.min(guest.landmarks, 3)))
+          marks + 1,
+      ]),
+      halos: {
+        for (var i = 1; i <= marks; i++)
+          markName(i): own.halos[markName(i)] ?? const [],
+        for (final MapEntry(:key, value: (kit, name)) in borrowed.entries)
+          if (kit == kits.kit) key: own.halos[name] ?? const [],
+      },
+      borrowed: borrowed,
+    );
+  }
 
   factory KitPlan.parse(String json) {
     final file = jsonDecode(json);
@@ -93,6 +132,20 @@ class KitPlan {
   /// By `mark_NN` or `thing_NN`.
   final Map<String, List<KitHalo>> halos;
 
+  /// Where models of an endless world come from that are not the ones of its
+  /// first kit with the same name.
+  final Map<String, (int, String)> _borrowed;
+
+  /// The file of a [model] of this plan, whose own kit is that of [world].
+  String fileOf(int world, String model) {
+    final (kit, name) = _borrowed[model] ?? (world, model);
+    return '${fileName(kit, name)}.glb';
+  }
+
+  /// Whether a [model] is from another kit than that of [world].
+  bool isBorrowed(int world, String model) =>
+      (_borrowed[model]?.$1 ?? world) != world;
+
   /// The models of the kit, in the order of [OpenKit.all].
   List<String> get models => [
     'ground_01',
@@ -104,10 +157,14 @@ class KitPlan {
 
 /// A model of a kit that stands somewhere, with the light around it.
 class KitPiece {
-  KitPiece(this.model, this.halos);
+  KitPiece(this.model, this.halos, {this.isBorrowed = false});
 
   final SceneModel model;
   final List<KitHalo> halos;
+
+  /// Whether it is from another kit than the ground. Then nothing on it glows,
+  /// so that the place has one thing that does.
+  final bool isBorrowed;
 
   final Map<double, double> _standOffs = {};
 
@@ -123,19 +180,24 @@ class KitPiece {
 
 /// The kit of one open world, ready to be drawn.
 class OpenKit {
-  OpenKit(this.world, this.plan, this.all)
+  OpenKit(this.world, this.plan, this.all, {int? kit})
     : assert(all.length == plan.models.length, 'one for each name'),
       ground = all[0],
       frame = all[1],
       marks = [
         for (var i = 1; i <= plan.landmarks; i++)
-          KitPiece(all[1 + i], plan.halos[KitPlan.markName(i)] ?? const []),
+          KitPiece(
+            all[1 + i],
+            plan.halos[KitPlan.markName(i)] ?? const [],
+            isBorrowed: plan.isBorrowed(kit ?? world, KitPlan.markName(i)),
+          ),
       ],
       things = [
         for (var i = 1; i <= plan.props; i++)
           KitPiece(
             all[1 + plan.landmarks + i],
             plan.halos[KitPlan.thingName(i)] ?? const [],
+            isBorrowed: plan.isBorrowed(kit ?? world, KitPlan.thingName(i)),
           ),
       ];
 
@@ -143,6 +205,8 @@ class OpenKit {
   /// so groups that are not needed cost nothing, and small ones waste little.
   static const framesTogether = 6;
 
+  /// From 1, or the `id` of an [EndlessWorld]. Then [KitPlan.mixed] is its
+  /// plan, and `kit` in the constructor the kit that gives the ground.
   final int world;
   final KitPlan plan;
 

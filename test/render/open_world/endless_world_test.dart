@@ -22,15 +22,17 @@ const _values = String.fromEnvironment(
   defaultValue: 'tools/assets/lib/endless_values.txt',
 );
 
-/// How many seeds in a row are tried, from 0. The acceptance of T029d is 10,000:
-/// less with `--dart-define=ENDLESS_SEEDS=500`.
+/// How many seeds in a row are tried, from 0. Fewer with
+/// `--dart-define=ENDLESS_SEEDS=500`.
 const _seeds = int.fromEnvironment('ENDLESS_SEEDS', defaultValue: 10000);
 
 /// Rooms of each of these seeds.
 const _rooms = 4;
 
-String _hex(Color color) =>
-    '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).toUpperCase().padLeft(6, '0')}';
+String _hex(Color color) {
+  final digits = (color.toARGB32() & 0xFFFFFF).toRadixString(16);
+  return '#${digits.toUpperCase().padLeft(6, '0')}';
+}
 
 String _key(int world) => 'w${'$world'.padLeft(2, '0')}';
 
@@ -236,9 +238,11 @@ void main() {
       ('walled', inWell),
       ('from the world before', neighbours),
     ]) {
-      debugPrint(
-        '$name: ${[for (final MapEntry(:key, value: (value, where)) in least.found.entries) '$key ${value.toStringAsFixed(4)} ($where)'].join(', ')}',
-      );
+      final values = [
+        for (final MapEntry(:key, value: (value, where)) in least.found.entries)
+          '$key ${value.toStringAsFixed(4)} ($where)',
+      ];
+      debugPrint('$name: ${values.join(', ')}');
     }
     debugPrint('$tries tries at most, $longest at most for one world');
     // Written out, so that a wrong limit in the data is noticed as well.

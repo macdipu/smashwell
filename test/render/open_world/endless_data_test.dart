@@ -28,12 +28,16 @@ String _made(_Json style) {
   );
   final worlds = (style['worlds'] as _Json).values.cast<_Json>();
   final screens = open['screens'] as _Json;
-  String limits(_Json own) =>
-      '(${[
-        for (final key in ['glass', 'gems', 'ball', 'powerUps']) '$key: ${_number(own[key] ?? 0)}',
-      ].join(', ')})';
+  String named(_Json own, List<String> keys) {
+    final parts = [for (final key in keys) '$key: ${_number(own[key] ?? 0)}'];
+    return '(${parts.join(', ')})';
+  }
+
+  String limits(Object? own) =>
+      named(own! as _Json, ['glass', 'gems', 'ball', 'powerUps']);
+
   final text = StringBuffer('''
-// Made from \`endless\`, \`openWorlds\` and the limits beside them in
+// Made from `endless`, `openWorlds` and the limits beside them in
 // tools/assets/style.json. Do not edit it:
 // test/render/open_world/endless_data_test.dart checks it and can write it
 // again.
@@ -62,17 +66,17 @@ typedef ScreenRule = ({
   double most,
 });
 
-/// The numbers by which a seed makes a world. \`docs/style.md\` says what they
-/// mean, and \`EndlessWorld\` uses them.
+/// The numbers by which a seed makes a world. `docs/style.md` says what they
+/// mean, and `EndlessWorld` uses them.
 abstract final class EndlessData {
   static const worldCount = ${worlds.length};
 ''');
-  void add(String name, String value) =>
-      text.writeln('static const $name = $value;');
+  void line(String own) => text.writeln(own);
+  void add(String name, String value) => line('static const $name = $value;');
   for (final key in ['runStream', 'worldStream', 'tries', 'guestPercent']) {
     add(key, '${walled[key]}');
   }
-  text.writeln('static const List<int> kitSteps = ${walled['kitSteps']};');
+  line('static const List<int> kitSteps = ${walled['kitSteps']};');
   for (final key in [
     'hueFromLastWorld',
     'hueStep',
@@ -93,31 +97,25 @@ abstract final class EndlessData {
   for (final key in ['darkTurns', 'accentTurns']) {
     add(key, _numbers(walled[key]));
   }
-  text.writeln('static const List<EndlessBand> bands = [');
+  line('static const List<EndlessBand> bands = [');
   for (final band in (walled['bands'] as _Json).values.cast<_Json>()) {
-    text.writeln(
-      '(light: ${_range(band['light'])}, strength: ${_range(band['strength'])}, '
-      'darkLight: ${_range(band['darkLight'])}),',
-    );
+    line('(light: ${_range(band['light'])},');
+    line('strength: ${_range(band['strength'])},');
+    line('darkLight: ${_range(band['darkLight'])}),');
   }
-  text.writeln('];\n\n/// Hues that must not be too dark or too light.');
-  text
-    ..writeln('static const List<')
-    ..writeln('({double hue, double within, double least, double most})')
-    ..writeln('> zones = [');
+  line('];\n\n/// Hues that must not be too dark or too light.');
+  line('static const List<');
+  line('({double hue, double within, double least, double most})');
+  line('> zones = [');
   for (final zone in (walled['zones'] as List).cast<_Json>()) {
-    text.writeln(
-      '(${[
-        for (final key in ['hue', 'within', 'least', 'most']) '$key: ${_number(zone[key])}',
-      ].join(', ')}),',
-    );
+    line('${named(zone, ['hue', 'within', 'least', 'most'])},');
   }
-  text.writeln('];\n\n/// Landmarks are borrowed only inside a family.');
-  text.writeln('static const families = [');
+  line('];\n\n/// Landmarks are borrowed only inside a family.');
+  line('static const families = [');
   for (final world in worlds) {
-    text.writeln("'${world['family']}',");
+    line("'${world['family']}',");
   }
-  text.writeln('];\n\n// openWorlds.endless');
+  line('];\n\n// openWorlds.endless');
   for (final key in [
     'light',
     'strength',
@@ -134,24 +132,18 @@ abstract final class EndlessData {
     add(key, _numbers(places[key]));
   }
   add('groundStep', _number(places['groundStep']));
-  text.writeln(
-    '\n/// In an open world, from large areas and from small lights.',
-  );
+  line('\n/// In an open world, from large areas and from small lights.');
   for (final key in ['standOut', 'standOutSmall']) {
-    text.writeln(
-      'static const EndlessLimits $key = ${limits(open[key] as _Json)};',
-    );
+    line('static const EndlessLimits $key = ${limits(open[key])};');
   }
-  text
-    ..writeln('\n/// In a walled well.')
-    ..writeln(
-      'static const EndlessLimits standOutInWell = '
-      '${limits(style['standOut'] as _Json)};',
-    )
-    ..writeln('\n/// Nearer than this to a wall, a gem gets a white rim.');
+  line('\n/// In a walled well.');
+  line(
+    'static const EndlessLimits standOutInWell = ${limits(style['standOut'])};',
+  );
+  line('\n/// Nearer than this to a wall, a gem gets a white rim.');
   add('rimBelow', _number((style['gemRim'] as _Json)['closeBelowDistance']));
-  text.writeln('\n/// openWorlds.screens');
-  text.writeln('static const Map<String, ScreenRule> screens = {');
+  line('\n/// openWorlds.screens');
+  line('static const Map<String, ScreenRule> screens = {');
   for (final key in [
     'fill',
     'line',
@@ -161,13 +153,13 @@ abstract final class EndlessData {
     'number',
   ]) {
     final rule = screens[key] as _Json;
-    text.writeln(
+    line(
       "'$key': (from: '${rule['from']}', light: ${_number(rule['light'])}, "
       'strength: ${_number(rule['strength'])}, '
       'most: ${_number(rule['most'])}),',
     );
   }
-  text.writeln('};\n}');
+  line('};\n}');
   return '$text';
 }
 

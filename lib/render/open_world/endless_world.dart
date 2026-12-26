@@ -42,6 +42,39 @@ class EndlessWorld {
     return _kept[id] = EndlessWorld._make(seed, room);
   }
 
+  factory EndlessWorld._make(int seed, int room) {
+    final number = room - 1;
+    final run = SeededRandom(seed, stream: EndlessData.runStream);
+    const last = EndlessData.hueFromLastWorld;
+    final firstHue =
+        Oklab.of(WorldLook.of(world: _worlds, room: 1).wall.color).hue +
+        run.between((last, 360 - last));
+    final firstBand = run.nextInt(EndlessData.bands.length);
+    final step = run.pick(EndlessData.kitSteps);
+    // Never the kit of the last designed world first.
+    final firstKit = run.nextInt(_worlds - 1);
+
+    final luck = SeededRandom(seed, stream: EndlessData.worldStream + number);
+    final band =
+        EndlessData.bands[(firstBand + number) % EndlessData.bands.length];
+    final kits = _chooseKits(luck, 1 + (firstKit + step * number) % _worlds);
+    final (wall, wallTries) = _wallColours(
+      luck,
+      firstHue + EndlessData.hueStep * number,
+      band,
+    );
+    final (colours, openTries) = _openColours(seed, number, kits.kit);
+    return EndlessWorld._(
+      seed,
+      room,
+      kits,
+      wall,
+      wallTries,
+      colours,
+      openTries,
+    );
+  }
+
   /// The world with this [id].
   factory EndlessWorld.byId(int id) =>
       _kept[id] ?? EndlessWorld.of(-id ~/ _rooms, -id % _rooms);
@@ -51,7 +84,7 @@ class EndlessWorld {
   static final Map<int, EndlessWorld> _kept = {};
 
   /// Rooms that an id can tell apart. They last for a year.
-  static const _rooms = 1 << 20;
+  static const int _rooms = 1 << 20;
 
   /// The number of this world among all that are drawn. Designed worlds count
   /// from 1, so those of all seeds are below 0.
@@ -97,39 +130,6 @@ class EndlessWorld {
   late final WorldLook place = WorldLook.inPlace(colours);
 
   late final SceneLook openingRing = SceneLook(color: colours.openingRing);
-
-  factory EndlessWorld._make(int seed, int room) {
-    final number = room - 1;
-    final run = SeededRandom(seed, stream: EndlessData.runStream);
-    const last = EndlessData.hueFromLastWorld;
-    final firstHue =
-        Oklab.of(WorldLook.of(world: _worlds, room: 1).wall.color).hue +
-        run.between((last, 360 - last));
-    final firstBand = run.nextInt(EndlessData.bands.length);
-    final step = run.pick(EndlessData.kitSteps);
-    // Never the kit of the last designed world first.
-    final firstKit = run.nextInt(_worlds - 1);
-
-    final luck = SeededRandom(seed, stream: EndlessData.worldStream + number);
-    final band =
-        EndlessData.bands[(firstBand + number) % EndlessData.bands.length];
-    final kits = _chooseKits(luck, 1 + (firstKit + step * number) % _worlds);
-    final (wall, wallTries) = _wallColours(
-      luck,
-      firstHue + EndlessData.hueStep * number,
-      band,
-    );
-    final (colours, openTries) = _openColours(seed, number, kits.kit);
-    return EndlessWorld._(
-      seed,
-      room,
-      kits,
-      wall,
-      wallTries,
-      colours,
-      openTries,
-    );
-  }
 
   static const int _worlds = EndlessData.worldCount;
 
@@ -343,7 +343,7 @@ class EndlessWorld {
 
 /// Which kits an endless world takes its things from, by their world.
 class EndlessKits {
-  const EndlessKits({
+  EndlessKits({
     required this.kit,
     required this.landmarkKit,
     required this.props,
@@ -359,7 +359,11 @@ class EndlessKits {
   final List<({int kit, int prop})> props;
 
   /// All of them.
-  Set<int> get all => {kit, ?landmarkKit, for (final prop in props) prop.kit};
+  late final Set<int> all = {
+    kit,
+    ?landmarkKit,
+    for (final prop in props) prop.kit,
+  };
 }
 
 extension on SeededRandom {

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/kit.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
@@ -47,6 +48,10 @@ class FolderKits implements KitSource {
 }
 
 /// Holds the kits of the worlds near the camera, and no others.
+///
+/// A designed world is known by its number, from 1, and an endless one by its
+/// [EndlessWorld.id]. An endless world counts as one kit of its own, with only
+/// the models that it shows.
 class KitLibrary {
   KitLibrary(this._source);
 
@@ -102,9 +107,13 @@ class KitLibrary {
   /// Whether no world is open, now or later.
   bool get isEmpty => _source.worlds.isEmpty;
 
-  /// Whether [world] is an open place. If not, it is drawn as a walled well.
+  /// Whether [world] is an open place. If not, it is drawn as a walled well. An
+  /// endless one is open only if every kit is made that it takes things from.
   bool has(int world) =>
-      _source.worlds.contains(world) && !_failed.contains(world);
+      (world < 0
+          ? _source.worlds.containsAll(EndlessWorld.byId(world).kits.all)
+          : _source.worlds.contains(world)) &&
+      !_failed.contains(world);
 
   /// The kit of [world], or null while it is not ready or if it is walled.
   OpenKit? operator [](int world) => has(world) ? _kits[world] : null;
@@ -240,12 +249,23 @@ class KitLibrary {
   }
 
   Future<OpenKit> _read(SceneRenderer renderer, int world) async {
-    Future<Uint8List> file(String rest) =>
-        _source.read(KitPlan.fileName(world, rest));
-    final plan = KitPlan.parse(String.fromCharCodes(await file('kit.json')));
-    final models = await renderer.readLand(
-      await Future.wait([for (final name in plan.models) file('$name.glb')]),
+    Future<KitPlan> planOf(int kit) async => KitPlan.parse(
+      String.fromCharCodes(
+        await _source.read(KitPlan.fileName(kit, 'kit.json')),
+      ),
     );
-    return OpenKit(world, plan, models);
+    final mix = world < 0 ? EndlessWorld.byId(world).kits : null;
+    final kit = mix?.kit ?? world;
+    final plan = mix == null
+        ? await planOf(kit)
+        : KitPlan.mixed(mix, {
+            for (final from in mix.all) from: await planOf(from),
+          });
+    final models = await renderer.readLand(
+      await Future.wait([
+        for (final name in plan.models) _source.read(plan.fileOf(kit, name)),
+      ]),
+    );
+    return OpenKit(world, plan, models, kit: kit);
   }
 }

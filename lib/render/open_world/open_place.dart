@@ -28,7 +28,7 @@ class _Spot {
 
   final SceneSlot slot;
   int number = -1;
-  int room = -1;
+  RoomPlace? at;
 
   /// Null if nothing stands there.
   KitPiece? piece;
@@ -225,7 +225,7 @@ class OpenPlace {
     _drawThings(state, route, camera, allowance, halos);
   }
 
-  bool _isHere(Route route, double depth) => route.at(depth).world == world;
+  bool _isHere(Route route, double depth) => route.idAt(depth) == world;
 
   /// Every pane, door and set of rods has one, around the axis and never around
   /// the pane, so that it is never inside the play zone. What swings, slides or
@@ -327,11 +327,11 @@ class OpenPlace {
       final own = number % 2;
       final part = _grains[own].parts[number ~/ 2 % _grainsTogether];
       final depth = number * _grainMetres;
-      final (world: at, :room) = route.at(depth);
+      final at = route.at(depth);
       // Of 16 in a row, the same ones stay when there are fewer.
       final order = (number ~/ 2 * 3 % 8) * 2 + own;
       part.visible =
-          at == world && order < RoomLight.of(room).points * 16 ~/ 64;
+          at.idIn(route.seed) == world && order < at.light.points * 16 ~/ 64;
       if (!part.visible) continue;
       seen[own] = true;
       final place = _grainPlaces[number % (2 * _grainsTogether)];
@@ -363,8 +363,9 @@ class OpenPlace {
       if (!_show(
         spot,
         number,
+        route,
         route.at(top + markMetres / 2),
-        () => _chooseMark(spot, column, number, route),
+        () => _chooseMark(spot, column, number),
         top: top - camera,
         camera: camera,
         allowance: allowance,
@@ -376,7 +377,7 @@ class OpenPlace {
   }
 
   /// Puts what stands there into [spot].
-  void _chooseMark(_Spot spot, _Column column, int number, Route route) {
+  void _chooseMark(_Spot spot, _Column column, int number) {
     final random = SeededRandom(
       number & 0xffffffff,
       stream: _markStream + column.index,
@@ -392,7 +393,7 @@ class OpenPlace {
       turn = column.turn;
     } else {
       final numbers = [
-        for (final number in RoomLight.of(spot.room).landmarks)
+        for (final number in spot.at!.light.landmarks)
           if (number <= kit.marks.length && !goesOn.contains(number)) number,
       ];
       if (numbers.isEmpty) {
@@ -430,6 +431,7 @@ class OpenPlace {
       if (!_show(
         spot,
         number,
+        route,
         route.at(depth),
         () => _chooseThing(spot, number, depth),
         // The highest is 3.1 m.
@@ -446,7 +448,7 @@ class OpenPlace {
 
   void _chooseThing(_Spot spot, int number, double depth) {
     final random = SeededRandom(number, stream: _thingStream);
-    if (random.nextDouble() >= RoomLight.of(spot.room).props) {
+    if (random.nextDouble() >= spot.at!.light.props) {
       spot.piece = null;
       return;
     }
@@ -479,6 +481,7 @@ class OpenPlace {
   bool _show(
     _Spot spot,
     int number,
+    Route route,
     RoomPlace at,
     void Function() choose, {
     required double top,
@@ -487,11 +490,11 @@ class OpenPlace {
     bool Function()? hidden,
   }) {
     spot.slot.visible = false;
-    if (at.world != world || top > reach) return false;
-    if (spot.number != number || spot.room != at.room) {
+    if (at.idIn(route.seed) != world || top > reach) return false;
+    if (spot.number != number || spot.at != at) {
       spot
         ..number = number
-        ..room = at.room;
+        ..at = at;
       choose();
     }
     final piece = spot.piece;
@@ -499,7 +502,7 @@ class OpenPlace {
     if (hidden?.call() ?? false) return false;
     if (!allowance.take(piece.model.triangleCount)) return false;
     spot.slot
-      ..show(piece.model, paint.near)
+      ..show(piece.model, piece.isBorrowed ? paint.borrowed : paint.near)
       ..visible = true;
     return true;
   }
