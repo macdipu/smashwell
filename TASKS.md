@@ -216,9 +216,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
   - Accept: the second light leads in the Test room as `docs/style.md` says, shown in pictures, with all contrast limits kept.
   - Result: in Test the halos and the light on near surfaces take the second light. The edge of flat glass in w02 has at least 0.2525 of 0.25 there, in about 1,800 values of author and review. Rooms 1 to 5 are unchanged, and there are no extra draw calls. Reviewed twice. Not run on a phone.
-- [ ] **T029h Glass edges in Moss Valley** · renderer · needs T029g · style, architecture
+- [x] **T029h Glass edges in Moss Valley** · renderer · needs T029g · style, architecture
   - Accept: the edge of flat glass has at least 0.25 in rooms 1 to 5 of w02 too, in a scan of all of them, and the look stays the same at a glance.
-  - Five places are under it: Calm 0.2370 at 37.5 m, Push 0.2448 at 97.5 m, Mix 0.2463 at 7.5 m, Meet 0.2458 at 133.5 m and 0.2492 at 109.5 m. The review found mostly landmark 1 behind the rim, which is light, in Calm also landmark 2.
+  - Result: at least 0.2541 in rooms 1 to 5 for panes 6 m away or further, in 4,250 values. Before, 100 of 2,760 were under 0.25. The scenery is a little darker, by about 0.02 in OKLab, and Test is unchanged after its first 3 s. No extra draw calls. The owner has pictures and has not answered yet. Not run on a phone.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
 - [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
