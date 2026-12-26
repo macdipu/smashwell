@@ -61,8 +61,8 @@ class MusicService {
   final int _worlds;
   final Set<int> _loops;
 
-  /// When the frame of now is due, on the clock of Android's sound. The steps of
-  /// the run follow it. The time of the call would be later by the work done
+  /// When the frame of now is due, on the clock of Android's sound. The steps
+  /// of the run follow it. The time of the call would be later by the work done
   /// before, which a busy phone changes from frame to frame.
   final Duration Function() _frameTime;
   late final AppLifecycleListener _lifecycle;

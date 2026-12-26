@@ -119,7 +119,7 @@ class MusicTrack(
                 if (output.readTime(stamp) && stamp.framePosition > LoopFormat.RATE / 10) {
                     val before = answer
                     answer = stamp.nanoTime - nanosOf(stamp.framePosition)
-                    // A single wrong one must not move the music.
+                    // Android is wrong by up to 0.5 s at times, and then differs each time.
                     if (abs(answer - before) < STEADY_NS) {
                         if (heard == 0L) {
                             startDelay.nanos = (answer - began).coerceIn(0, LONGEST_DELAY_NS)

@@ -12,7 +12,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../../render/well/obstacle_room.dart';
 import 'fakes.dart' show FakeMusic;
 
-const _microsPerStep = 1000000 / stepsPerSecond;
+const double _microsPerStep = 1000000 / stepsPerSecond;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

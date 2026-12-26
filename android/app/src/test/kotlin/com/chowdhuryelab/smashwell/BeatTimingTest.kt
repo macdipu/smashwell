@@ -12,8 +12,8 @@ private const val RATE = LoopFormat.RATE
 
 /**
  * A phone that plays [speed] times as fast as its other clock says, and is heard [delayMs] after
- * its start. It remembers what it was given until that is heard. Now and then it tells a wrong
- * time, as the emulator does.
+ * its start. It remembers what it was given until that is heard. Now and then it tells a
+ * time that is 0.3 s wrong, and then less and less, as the emulator does.
  */
 private class PhoneOutput(
     private val time: FakeTime,
@@ -24,6 +24,7 @@ private class PhoneOutput(
     private var began = 0L
     private var written = 0L
     private var asked = 0
+    private var wrongMs = 0L
 
     override val underruns = 0
 
@@ -39,7 +40,8 @@ private class PhoneOutput(
     override fun setVolume(volume: Float) = Unit
 
     override fun readTime(stamp: AudioTimestamp): Boolean {
-        stamp.nanoTime = time.nanos() - if (++asked % 37 == 0) 150_000_000 else 0
+        wrongMs = if (++asked % 100 == 0) 300 else maxOf(0, wrongMs - 20)
+        stamp.nanoTime = time.nanos() - wrongMs * 1_000_000
         stamp.framePosition = heard()
         return stamp.framePosition > 0
     }
