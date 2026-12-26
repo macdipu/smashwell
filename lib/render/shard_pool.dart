@@ -3,7 +3,7 @@ class LiveShard {
   /// The number the caller gave this shard.
   int id = 0;
 
-  /// The pane it came from.
+  /// The pane or gem it came from.
   int pane = 0;
 
   /// When it broke loose, in seconds.

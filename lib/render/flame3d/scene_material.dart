@@ -38,7 +38,8 @@ class SceneMaterial extends Material {
   /// surface_color.glsl numbers the kinds in the same order.
   void setFinish(SceneFinish finish) => fogColor.w = finish.index.toDouble();
 
-  /// Draws every face in plain [edgeColor], for a gem's rim.
+  /// Draws every face in plain [edgeColor], for a gem's rim. The alpha of
+  /// [color] is its fade.
   void setRim() => fogColor.w = SceneFinish.values.length.toDouble();
 
   /// Camera position, then fog start.

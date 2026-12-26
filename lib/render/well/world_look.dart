@@ -34,6 +34,21 @@ abstract final class ItemLooks {
     Color(0xFFFF5FA2),
   ];
 
+  /// The pieces of a broken gem, by the index of its [GemKind]. Without a rim,
+  /// because each would cost a draw call: [leavingRim] is drawn around all.
+  static const gemPieces = [
+    SceneLook(color: Color(0xFFFFB000), finish: SceneFinish.gem),
+    SceneLook(color: Color(0xFF00B37A), finish: SceneFinish.gem),
+    SceneLook(color: Color(0xFFFF5FA2), finish: SceneFinish.gem),
+  ];
+
+  /// What is left of the rim of a gem that broke, for a moment.
+  static const leavingRim = SceneLook(
+    color: Color(0xFFFFFFFF),
+    rimWidth: WorldLook._rimWidth,
+    rimOnly: true,
+  );
+
   /// By the index of the [PowerUpKind].
   static const powerUps = [
     SceneLook(color: Color(0xFF9AD8FF)),
@@ -162,7 +177,7 @@ class WorldLook {
     WorldLook._well(0xFF3FA7A3, 0xFF0F3D4C, 0xFFF6F1D1, GemKind.jade),
     WorldLook._well(0xFFC8402F, 0xFF1C0F12, 0xFFFFC14D),
     WorldLook._well(0xFF7C5CD6, 0xFF170F35, 0xFFF7E27C),
-    WorldLook._well(0xFFDCEFF8, 0xFF46718A, 0xFF7FE3FF),
+    WorldLook._well(0xFFDCEFF8, 0xFF46718A, 0xFF7FE3FF, GemKind.jade),
     WorldLook._well(0xFFB98B4B, 0xFF33251A, 0xFFE8E3D5),
     WorldLook._well(0xFFC3CAD3, 0xFF2D3340, 0xFFE68AB8),
     WorldLook._well(0xFF5D6B7A, 0xFF14181F, 0xFFF4F06B),

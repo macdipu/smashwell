@@ -578,14 +578,13 @@ void main() {
           GemPlacement(kind: GemKind.star, x: -1, depth: 30, z: 0.5),
         ],
       );
-      final model = models.gem(GemKind.jade);
       final start = math.atan2(1, 2);
       for (var i = 0; i < 310; i++) {
         step(sim);
         for (final alpha in [0.0, 0.4, 1.0]) {
           scene.draw(sim.state, alpha);
-          final [still, circling] = renderer.showing(model)
-            ..sort((a, b) => placeOf(a).y.compareTo(placeOf(b).y));
+          final circling = renderer.showing(models.gem(GemKind.jade)).single;
+          final still = renderer.showing(models.gem(GemKind.star)).single;
           final angle =
               start + (sim.state.step - 1 + alpha) / 300 * 2 * math.pi;
           final place = placeOf(circling);

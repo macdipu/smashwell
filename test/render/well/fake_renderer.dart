@@ -47,7 +47,7 @@ class FakeModel implements SceneModel {
   @override
   final int triangleCount;
   @override
-  ({double x, double z}) originOf(int part) => (x: 0, z: 0);
+  ({double x, double up, double z}) originOf(int part) => (x: 0, up: 0, z: 0);
   @override
   double standOff({required double turn, required double free}) => free;
 }

@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell/render/well/shaft.dart';
@@ -88,7 +89,13 @@ class _Stage {
     addTearDown(_tester.view.reset);
     await _tester.runAsync(() async {
       models = await WellModels.load(renderer);
-      scene = WellScene(renderer, models, balance)..draw(sim.state, 0);
+      scene = WellScene(
+        renderer,
+        models,
+        balance,
+        // Always the walled well, also in a world that has its own kit.
+        kits: KitLibrary(AssetKits(const {})),
+      )..draw(sim.state, 0);
     });
     await _tester.pumpWidget(
       RepaintBoundary(key: _key, child: renderer.buildView()),
@@ -189,68 +196,131 @@ bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 /// How much amber, jade and star gems must stand out in each world, from world
 /// 1 on, as distances in OKLab: 10 m away, 20 and 35 m away, and 20 m away
 /// behind three panes. In the open it is what the gems had before their facets
-/// were cut, so that the cut never makes them harder to see.
+/// were cut, so that the cut never makes them harder to see. Those numbers came
+/// from the amber shape. Where the own shape of jade or star has less, it is a
+/// little under what that shape has. Worlds 13 to 24 are a little under what
+/// was measured when they came in. `docs/style.md` asks for 0.14.
 const List<({List<double> near, List<double> far, List<double> behind})>
 _gemLimits = [
   (
     near: [0.357, 0.235, 0.283],
     far: [0.39, 0.265, 0.311],
-    behind: [0.34, 0.25, 0.28],
+    behind: [0.34, 0.24, 0.258],
   ),
   (
     near: [0.412, 0.355, 0.37],
     far: [0.448, 0.4, 0.397],
-    behind: [0.36, 0.32, 0.3],
+    behind: [0.36, 0.32, 0.282],
   ),
   (
-    near: [0.543, 0.444, 0.448],
-    far: [0.574, 0.47, 0.477],
-    behind: [0.39, 0.31, 0.32],
+    near: [0.543, 0.403, 0.448],
+    far: [0.574, 0.43, 0.443],
+    behind: [0.39, 0.295, 0.302],
   ),
   (
     near: [0.443, 0.372, 0.372],
     far: [0.473, 0.413, 0.396],
-    behind: [0.36, 0.33, 0.3],
+    behind: [0.36, 0.323, 0.284],
   ),
   (
-    near: [0.558, 0.467, 0.466],
-    far: [0.597, 0.497, 0.506],
-    behind: [0.39, 0.32, 0.33],
+    near: [0.558, 0.415, 0.453],
+    far: [0.597, 0.443, 0.456],
+    behind: [0.39, 0.303, 0.31],
   ),
   (
-    near: [0.571, 0.461, 0.456],
-    far: [0.602, 0.491, 0.492],
-    behind: [0.4, 0.32, 0.32],
+    near: [0.571, 0.413, 0.448],
+    far: [0.602, 0.44, 0.45],
+    behind: [0.4, 0.302, 0.305],
   ),
   (
-    near: [0.295, 0.185, 0.243],
-    far: [0.325, 0.203, 0.263],
-    behind: [0.32, 0.23, 0.25],
+    near: [0.295, 0.329, 0.243],
+    far: [0.325, 0.392, 0.263],
+    behind: [0.32, 0.274, 0.238],
   ),
   (
-    near: [0.462, 0.373, 0.389],
+    near: [0.462, 0.363, 0.389],
     far: [0.504, 0.409, 0.426],
-    behind: [0.37, 0.29, 0.31],
+    behind: [0.37, 0.279, 0.291],
   ),
   (
     near: [0.429, 0.32, 0.344],
     far: [0.479, 0.368, 0.391],
-    behind: [0.36, 0.28, 0.3],
+    behind: [0.36, 0.269, 0.281],
   ),
   (
-    near: [0.551, 0.442, 0.464],
-    far: [0.582, 0.472, 0.494],
-    behind: [0.39, 0.31, 0.32],
+    near: [0.551, 0.399, 0.452],
+    far: [0.582, 0.43, 0.448],
+    behind: [0.39, 0.295, 0.305],
   ),
   (
-    near: [0.513, 0.402, 0.457],
-    far: [0.555, 0.436, 0.512],
-    behind: [0.38, 0.3, 0.36],
+    near: [0.513, 0.381, 0.457],
+    far: [0.555, 0.415, 0.495],
+    behind: [0.38, 0.286, 0.347],
   ),
   (
     near: [0.337, 0.247, 0.263],
     far: [0.388, 0.28, 0.294],
-    behind: [0.36, 0.26, 0.27],
+    behind: [0.36, 0.244, 0.257],
+  ),
+  (
+    near: [0.582, 0.404, 0.45],
+    far: [0.595, 0.428, 0.443],
+    behind: [0.414, 0.296, 0.303],
+  ),
+  (
+    near: [0.485, 0.331, 0.354],
+    far: [0.529, 0.379, 0.383],
+    behind: [0.374, 0.266, 0.264],
+  ),
+  (
+    near: [0.541, 0.461, 0.428],
+    far: [0.57, 0.502, 0.431],
+    behind: [0.397, 0.345, 0.297],
+  ),
+  (
+    near: [0.583, 0.418, 0.448],
+    far: [0.601, 0.439, 0.447],
+    behind: [0.417, 0.303, 0.305],
+  ),
+  (
+    near: [0.554, 0.351, 0.389],
+    far: [0.598, 0.4, 0.41],
+    behind: [0.422, 0.281, 0.285],
+  ),
+  (
+    near: [0.59, 0.412, 0.466],
+    far: [0.606, 0.438, 0.458],
+    behind: [0.416, 0.298, 0.31],
+  ),
+  (
+    near: [0.577, 0.378, 0.398],
+    far: [0.612, 0.414, 0.416],
+    behind: [0.435, 0.292, 0.288],
+  ),
+  (
+    near: [0.567, 0.391, 0.5],
+    far: [0.587, 0.419, 0.502],
+    behind: [0.408, 0.289, 0.352],
+  ),
+  (
+    near: [0.595, 0.426, 0.473],
+    far: [0.61, 0.447, 0.463],
+    behind: [0.42, 0.305, 0.314],
+  ),
+  (
+    near: [0.515, 0.357, 0.38],
+    far: [0.552, 0.399, 0.402],
+    behind: [0.389, 0.279, 0.277],
+  ),
+  (
+    near: [0.571, 0.391, 0.46],
+    far: [0.592, 0.425, 0.451],
+    behind: [0.408, 0.29, 0.308],
+  ),
+  (
+    near: [0.551, 0.373, 0.419],
+    far: [0.582, 0.416, 0.427],
+    behind: [0.404, 0.288, 0.292],
   ),
 ];
 
@@ -504,12 +574,13 @@ void main() {
       closeTo(0.3 * stage.scaleAt(ball.depth), 5),
     );
 
-    stage.playTo(425);
+    // Before a ball hides it.
+    stage.playTo(405);
     await stage.draw('power_up');
     final item = stage.sim.state.powerUps.single;
-    final ring = stage.renderer.showing(stage.models.powerUp(item.kind));
+    final feather = stage.renderer.showing(stage.models.powerUp(item.kind));
     _expectNear(
-      await stage.without(ring),
+      await stage.without(feather),
       stage.spot(item.x, item.depth, item.z),
       6,
     );
@@ -800,7 +871,7 @@ void main() {
     // The sections of the shaft differ, so this looks from several places.
     const cameras = [0.0, 8.0, 16.0, 24.0, 32.0, 40.0];
     const depths = [10.0, 20.0, 30.0, 45.0];
-    for (var world = 1; world <= worldCount; world++) {
+    for (var world = 1; world <= stage.balance.worldCount; world++) {
       // For each depth, then for the body and the stripe of a near pane.
       final found = List.generate(depths.length + 2, (_) => <double>[]);
       for (final camera in cameras) {
@@ -909,7 +980,7 @@ void main() {
       return sum / count;
     }
 
-    expect(_gemLimits, hasLength(worldCount));
+    expect(_gemLimits, hasLength(stage.balance.worldCount));
     for (final (i, limits) in _gemLimits.indexed) {
       final world = i + 1;
       for (final (depth, panes, least) in [

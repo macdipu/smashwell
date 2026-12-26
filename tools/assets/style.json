@@ -572,7 +572,9 @@
   "gemRim": {
     "colour": "#FFFFFF",
     "closeBelowDistance": 0.15,
-    "measure": "Straight-line distance between the gem colour and the world's main colour in OKLab. 0 is identical, black to white is 1."
+    "measure": "Straight-line distance between the gem colour and the world's main colour in OKLab. 0 is identical, black to white is 1.",
+    "aboutAlso": "Gems that are far enough from the main colour, but not from the walls as the game shows them, which is what standOut measures: also under closeBelowDistance. Jade in w07 has 0.142, the least of all gems in all worlds, and the next is over 0.15.",
+    "also": { "w07": "jade" }
   },
   "items": {
     "ball": { "colour": "#D9DDE2", "material": "metal", "shape": "Sphere" },

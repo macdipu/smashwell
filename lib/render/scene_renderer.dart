@@ -139,7 +139,9 @@ abstract interface class SceneModel {
   double standOff({required double turn, required double free});
 
   /// Where the file puts a part's own origin, which is what it turns around.
-  ({double x, double z}) originOf(int part);
+  /// Its `up` is in metres above the origin of the file. That is 0 for all
+  /// shards of glass, but not for the pieces of a gem.
+  ({double x, double up, double z}) originOf(int part);
 }
 
 /// One shape on screen that moves by itself.
@@ -218,6 +220,7 @@ class SceneLook {
     this.edgeColor = const Color(0xFFFFFFFF),
     this.edgeStrength = 0,
     this.rimWidth = 0,
+    this.rimOnly = false,
     this.isFrosted = false,
     this.haloRing = 0,
     this.land,
@@ -249,6 +252,10 @@ class SceneLook {
   /// gems that are close to the colour of the wall. It costs one more draw
   /// call. Only for solid parts that are not batched.
   final double rimWidth;
+
+  /// Draws the rim and not the shape, for one draw call. Such a rim can fade.
+  /// The rim of anything else is gone as soon as the thing starts to fade.
+  final bool rimOnly;
 
   /// Glass that is as hard to see through from afar as from close by. Other
   /// glass gets clearer with depth. Only for [SceneFinish.glass].

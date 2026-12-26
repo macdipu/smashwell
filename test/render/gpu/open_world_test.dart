@@ -118,6 +118,7 @@ void main() {
     const start = 720 + 2 * 138.0;
     var most = (calls: 0, triangles: 0);
     var land = (calls: 0, triangles: 0);
+    var gems = (calls: 0, triangles: 0);
     for (var into = 0.0; into < 138; into += 6) {
       stage.scene.restart();
       final state = openState(room: 3, start: start, into: into);
@@ -129,8 +130,25 @@ void main() {
       final cost = await stage.costOf(stage.renderer.land);
       most = _larger(most, all);
       land = _larger(land, cost);
+
+      // The same with pieces of gems instead of glass: at the hit, while rims
+      // fade, and later.
+      for (final steps in [0, 2, 12]) {
+        stage.scene.restart();
+        final state = openState(room: 3, start: start, into: into);
+        _fillAll(state);
+        stage.breakGems(state, steps: steps);
+        await stage.draw(state, into == 60 ? 'calm_gems_$steps' : null);
+        expect(stage.scene.liveShards, FlyingShards.capacity);
+        gems = _larger(gems, (calls: stage.calls, triangles: stage.triangles));
+      }
     }
-    debugPrint('fullest Calm room: at most $most, of the world $land');
+    debugPrint(
+      'fullest Calm room: at most $most with glass flying, $gems with gems, '
+      'of the world $land',
+    );
+    expect(gems.calls, lessThanOrEqualTo(_mostCalls));
+    expect(gems.triangles, lessThanOrEqualTo(_mostTriangles));
     expect(most.calls, lessThanOrEqualTo(_mostCalls));
     expect(most.triangles, lessThanOrEqualTo(_mostTriangles));
     expect(land.calls, inInclusiveRange(20, _mostLandCalls));
@@ -288,10 +306,12 @@ void main() {
   );
 
   for (final (world, rooms) in [
+    (1, [1]),
     (2, [1, 3, 6]),
     (12, [1, 6]),
   ]) {
-    openTest('everything stands out in world $world', {world}, (stage) async {
+    // World 1 is the walled well.
+    openTest('everything stands out in world $world', {2, 12}, (stage) async {
       await _expectContrast(stage, world, rooms);
     });
   }
@@ -396,12 +416,22 @@ Future<void> _expectContrast(
   int world,
   List<int> rooms,
 ) async {
-  final start = world == 2 ? 720.0 : 13320.0;
+  final start = switch (world) {
+    1 => 0.0,
+    2 => 720.0,
+    _ => 13320.0,
+  };
   stage.lookClosely();
   final length = stage.balance.roomDepth(world);
   final found = <String, double>{};
   for (final room in rooms) {
-    for (final part in [0.15, 0.4, 0.65, 0.9]) {
+    for (final (place, part) in [0.15, 0.4, 0.65, 0.9].indexed) {
+      // So that gems show other facets, and power-ups rock from level to their
+      // steepest.
+      stage.scene.restart();
+      for (var i = 0; i < 11 * place; i++) {
+        stage.scene.afterStep(openState(), const []);
+      }
       final camera = start + (room - 1 + part) * length;
       FakeState state() => openState(
         world: world,
@@ -430,21 +460,66 @@ Future<void> _expectContrast(
           found[key] = math.min(found[key] ?? 1, value);
         }
 
-        for (final kind in GemKind.values) {
-          await measure(
-            kind.name,
-            (s) => s.gems.add(
-              FakeGem(id: 1, depth: camera + depth, x: 0.8, z: 1, kind: kind),
-            ),
+        // All gems and power-ups in a circle, alone, 1.5 m above glass and
+        // 1.5 m below it.
+        for (final (where, glass) in [
+          ('', null),
+          (' on glass', 1.5),
+          (' behind glass', -1.5),
+        ]) {
+          final bare = state();
+          final full = state();
+          if (glass != null) {
+            for (final s in [bare, full]) {
+              s.panes.add(FakePane(id: 1, depth: camera + depth + glass));
+            }
+          }
+          const names = [...GemKind.values, ...PowerUpKind.values];
+          double x(int i) => 1.6 * math.sin(i * math.pi / 3);
+          double z(int i) => -1.6 * math.cos(i * math.pi / 3);
+          for (final (i, kind) in names.indexed) {
+            if (kind is GemKind) {
+              full.gems.add(
+                FakeGem(
+                  id: i,
+                  depth: camera + depth,
+                  x: x(i),
+                  z: z(i),
+                  kind: kind,
+                ),
+              );
+            } else {
+              full.powerUps.add(
+                FakePowerUp(
+                  id: i,
+                  depth: camera + depth,
+                  x: x(i),
+                  z: z(i),
+                  kind: kind as PowerUpKind,
+                ),
+              );
+            }
+          }
+          final behind = glass == null ? empty : await stage.draw(bare);
+          final image = await stage.draw(
+            full,
+            place == 1 && room == rooms.first
+                ? 'w${world}_things_${depth.round()}'
+                      '${where.replaceAll(' ', '_')}'
+                : null,
           );
-        }
-        for (final kind in PowerUpKind.values) {
-          await measure(
-            kind.name,
-            (s) => s.powerUps.add(
-              FakePowerUp(id: 1, depth: camera + depth, kind: kind),
-            ),
-          );
+          for (final (i, kind) in names.indexed) {
+            final key = '${kind.name}$where at ${depth.round()} m';
+            final value = stage.contrast(
+              behind,
+              image,
+              depth,
+              x: x(i),
+              z: z(i),
+              within: 0.7,
+            );
+            found[key] = math.min(found[key] ?? 1, value);
+          }
         }
         void ball(FakeState s) => s.balls.first
           ..active = true
@@ -493,6 +568,12 @@ Future<void> _expectContrast(
     debugPrint('world $world, $key: ${value.toStringAsFixed(3)}');
   }
   for (final MapEntry(:key, :value) in found.entries) {
+    // The limits of glass and ball are for open worlds. In the walled well,
+    // whose glass has limits of its own in well_scene_test.dart, the edge of
+    // flat glass has only 0.197 at 7 m.
+    if (world == 1 && (key.startsWith('edge') || key.startsWith('ball'))) {
+      continue;
+    }
     final least = key.startsWith('edge')
         ? 0.25
         : key.startsWith('ball')

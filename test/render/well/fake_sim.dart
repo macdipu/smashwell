@@ -134,7 +134,13 @@ class FakeGem implements GemState {
 }
 
 class FakePowerUp implements PowerUpState {
-  FakePowerUp({required this.id, required this.depth, required this.kind});
+  FakePowerUp({
+    required this.id,
+    required this.depth,
+    required this.kind,
+    this.x = 0,
+    this.z = 0,
+  });
 
   @override
   final int id;
@@ -143,11 +149,11 @@ class FakePowerUp implements PowerUpState {
   @override
   bool isCollected = false;
   @override
-  double get x => 0;
+  final double x;
   @override
   final double depth;
   @override
-  double get z => 0;
+  final double z;
 }
 
 /// A state that a test sets by hand.

@@ -25,7 +25,7 @@ double glassOriginDepth(PaneState pane) => pane.depth - _liftOf(pane.type);
   int shard,
   IrisBlades blades,
 ) {
-  var (:x, :z) = model.originOf(shard);
+  var (:x, up: _, :z) = model.originOf(shard);
   if (pane.type == PaneType.iris) {
     final blade = blades.bladeAt(x, z);
     x += blades.shiftX(blade, pane.opening);

@@ -176,6 +176,7 @@ class SceneBatch extends Object3D {
   final Matrix4 _viewProjection = Matrix4.zero();
   final Vector4 _fade = Vector4.zero();
   final Matrix4 _outline = Matrix4.zero();
+  final Vector3 _heart = Vector3.zero();
   static final Matrix4 _hidden = Matrix4.zero();
 
   // Kept, because building the names in every frame makes a lot of garbage.
@@ -239,13 +240,19 @@ class SceneBatch extends Object3D {
     _measure(_solid, context.cameraPosition, seeThrough: false);
     _solid.sort((a, b) => a.distance.compareTo(b.distance));
     for (final entry in _solid) {
-      _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: false);
+      if (!entry.unit.look.rimOnly) {
+        _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: false);
+      }
       _drawRim(context, entry.unit);
     }
     // Far to near, and the far side of each shape before its near side.
     _measure(_seeThrough, context.cameraPosition, seeThrough: true);
     _seeThrough.sort((a, b) => b.distance.compareTo(a.distance));
     for (final entry in _seeThrough) {
+      if (entry.unit.look.rimOnly) {
+        _drawRim(context, entry.unit);
+        continue;
+      }
       if (!_nearSideOnly(entry.unit.look.finish)) {
         _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
       }
@@ -255,9 +262,11 @@ class SceneBatch extends Object3D {
 
   /// Glass shows only its near side. The far side would hide more of what is
   /// behind it, and draw every pixel twice. A ball coming into view must not
-  /// show two reflections, and sparks and halos have no far side to see.
+  /// show two reflections, and sparks and halos have no far side to see. The
+  /// pieces of a gem would cost twice the draw calls for a side that they hide.
   static bool _nearSideOnly(SceneFinish finish) =>
       finish == SceneFinish.glass ||
+      finish == SceneFinish.gem ||
       finish == SceneFinish.metal ||
       finish == SceneFinish.halo ||
       finish == SceneFinish.spark;
@@ -335,12 +344,14 @@ class SceneBatch extends Object3D {
       case SceneFinish.metal:
         material.detail.setColor(unit.look.mirrorColor, 0);
       case SceneFinish.gem:
-        final heart = unit.center;
+        // Never merged, see [MergedUnit].
+        final part = (unit as SingleUnit).part..writeHeart(_heart);
+        final reach = part.shape.glowReach;
         material.detail.setValues(
-          heart.x,
-          heart.y,
-          heart.z,
-          1 / (unit.radius * unit.radius),
+          _heart.x,
+          _heart.y,
+          _heart.z,
+          1 / (reach * reach),
         );
       case SceneFinish.wall:
         material.detail.setColor(unit.look.shadeColor, 0);
@@ -389,7 +400,7 @@ class SceneBatch extends Object3D {
     }
     _single.vertexShader.setMatrix4('SceneInfo.model', _outline);
     _single
-      ..color.setColor(unit.look.color, 1)
+      ..color.setColor(unit.look.color, unit.part.fade)
       ..edgeColor.setColor(unit.look.edgeColor, 0)
       ..setRim()
       ..cullMode = CullMode.frontFace;

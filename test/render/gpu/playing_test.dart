@@ -207,8 +207,11 @@ void main() {
       models.obstacles.linkLines,
       models.obstacles.linkMarks,
       models.obstacles.dust,
-      models.gem(GemKind.amber),
-      models.powerUp(PowerUpKind.rain),
+      for (final kind in GemKind.values) ...[
+        models.gem(kind),
+        models.brokenGem(kind),
+      ],
+      for (final kind in PowerUpKind.values) models.powerUp(kind),
       for (final type in PaneType.values)
         if (models.patterns(type).isNotEmpty) ...[
           models.pane(type),
@@ -247,8 +250,8 @@ void main() {
         await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
     ];
     // Every finish as a solid, and see-through from both sides, but glass,
-    // metal, sparks and halos only from the near one.
-    var draws = SceneFinish.values.length * 3 - 4;
+    // metal, gems, sparks and halos only from the near one.
+    var draws = SceneFinish.values.length * 3 - 5;
     for (final model in models) {
       model.warm = false;
       // Each shape with its rim, and all together as glass.

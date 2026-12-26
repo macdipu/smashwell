@@ -153,6 +153,15 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 | Edge of flat glass, w02 | 0.25 | 0.255, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
 | Edge of Heart glass, w12 | 0.25 | 0.354, 0.531, 0.704 | 0.353, 0.526, 0.593 |
 
+Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
+
+| What | w01 alone, on glass, behind glass | w02 | Colours of w12 |
+| --- | --- | --- | --- |
+| Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
+| Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
+| Star | 0.301, 0.226, 0.193 | 0.363, 0.251, 0.249 | 0.279, 0.198, 0.183 |
+| Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
 
 ### Where things stand
@@ -185,7 +194,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 **Proved in T004 with flame_3d 0.3.2:**
 
 - **GLB files load.** Export them uncompressed, under 65,535 vertices per mesh, with one object per shard. Draco files fail. GLB colours and alpha mode are not used: colours come from the style data.
-- **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near. Glass, metal and sparks are drawn only from their near side. Other see-through things, such as a fading ball, are drawn back faces before front faces.
+- **See-through glass works** with our own shader and `SceneBatch`. The built-in lit material ignores alpha. Solids draw first, near to far, then see-through parts far to near. Glass, metal, gems, sparks and halos are drawn only from their near side. Other see-through things, such as the halves of a sliding door, are drawn back faces before front faces.
 - **Glass edges come from the shape.** A face whose own normal, before the object turns, is not straight up or down is an edge. Where a pixel is on the band comes from its height in the file: 0 at the outer side, 0.025 m at the flat glass. So a glass model needs corners at height 0. Edge strength is 1 for glass and 0 for gems and balls. `preview.py` copies the glass part of the shader, so change both together, and run `tools/assets/test_preview.py` after any shader change. `preview_well.py` copies the wall and gem parts, and the same test checks them. No preview draws the game's metal, frosted glass, the white gem rim or the fog on gems.
 - **Release builds** need `io.flutter.embedding.android.EnableFlutterGPU` set to `true` in the Android manifest, and Android 10 (API 29) or newer. Devices with a Vivante GPU cannot run it.
 - **Draw calls:** flame_3d has no instancing. A solid part and glass cost one call, other see-through parts two. `SceneBatch` can join up to 32 parts that share a look.
@@ -208,6 +217,18 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 **Glints (T018c).** `Glints` in `lib/render/well/glints.dart` shows sparks at every `PaneBroken`: 12 for a ball and 24 for a crash, from a pool of 24. When the pool is full, the oldest make room. Where a glint is follows from the event and its age alone, so it is the same at any frame rate. All glints are one batch and cost one draw call and 192 triangles while any is live. Their shape, 8 triangles each, is made in code by `SceneRenderer.sparks`, because it is too simple for a file. They are hidden within 1.5 m of the camera and left out with reduced motion.
 
 They use the finish `spark`: white in the middle, `edgeColor` towards the tips, and mostly added light, so they hide little.
+
+**Gems and power-ups (T024d).** `WellModels` has a whole and a broken model for each kind of gem and one model for each power-up. Burst and Rain are still rings: T035c changes their file in `_powerUpFile`.
+
+- **Broken gems:** `FlyingShards` holds the 8 pieces of a gem in the same pool of 60 as glass, so gems add no draw calls to the fullest frame. They start exactly where they were in the whole gem, at its turn and height. `SceneModel.originOf` has `up` for this, because the origins of the pieces are not level.
+- **Too many at once:** if more shards and pieces come loose in one step than fit, each pane and gem shows the same share of its own. Across steps the oldest go first, as before.
+- **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call. All pieces share the glow of the whole gem (`ModelShape.heart`), so at the hit their colours differ from the gem by 0.002 in OKLab at most.
+- **The rim of a broken gem:** `LeavingRims` keeps the white rim where the gem was and fades it within 5 steps, so that it does not vanish at the hit. It has 8 places and costs one draw call for each gem that had a rim. `SceneLook.rimOnly` draws a rim without its shape, and only such a rim can fade.
+- **Near the camera** a piece hides more than clear glass. So it is gone at 0.4 m and fully there at 1.2 m.
+- **Reduced motion** keeps the pieces, like shards, because they show what broke.
+- **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape, and `_gemLimits` in `well_scene_test.dart` was lowered for these two. The needed 0.14 was measured for all gems in worlds 1 to 12 at 1080 px, 7 m away, alone and with flat glass 1.5 m above or below, in 24 turns and 12 places. Only jade in w07 was under it, with 0.128 under glass. It now has a white rim there and 0.171. The lowest others are jade in w01 and w12 with 0.149. The rule is `gemRim.also` in `style.json`: a gem also gets the rim if it is under 0.15 from the walls as the game shows them. A test measures jade in w07 under glass.
+
+The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 189 and 51,618 with pieces of gems and their rims instead. The limits are 200 and 60,000.
 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 

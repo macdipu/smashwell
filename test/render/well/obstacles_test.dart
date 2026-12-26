@@ -749,7 +749,7 @@ void main() {
       (gem) => apart(shown(light, small), gem) < number('nearGem'),
     );
     final worlds = open['worlds'] as Map<String, dynamic>;
-    for (var world = 1; world <= worldCount; world++) {
+    for (var world = 1; world <= balance.worldCount; world++) {
       final entry =
           worlds['w${'$world'.padLeft(2, '0')}'] as Map<String, dynamic>;
       final lights = [hex(entry['light']), hex(entry['second'])];
