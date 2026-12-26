@@ -198,7 +198,8 @@ bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 /// behind three panes. In the open it is what the gems had before their facets
 /// were cut, so that the cut never makes them harder to see. Those numbers came
 /// from the amber shape. Where the own shape of jade or star has less, it is a
-/// little under what that shape has. `docs/style.md` asks for 0.14.
+/// little under what that shape has. Worlds 13 to 24 are a little under what
+/// was measured when they came in. `docs/style.md` asks for 0.14.
 const List<({List<double> near, List<double> far, List<double> behind})>
 _gemLimits = [
   (
@@ -232,9 +233,9 @@ _gemLimits = [
     behind: [0.4, 0.302, 0.305],
   ),
   (
-    near: [0.295, 0.185, 0.243],
-    far: [0.325, 0.203, 0.263],
-    behind: [0.32, 0.216, 0.238],
+    near: [0.295, 0.329, 0.243],
+    far: [0.325, 0.392, 0.263],
+    behind: [0.32, 0.274, 0.238],
   ),
   (
     near: [0.462, 0.363, 0.389],
@@ -260,6 +261,66 @@ _gemLimits = [
     near: [0.337, 0.247, 0.263],
     far: [0.388, 0.28, 0.294],
     behind: [0.36, 0.244, 0.257],
+  ),
+  (
+    near: [0.582, 0.404, 0.45],
+    far: [0.595, 0.428, 0.443],
+    behind: [0.414, 0.296, 0.303],
+  ),
+  (
+    near: [0.485, 0.331, 0.354],
+    far: [0.529, 0.379, 0.383],
+    behind: [0.374, 0.266, 0.264],
+  ),
+  (
+    near: [0.541, 0.461, 0.428],
+    far: [0.57, 0.502, 0.431],
+    behind: [0.397, 0.345, 0.297],
+  ),
+  (
+    near: [0.583, 0.418, 0.448],
+    far: [0.601, 0.439, 0.447],
+    behind: [0.417, 0.303, 0.305],
+  ),
+  (
+    near: [0.554, 0.351, 0.389],
+    far: [0.598, 0.4, 0.41],
+    behind: [0.422, 0.281, 0.285],
+  ),
+  (
+    near: [0.59, 0.412, 0.466],
+    far: [0.606, 0.438, 0.458],
+    behind: [0.416, 0.298, 0.31],
+  ),
+  (
+    near: [0.577, 0.378, 0.398],
+    far: [0.612, 0.414, 0.416],
+    behind: [0.435, 0.292, 0.288],
+  ),
+  (
+    near: [0.567, 0.391, 0.5],
+    far: [0.587, 0.419, 0.502],
+    behind: [0.408, 0.289, 0.352],
+  ),
+  (
+    near: [0.595, 0.426, 0.473],
+    far: [0.61, 0.447, 0.463],
+    behind: [0.42, 0.305, 0.314],
+  ),
+  (
+    near: [0.515, 0.357, 0.38],
+    far: [0.552, 0.399, 0.402],
+    behind: [0.389, 0.279, 0.277],
+  ),
+  (
+    near: [0.571, 0.391, 0.46],
+    far: [0.592, 0.425, 0.451],
+    behind: [0.408, 0.29, 0.308],
+  ),
+  (
+    near: [0.551, 0.373, 0.419],
+    far: [0.582, 0.416, 0.427],
+    behind: [0.404, 0.288, 0.292],
   ),
 ];
 
