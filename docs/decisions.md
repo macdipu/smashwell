@@ -22,6 +22,9 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | In the Test room of open worlds halos take 100% of the second light, near surfaces 50% (30% without the colours of a kit) and the far ground none. The main light on surfaces goes out before the second one comes in. Parts that glow keep the main light | With more light behind the rim the edge of flat glass fell under 0.25, in w02 to 0.242. A model cannot say which light a part has |
+| 2026-12-26 | Known to be under 0.25 for the edge of flat glass, and not fixed by T029g: five places in rooms 1 to 5 of w02, the lowest 0.237 in Calm (T029h), Calm of seven worlds without a kit, w07 also in Meet, Push and one place in Test (0.2493), and the last metres of Test before a walled world | All but the last were so before T029g, and it could not change rooms 1 to 5. Each kit task measures all rooms of its world |
+| 2026-12-26 | Open, judge when their kits are made: Test looks hardly different in w12, and only a little in w04 | Their second lights are pale. Both are walled in the app |
 | 2026-12-26 | An explosion shows a star with 12 points that grows to `burst.radius` within 0.3 s. Only the newest one also has a soft light. Reduced motion leaves out both | It shows what the explosion clears, in two draw calls for all of them |
 | 2026-12-26 | All flashes together are at most as bright as 1.5 new ones | More than three explosions a second are normal in play. At most 14% of any 10 degree circle gets brighter by 0.1 in the measured cases, before up to 46%. The guideline is 25%, for a phone 6.6 cm wide at 30 cm. Our own measurement, not a certified test |
 | 2026-12-26 | A ball thrown during Rain is a dull pearl, `#F2ECFF`, until it is gone, also after Rain has ended | The player sees which throws were free. Metal of any colour tried came too close to the paid ball in some world: violet 0.061 in w06, white 0.052 in w07 |
