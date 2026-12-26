@@ -52,6 +52,9 @@ class ObstacleRooms {
   static PanePlacement thick(double depth) =>
       PanePlacement(type: PaneType.thick, depth: depth);
 
+  static PanePlacement flat(double depth) =>
+      PanePlacement(type: PaneType.flat, depth: depth);
+
   static PanePlacement iris(double depth) =>
       PanePlacement(type: PaneType.iris, depth: depth);
 
@@ -118,6 +121,31 @@ class ObstacleRooms {
     winds: const [
       WindPlacement(depth: 42, height: 14, turn: 0.6),
       WindPlacement(depth: 90, height: 16, turn: 3.6),
+    ],
+  );
+
+  /// Burst, then panes so close that one explosion clears several, thick glass
+  /// and a linked group among them. Then Rain with panes and gems below it.
+  RoomPlan powerUpRoom({int world = 6}) => RoomPlan(
+    world: world,
+    depth: 130,
+    speed: 5.8,
+    panes: [
+      for (var i = 0; i < 3; i++) flat(26 + 0.7 * i),
+      flat(34),
+      thick(35),
+      flat(36),
+      ...linked(43, gap: 0.9),
+      flat(84),
+      flat(94),
+    ],
+    gems: const [
+      GemPlacement(kind: GemKind.jade, x: 1, depth: 80, z: 0.5),
+      GemPlacement(kind: GemKind.amber, x: -1, depth: 90, z: -0.8),
+    ],
+    powerUps: const [
+      PowerUpPlacement(kind: PowerUpKind.burst, x: 0.8, depth: 14, z: 0.6),
+      PowerUpPlacement(kind: PowerUpKind.rain, x: -0.8, depth: 66, z: 0.6),
     ],
   );
 

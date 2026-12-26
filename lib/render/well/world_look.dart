@@ -49,6 +49,14 @@ abstract final class ItemLooks {
     rimOnly: true,
   );
 
+  /// A ball that was thrown during Rain: metal in the colour of Rain, half way
+  /// to that of the ball. It is the same in every world.
+  static const freeBall = SceneLook(
+    color: Color(0xFFB2ACF0),
+    finish: SceneFinish.metal,
+    mirrorColor: Color(0xFF8C7BFF),
+  );
+
   /// By the index of the [PowerUpKind].
   static const powerUps = [
     SceneLook(color: Color(0xFF9AD8FF)),

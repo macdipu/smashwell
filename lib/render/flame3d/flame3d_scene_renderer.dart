@@ -132,6 +132,11 @@ class Flame3dSceneRenderer implements SceneRenderer {
       LoadedModel([for (final length in lengths) ModelShape.spark(length)]);
 
   @override
+  SceneModel stars(int count) => _models['stars $count'] ??= LoadedModel([
+    for (var i = 0; i < count; i++) ModelShape.star(),
+  ]);
+
+  @override
   SceneModel ring({required double radius, required double width}) =>
       _models['ring $radius $width'] ??= LoadedModel([
         ModelShape.ring(radius: radius, width: width),

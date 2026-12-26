@@ -723,11 +723,11 @@ void main() {
     ];
     // Of each of 4 patterns, 3 sets for flat, gap, rotating, thick, frosted and
     // iris glass and 1 for the Heart pane. Then 12 whole iris panes, 4 batches
-    // of dust and the glints. All twice.
-    expect(merged, hasLength(2 * (4 * (6 * 3 + 1) + 12 + 4 + 1)));
+    // of dust, the glints and the flashes. All twice.
+    expect(merged, hasLength(2 * (4 * (6 * 3 + 1) + 12 + 4 + 1 + 1)));
     expect(
       merged.map((unit) => unit.surface).toSet(),
-      hasLength(4 * 7 + 1 + 1 + 1),
+      hasLength(4 * 7 + 1 + 1 + 1 + 1),
     );
   });
 

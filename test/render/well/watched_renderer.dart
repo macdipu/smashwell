@@ -102,10 +102,16 @@ class WatchedRenderer extends Flame3dSceneRenderer {
       if (part.visible && part.name == 'spark') part,
   ];
 
+  /// Flashes of explosions on screen.
+  List<PlacedPart> get flashes => [
+    for (final part in batched)
+      if (part.visible && part.name == 'star') part,
+  ];
+
   /// Shards on screen that are still in their pane.
   List<PlacedPart> get inPlace => [
     for (final part in batched)
-      if (part.visible && part.name != 'spark') part,
+      if (part.visible && part.name != 'spark' && part.name != 'star') part,
   ];
 }
 

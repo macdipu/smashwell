@@ -205,8 +205,8 @@ class _RingPainter extends CustomPainter {
       oldDelegate.share != share || oldDelegate.color != color;
 }
 
-/// The drawing of a power-up. Burst and Rain get theirs with their rules
-/// (T031), and are a plain ring until then.
+/// The drawing of a power-up, with the outline of its model: a feather, a ball
+/// with spikes or a drop.
 class PowerUpMark extends StatelessWidget {
   const PowerUpMark({required this.kind, required this.size, super.key});
 
@@ -235,10 +235,55 @@ class _MarkPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = color;
-    if (kind != PowerUpKind.feather) {
-      canvas.drawCircle(const Offset(0.5, 0.5), 0.36, line);
-      return;
+    final fill = Paint()..color = color.withValues(alpha: 0.28);
+    switch (kind) {
+      case PowerUpKind.feather:
+        _paintFeather(canvas, line, fill);
+      case PowerUpKind.burst:
+        _paintBurst(canvas, line, fill);
+      case PowerUpKind.rain:
+        _paintRain(canvas, line, fill);
     }
+  }
+
+  static void _paintBurst(Canvas canvas, Paint line, Paint fill) {
+    const middle = Offset(0.5, 0.5);
+    const core = 0.23;
+    const spikes = 8;
+    const step = 2 * math.pi / spikes;
+    // Half of the foot of a spike, on the core.
+    const foot = 0.3 * step;
+    final path = Path();
+    for (var i = 0; i < spikes; i++) {
+      final way = i * step;
+      final tip = middle + Offset.fromDirection(way, 0.48);
+      i == 0 ? path.moveTo(tip.dx, tip.dy) : path.lineTo(tip.dx, tip.dy);
+      path.arcTo(
+        Rect.fromCircle(center: middle, radius: core),
+        way + foot,
+        step - 2 * foot,
+        false,
+      );
+    }
+    path.close();
+    canvas
+      ..drawPath(path, fill)
+      ..drawPath(path, line);
+  }
+
+  static void _paintRain(Canvas canvas, Paint line, Paint fill) {
+    final drop = Path()
+      ..moveTo(0.5, 0.04)
+      ..cubicTo(0.56, 0.24, 0.8, 0.42, 0.8, 0.65)
+      ..arcToPoint(const Offset(0.2, 0.65), radius: const Radius.circular(0.3))
+      ..cubicTo(0.2, 0.42, 0.44, 0.24, 0.5, 0.04)
+      ..close();
+    canvas
+      ..drawPath(drop, fill)
+      ..drawPath(drop, line);
+  }
+
+  static void _paintFeather(Canvas canvas, Paint line, Paint fill) {
     // With two splits on its lower right side, like the model.
     final vane = Path()
       ..moveTo(0.27, 0.8)
@@ -252,7 +297,7 @@ class _MarkPainter extends CustomPainter {
       ..cubicTo(0.5, 0.79, 0.38, 0.82, 0.27, 0.8)
       ..close();
     canvas
-      ..drawPath(vane, Paint()..color = color.withValues(alpha: 0.28))
+      ..drawPath(vane, fill)
       ..drawPath(vane, line)
       ..drawPath(
         Path()

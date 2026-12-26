@@ -44,6 +44,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String usePowerUp(String powerUp) {
     String _temp0 = intl.Intl.selectLogic(powerUp, {
       'feather': 'Use Feather',
+      'burst': 'Use Burst',
+      'rain': 'Use Rain',
       'other': 'Use power-up',
     });
     return '$_temp0';
@@ -53,6 +55,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String powerUpActive(String powerUp, int seconds) {
     String _temp0 = intl.Intl.selectLogic(powerUp, {
       'feather': 'Feather',
+      'burst': 'Burst',
+      'rain': 'Rain',
       'other': 'Power-up',
     });
     String _temp1 = intl.Intl.pluralLogic(

@@ -10,6 +10,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/kit.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
+import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../well/fake_sim.dart';
@@ -122,9 +123,10 @@ void main() {
     for (var into = 0.0; into < 138; into += 6) {
       stage.scene.restart();
       final state = openState(room: 3, start: start, into: into);
-      _fillAll(state);
-      stage.breakThree(state);
+      fillAll(state);
+      stage.breakThree(state, exploding: true);
       await stage.draw(state, into == 60 ? 'calm_full' : null);
+      expect(stage.renderer.flashes, hasLength(4));
       expect(stage.scene.liveShards, FlyingShards.capacity);
       final all = (calls: stage.calls, triangles: stage.triangles);
       final cost = await stage.costOf(stage.renderer.land);
@@ -136,7 +138,7 @@ void main() {
       for (final steps in [0, 2, 12]) {
         stage.scene.restart();
         final state = openState(room: 3, start: start, into: into);
-        _fillAll(state);
+        fillAll(state);
         stage.breakGems(state, steps: steps);
         await stage.draw(state, into == 60 ? 'calm_gems_$steps' : null);
         expect(stage.scene.liveShards, FlyingShards.capacity);
@@ -335,55 +337,6 @@ void _fill(FakeState state) {
   ]);
 }
 
-/// As much as the pools hold, and more than any room has: 12 whole panes with
-/// an opening and 4 broken ones, 20 gems, 4 power-ups and 24 balls.
-void _fillAll(FakeState state) {
-  final camera = state.cameraDepth;
-  for (var i = 0; i < 16; i++) {
-    final pane = FakePane(
-      id: 10 + i,
-      depth: camera + 4 + 3.5 * i,
-      type: PaneType.gap,
-      pattern: 1 + i % 3,
-    );
-    if (i % 4 == 3) pane.released.add(0);
-    state.panes.add(pane);
-  }
-  for (var i = 0; i < 20; i++) {
-    state.gems.add(
-      FakeGem(
-        id: i,
-        depth: camera + 3 + 2.5 * i,
-        x: 1.8 * math.cos(i * 2),
-        z: 1.8 * math.sin(i * 2),
-        kind: GemKind.values[i % 3],
-      ),
-    );
-  }
-  for (var i = 0; i < 4; i++) {
-    state.powerUps.add(
-      FakePowerUp(
-        id: i,
-        depth: camera + 7 + 9 * i,
-        kind: PowerUpKind.values[i % 3],
-      ),
-    );
-  }
-  for (final (i, ball) in state.balls.cast<FakeBall>().indexed) {
-    final (x, z) = (1.4 * math.cos(i * 1.7), 2.2 * math.sin(i * 1.7));
-    final depth = camera + 3 + 1.6 * i;
-    ball
-      ..active = true
-      ..id = i
-      ..x = x
-      ..previousX = x
-      ..z = z
-      ..previousZ = z
-      ..depth = depth
-      ..previousDepth = depth;
-  }
-}
-
 typedef _Cost = ({int calls, int triangles});
 
 _Cost _larger(_Cost a, _Cost b) => (
@@ -530,6 +483,31 @@ Future<void> _expectContrast(
           ..depth = camera + depth
           ..previousDepth = camera + depth;
         await measure('ball', ball);
+        // The same during Rain. It has a place of its own, because a place
+        // stays free until its next ball.
+        final thrown = state();
+        thrown.balls[1]
+          ..active = true
+          ..id = 1
+          ..x = 0.8
+          ..previousX = 0.8
+          ..z = -1
+          ..previousZ = -1
+          ..depth = camera + depth
+          ..previousDepth = camera + depth;
+        stage.scene
+          ..afterStep(state(), const [])
+          ..afterStep(thrown, const [
+            BallThrown(ballsInThrow: 1, cost: 0, ballsLeft: 0),
+          ]);
+        final without = await stage.draw(state());
+        await measure('ball thrown for free', behind: without, (s) {
+          s.balls[1] = thrown.balls[1];
+        });
+        expect(
+          stage.renderer.showing(stage.models.ball, look: ItemLooks.freeBall),
+          hasLength(1),
+        );
         final type = world == 12 ? PaneType.heart : PaneType.flat;
         void pane(FakeState s) => s.panes.add(
           FakePane(

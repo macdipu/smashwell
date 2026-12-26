@@ -93,22 +93,51 @@ class Glints {
     PaneBroken event, {
     required double fallSpeed,
     required double now,
+  }) => _start(
+    event.paneId,
+    x: event.x,
+    depth: event.depth,
+    z: event.z,
+    crash: event.cause == BreakCause.crash,
+    fallSpeed: fallSpeed,
+    now: now,
+  );
+
+  /// Starts the glints of a power-up that was hit, so that it does not just
+  /// vanish.
+  void collect(PowerUpCollected event, {required double now}) => _start(
+    event.powerUpId,
+    x: event.x,
+    depth: event.depth,
+    z: event.z,
+    crash: false,
+    fallSpeed: 0,
+    now: now,
+  );
+
+  void _start(
+    int source, {
+    required double x,
+    required double depth,
+    required double z,
+    required bool crash,
+    required double fallSpeed,
+    required double now,
   }) {
-    final crash = event.cause == BreakCause.crash;
     final count = crash ? _forCrash : _forBall;
-    final first = _mix(event.paneId, 0.7548777);
+    final first = _mix(source, 0.7548777);
     for (var i = 0; i < count; i++) {
       // The pool is a ring too, so this place is free or holds the oldest one.
       final id = _next;
       _next = (_next + 1) % capacity;
-      _pool.release(id: id, pane: event.paneId, now: now);
+      _pool.release(id: id, pane: source, now: now);
 
       final angle =
           (first + (i + 0.6 * _mix(i, 0.618034)) / count) * 2 * math.pi;
-      final far = _mix(i + event.paneId, 0.5698403);
+      final far = _mix(i + source, 0.5698403);
       final reach = crash ? 1.0 + 1.9 * far : 0.7 + 1.6 * far;
-      var endX = event.x + reach * math.cos(angle);
-      var endZ = event.z + reach * math.sin(angle);
+      var endX = x + reach * math.cos(angle);
+      var endZ = z + reach * math.sin(angle);
       // Beside the wall they slide along it, and do not go into it.
       final end = math.sqrt(endX * endX + endZ * endZ);
       final most = shaftRadius - _wallGap;
@@ -117,11 +146,11 @@ class Glints {
         endZ *= most / end;
       }
       final path = _paths[id]
-        ..x = event.x
-        ..z = event.z
-        ..depth = event.depth
-        ..reachX = endX - event.x
-        ..reachZ = endZ - event.z
+        ..x = x
+        ..z = z
+        ..depth = depth
+        ..reachX = endX - x
+        ..reachZ = endZ - z
         // Back towards the camera, in front of the glass that is still there.
         // In a crash the camera is at the glass, so they must fly ahead of it.
         ..reachDown = crash ? 6 + 7 * _mix(i, 0.7548777) : -0.3 - 1.2 * far

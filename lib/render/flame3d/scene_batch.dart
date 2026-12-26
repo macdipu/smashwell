@@ -58,7 +58,7 @@ class SingleUnit extends DrawUnit {
   Surface get surface => part.shape.surface;
 
   @override
-  double get radius => part.shape.radius;
+  double get radius => part.shape.radius * part.size;
 
   @override
   void measure({required bool seeThrough}) {

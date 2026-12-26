@@ -56,6 +56,10 @@ abstract interface class SceneRenderer {
   /// place at its origin. Give them [SceneFinish.spark].
   SceneModel sparks(List<double> lengths);
 
+  /// Makes [count] parts, each the same level star with a reach of 1 m around
+  /// its origin, seen only from above. Give them [SceneFinish.spark].
+  SceneModel stars(int count);
+
   /// Makes a thin flat ring that lies level around its origin and is seen only
   /// from above. It begins [radius] metres from there and is [width] wide.
   SceneModel ring({required double radius, required double width});
@@ -155,6 +159,10 @@ abstract interface class ScenePart {
   double get fade;
   set fade(double value);
 
+  /// How large it is around its own origin. 1 is the size in the model.
+  double get size;
+  set size(double value);
+
   /// Moves the part by this much from where the model file put it.
   void moveTo({required double x, required double depth, required double z});
 
@@ -196,7 +204,7 @@ enum SceneFinish {
   gem,
 
   /// Glows in [SceneLook.edgeColor] and is white in the middle. Only for
-  /// [SceneRenderer.sparks].
+  /// [SceneRenderer.sparks] and [SceneRenderer.stars].
   spark,
 
   /// The ground and the things around an open world. Each corner of the model

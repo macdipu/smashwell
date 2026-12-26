@@ -151,13 +151,13 @@ abstract class AppLocalizations {
   /// Read aloud by a screen reader for the round button that uses the power-up the player holds. Feather lets the player fall at half speed.
   ///
   /// In en, this message translates to:
-  /// **'{powerUp, select, feather{Use Feather} other{Use power-up}}'**
+  /// **'{powerUp, select, feather{Use Feather} burst{Use Burst} rain{Use Rain} other{Use power-up}}'**
   String usePowerUp(String powerUp);
 
   /// Read aloud by a screen reader while a power-up works.
   ///
   /// In en, this message translates to:
-  /// **'{powerUp, select, feather{Feather} other{Power-up}}, {seconds, plural, =1{1 second left} other{{seconds} seconds left}}'**
+  /// **'{powerUp, select, feather{Feather} burst{Burst} rain{Rain} other{Power-up}}, {seconds, plural, =1{1 second left} other{{seconds} seconds left}}'**
   String powerUpActive(String powerUp, int seconds);
 
   /// Shown on the button of a power-up while it works.
