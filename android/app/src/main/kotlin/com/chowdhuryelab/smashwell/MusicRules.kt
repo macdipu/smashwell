@@ -199,8 +199,8 @@ class LoopMixer(first: Loop) {
         const val START_FRAMES = LoopFormat.RATE / 20
 
         /**
-         * How long before a beat it jumps: half of a quarter beat, 78 ms. Notes begin on quarter
-         * beats, so a short jump from here neither repeats one nor leaves one out.
+         * How long before a beat it jumps: half of a quarter beat, 78 ms. Most notes begin on
+         * quarter beats, so a short jump from here seldom repeats one or leaves one out.
          */
         const val GAP = LoopFormat.BEAT / 8
 

@@ -52,8 +52,8 @@ class MusicService {
   static const int _syncSteps = stepsPerSecond ~/ 2;
 
   /// If the run is this much behind its place, it lost a step in a slow frame.
-  /// It is less than 1 because of rounding. Parts of a step may reach it too, but
-  /// then the player is only told once more.
+  /// It is less than 1 because of rounding. Parts of a step may reach it too,
+  /// but then the player is only told once more.
   static const _lostSteps = 0.9;
 
   final MusicPlayer _player;
