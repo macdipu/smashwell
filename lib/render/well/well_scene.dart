@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/flashes.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/glints.dart';
@@ -18,8 +19,8 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// Draws a [GameState]. It only reads the state and the events.
 ///
 /// What is in the state is drawn from the state alone. Events only start what
-/// the state does not hold: flying shards of glass and gems, glints and the
-/// shake of a crash.
+/// the state does not hold: flying shards of glass and gems, glints, flashes,
+/// the shake of a crash and which balls were free.
 class WellScene {
   WellScene(this._renderer, this._models, this._balance, {KitLibrary? kits}) {
     _renderer.clear();
@@ -62,6 +63,7 @@ class WellScene {
       _models.glints,
       shaftRadius: _balance.physics.shaftRadius,
     );
+    _flashes = Flashes(_renderer, _models.flashes, reach: _balance.burstRadius);
   }
 
   /// Rule R1 needs a clear view of 30 m, so fog starts after that.
@@ -98,6 +100,7 @@ class WellScene {
   late final FlyingShards _shards;
   late final LeavingRims _rims;
   late final Glints _glints;
+  late final Flashes _flashes;
 
   /// Steps since [restart]. The run's own count stops when the run ends, but
   /// shards still fall then.
@@ -112,13 +115,18 @@ class WellScene {
   final List<int> _ballIds = List.filled(maxLiveBalls, -1);
   final List<bool> _newBalls = List.filled(maxLiveBalls, false);
 
-  /// Turns off the shake and the glints. The flying shards still show where
-  /// glass or a gem broke.
+  /// Whether the ball in each place was thrown during Rain.
+  final List<bool> _freeBalls = List.filled(maxLiveBalls, false);
+
+  /// Turns off the shake, the glints and the flashes. The flying shards still
+  /// show where glass or a gem broke.
   bool get reducedMotion => _reducedMotion;
   bool _reducedMotion = false;
   set reducedMotion(bool value) {
     _reducedMotion = value;
-    if (value) _glints.clear();
+    if (!value) return;
+    _glints.clear();
+    _flashes.clear();
   }
 
   /// Whether the last [draw] tilted the camera because of a crash.
@@ -131,6 +139,8 @@ class WellScene {
   int get liveShards => _shards.live;
 
   int get liveGlints => _glints.live;
+
+  int get liveFlashes => _flashes.live;
 
   /// Makes the world ready in which the run of [state] begins, for at most
   /// [limit]. Null if there is nothing to wait for. Call it before [restart].
@@ -145,9 +155,11 @@ class WellScene {
     _crashedAt = double.negativeInfinity;
     _ballIds.fillRange(0, maxLiveBalls, -1);
     _newBalls.fillRange(0, maxLiveBalls, false);
+    _freeBalls.fillRange(0, maxLiveBalls, false);
     _shards.clear();
     _rims.clear();
     _glints.clear();
+    _flashes.clear();
     _remains.clear();
     _obstacles.clear();
     _tooMany.clear();
@@ -165,9 +177,12 @@ class WellScene {
       final id = ball.active ? ball.id : -1;
       _newBalls[i] = id != _ballIds[i];
       _ballIds[i] = id;
+      if (_newBalls[i]) _freeBalls[i] = _threwForFree(events);
     }
     _shareShards(events);
     var linked = 0;
+    // Things that broke by the last explosion. Null before the first.
+    int? cleared;
     for (var i = 0; i < events.length; i++) {
       switch (events[i]) {
         case final PaneBroken event:
@@ -176,15 +191,28 @@ class WellScene {
               : _release(state, event);
           // A linked group sends one event for each pane, the one that was hit
           // first. Glints of its other panes must not take the place of these.
-          final isExtra =
+          var isExtra =
               event.type == PaneType.linked &&
               ++linked > Glints.panesAtOnce(event.cause);
+          // Of an explosion only what the ball hit throws glints.
+          if (cleared != null && event.cause == BreakCause.ball) {
+            isExtra = cleared++ > 0;
+          }
           if (!_reducedMotion && !isExtra) {
             _glints.burst(
               event,
               fallSpeed: state.fallSpeed,
               now: _steps / stepsPerSecond,
             );
+          }
+        case final BallExploded event:
+          cleared = 0;
+          if (!_reducedMotion) {
+            _flashes.start(event, now: _steps / stepsPerSecond);
+          }
+        case final PowerUpCollected event:
+          if (!_reducedMotion) {
+            _glints.collect(event, now: _steps / stepsPerSecond);
           }
         case final GemBroken event:
           _releaseGem(event);
@@ -195,6 +223,13 @@ class WellScene {
         default:
       }
     }
+  }
+
+  static bool _threwForFree(List<GameEvent> events) {
+    for (var i = 0; i < events.length; i++) {
+      if (events[i] case BallThrown(:final cost)) return cost == 0;
+    }
+    return false;
   }
 
   /// How many of the shards that come loose in this step can fly.
@@ -291,6 +326,7 @@ class WellScene {
     _shards.draw(now: now, cameraDepth: camera);
     _rims.draw(now: now, cameraDepth: camera);
     _glints.draw(now: now, cameraDepth: camera);
+    _flashes.draw(now: now, cameraDepth: camera);
   }
 
   static double _mix(double from, double to, double mix) =>
@@ -392,7 +428,10 @@ class WellScene {
         break;
       }
       _powerUps[used++]
-        ..show(_models.powerUp(item.kind), ItemLooks.powerUps[item.kind.index])
+        ..show(
+          _models.powerUp(item.kind),
+          surroundings.look.powerUps[item.kind.index],
+        )
         ..visible = true
         ..moveTo(x: item.x, depth: item.depth, z: item.z)
         // Rocks, so that it never turns edge on and disappears.
@@ -412,7 +451,10 @@ class WellScene {
       slot.visible = ball.active && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
-        ..show(_models.ball, surroundings.look.ball)
+        ..show(
+          _models.ball,
+          _freeBalls[i] ? ItemLooks.freeBall : surroundings.look.ball,
+        )
         ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),

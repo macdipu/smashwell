@@ -21,6 +21,8 @@ class FakePart implements SceneSlot {
   @override
   double fade = 1;
   @override
+  double size = 1;
+  @override
   void moveTo({required double x, required double depth, required double z}) {
     this
       ..x = x
@@ -116,6 +118,8 @@ class FakeRenderer implements SceneRenderer {
   @override
   SceneModel sparks(List<double> lengths) =>
       FakeModel(List.filled(lengths.length, 'spark'));
+  @override
+  SceneModel stars(int count) => FakeModel(List.filled(count, 'star'));
   @override
   SceneModel ring({required double radius, required double width}) =>
       FakeModel(const ['ring']);

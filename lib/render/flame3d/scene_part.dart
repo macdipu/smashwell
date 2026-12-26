@@ -49,6 +49,36 @@ class ModelShape {
     );
   }
 
+  /// A level star with a reach of 1 m, white in the middle and with every other
+  /// tip shorter. Made here for the same reason.
+  factory ModelShape.star() {
+    const tips = 12;
+    // Tips and the notches between them, all as dark as a spark at its ends.
+    final around = [
+      for (var i = 0; i < 2 * tips; i++)
+        if ((i.isOdd ? 0.2 : (i % 4 == 0 ? 1.0 : 0.7), i * math.pi / tips)
+            case (final reach, final angle))
+          Vector3(reach * math.cos(angle), 0, reach * math.sin(angle)),
+    ];
+    // The shader makes what is this high all white. See vertex_inputs.glsl.
+    final middle = Vector3(0, 0.025, 0);
+    return ModelShape(
+      name: 'star',
+      surface: Surface(
+        vertices: [
+          for (final corner in [middle, ...around])
+            Vertex(position: corner, texCoord: Vector2.zero()),
+        ],
+        indices: [
+          for (var i = 0; i < around.length; i++) ...[
+            0, 1 + (i + 1) % around.length, 1 + i, //
+          ],
+        ],
+      ),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
   /// A level disc around light that ends at [radius].
   factory ModelShape.halo(double radius) => ModelShape(
     name: 'halo',
@@ -357,6 +387,15 @@ class PlacedPart implements ScenePart {
 
   @override
   double fade = 1;
+
+  @override
+  double get size => _unit.x;
+
+  @override
+  set size(double value) {
+    _unit.setValues(value, value, value);
+    _dirty = true;
+  }
 
   @override
   void moveTo({required double x, required double depth, required double z}) {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/flashes.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/obstacle_models.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -22,6 +23,7 @@ class WellModels {
     required this.props,
     required this.ball,
     required this.glints,
+    required this.flashes,
     required this.obstacles,
     required this._panes,
     required this._brokenPanes,
@@ -64,6 +66,7 @@ class WellModels {
       ],
       ball: await model('item_ball_01'),
       glints: renderer.sparks(Glints.lengths),
+      flashes: renderer.stars(Flashes.capacity),
       obstacles: await ObstacleModels.load(renderer),
       panes: {
         PaneType.flat: await model('glass_flat_whole'),
@@ -89,7 +92,8 @@ class WellModels {
           await model('gem_${kind.name}_break'),
       ],
       powerUps: [
-        for (final kind in PowerUpKind.values) await model(_powerUpFile(kind)),
+        for (final kind in PowerUpKind.values)
+          await model('item_${kind.name}_01'),
       ],
     );
   }
@@ -116,13 +120,6 @@ class WellModels {
 
   /// How many pieces every broken gem has.
   static const gemPieces = 8;
-
-  /// Burst and Rain are rings until T035c draws them. Their models are
-  /// `item_burst_01` and `item_rain_01`.
-  static String _powerUpFile(PowerUpKind kind) => switch (kind) {
-    PowerUpKind.feather => 'item_feather_01',
-    PowerUpKind.burst || PowerUpKind.rain => 'test_ring',
-  };
 
   /// How many `w01_wall_<number>` and `w01_prop_<number>` files there are.
   static const wallCount = 4;
@@ -172,6 +169,9 @@ class WellModels {
 
   /// One part for each place in the pool of [Glints].
   final SceneModel glints;
+
+  /// The same for [Flashes].
+  final SceneModel flashes;
 
   /// Doors, their buttons and rods, lines and dust.
   final ObstacleModels obstacles;

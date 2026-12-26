@@ -19,6 +19,8 @@ class _Part implements ScenePart {
   @override
   double fade = 1;
   @override
+  double size = 1;
+  @override
   void moveTo({required double x, required double depth, required double z}) {}
   @override
   void turnTo({required double x, required double y, required double z}) {}
@@ -39,6 +41,8 @@ class _Model implements SceneModel {
 }
 
 class _Renderer implements SceneRenderer {
+  @override
+  SceneModel stars(int count) => throw UnimplementedError();
   @override
   SceneModel sparks(List<double> lengths) => throw UnimplementedError();
   @override

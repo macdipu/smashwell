@@ -645,7 +645,11 @@ void main() {
         final slot = renderer
             .showing(models.powerUp(kind))
             .singleWhere((s) => placeOf(s).y == 5 + kind.index);
-        expect(slot.look, ItemLooks.powerUps[kind.index]);
+        expect(slot.look.color, ItemLooks.powerUps[kind.index].color);
+        // Only Rain needs a rim, and only in the walled well.
+        final isRain = kind == PowerUpKind.rain;
+        expect(slot.look.rimWidth, isRain ? greaterThan(0) : 0);
+        expect(WorldLook.open(2).powerUps[kind.index].rimWidth, 0);
       }
     });
 
@@ -723,11 +727,11 @@ void main() {
     ];
     // Of each of 4 patterns, 3 sets for flat, gap, rotating, thick, frosted and
     // iris glass and 1 for the Heart pane. Then 12 whole iris panes, 4 batches
-    // of dust and the glints. All twice.
-    expect(merged, hasLength(2 * (4 * (6 * 3 + 1) + 12 + 4 + 1)));
+    // of dust, the glints and the flashes. All twice.
+    expect(merged, hasLength(2 * (4 * (6 * 3 + 1) + 12 + 4 + 1 + 1)));
     expect(
       merged.map((unit) => unit.surface).toSet(),
-      hasLength(4 * 7 + 1 + 1 + 1),
+      hasLength(4 * 7 + 1 + 1 + 1 + 1),
     );
   });
 

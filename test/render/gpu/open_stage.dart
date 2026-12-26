@@ -141,13 +141,17 @@ class OpenStage {
   }
 
   /// Three panes break in this step, with more shards and glints than fit.
-  void breakThree(FakeState state) {
+  /// With [exploding], by four balls that explode, one of them at each pane.
+  void breakThree(FakeState state, {bool exploding = false}) {
     final panes = [
       for (var i = 0; i < 3; i++)
         FakePane(id: 1 + i, depth: state.cameraDepth + 5 + i, pattern: 3),
     ];
     state.panes.addAll(panes);
     scene.afterStep(state, [
+      if (exploding)
+        for (var i = 0; i < 4; i++)
+          BallExploded(x: i / 2, depth: panes[i % 3].depth, z: 0),
       for (final pane in panes)
         PaneBroken(
           paneId: pane.id,
@@ -164,15 +168,37 @@ class OpenStage {
     }
   }
 
+  /// Milliseconds for each frame of what the scene shows now. The test draws
+  /// with the processor, so only two times of one computer can be compared.
+  Future<double> frameTime(GameState state, {int frames = 4}) async {
+    final clock = Stopwatch();
+    for (var i = 0; i <= frames; i++) {
+      // The first one is not counted.
+      if (i == 1) clock.start();
+      scene.draw(state, 1);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(() async {
+        final boundary =
+            _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final frame = await boundary.toImage(pixelRatio: 3);
+        // Waits until it is drawn.
+        await frame.toByteData();
+        frame.dispose();
+      });
+    }
+    return clock.elapsedMicroseconds / 1000 / frames;
+  }
+
   /// Eight gems break in two steps, with more pieces than fit. Then the pieces
-  /// fly for [steps], because only then they are see-through.
-  void breakGems(FakeState state, {int steps = 12}) {
+  /// fly for [steps], because only then they are see-through. All are of one
+  /// [kind], or of all three.
+  void breakGems(FakeState state, {int steps = 12, GemKind? kind}) {
     for (final first in [0, 4]) {
       scene.afterStep(state, [
         for (var i = first; i < first + 4; i++)
           GemBroken(
             gemId: 100 + i,
-            kind: GemKind.values[i % 3],
+            kind: kind ?? GemKind.values[i % 3],
             ballsGained: 1,
             ballsLeft: 30,
             streak: 1,
@@ -269,3 +295,52 @@ FakeState openState({
   ..roomEndDepth = start + depth
   ..cameraDepth = start + into
   ..previousCameraDepth = start + into;
+
+/// As much as the pools hold, and more than any room has: 12 whole panes with
+/// an opening and 4 broken ones, 20 gems, 4 power-ups and 24 balls.
+void fillAll(FakeState state) {
+  final camera = state.cameraDepth;
+  for (var i = 0; i < 16; i++) {
+    final pane = FakePane(
+      id: 10 + i,
+      depth: camera + 4 + 3.5 * i,
+      type: PaneType.gap,
+      pattern: 1 + i % 3,
+    );
+    if (i % 4 == 3) pane.released.add(0);
+    state.panes.add(pane);
+  }
+  for (var i = 0; i < 20; i++) {
+    state.gems.add(
+      FakeGem(
+        id: i,
+        depth: camera + 3 + 2.5 * i,
+        x: 1.8 * math.cos(i * 2),
+        z: 1.8 * math.sin(i * 2),
+        kind: GemKind.values[i % 3],
+      ),
+    );
+  }
+  for (var i = 0; i < 4; i++) {
+    state.powerUps.add(
+      FakePowerUp(
+        id: i,
+        depth: camera + 7 + 9 * i,
+        kind: PowerUpKind.values[i % 3],
+      ),
+    );
+  }
+  for (final (i, ball) in state.balls.cast<FakeBall>().indexed) {
+    final (x, z) = (1.4 * math.cos(i * 1.7), 2.2 * math.sin(i * 1.7));
+    final depth = camera + 3 + 1.6 * i;
+    ball
+      ..active = true
+      ..id = i
+      ..x = x
+      ..previousX = x
+      ..z = z
+      ..previousZ = z
+      ..depth = depth
+      ..previousDepth = depth;
+  }
+}

@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,9 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../render/well/fake_sim.dart';
 import 'harness.dart';
+
+/// Give a folder to get pictures of the button.
+const _pictures = String.fromEnvironment('PICTURES');
 
 /// Counts what the button asks for.
 class _Sim extends FakeSim {
@@ -315,6 +320,62 @@ void main() {
       expect(await at(120), from(185));
     });
 
+    testWidgets('Feather, Burst and Rain have outlines of their own, also '
+        'when small beside the seconds', (tester) async {
+      /// The pixels inside the button that are lighter than its fill.
+      Future<Set<int>> drawing(FakeState state, String name) async {
+        await tester.pumpWidget(const SizedBox());
+        await show(tester, state);
+        final box = tester.getRect(mark);
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(picture),
+        );
+        final data = (await tester.runAsync(() async {
+          if (_pictures != '') {
+            final large = await boundary.toImage(pixelRatio: 3);
+            final png = await large.toByteData(format: ImageByteFormat.png);
+            File('$_pictures/button_$name.png')
+                .writeAsBytesSync(png!.buffer.asUint8List());
+          }
+          return await (await boundary.toImage()).toByteData();
+        }))!;
+        int red(int x, int y) => data.getUint8((y * side.toInt() + x) * 4);
+        return {
+          for (var y = box.top.floor(); y < box.bottom; y++)
+            for (var x = box.left.floor(); x < box.right; x++)
+              if (red(x, y) > 120)
+                (y - box.top.floor()) * side.toInt() + x - box.left.floor(),
+        };
+      }
+
+      for (final active in [false, true]) {
+        final drawn = [
+          for (final kind in PowerUpKind.values)
+            await drawing(
+              active
+                  ? (FakeState()
+                      ..activePowerUp = kind
+                      ..activePowerUpStepsLeft = 200)
+                  : (FakeState()..heldPowerUp = kind),
+              '${kind.name}_${active ? 'active' : 'held'}',
+            ),
+        ];
+        for (var a = 0; a < drawn.length; a++) {
+          expect(drawn[a].length, greaterThan(active ? 60 : 150));
+          for (var b = 0; b < a; b++) {
+            final same =
+                drawn[a].intersection(drawn[b]).length /
+                drawn[a].union(drawn[b]).length;
+            expect(
+              same,
+              lessThan(0.5),
+              reason: '${PowerUpKind.values[a]} and ${PowerUpKind.values[b]}',
+            );
+          }
+        }
+      }
+    });
+
     testWidgets('it glows only while a power-up is held', (tester) async {
       /// The least light around the button, just outside its line.
       Future<double> glow(FakeState state) async {
@@ -390,5 +451,20 @@ void main() {
     sim.state.activePowerUpStepsLeft = 60;
     await app.frames(2);
     expect(find.bySemanticsLabel('Feather, 1 second left'), findsOneWidget);
+    for (final (kind, name) in [
+      (PowerUpKind.burst, 'Burst'),
+      (PowerUpKind.rain, 'Rain'),
+    ]) {
+      sim.state
+        ..heldPowerUp = kind
+        ..activePowerUp = null;
+      await app.frames(2);
+      expect(find.bySemanticsLabel('Use $name'), findsOneWidget);
+      sim.state
+        ..heldPowerUp = null
+        ..activePowerUp = kind;
+      await app.frames(2);
+      expect(find.bySemanticsLabel('$name, 1 second left'), findsOneWidget);
+    }
   });
 }
