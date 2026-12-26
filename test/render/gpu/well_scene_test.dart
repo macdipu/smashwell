@@ -947,42 +947,47 @@ void main() {
     expect(gems[3], greaterThan(0.13));
   });
 
-  stageTest('every gem stands out in every world', (stage) async {
-    final sim = FakeSim();
-    const facetsTurn = [0, 20, 40, 60, 80, 100];
+  stageTest('there are limits for the gems of every world', (stage) async {
+    expect(_gemLimits, hasLength(stage.balance.worldCount));
+  });
 
-    /// How far the pixels of a gem are from what is behind it, on average over
-    /// the whole gem and several turns of it.
-    Future<double> contrast(ByteData behind, double depth) async {
-      final at = stage.spot(0, depth, 1);
-      final reach = (0.5 * stage.scaleAt(depth)).ceil();
-      var sum = 0.0;
-      var count = 0;
-      for (final step in facetsTurn) {
-        sim.state.step = step;
-        final image = await stage.draw();
-        for (var y = at.y.round() - reach; y <= at.y.round() + reach; y++) {
-          for (var x = at.x.round() - reach; x <= at.x.round() + reach; x++) {
-            final p = pixel(behind, x, y, _width);
-            final q = pixel(image, x, y, _width);
-            final most = [for (var c = 0; c < 3; c++) (p[c] - q[c]).abs()]
-                .reduce(math.max);
-            if (most < 6) continue;
-            sum += _distance(
-              [for (var c = 0; c < 3; c++) p[c] / 255],
-              [for (var c = 0; c < 3; c++) q[c] / 255],
-            );
-            count++;
+  // A test for each world: together they can take longer than the ten minutes
+  // that one test has, on a busy computer.
+  for (final (i, limits) in _gemLimits.indexed) {
+    final world = i + 1;
+    stageTest('every gem stands out in world $world', (stage) async {
+      final sim = FakeSim();
+      const facetsTurn = [0, 20, 40, 60, 80, 100];
+
+      /// How far the pixels of a gem are from what is behind it, on average
+      /// over the whole gem and several turns of it.
+      Future<double> contrast(ByteData behind, double depth) async {
+        final at = stage.spot(0, depth, 1);
+        final reach = (0.5 * stage.scaleAt(depth)).ceil();
+        var sum = 0.0;
+        var count = 0;
+        for (final step in facetsTurn) {
+          sim.state.step = step;
+          final image = await stage.draw();
+          for (var y = at.y.round() - reach; y <= at.y.round() + reach; y++) {
+            for (var x = at.x.round() - reach; x <= at.x.round() + reach; x++) {
+              final p = pixel(behind, x, y, _width);
+              final q = pixel(image, x, y, _width);
+              final most = [for (var c = 0; c < 3; c++) (p[c] - q[c]).abs()]
+                  .reduce(math.max);
+              if (most < 6) continue;
+              sum += _distance(
+                [for (var c = 0; c < 3; c++) p[c] / 255],
+                [for (var c = 0; c < 3; c++) q[c] / 255],
+              );
+              count++;
+            }
           }
         }
+        expect(count, greaterThan(0));
+        return sum / count;
       }
-      expect(count, greaterThan(0));
-      return sum / count;
-    }
 
-    expect(_gemLimits, hasLength(stage.balance.worldCount));
-    for (final (i, limits) in _gemLimits.indexed) {
-      final world = i + 1;
       for (final (depth, panes, least) in [
         (10.0, const <double>[], limits.near),
         (20.0, const <double>[], limits.far),
@@ -1024,8 +1029,8 @@ void main() {
           );
         }
       }
-    }
-  });
+    });
+  }
 
   stageTest('glints burst from the hit, for one more draw call', (stage) async {
     for (final cause in BreakCause.values) {
