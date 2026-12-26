@@ -91,7 +91,7 @@ class Drawing:
                                  + (self.y - ay - along * dy) ** 2)
         return np.sqrt(nearest)
 
-    def _inside(self, points):
+    def inside(self, points):
         inside = np.zeros(self.x.shape, bool)
         for (ax, ay), (bx, by) in zip(points, [*points[1:], points[0]]):
             if ay != by:
@@ -106,7 +106,7 @@ class Drawing:
 
     def fill(self, points):
         away = self._distance([*points, points[0]])
-        away = np.where(self._inside(points), -away, away)
+        away = np.where(self.inside(points), -away, away)
         self.alpha = np.maximum(self.alpha, FILL * self._cover(away))
 
     def shape(self, points):
@@ -120,7 +120,7 @@ class Drawing:
 
     def clear_inside(self, points):
         away = self._distance([*points, points[0]])
-        self.alpha = self.alpha * (1 - self._cover(np.where(self._inside(points), -away, away)))
+        self.alpha = self.alpha * (1 - self._cover(np.where(self.inside(points), -away, away)))
 
 
 # --- The 20 icons ----------------------------------------------------------
@@ -148,7 +148,7 @@ def home(d):
 
 def worlds(d):
     """A planet with a ring, whose far half is hidden."""
-    d.shape(arc(12, 12, 6.2, 0, 360)[:-1])
+    d.shape(arc(12, 12, 6.7, 0, 360)[:-1])
     ring = {"radius": 9.8, "high": 3.1, "turn": -24}
     front = arc(12, 12, start=-14, end=194, **ring)
     d.clear(front, 1.0)
@@ -168,7 +168,7 @@ def back(d):
 
 
 def close(d):
-    d.line([(4.8, 4.8), (19.2, 19.2)], [(19.2, 4.8), (4.8, 19.2)])
+    d.line([(4.2, 4.2), (19.8, 19.8)], [(19.8, 4.2), (4.2, 19.8)])
 
 
 def lock(d):
@@ -186,7 +186,7 @@ def best(d):
 
 def sound(d):
     d.shape(rounded([(2.9, 9), (6.6, 9), (11.6, 4.2), (11.6, 19.8), (6.6, 15), (2.9, 15)], 0.9))
-    d.line(arc(10.6, 12, 5.4, -38, 38), arc(10.6, 12, 9.6, -46, 46))
+    d.line(arc(10.6, 12, 5.4, -38, 38), arc(10.6, 12, 10.2, -45, 45))
 
 
 def music(d):
@@ -230,49 +230,64 @@ def ad(d):
     d.line([*film, film[0]])
 
 
-def feather(d):
-    """The outline of items.feather from above, with the splits in its vane."""
-    def place(t, side, share):
-        x, y = items.feather_place(t, side, share)
-        return 11.6 + 20.4 * x, 11.7 - 20.4 * y
-    vane = []
-    for side, splits in ((1, items.SPLITS[items.WIDE]), (-1, items.SPLITS[items.NARROW])):
-        edge = []
-        for n in range(items.BARBS * 4 + 1):
-            t = n / (items.BARBS * 4)
-            if n and n % 4 == 0 and n // 4 in splits:
-                edge += [place(t - 0.12, side, 0.42), place(t + 0.06, side, 1)]
-            elif not any(0 < t - split / items.BARBS < 0.07 for split in splits):
-                edge.append(place(t, side, 1))
-        vane += edge if side > 0 else edge[::-1]
-    d.shape(vane)
-    d.line([place(t / 20, 1, 0) for t in range(-1, 17)])
+def feather_lines(split=True):
+    """The outline of the vane of items.feather from above, and its quill. Of its splits only the
+    two on the wide side are drawn, because three run into one another at 24 px. The bare quill is a
+    little shorter, so that the vane is larger."""
+    place = items.feather_place
+
+    def edge(side, start, end):
+        return [place(start + (end - start) * n / 16, side, 1.05) for n in range(17)]
+    first, second = (number / items.BARBS for number in items.SPLITS[items.WIDE])
+    gap = 0.13
+    wide = [*edge(1, 0, first), place(first - 0.02, 1, 0.55),
+            *edge(1, first + gap, second), place(second - 0.02, 1, 0.55),
+            *edge(1, second + gap, 1)] if split else edge(1, 0, 1)
+    vane = [*wide, *edge(-1, 1, 0)]
+    quill = [place(t / 20, 1, 0) for t in range(1, 14)]
+    across, up = zip(*vane, *quill)
+    left, top = min(across), max(up)
+    scale = 18.2 / max(max(across) - left, top - min(up))
+    x, y = 12 - scale * (max(across) - left) / 2, 12 - scale * (top - min(up)) / 2
+    return [[(x + scale * (a - left), y + scale * (top - b)) for a, b in points]
+            for points in (vane, quill)]
 
 
-def burst(d):
-    """The outline of items.burst from above: a core with 8 spikes. The 4 below are hidden."""
+def burst_outline():
+    """items.burst from above: a core with 8 spikes. The 4 below are hidden."""
     radius, core = 9.7, items.BURST_CORE
     # How wide a spike is where it leaves the core.
     wide = items.SPIKE_WIDE * (1 - core) / (1 - items.SPIKE_FOOT)
     foot = math.degrees(math.asin(wide / core))
-    outline = []
-    for x, y, _ in items.spikes()[:8]:
-        way = math.degrees(math.atan2(-y, x))
+    points = []
+    for way in sorted(math.degrees(math.atan2(-y, x)) % 360 for x, y, _ in items.spikes()[:8]):
         tip = math.radians(way)
-        outline.append((way % 360, [(12 + radius * math.cos(tip), 12 + radius * math.sin(tip))]))
-    outline.sort()
-    for way, points in outline:
-        points += arc(12, 12, radius * core * 0.92, way + foot, way + 45 - foot)
-    d.shape([p for _, points in outline for p in points])
+        points += [(12 + radius * math.cos(tip), 12 + radius * math.sin(tip)),
+                   *arc(12, 12, radius * core * 0.92, way + foot, way + 45 - foot)]
+    return points
+
+
+def rain_outline():
+    """items.rain from above."""
+    rings = [*items.DROP_NECK, *((math.sin(math.radians(a)), math.cos(math.radians(a)))
+                                 for a in range(28, -90, -6))]
+    scale, top = 5.85, 2.95
+    side = [(12 + scale * wide, top + scale * (items.DROP_TIP - along)) for along, wide in rings]
+    return [(12, top), *side, (12, top + scale * (items.DROP_TIP + 1)), *mirrored(side)]
+
+
+def feather(d):
+    vane, quill = feather_lines()
+    d.shape(vane)
+    d.line(quill)
+
+
+def burst(d):
+    d.shape(burst_outline())
 
 
 def rain(d):
-    """The outline of items.rain from above."""
-    rings = [*items.DROP_NECK, *((math.sin(math.radians(a)), math.cos(math.radians(a)))
-                                 for a in range(28, -90, -6))]
-    scale = 5.9
-    side = [(12 + scale * wide, 2.9 + scale * (items.DROP_TIP - along)) for along, wide in rings]
-    d.shape([(12, 2.9), *side, (12, 2.9 + scale * (items.DROP_TIP + 1)), *mirrored(side)])
+    d.shape(rain_outline())
 
 
 DRAWINGS = {drawing.__name__: drawing for drawing in (

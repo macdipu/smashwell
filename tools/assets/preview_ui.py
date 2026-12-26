@@ -34,7 +34,7 @@ CELL = (sum(SIZES) + 4 * GAP, SIZES[-1] + LABEL + GAP)
 
 
 def rgb(colour):
-    return np.array([int(colour[i:i + 2], 16) for i in (1, 3, 5)], float)
+    return np.array(colours.rgb(colour)) * 255
 
 
 def smaller(alpha, size):
@@ -67,7 +67,7 @@ def save(path, picture, texts):
         for text, x, y, colour in texts:
             blf.position(0, x, picture.shape[0] - y, 0)
             blf.size(0, 13)
-            blf.color(0, *colours.linear(colour), 1)
+            blf.color(0, *colours.rgb(colour), 1)
             blf.draw_buffer(0, text)
     imbuf.write(image, filepath=str(path))
     print(f"Wrote {path}")

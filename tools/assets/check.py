@@ -17,6 +17,9 @@ Sounds work the same way, with a Sound instead of an Asset. Every one gets the c
 which measure the decoded file. Music has its rules in lib/music.py. No check can say whether a
 sound is pleasant: a person must listen.
 
+Menu icons have their rules in lib/icon_rules.py. An icon is also compared with the others that are
+in the same folder.
+
 The kits of open worlds have their rules in lib/kit_rules.py. Each world in lib/kits gets them. The
 picture of Home needs Blender itself to be read.
 
@@ -41,6 +44,7 @@ import asset_config  # noqa: E402
 import geometry  # noqa: E402
 import gems  # noqa: E402
 import glb  # noqa: E402
+import icon_rules  # noqa: E402
 import items  # noqa: E402
 import kit_rules  # noqa: E402
 import kits  # noqa: E402
@@ -1920,6 +1924,7 @@ RULES = {
     **{f"w01_prop_{number:02d}": PROP for number in (1, 2, 3)},
     "w01_tex_01": TEXTURE,
     "store_icon": ICON,
+    **icon_rules.RULES,
     **{f"{world}_{part}": kit_model_rules(f"{world}_{part}")
        for world in kits.KITS for part in kits.models(world)},
     # The picture and the list of a kit are no models: see check_kit_file.
@@ -1997,6 +2002,15 @@ def check_icon(name, folder, style, entry):
     return run([icon_sizes], icon) or run(RULES[name], icon), icon
 
 
+def check_menu_icon(name, folder, style):
+    try:
+        icon = icon_rules.read(name, folder, style)
+    except png.PngError as error:
+        return [str(error)], None
+    # A wrong size is reported alone, because the others expect the right one.
+    return run([icon_rules.right_size], icon) or run(RULES[name], icon), icon
+
+
 @dataclass
 class KitFile:
     """The picture of Home or the list of facts of an open kit."""
@@ -2034,6 +2048,8 @@ def check_asset(name, folder, style, manifest):
         return check_sound(name, folder, entry)
     if "_tex_" in name:
         return check_texture(name, folder, style)
+    if name.startswith("ui_"):
+        return check_menu_icon(name, folder, style)
     if name == "store_icon":
         return check_icon(name, folder, style, entry)
     if name.partition("_")[2] in (kits.HOME, kits.FACTS):
@@ -2066,6 +2082,8 @@ def describe(model):
                 f"peak {sounds.peak_db(model.samples):.1f} dBFS, {model.size} bytes")
     if isinstance(model, Icon):
         return f"3 pictures, {' + '.join(map(str, model.sizes))} bytes"
+    if isinstance(model, icon_rules.MenuIcon):
+        return icon_rules.describe(model)
     if isinstance(model, Texture):
         values = [v for row in model.rows for v in row]
         return (f"{len(model.rows[0])} x {len(model.rows)}, grey {min(values)} to {max(values)}, "
