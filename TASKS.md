@@ -223,8 +223,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
   - Result: each room of Endless is a world from the seed, the same in Dart and `looks.py`. 10,000 seeds pass, and 116,000 other worlds in the review. The nearest is jade, at its limit of 0.15 open and 0.14 walled. 24 in a row look different. All are walled until kits are made. Not run on a phone.
   - When the third kit is made, run `endless_test.dart` with `--dart-define=ENDLESS_WORLDS=24` and look at worlds that mix kits.
-- [~] **T029i Names of endless worlds** · app-ui · needs T029d · style, ui
+- [x] **T029i Names of endless worlds** · app-ui · needs T029d · style, ui
   - Accept: Game over names the endless world by a word for its light and one for its kit, from the translation file.
+  - Result: Game over names each endless world by its light and kit, such as "Azure Dunes", from one message in the translation file. Dart and `looks.py` agree on the 138 shared worlds and on 20,000 more. All 192 names fit on 320x480 and 360x780 up to 200% text. Reviewed. Not run on a phone.
 - [ ] **T029j Music of Endless** · app-ui · needs T029d · audio
   - Accept: `docs/audio.md` says which loop a room of Endless plays, and the app plays it. Now all rooms play `music_w00`.
 - [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
