@@ -144,6 +144,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T022b Last world of a segment** · game-core, then level-designer · needs the segments of T022 · levels
   - Accept: a segment can say in which world it is used last, with tests, and world 24 needs its safe room in clearly under 1% of 20,000 rooms with seeds outside the tests.
   - Result: `maxWorld`, and one new segment with thick glass. World 24 needs its safe room in 0.077% of 60,000 rooms of the review, before 1.05%. Rooms of worlds 1 to 12 are unchanged, in 108,000 rooms. Tightest now is world 23 with 0.36%. Reviewed, 11 of 11 planted faults caught. 1,294 core tests passed.
+  - Follow-up: two more pairs of thick panes, `w16_thick_quick_pair` and `w16_thick_wind_thick`. `w16_thick_far_pair` is now in 35 to 47% of the rooms of worlds 16 to 24 (before 48 to 61%) and in 50% of Endless (before 66%). Safe rooms there: at most 0.16% (world 23). Worlds 1 to 15 are unchanged. Reviewed. Nobody has played them.
 - [x] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
   - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
   - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.
