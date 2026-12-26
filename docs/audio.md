@@ -162,7 +162,7 @@ Prepare as in steps 1 to 3 above, wait 20 s on Home, then play a run of over 2 m
 `adb shell "logcat -d -s SmashwellSound | grep -E 'join|music|frames'"`
 
 - `join`: compares the samples that Android took with the loop. Good are 0 samples that differ, 0 underruns, and from the second join on 2880000 frames after the last and an output within 1000 us of the clock. `frames decoded` must be 2880000: with fewer, the rest of the loop is a real gap, which the comparison cannot see.
-- `ms ahead`: how far the music is from the run at each bar. `corrected: true` should be rare.
+- `ms ahead`: how far the music is from the run before each beat. `corrected: true` should be rare: it means that the run lost steps in a frame of more than 83 ms, that the sound started later or earlier than expected, or, about once in 4 minutes at worst, that the two clocks of the phone differ.
 - `decoded in`: how long the loop took to load, and how many frames it gave. A warning with `frames decoded, not 2880000` means that this phone's decoder leaves some out.
 - `music comes in`: how long after the start of the run the music is heard. Aim for 2 s, also when Play is tapped right after the app starts.
 - `music waits for the decoder`: should never come.
@@ -170,7 +170,11 @@ Prepare as in steps 1 to 3 above, wait 20 s on Home, then play a run of over 2 m
 ## Beat timing
 
 - Beats come from simulation time, not from the audio player.
-- If music drifts more than 50 ms from the simulation, correct it at the next bar. It jumps there with a fade of 20 ms. The time counts when it is heard, by Android's own measure.
+- Moving panes stay within 50 ms of the beat that is heard. To keep that, music that is more than 25 ms from the simulation is corrected. The other 25 ms are for the parts of a step that the player is not told of, up to 17 ms, and for what drifts until the correction is heard.
+- It jumps 78 ms before the next beat, half of a quarter beat, with a fade of 20 ms. Notes begin on quarter beats, so a jump of up to 50 ms neither repeats a note nor leaves one out. A jump on the beat itself makes a double beat in most loops. A longer jump may repeat a quarter beat.
+- The time counts when it is heard, by Android's own measure. The time of the simulation is that of the frame, not that of the call, which comes later in a busy phone.
+- A frame that takes more than 83 ms makes the run lose steps. The music is told at once, and is back within 50 ms after at most 1 second. That is the only time in a run when it may be further off, besides the first 1.5 seconds after a start: how long the sound takes to start is a guess the first time, and measured for the next.
+- Panes are drawn one step (17 ms) late, and the phone needs some more time to show a picture. This is not taken into account, because only a phone can tell how long it takes. Android's measure may also leave out Bluetooth headphones.
 - Pausing stops both. Feather does not change the tempo.
 
 ## Levels
