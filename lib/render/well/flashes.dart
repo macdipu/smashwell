@@ -11,6 +11,10 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// How a flash looks follows from the event and its age alone, so it is the
 /// same at any frame rate. All stars share one draw call. Only the newest
 /// explosion has the light, which costs one more.
+///
+/// All flashes share the light of [_together]. Players can cause more than
+/// three a second, and several bright ones at once would light up a large part
+/// of the screen each time.
 class Flashes {
   Flashes(SceneRenderer renderer, SceneModel model, {required this.reach})
     : assert(model.partNames.length == capacity, 'one star for each flash'),
@@ -21,7 +25,9 @@ class Flashes {
     }
   }
 
-  /// Two full throws with the highest streak.
+  /// Two throws with the highest streak. The balls of one throw can explode at
+  /// different panes, and three such throws fit into [lifeSeconds]. Then the
+  /// oldest give way, which are nearly gone.
   static const capacity = 8;
   static const lifeSeconds = 0.3;
 
@@ -38,7 +44,13 @@ class Flashes {
     finish: SceneFinish.halo,
   );
 
-  /// The light is gone before the next throw can take it away.
+  /// All flashes together are at most as bright as this many new ones. Keeps
+  /// what lights up under a quarter of any 10 degrees of the view, on a phone
+  /// 6.6 cm wide at 30 cm.
+  static const _together = 1.5;
+
+  /// Short, because the next explosion takes the light away, and that can be in
+  /// the next step.
   static const _lightSeconds = 0.2;
   static const _lightStrength = 0.8;
 
@@ -95,28 +107,48 @@ class Flashes {
       ..turnTo(x: 0, y: _count++ * 0.618034 * 2 * math.pi, z: 0);
   }
 
+  /// From 0 where a flash is too close to be drawn to 1 where it is at full
+  /// strength.
+  double _far(int id, double cameraDepth) =>
+      ((_depths[id] - cameraDepth - _nearest) / _nearFade).clamp(0, 1);
+
+  /// How much of its light a flash of this [age] in seconds has left.
+  static double _left(double age) =>
+      1 - (age / lifeSeconds) * (age / lifeSeconds);
+
+  // The picture is up to one step behind the rules.
+  static double _age(LiveShard live, double now) =>
+      math.max<double>(0, now - live.born);
+
   /// Shows every flash as it is at [now], seconds into the run.
   void draw({required double now, required double cameraDepth}) {
     _pool.expire(now);
     _light.visible = false;
+    var all = 0.0;
     for (var i = 0; i < _pool.live; i++) {
       final live = _pool[i];
-      final near = (_depths[live.id] - cameraDepth - _nearest) / _nearFade;
-      final part = _parts[live.id]..visible = near > 0;
-      if (near <= 0) continue;
-      // The picture is up to one step behind the rules.
-      final age = math.max<double>(0, now - live.born);
+      // Counts in full from half its strength on. A near one is dim, but large.
+      final far = math.min<double>(1, 2 * _far(live.id, cameraDepth));
+      all += far * _left(_age(live, now));
+    }
+    final share = math.min<double>(1, _together / all);
+    for (var i = 0; i < _pool.live; i++) {
+      final live = _pool[i];
+      final age = _age(live, now);
+      final strength = share * _far(live.id, cameraDepth) * _left(age);
+      final part = _parts[live.id]..visible = strength > 0;
+      if (strength <= 0) continue;
       final used = age / lifeSeconds;
       // Fast at first, then slower.
       final gone = 1 - (1 - used) * (1 - used);
       part
         ..size = reach * (_firstSize + (1 - _firstSize) * gone)
-        ..fade = (1 - used * used) * math.min(1, near);
+        ..fade = strength;
       if (i < _pool.live - 1 || age >= _lightSeconds) continue;
       final left = 1 - age / _lightSeconds;
       _light
         ..visible = true
-        ..fade = _lightStrength * left * left * math.min(1, near);
+        ..fade = _lightStrength * left * left * strength;
     }
   }
 }

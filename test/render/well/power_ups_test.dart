@@ -142,7 +142,8 @@ void main() {
       for (var i = 0; i < 5; i++) {
         step(sim);
         scene.draw(sim.state, 1);
-        final live = math.min(Flashes.capacity, 2 * (i + 1));
+        // Room for two throws of four balls.
+        final live = math.min(8, 2 * (i + 1));
         expect(scene.liveFlashes, live);
         expect(renderer.flashes, hasLength(live));
         final light = renderer.slots.where(
@@ -151,6 +152,71 @@ void main() {
         expect(placeOf(light.single).y, closeTo(15 + i, 0.2));
       }
       expect(renderer.batched, hasLength(built));
+    });
+
+    test('shares its light with others, and has all of it alone', () {
+      double brightest(int count) {
+        scene.restart();
+        final sim = script([
+          [for (var i = 0; i < count; i++) bang(9, x: i / 2)],
+        ]);
+        step(sim);
+        scene.draw(sim.state, 1);
+        final fades = [for (final star in renderer.flashes) star.fade];
+        expect(fades, hasLength(count));
+        expect(fades.toSet(), hasLength(1));
+        expect(count * fades.first, lessThanOrEqualTo(1.5 + 1e-9));
+        return fades.first;
+      }
+
+      expect(brightest(1), 1);
+      expect(brightest(4), closeTo(1.5 / 4, 1e-6));
+      expect(brightest(8), closeTo(1.5 / 8, 1e-6));
+    });
+
+    test('takes its reach from the balance', () {
+      final text = File('assets/config/balance.json').readAsStringSync();
+      const rule = '"seconds": 6, "radius": 1.5';
+      expect(text, contains(rule));
+      scene = WellScene(
+        renderer,
+        models,
+        Balance.parse(text.replaceFirst(rule, '"seconds": 6, "radius": 1.1')),
+        kits: KitLibrary(AssetKits(const {})),
+      );
+      final sim = script([
+        [bang(9)],
+      ]);
+      for (var i = 0; i < 18; i++) {
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      expect(renderer.flashes.single.size, closeTo(1.1, 0.01));
+    });
+
+    test('has light that fades, and shines again for the next one', () {
+      final sim = script([
+        [bang(9)],
+        for (var i = 0; i < 8; i++) const [],
+        [bang(12)],
+      ]);
+      final light = <double>[];
+      for (var i = 0; i < 10; i++) {
+        step(sim);
+        scene.draw(sim.state, 1);
+        light.add(
+          renderer.slots
+              .singleWhere(
+                (slot) => slot.visible && slot.look == Flashes.lightLook,
+              )
+              .fade,
+        );
+      }
+      expect(light.first, greaterThan(0.5));
+      for (var i = 1; i < 9; i++) {
+        expect(light[i], lessThan(light[i - 1]));
+      }
+      expect(light[9], greaterThan(2 * light[8]));
     });
 
     test('is hidden close to the camera, then fades in', () {
@@ -245,13 +311,14 @@ void main() {
     }
   });
 
+  // Also those after it, which take the places of the free ones in the list.
   test('with the real rules, exactly the balls thrown during Rain have its '
       'colour', () {
     final sim = rooms.start(rooms.powerUpRoom());
     final state = sim.state;
     final free = <int, bool>{};
     var used = false;
-    while (state.phase == RunPhase.playing && state.cameraDepth < 90) {
+    while (state.phase == RunPhase.playing && state.cameraDepth < 112) {
       final item = state.powerUps
           .where(
             (item) =>
@@ -294,6 +361,6 @@ void main() {
         expect(slot.look == ItemLooks.freeBall, free[ball.id]);
       }
     }
-    expect(free.values.toSet(), {true, false});
+    expect(free.values, containsAllInOrder([false, true, false]));
   });
 }

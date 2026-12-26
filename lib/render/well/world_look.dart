@@ -49,12 +49,13 @@ abstract final class ItemLooks {
     rimOnly: true,
   );
 
-  /// A ball that was thrown during Rain: metal in the colour of Rain, half way
-  /// to that of the ball. It is the same in every world.
+  /// A ball that was thrown during Rain: a dull pearl with a touch of the
+  /// violet of Rain, where a paid ball is metal with a dark line. A new colour
+  /// alone is not enough, as metal mirrors that of the world. It is the same
+  /// in every world.
   static const freeBall = SceneLook(
-    color: Color(0xFFB2ACF0),
-    finish: SceneFinish.metal,
-    mirrorColor: Color(0xFF8C7BFF),
+    color: Color(0xFFF2ECFF),
+    nearSideOnly: true,
   );
 
   /// By the index of the [PowerUpKind].

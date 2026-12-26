@@ -125,7 +125,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reducedMotion => 'Reduced motion';
 
   @override
-  String get reducedMotionDetails => 'No shake, pulsing or sparks';
+  String get reducedMotionDetails => 'No shake, pulsing, sparks or flashes';
 
   @override
   String get reducedMotionByPhone => 'Turned on in your phone\'s settings';

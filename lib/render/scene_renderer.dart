@@ -231,6 +231,7 @@ class SceneLook {
     this.rimOnly = false,
     this.isFrosted = false,
     this.haloRing = 0,
+    this.nearSideOnly = false,
     this.land,
   }) : finish =
            finish ?? (edgeStrength > 0 ? SceneFinish.glass : SceneFinish.matte);
@@ -272,6 +273,11 @@ class SceneLook {
   /// Where a halo is brightest: 0 in its middle, or a ring at this share of its
   /// radius. Only for [SceneFinish.halo].
   final double haloRing;
+
+  /// While it fades, a matte thing shows its far side too, for one more draw
+  /// call. A ball does not need that. Of the other finishes only
+  /// [SceneFinish.wall] and [SceneFinish.land] show their far side.
+  final bool nearSideOnly;
 
   /// The other colours of [SceneFinish.land]. [color] is the first.
   final LandColours? land;

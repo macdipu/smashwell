@@ -247,7 +247,7 @@ abstract class AppLocalizations {
   /// Under the switch for reduced motion.
   ///
   /// In en, this message translates to:
-  /// **'No shake, pulsing or sparks'**
+  /// **'No shake, pulsing, sparks or flashes'**
   String get reducedMotionDetails;
 
   /// Under the switch for reduced motion when the phone asks for less motion, so the switch cannot be turned off here.

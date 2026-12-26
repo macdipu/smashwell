@@ -335,6 +335,12 @@ Where glass breaks, up to 24 thin sparks (white in the middle, #FFF0C8 towards t
 
 Gems glow softly from a small place inside, each facet has its own brightness, and a facet flashes when it mirrors one of three lamps around the play zone. Fog hides them later than other things. The ball mirrors the haze of its world, so its dark band stays dark.
 
+A ball thrown during Rain is a dull pearl (#F2ECFF) without mirrored walls or a dark band, so it is unlike a paid ball in every world. It has no facets and no rim, so it does not look like a gem or a power-up.
+
+An exploding ball shows a flat star with 12 points, white in the middle and #FF7043 at the tips, and soft light in the same colour. It grows to where the explosion breaks glass and fades within 0.3 s. Several at once share their light, so that they never light up a large part of the screen. Reduced motion leaves them out.
+
+In a walled well Rain has a white rim, because its violet is close to some walls. In open worlds it has none.
+
 In an open world the gem nearest to what can be behind it gets a white rim, if its OKLab distance is under 0.2. In the 24 worlds that is only ever jade. Which gem it is follows from the colours: `open_rim` in `looks.py`.
 
 ## Door, button and rods, same in every world

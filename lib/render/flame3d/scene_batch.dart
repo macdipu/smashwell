@@ -253,7 +253,7 @@ class SceneBatch extends Object3D {
         _drawRim(context, entry.unit);
         continue;
       }
-      if (!_nearSideOnly(entry.unit.look.finish)) {
+      if (!_nearSideOnly(entry.unit.look)) {
         _drawUnit(context, entry.unit, CullMode.frontFace, seeThrough: true);
       }
       _drawUnit(context, entry.unit, CullMode.backFace, seeThrough: true);
@@ -264,12 +264,13 @@ class SceneBatch extends Object3D {
   /// behind it, and draw every pixel twice. A ball coming into view must not
   /// show two reflections, and sparks and halos have no far side to see. The
   /// pieces of a gem would cost twice the draw calls for a side that they hide.
-  static bool _nearSideOnly(SceneFinish finish) =>
-      finish == SceneFinish.glass ||
-      finish == SceneFinish.gem ||
-      finish == SceneFinish.metal ||
-      finish == SceneFinish.halo ||
-      finish == SceneFinish.spark;
+  static bool _nearSideOnly(SceneLook look) =>
+      look.nearSideOnly ||
+      look.finish == SceneFinish.glass ||
+      look.finish == SceneFinish.gem ||
+      look.finish == SceneFinish.metal ||
+      look.finish == SceneFinish.halo ||
+      look.finish == SceneFinish.spark;
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
     // Reading `resource` loads the shader, which must come before uniforms.
@@ -323,7 +324,7 @@ class SceneBatch extends Object3D {
         final placed =
             seeThrough &&
             cull == CullMode.backFace &&
-            !_nearSideOnly(unit.look.finish);
+            !_nearSideOnly(unit.look);
         if (!placed) {
           for (var i = 0; i < list.length; i++) {
             // Parts of the other pass shrink to nothing here.
