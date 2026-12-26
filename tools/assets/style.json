@@ -627,6 +627,8 @@
     "gemGlowStrength": 0.3,
     "ballRoughness": 0.25,
     "uiIconPx": 192,
+    "uiIconLinePx": 14,
+    "uiIconMarginPx": 16,
     "uiIconColour": "#FFFFFF",
     "appIconShaftColour": "#16204A"
   }

@@ -138,6 +138,20 @@ def _outline(share):
     return (0.6 + 0.4 * math.sin(math.pi / 2 * min(share / 0.4, 1))) * (1 - share ** 2.4) ** 0.8
 
 
+def feather_place(t, side, share):
+    """A point of the feather seen from above, for its menu icon, with y up the screen and a length
+    of about 1. t runs from the foot at 0 to the tip at 1: along the quill if share is 0, and along
+    the vane if not. side is 1 for the wide side and -1 for the narrow one. share is how far out the
+    point lies, up to 1 on the edge of the vane."""
+    along, away = t, 0.0
+    if share:
+        along = ENDS[0] + (ENDS[1] - ENDS[0]) * t
+        away = side * (WIDE if side > 0 else NARROW) * _outline(min(t, 1)) * share
+    x, y, _ = _beside(along, away, 0.0)
+    turn = math.radians(TURN_DEGREES)
+    return x * math.cos(turn) - y * math.sin(turn), x * math.sin(turn) + y * math.cos(turn)
+
+
 def feather(radius):
     """A curved quill with creased barbs on both sides. Returns (points, faces).
 

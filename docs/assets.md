@@ -116,6 +116,51 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_icon.py -- --dir build/assets --out build/previews
 ```
 
+## Menu icons
+
+`make_icon.py` makes the 20 icons `ui_*_01.png`, or all at once with `--type all`. The drawings are in `lib/icons.py`, on a square of 24 x 24 units.
+
+- **Size:** 192 x 192 px with 16 px of clear margin, so an icon is sharp up to 48 dp on the densest phones (4 px per dp). The three sizes are `uiIcon...Px` in `style.json`.
+- **One family:** every line is 14 px wide with round ends, 1.75 dp when the icon is 24 dp. Closed shapes have a fill of 28%, like the marks of the power-ups in the app.
+- **The app gives the colour.** A file is white with only opacity in it. Draw it in `text` on a dark button, in `fill` on a part filled with `line`, and in `quietLine` when it is off. Draw it at least 24 dp large and with `FilterQuality.medium`, or the lines get rough when the picture is made smaller.
+- **No glow in the file.** It would look like dirt when the icon is dark on a bright part. Where a button glows, the app paints the glow, as it does for lines and the name.
+- **No icon for off:** the switch and the word beside it show the state. The slash of `motion` does not mean off: it is part of the sign for "Reduced motion", less movement. It stays the same whether the switch is on or off, and always stands beside those words.
+- **Feather, Burst and Rain** are worked out from the models in `lib/items.py`, seen from above.
+
+Look at all of them together at 24, 48 and 96 px, on the darkest and brightest colours of the 24 worlds and on the weakest pair:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_ui.py -- --dir build/assets --out build/previews
+```
+
+With `--blind 1` it writes `blind/sheet.png` instead, with numbers for names and in mixed order, and the answers in `key/key.txt`. Give only the sheet to whoever has to say what the icons mean.
+
+**Plain versions** are made by `fallback/make_icon.py`, with the same arguments, files and rules. They have lines only.
+
+| Icon | Shows | Plain version |
+| --- | --- | --- |
+| play | Triangle | The same without fill |
+| pause | Two bars | The same without fill |
+| restart | Round arrow | Two arrows in a circle |
+| home | House with a door | House without a door |
+| worlds | Planet with a ring | Four circles |
+| settings | Three sliders | Cog |
+| back | Arrow to the left | Its head alone |
+| close | Cross | Smaller cross in a circle |
+| lock | Padlock with a keyhole | Padlock without one |
+| best | Cup | Crown |
+| sound | Speaker with two waves | Speaker with one wave |
+| music | Two notes with a beam | One note |
+| vibration | Phone that shakes | Phone between two lines |
+| motion | Ball that flies, crossed out | The same with one line behind the ball, without fill |
+| privacy | Shield with a tick | Eye, crossed out |
+| credits | The letter i in a circle | Star above two lines |
+| ad | Screen on a foot, with a triangle | The same without a foot |
+| feather | The model, with two splits | Without splits or fill |
+| burst | The model | Without fill |
+| rain | The model | Without fill |
+
 ## Folders
 
 ```
@@ -351,6 +396,7 @@ blender --background --factory-startup --python-exit-code 1 \
 | Ball | 432 triangles |
 | Baked shadow | On every wall and prop. On a prop it changes by at most 0.3 inside a triangle. A wall keeps at least 60% of its light, and its joints average at most 0.4 |
 | App icon | 1 MB, foreground inside the circle, light and dark parts far apart at 48 px |
+| Menu icon | 192 x 192 px and at most 8 KB. White, with a clear margin of 16 px, as large as the others and in the middle. Lines of 14 px, no blots, no glow. Unlike each other icon in the folder at 24 px. A power-up has the outline of its model. Rules: `lib/icon_rules.py`, tests: `test_icons.py` |
 | Shape | No holes, no inside-out faces, size in metres, centre point set, transforms applied |
 | Shard fit | Shards fill at least 98% of the whole pane |
 | Shard data | Every shard has a path to the rim before breaking |

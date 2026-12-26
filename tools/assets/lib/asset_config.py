@@ -330,7 +330,8 @@ def check_style(style, file="style.json"):
                  "imageSizes.storeFeatureHeightPx", "choices.wallSectionHeightM",
                  "choices.wallThicknessM", "choices.bevelWidthM", "choices.propMaxSizeM",
                  "choices.gemGlowStrength",
-                 "choices.ballRoughness", "choices.uiIconPx"):
+                 "choices.ballRoughness", "choices.uiIconPx", "choices.uiIconLinePx",
+                 "choices.uiIconMarginPx"):
         f.positive(path)
     f.colour("choices.uiIconColour")
     f.colour("choices.appIconShaftColour")
