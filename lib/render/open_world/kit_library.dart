@@ -165,7 +165,9 @@ class KitLibrary {
   /// call it in every frame.
   void want(SceneRenderer renderer, Set<int> worlds) {
     _keepOnly(worlds);
-    for (final world in _wanted) {
+    // Not that of the start, which is kept but not needed: to ask whether it is
+    // open could work out its world anew.
+    for (final world in worlds) {
       if (has(world) &&
           !_kits.containsKey(world) &&
           !_uploading.containsKey(world)) {
@@ -221,6 +223,10 @@ class KitLibrary {
   /// Ends when nothing is read for [world] any more.
   @visibleForTesting
   Future<void> settled(int world) async => await _loading[world];
+
+  /// Until none is being read any more, whichever it is.
+  @visibleForTesting
+  Future<void> allSettled() async => await _loading.values.toList().wait;
 
   /// Never fails: a world without a kit is drawn as a walled well.
   Future<void> _load(SceneRenderer renderer, int world) async {

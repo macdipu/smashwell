@@ -136,6 +136,7 @@ void main() {
                 children: [
                   ColoredBox(color: behind),
                   RunCounters(
+                    seed: 0,
                     state: FakeState()
                       ..ballCount = count
                       ..cameraDepth = 127,

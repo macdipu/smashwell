@@ -14,6 +14,8 @@ import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../../render/well/fake_renderer.dart';
+import '../../render/well/fake_sim.dart';
 import '../oklch.dart';
 import 'harness.dart';
 
@@ -199,6 +201,52 @@ void main() {
       await app.play();
       await app.reachGameOver(9000, 0, 3);
       expect(worldOf(tester, find.byType(GameOverScreen)), 24);
+    });
+
+    testWidgets('of Endless has the look of its room after a run that broke '
+        'down', (tester) async {
+      final app = TestApp(tester)
+        ..seed = 9
+        ..makeSim = () => FakeSim()
+          ..state.world = 0
+          ..state.room = 3;
+      await app.launch();
+      await app.play();
+      app.sendFailure();
+      await tester.settle();
+      expect(
+        lookOf(tester, find.byType(GameOverScreen)),
+        same(ScreenLook.of(0, endless: (seed: 9, room: 3))),
+      );
+      await tester.pump(GameOverScreen.tapGuard);
+    });
+
+    testWidgets('the scene and the counters of a run have its seed', (
+      tester,
+    ) async {
+      final fogs = <Color>{};
+      for (final seed in [9, 10]) {
+        final app = TestApp(tester)
+          ..seed = seed
+          ..renderer = FakeRenderer()
+          ..makeSim = () => FakeSim()
+            ..state.world = 0
+            ..state.ballCount = 20;
+        await app.launchGame();
+        await app.startGame(l10n.play);
+        await app.frames(2);
+        final look = ScreenLook.of(0, endless: (seed: seed, room: 1));
+        final counters = find.byType(RunCounters);
+        expect(tester.widget<RunCounters>(counters).seed, seed);
+        expect(
+          LookScope.of(tester.element(find.byType(DrawnBall))),
+          same(look),
+        );
+        final fog = app.renderer.fog!;
+        expect(fog, EndlessWorld.of(seed, 1).walls.fog);
+        fogs.add(fog);
+      }
+      expect(fogs, hasLength(2));
     });
 
     testWidgets('changes with each room of Endless, also when paused', (

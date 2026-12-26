@@ -305,7 +305,7 @@ After w24 a seed makes each world, and each room of Endless is one. `openWorlds.
 - **Ground and haze:** dark, with the hue of the light, one beside it, or the opposite one.
 - **Limits:** the same as in the designed worlds. If a colour breaks one, the seed tries again, up to 40 times. After that the world takes the colours of its first kit.
 - **Until its kits exist** a world is a walled well in the colours of `endless` in `style.json`, as `endless_world` makes them. It becomes open once all its kits are made.
-- **White rim:** one gem gets it. In a walled well this is a gem under 0.15 from the walls as the game shows them, or else one near the main colour. In an open world `gemRim` decides, as in the others.
+- **White rim:** one gem gets it. In a walled well this is a gem under 0.15 from the walls as the game shows them, or else one near the main colour. In an open world it is the nearest one under `openWorlds.rimBelow` (0.2), as in the others.
 - **Light in the room:** as in the six kinds of room, one after the other, with all three landmarks in each.
 - **Name:** a word for the light and one for the kit, such as "Azure Dunes". When the app shows them, the words belong in the translation file.
 

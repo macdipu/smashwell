@@ -87,24 +87,13 @@ Future<void> main() async {
   unawaited(readPhoneModel().then((model) => analytics.phoneModel = model));
   await sounds;
   runApp(
-    App(
+    gameApp(
+      balance: balance,
+      runs: runs,
       save: save,
       feedback: feedback,
       music: music,
-      newSim: runs.start,
-      seedOf: runs.seedOf,
-      buildPlayingView: (sim, onEvents, onFailed) => PlayingView(
-        sim: sim,
-        seed: runs.seedOf(sim) ?? 0,
-        name: 'seed ${runs.seedOf(sim)}',
-        lowBalls: balance.lowBalls,
-        streakLevels: balance.streakLevels,
-        feedback: feedback,
-        music: music,
-        analytics: analytics,
-        onEvents: onEvents,
-        onFailed: onFailed,
-      ),
+      analytics: analytics,
       prepareWell: () async {
         // So that the first run does not have to wait.
         await binding.waitUntilFirstFrameRasterized;
@@ -122,6 +111,38 @@ Future<void> main() async {
     binding.waitUntilFirstFrameRasterized.then((_) => runs.load(rootBundle)),
   );
 }
+
+/// The app with all its parts connected. Apart from [main], so that a test can
+/// see that each run is shown with its own seed.
+@visibleForTesting
+App gameApp({
+  required Balance balance,
+  required GameRuns runs,
+  required SaveStore save,
+  required FeedbackService feedback,
+  required MusicService music,
+  required RunAnalytics analytics,
+  required Future<void> Function() prepareWell,
+}) => App(
+  save: save,
+  feedback: feedback,
+  music: music,
+  newSim: runs.start,
+  seedOf: runs.seedOf,
+  buildPlayingView: (sim, onEvents, onFailed) => PlayingView(
+    sim: sim,
+    seed: runs.seedOf(sim) ?? 0,
+    name: 'seed ${runs.seedOf(sim)}',
+    lowBalls: balance.lowBalls,
+    streakLevels: balance.streakLevels,
+    feedback: feedback,
+    music: music,
+    analytics: analytics,
+    onEvents: onEvents,
+    onFailed: onFailed,
+  ),
+  prepareWell: prepareWell,
+);
 
 /// Only where a run begins comes from the clock. The rules never see it.
 int _newSeed() => DateTime.now().microsecondsSinceEpoch & 0xffffffff;

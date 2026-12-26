@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show SchedulerPhase;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/run_log.dart';
@@ -40,6 +41,7 @@ void main() {
     VoidCallback? onFailed,
     RunLog? log,
     KitLibrary? kits,
+    int seed = 0,
     Key? key,
   }) async {
     await tester.pumpWidget(
@@ -54,6 +56,7 @@ void main() {
             key: key,
             kits: kits,
             sim: sim,
+            seed: seed,
             onEvents: (events, stepBegan) {
               onStepBegan?.call(stepBegan);
               onEvents?.call(events);
@@ -265,6 +268,7 @@ void main() {
             rebuild = setState;
             return WellView(
               sim: sim,
+              seed: 0,
               renderer: renderer,
               onEvents: (_, _) => rebuild(() => sim = next),
             );
@@ -325,6 +329,7 @@ void main() {
           enabled: true,
           child: WellView(
             sim: next,
+            seed: 0,
             onEvents: (_, _) {},
             onFrame: (live) => shards = live,
             renderer: renderer,
@@ -666,6 +671,7 @@ void main() {
               binding.handleAppLifecycleStateChanged(state);
               return WellView(
                 sim: sim,
+                seed: 0,
                 onEvents: (_, _) {},
                 renderer: renderer,
               );
@@ -744,6 +750,44 @@ void main() {
         expect(find.byType(ColoredBox), findsNothing);
         await frames(tester, 5);
         expect(sim.state.step, greaterThan(3));
+      }
+    });
+
+    testWidgets('of Endless has the worlds of its seed, behind the cover and '
+        'in the scene', (tester) async {
+      final everyKit = {for (var world = 1; world <= 24; world++) world};
+      for (final open in [false, true]) {
+        source = BorrowedKits(open ? everyKit : {2});
+        kits = KitLibrary(source);
+        final fogs = <Color>{};
+        // The second run is in the same view.
+        for (final seed in [7, 8]) {
+          final world = EndlessWorld.of(seed, 1);
+          final look = open ? world.place : world.walls;
+          fogs.add(look.fog);
+          final gate = Completer<void>();
+          source.gate = gate.future;
+          // A run begins at depth 0, with no world above it.
+          final sim = runIn(0);
+          sim.state
+            ..roomStartDepth = 0
+            ..roomEndDepth = 360
+            ..cameraDepth = 5
+            ..previousCameraDepth = 5;
+          await show(tester, sim, kits: kits, seed: seed, key: ValueKey(open));
+          if (open) {
+            expect(
+              tester.widget<ColoredBox>(find.byType(ColoredBox)).color,
+              look.fog,
+            );
+          }
+          gate.complete();
+          await read(tester);
+          expect(find.byType(ColoredBox), findsNothing);
+          expect(renderer.fog, look.fog);
+          expect(shown(SceneFinish.land), open ? greaterThan(5) : 0);
+        }
+        expect(fogs, hasLength(2));
       }
     });
 

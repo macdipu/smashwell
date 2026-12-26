@@ -83,7 +83,7 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - Soft pads, plucks and light percussion, which suit generated tones.
 - All worlds use C major pentatonic or A minor pentatonic, so chimes always fit.
 - Worlds 1 to 4 are sparse, 5 to 8 add rhythm, and 9 to 12 are full. Worlds 13 to 24 do the same again in groups of four, with one lead tone of their own each: soft bell, paper-like pluck, wooden tap, low string, buzz, stone chime, dry flute-like tone, glassy pad, pulse, music box, slow organ, bright brass-like tone.
-- Endless plays its own loop, `music_w00`, in its first world. After that it plays the loop of the world whose walls it shows.
+- Endless plays its own loop, `music_w00`, in all its rooms. Whether later rooms get other loops, such as that of the kit that gives their ground, is an open question.
 - Write loops at about 96 kbit/s, 0.72 MB each, so that 25 take 18 MB.
 - Cross-fade over 2 s between worlds.
 - Loops are 48 kHz stereo Ogg Vorbis of exactly 2,880,000 samples. `make_music.py` holds each world as data. `lib/instruments.py` mixes on a ring, so tails and echo go on at the start.

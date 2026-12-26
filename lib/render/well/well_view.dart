@@ -28,7 +28,7 @@ class WellView extends StatefulWidget {
   const WellView({
     required this.sim,
     required this.onEvents,
-    this.seed = 0,
+    required this.seed,
     this.onFailed,
     this.renderer,
     this.kits,

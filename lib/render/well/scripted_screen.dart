@@ -186,6 +186,8 @@ class _ScriptedScreenState extends State<ScriptedScreen> {
               child: WellView(
                 key: ObjectKey(_sim),
                 sim: _sim,
+                // It never reaches Endless.
+                seed: 0,
                 renderer: _renderer,
                 onEvents: _onEvents,
                 onFrame: _onFrame,

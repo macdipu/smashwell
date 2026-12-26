@@ -273,6 +273,28 @@ void main() {
     expect(tries, lessThan(EndlessData.tries));
   });
 
+  test('without a colour that passes, a world has those of its first kit', () {
+    for (var room = 1; room <= 24; room++) {
+      final world = EndlessWorld.withTries(5, room, 0);
+      final EndlessKits(:kit) = world.kits;
+      expect(kit, EndlessWorld.of(5, room).kits.kit);
+      final own = OpenColours.of(kit);
+      expect(
+        [world.colours.light, world.colours.second, world.colours.haze],
+        [own.light, own.second, own.haze],
+      );
+      expect(world.place.fog, WorldLook.open(kit).fog);
+      expect(world.wall, isNull);
+      final walls = WorldLook.of(world: kit, room: 1);
+      expect(world.walls.wall.color, walls.wall.color);
+      expect(world.walls.fog, walls.fog);
+      expect(
+        [for (final gem in world.walls.gems) gem.rimWidth],
+        [for (final gem in walls.gems) gem.rimWidth],
+      );
+    }
+  });
+
   test('looks take the colours of the world', () {
     expect(wallFogEnd, WellScene.fogEnd);
     for (var room = 1; room <= 24; room++) {

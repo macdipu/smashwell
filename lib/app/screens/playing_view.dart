@@ -25,7 +25,7 @@ class PlayingView extends StatefulWidget {
     required this.analytics,
     required this.onEvents,
     required this.onFailed,
-    this.seed = 0,
+    required this.seed,
     this.renderer,
     this.writeLog,
     super.key,

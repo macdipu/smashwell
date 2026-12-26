@@ -20,6 +20,7 @@ void main() {
     WidgetTester tester,
     FakeState state, {
     bool still = false,
+    int seed = 0,
     VoidCallback? onTap,
     Color? behind,
   }) => tester.pumpWidget(
@@ -45,6 +46,7 @@ void main() {
             ),
             RunCounters(
               state: state,
+              seed: seed,
               lowBalls: 5,
               streakLevels: const [8, 16, 24],
             ),
@@ -364,6 +366,20 @@ void main() {
     await show(tester, state, onTap: () => taps++);
     await tester.tapAt(tester.getCenter(balls(state)));
     expect(taps, 1);
+  });
+
+  testWidgets('take the look of the seed in Endless', (tester) async {
+    final looks = [
+      for (final seed in [7, 8])
+        ScreenLook.of(0, endless: (seed: seed, room: 1)),
+    ];
+    expect(looks.first.text, isNot(looks.last.text));
+    for (final (i, seed) in [7, 8].indexed) {
+      final state = FakeState()..world = 0;
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, state, seed: seed);
+      expect(colorOf(tester, balls(state)), looks[i].text);
+    }
   });
 
   testWidgets('take the look of the world that the run is in', (tester) async {

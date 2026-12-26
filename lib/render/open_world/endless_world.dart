@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/endless_data.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
@@ -42,7 +43,17 @@ class EndlessWorld {
     return _kept[id] = EndlessWorld._make(seed, room);
   }
 
-  factory EndlessWorld._make(int seed, int room) {
+  /// The world as it is if none of [tries] colours stands out, with 0 for
+  /// none at all. No known seed uses up the usual number.
+  @visibleForTesting
+  factory EndlessWorld.withTries(int seed, int room, int tries) =>
+      EndlessWorld._make(seed, room, tries: tries);
+
+  factory EndlessWorld._make(
+    int seed,
+    int room, {
+    int tries = EndlessData.tries,
+  }) {
     final number = room - 1;
     final run = SeededRandom(seed, stream: EndlessData.runStream);
     const last = EndlessData.hueFromLastWorld;
@@ -62,8 +73,9 @@ class EndlessWorld {
       luck,
       firstHue + EndlessData.hueStep * number,
       band,
+      tries,
     );
-    final (colours, openTries) = _openColours(seed, number, kits.kit);
+    final (colours, openTries) = _openColours(seed, number, kits.kit, tries);
     return EndlessWorld._(
       seed,
       room,
@@ -160,8 +172,9 @@ class EndlessWorld {
     SeededRandom luck,
     double middle,
     EndlessBand band,
+    int most,
   ) {
-    for (var tries = 1; tries <= EndlessData.tries; tries++) {
+    for (var tries = 1; tries <= most; tries++) {
       final hue = (middle + _jitter(luck)) % 360;
       var light = luck.between(band.light);
       for (final zone in EndlessData.zones) {
@@ -190,10 +203,15 @@ class EndlessWorld {
         return (wall, tries);
       }
     }
-    return (null, EndlessData.tries);
+    return (null, most);
   }
 
-  static (OpenColours, int) _openColours(int seed, int number, int kit) {
+  static (OpenColours, int) _openColours(
+    int seed,
+    int number,
+    int kit,
+    int most,
+  ) {
     const last = EndlessData.hueFromLastWorld;
     final first =
         Oklab.of(OpenColours.of(_worlds).light).hue +
@@ -205,7 +223,7 @@ class EndlessWorld {
       seed,
       stream: EndlessData.worldStream + 100000 + number,
     );
-    for (var tries = 1; tries <= EndlessData.tries; tries++) {
+    for (var tries = 1; tries <= most; tries++) {
       final hue = (first + EndlessData.hueStep * number + _jitter(luck)) % 360;
       final light = _colour(
         luck.between(EndlessData.light),
@@ -233,7 +251,7 @@ class EndlessWorld {
       );
       if (_standsOut(colours)) return (colours, tries);
     }
-    return (OpenColours.of(kit), EndlessData.tries);
+    return (OpenColours.of(kit), most);
   }
 
   static double _jitter(SeededRandom luck) =>

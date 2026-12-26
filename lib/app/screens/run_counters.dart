@@ -21,7 +21,7 @@ class RunCounters extends StatefulWidget {
   const RunCounters({
     required this.state,
     required this.lowBalls,
-    this.seed = 0,
+    required this.seed,
     this.streakLevels = const [],
     super.key,
   });

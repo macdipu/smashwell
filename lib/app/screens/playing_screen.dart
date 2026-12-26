@@ -40,7 +40,7 @@ class PlayingScreen extends StatefulWidget {
     required this.onSettingsChanged,
     required this.onRestart,
     required this.onHome,
-    this.seed = 0,
+    required this.seed,
     super.key,
   });
 

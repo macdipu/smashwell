@@ -63,10 +63,7 @@ void main() {
   /// Draws once all that this asks for is there.
   Future<void> draw(FakeState state) async {
     surroundings.draw(state, state.cameraDepth, now: 0);
-    for (var room = 1; room < 40; room++) {
-      await kits.settled(idOf(room));
-    }
-    await kits.settled(24);
+    await kits.allSettled();
     for (var i = 0; i < 60; i++) {
       kits.uploadOne(renderer);
     }
@@ -318,6 +315,30 @@ void main() {
     frame(0, 1, 13);
     frame(0, 1, 13.2);
     expect(isThere(3), isTrue);
+  });
+
+  test('the world where the run began is not worked out again', () async {
+    await start({});
+    surroundings.seed = 778;
+    for (var room = 1; room <= 12; room++) {
+      final state = at(0, room, 60);
+      if (room == 1) {
+        await surroundings.prepare(state, limit: KitLibrary.againLimit);
+      }
+      for (var frame = 0; frame < 3; frame++) {
+        surroundings.draw(state, state.cameraDepth, now: 0);
+      }
+    }
+    // True, because the last draws have not asked for it.
+    expect(EndlessWorld.prepare(778, 1), isTrue);
+  });
+
+  test('a room far down has its kit too', () async {
+    await start(all);
+    await draw(at(0, 5000, 60));
+    expect(kits.loaded, {idOf(5000), idOf(5001)});
+    expect(shown(SceneFinish.land), isNotEmpty);
+    expect(shown(SceneFinish.wall), isEmpty);
   });
 
   test('rings of openings follow the seed', () async {
