@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | Menu icons are white with opacity only, 192 px with lines of 14 px and a margin of 16 px, and have no glow in the file | Each world has its own colours, and a glow would look like dirt on a bright switch. The app paints glows |
+| 2026-12-26 | The icon of "Reduced motion" is a flying ball crossed out, and that of Credits is an i in a circle | A flying ball alone says the opposite, and a page with lines reads as any document. The slash does not mean off |
+| 2026-12-26 | The icon of Settings is three sliders, not a cog | At 24 px a cog looks like the Burst power-up |
+| 2026-12-26 | Each menu icon has a plain version in `fallback/make_icon.py`, some with another sign | If the sign itself is unclear, the same sign with fewer lines would not help |
+| 2026-12-26 | Open: the marks of Feather and Burst in `power_up_button.dart` match the models less well than the new icons. T041b may use the icons there | Feather has its splits on the other side, and Burst is turned by 22.5 degrees |
 | 2026-12-26 | The name of an endless world comes from the light of its open place, also while it is a walled well. Open, owner: until the kits are made, the walls have another colour than the name in about 74% of 1,000 worlds | The screens and counters have the colour of the name, and the name stays when the kits are made |
 | 2026-12-26 | The names of endless worlds are one message with a list of 8 lights and one of 24 kits, not joined in code | Translators can change the order, or put one list inside the other for agreement |
 | 2026-12-26 | The name of an endless world has the colour of its light at Game over, also with a new best depth. Designed worlds keep `secondLine` for that | The name says a colour, and `secondLine` is another one. In 4,000 worlds the light always had more than 4.5:1 |

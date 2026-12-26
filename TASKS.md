@@ -310,8 +310,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T040 Beat timing** · renderer · needs T035, T039 · audio
   - Accept: moving panes stay within 50 ms of the beat for 5 minutes.
   - Result: the panes were exact already, but the music was not in time with them. In simulation it now stays within 45 ms for over 5 minutes, with clocks up to 0.03% apart. Not counted: 1.5 s after a start, about 1 s after a frame that loses steps, and about 1.5 s after the sound delay changes. Reviewed twice. Not measured on a phone, and nobody has listened to it.
-- [~] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
+- [x] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
   - Accept: 20 icons approved or replaced by a listed fallback.
+  - Result: 20 icons of 192 px, 49 KB together, white so that the app colours them, the same bytes each time. All passed `asset-checker`, motion and credits at the second try, with no fallback. They are in `assets/ui/`. T041b adds that folder to `pubspec.yaml` and shows them, always with a word beside motion, credits and privacy. Not seen in the app or on a phone.
 - [ ] **T041b World select** · app-ui · needs T034, T041a · ui, assets
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
 - [ ] **T042 Full asset rebuild** · packager · needs T033, T034, T039, T041 · assets
