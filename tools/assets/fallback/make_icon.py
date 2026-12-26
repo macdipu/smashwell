@@ -62,7 +62,9 @@ def back(d):
 
 
 def close(d):
-    d.line([(4.2, 4.2), (19.8, 19.8)], [(19.8, 4.2), (4.2, 19.8)])
+    """A smaller cross in a circle."""
+    closed(d, arc(12, 12, 9.1, 0, 360)[:-1])
+    d.line([(8.6, 8.6), (15.4, 15.4)], [(15.4, 8.6), (8.6, 15.4)])
 
 
 def lock(d):
@@ -108,9 +110,9 @@ def privacy(d):
 
 
 def credits(d):
-    """The letter i in a circle."""
-    closed(d, arc(12, 12, 9.1, 0, 360)[:-1])
-    d.line([(12, 11.4), (12, 16.6)], [(12, 7.4), (12, 7.5)])
+    """A person."""
+    closed(d, arc(12, 7.5, 4.6, 0, 360)[:-1],
+           arc(12, 20.8, 8.4, 180, 360, high=5.4))
 
 
 def ad(d):

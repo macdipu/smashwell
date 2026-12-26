@@ -159,7 +159,7 @@ def line_width(icon):
     radius = (line - LINE_TOLERANCE_PX) / 2
     middles = _holds_disc(solid, radius)
     wide_enough = np.logical_or.reduce([_moved(middles, x, y) for x, y in _disc(radius)])
-    thin = (solid & ~wide_enough).sum() / solid.sum()
+    thin = (solid & ~wide_enough).sum() / max(solid.sum(), 1)
     if thin > THIN_SHARE:
         problems.append(f"{thin:.0%} of its lines are thinner than {line} px")
     if _holds_disc(solid, line * CROSSING / 2).any():
