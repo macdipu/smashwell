@@ -31,7 +31,7 @@ class OpenPaint {
         : second * (own == null ? _heldMade : _heldKit) * (2 * lead - 1);
     large = between(_colours.haze, wide, share);
     const dark = Color(0xFF000000);
-    final dim = mainDim + (1 - mainDim) * lead;
+    final dim = mainSurfaces + (1 - mainSurfaces) * lead;
     Color dimmed(Color colour) => between(dark, colour, dim);
     final received = between(dark, wide, 0.75 * share * dim);
     near = SceneLook(
@@ -77,7 +77,11 @@ class OpenPaint {
     ).withValues(alpha: 0.99);
     halo = SceneLook(
       // Darker, but not weaker: which halos are shown follows from [strength].
-      color: dimmed(glowing).withValues(alpha: 0.99),
+      color: between(
+        dark,
+        glowing,
+        mainHalos + (1 - mainHalos) * lead,
+      ).withValues(alpha: 0.99),
       finish: SceneFinish.halo,
     );
     frameHalo = SceneLook(
@@ -101,12 +105,16 @@ class OpenPaint {
   /// to 1. See [RoomLight.lead].
   final double lead;
 
-  /// How bright all that is large is while the main light leads: what is near,
-  /// the light on the far ground, and halos but for those of frames. In full
-  /// they are too light behind the edges of glass. The same share for all
-  /// keeps their colours alike, and parts that glow stand out more. In the
-  /// second light only [_heldKit] and [_heldMade] hold them back.
-  static const mainDim = 0.65;
+  /// How bright surfaces are while the main light leads: what is near, and the
+  /// light on the far ground. In full they are too light behind the edges of
+  /// glass. The same share for all keeps their colours, and parts that glow
+  /// stand out more. In the second light only [_heldKit] and [_heldMade] hold
+  /// them back.
+  static const mainSurfaces = 0.6;
+
+  /// The same for halos, which add to what is behind them. Those of frames keep
+  /// their light: they begin 12 m away, inside the edge of a pane that is near.
+  static const mainHalos = 0.4;
 
   /// How much of the second light things nearby take when it leads. With all of
   /// it the edge of glass 7 m away does not stand out from stems and caps. The

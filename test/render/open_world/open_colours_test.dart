@@ -234,10 +234,12 @@ void main() {
         expect(paint.strength, isTest ? 1 : glow, reason: reason);
         final small = OpenColours.shown(leads, small: true);
         expect(paint.frameHalo.color.withValues(alpha: 1), small);
-        // All that is large is darker in the main light, by the same share.
+        // All that is large is darker in the main light.
         expect(
           paint.halo.color.withValues(alpha: 1),
-          isTest ? small : _dimmed(small),
+          isTest
+              ? small
+              : between(const Color(0xFF000000), small, OpenPaint.mainHalos),
           reason: reason,
         );
         // Surfaces have less of the second light, so that glass stands out.
@@ -251,7 +253,7 @@ void main() {
         final received = between(
           const Color(0xFF000000),
           wide,
-          0.75 * share * (isTest ? 1 : OpenPaint.mainDim),
+          0.75 * share * (isTest ? 1 : OpenPaint.mainSurfaces),
         );
         for (final look in [paint.near, paint.ground(0)]) {
           // The far ground takes none of the second light.
@@ -359,6 +361,6 @@ void main() {
   });
 }
 
-/// A large area in the main light.
+/// A surface in the main light.
 Color _dimmed(Color colour) =>
-    between(const Color(0xFF000000), colour, OpenPaint.mainDim);
+    between(const Color(0xFF000000), colour, OpenPaint.mainSurfaces);
