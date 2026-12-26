@@ -30,6 +30,41 @@ class RunClock(private var step: Long, private var atNanos: Long) {
 }
 
 /**
+ * When the first frame of an output was heard, by many answers of Android. Each may be wrong. The
+ * middle one of those of the last 1.2 s holds as long as most of them are right, also if the others
+ * are far off or all of them are a little uneven.
+ */
+class HeardStart {
+    private val answers = LongArray(MOST)
+    private var count = 0
+
+    /** Whether there are enough of them to use [nanos]. */
+    val isKnown get() = count >= LEAST
+
+    /** Whether it no longer gets better with more of them. */
+    val isSettled get() = count >= MOST
+
+    fun add(nanos: Long) {
+        answers[count++ % MOST] = nanos
+        // The count must not run over. The oldest still goes next.
+        if (count == 2 * MOST) count = MOST
+    }
+
+    private fun sorted() = answers.copyOf(minOf(count, MOST)).apply { sort() }
+
+    val nanos get() = sorted().let { it[it.size / 2] }
+
+    /** How far the answers are apart. */
+    val spread get() = sorted().let { it.last() - it.first() }
+
+    companion object {
+        /** One comes every 20 ms. */
+        const val LEAST = 5
+        const val MOST = 61
+    }
+}
+
+/**
  * Reads a loop round and round, without a click where it joins, where it changes to another loop,
  * and where it jumps to another place. It is silent while the loop is not decoded far enough, but
  * goes on counting, so it comes in at the right place.

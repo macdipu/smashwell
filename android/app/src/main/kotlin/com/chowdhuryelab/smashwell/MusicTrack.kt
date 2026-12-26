@@ -4,7 +4,6 @@ import android.media.AudioTimestamp
 import android.os.Process
 import android.util.Log
 import kotlin.concurrent.thread
-import kotlin.math.abs
 
 /** How long a new track takes until it is heard. Measured each time, for the next one. */
 class StartDelay {
@@ -102,9 +101,7 @@ class MusicTrack(
             val check = if (Log.isLoggable(TAG, Log.DEBUG)) JoinCheck() else null
             var read = 0L
             var left = 0
-            // When the first frame was heard, by the last answer and by the last sure one.
-            var answer = 0L
-            var heard = 0L
+            val heard = HeardStart()
             var wasOpen = false
             var allowed = true
             var askAt = 0L
@@ -117,23 +114,16 @@ class MusicTrack(
                 // Not in the samples, which are heard later. Android smooths each change.
                 output.setVolume(if (allowed) synchronized(lock) { level.at(now) } else 0f)
                 if (output.readTime(stamp) && stamp.framePosition > LoopFormat.RATE / 10) {
-                    val before = answer
-                    answer = stamp.nanoTime - nanosOf(stamp.framePosition)
-                    // Android is wrong by up to 0.5 s at times, and then differs each time.
-                    if (abs(answer - before) < STEADY_NS) {
-                        if (heard == 0L) {
-                            startDelay.nanos = (answer - began).coerceIn(0, LONGEST_DELAY_NS)
-                            debug { "music heard ${(answer - began) / 1_000} us after its start" }
-                        }
-                        heard = answer
-                    }
+                    val isNew = !heard.isSettled
+                    heard.add(stamp.nanoTime - nanosOf(stamp.framePosition))
+                    if (isNew && heard.isKnown) learn(heard, began)
                 }
                 // Until the output is full.
                 do {
                     if (left == 0) {
                         synchronized(lock) {
-                            if (heard != 0L && mixer.framesToGap < CHUNK_FRAMES) {
-                                keepTime(heard + nanosOf(read))
+                            if (heard.isKnown && mixer.framesToGap < CHUNK_FRAMES) {
+                                keepTime(heard.nanos + nanosOf(read))
                             }
                             mixer.read(chunk)
                             read += CHUNK_FRAMES
@@ -159,6 +149,15 @@ class MusicTrack(
             time.sleep(QUIET_MS)
         } finally {
             output.release()
+        }
+    }
+
+    /** The next start uses it. */
+    private fun learn(heard: HeardStart, began: Long) {
+        val delay = heard.nanos - began
+        startDelay.nanos = delay.coerceIn(0, LONGEST_DELAY_NS)
+        if (heard.isSettled) debug {
+            "music heard ${delay / 1_000} us after its start, answers ${heard.spread / 1_000} us apart"
         }
     }
 
@@ -188,7 +187,6 @@ class MusicTrack(
         private const val QUIET_MS = 40L
         private const val ASK_MS = 200L
         private const val RETRY_MS = 2_000L
-        private const val STEADY_NS = 5_000_000L
         private const val LONGEST_DELAY_NS = 500_000_000L
 
         inline fun debug(message: () -> String) {
