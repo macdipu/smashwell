@@ -163,9 +163,9 @@ class TestApp {
     // A new process has nothing loaded.
     musicPlayer = FakeMusic(missing: musicPlayer.missing)
       ..loading = musicPlayer.loading;
-    music = MusicService(player: musicPlayer);
-    addTearDown(music.dispose);
     final balance = loadBalance();
+    music = MusicService(player: musicPlayer, worlds: balance.worldCount);
+    addTearDown(music.dispose);
     final save = SaveStore.open(folder);
     analytics = RunAnalytics(sink: sink, countRun: save.addRun)
       ..phoneModel = 'Test 1';

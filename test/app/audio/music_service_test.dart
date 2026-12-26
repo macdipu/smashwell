@@ -20,7 +20,12 @@ const _end = RunEnded(depth: 100, world: 1, room: 1, steps: 600);
 class _Rig {
   _Rig({Set<int> loops = shippedLoops, Set<String> missing = const {}})
     : player = FakeMusic(missing: missing) {
-    service = MusicService(player: player, loops: loops, now: () => time);
+    service = MusicService(
+      player: player,
+      worlds: 24,
+      loops: loops,
+      now: () => time,
+    );
     addTearDown(service.dispose);
   }
 
@@ -273,6 +278,151 @@ void main() {
         final rig = _Rig(loops: loops)..service.prepare();
         expect(rig.frames(10), isEmpty);
       }
+    });
+  });
+
+  group('the loop of the next world', () {
+    test('loads in room 5, plays from the border on, and the old one is '
+        'freed', () async {
+      final rig = _Rig();
+      await rig.play();
+      for (var room = 1; room <= 4; room++) {
+        rig.state.room = room;
+        rig.frames(2);
+        expect(rig.player.held, {'music_w01'});
+      }
+      rig.player.take();
+      rig.state.room = 5;
+      expect(rig.frames(50), ['load music_w02']);
+      await pumpEventQueue();
+      rig.state.room = 6;
+      expect(rig.frames(50), isEmpty);
+      expect(rig.player.held, {'music_w01', 'music_w02'});
+      rig.state
+        ..world = 2
+        ..room = 1;
+      expect(rig.frames(50), [
+        'change to music_w02 in 2000',
+        'unload music_w01',
+      ]);
+      expect(rig.player.held, {'music_w02'});
+    });
+
+    test('never makes three, from world 1 into Endless', () async {
+      final rig = _Rig();
+      await rig.play();
+      for (final world in [for (var w = 1; w <= 24; w++) w, 0]) {
+        rig.state.world = world;
+        for (var room = 1; room <= roomsPerWorld; room++) {
+          rig.state.room = room;
+          rig.frames(1);
+          expect(rig.player.held.length, lessThanOrEqualTo(2));
+          await pumpEventQueue();
+          rig.frames(1);
+          final own = world > 12 ? 12 : world;
+          final next = switch (world) {
+            0 => 0,
+            < 12 => world + 1,
+            24 => 0,
+            _ => 12,
+          };
+          String name(int loop) => 'music_w${'$loop'.padLeft(2, '0')}';
+          expect(rig.player.playing, name(own), reason: '$world $room');
+          expect(rig.player.held, {
+            name(own),
+            if (room >= 5) name(next),
+          }, reason: '$world $room');
+        }
+      }
+    });
+
+    for (final ready in [false, true]) {
+      for (final (name, leave) in <(String, void Function(MusicService))>[
+        ('restarts', (service) => service.leaveRun(ended: false)),
+        (
+          'ends',
+          (service) => service
+            ..onEvents(const [_end])
+            ..leaveRun(ended: true),
+        ),
+      ]) {
+        test('is gone if the run $name while it is '
+            '${ready ? 'ready' : 'loading'}', () async {
+          final rig = _Rig();
+          await rig.play();
+          final loading = rig.player.loading = Completer();
+          if (ready) loading.complete();
+          rig.state.room = 5;
+          rig.frames(1);
+          await pumpEventQueue();
+          expect(rig.player.held, {'music_w01', 'music_w02'});
+          leave(rig.service);
+          expect(rig.player.held, {'music_w01'});
+          if (!ready) loading.complete();
+          await pumpEventQueue();
+          expect(rig.player.held, {'music_w01'});
+          rig.state.room = 1;
+          rig.frames(2);
+          expect(rig.player.playing, 'music_w01');
+          expect(rig.player.held, {'music_w01'});
+        });
+      }
+    }
+
+    test('stays over a pause, and is not heard early', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.state.room = 6;
+      rig.frames(1);
+      await pumpEventQueue();
+      rig.service.paused = true;
+      rig.service.paused = false;
+      rig.player.take();
+      expect(rig.frames(2), ['start music_w01 at 3']);
+      expect(rig.player.held, {'music_w01', 'music_w02'});
+    });
+
+    test('is not heard early if that of this world does not load', () async {
+      final rig = _Rig(missing: {'music_w01'})
+        ..state.room = 5
+        ..frames(1);
+      await pumpEventQueue();
+      rig.frames(1);
+      await pumpEventQueue();
+      rig.frames(5);
+      expect(rig.player.held, {'music_w02'});
+      expect(rig.player.playing, isNull);
+    });
+
+    test('waits until that of this world is there', () async {
+      final rig = _Rig();
+      await rig.play();
+      final own = rig.player.loading = Completer();
+      rig.state.world = 2;
+      rig.frames(1);
+      rig.state.room = 5;
+      rig.frames(2);
+      expect(rig.player.held, {'music_w01', 'music_w02'});
+      rig.player.loading = null;
+      own.complete();
+      await pumpEventQueue();
+      rig.frames(2);
+      await pumpEventQueue();
+      expect(rig.player.playing, 'music_w02');
+      expect(rig.player.held.length, lessThanOrEqualTo(2));
+      rig.frames(1);
+      await pumpEventQueue();
+      expect(rig.player.held, {'music_w02', 'music_w03'});
+    });
+
+    test('goes with the switch', () async {
+      final rig = _Rig();
+      await rig.play();
+      rig.state.room = 5;
+      rig.frames(1);
+      await pumpEventQueue();
+      rig.service.on = false;
+      expect(rig.player.held, isEmpty);
     });
   });
 

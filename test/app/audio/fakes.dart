@@ -111,6 +111,9 @@ class FakeMusic implements MusicPlayer {
   /// What can be played now, and what plays.
   final loaded = <String>{};
   final _loadingNow = <String, Object>{};
+
+  /// What takes memory: all that is loaded or loading.
+  Set<String> get held => {...loaded, ..._loadingNow.keys};
   String? playing;
   double level = 0;
 

@@ -61,7 +61,10 @@ Future<void> main() async {
     vibrator: android,
     lowBalls: balance.lowBalls,
   );
-  final music = MusicService(player: AndroidMusic());
+  final music = MusicService(
+    player: AndroidMusic(),
+    worlds: balance.worldCount,
+  );
   // Beside the other files, so that it hardly makes the start longer.
   final sounds = feedback.preload().timeout(_soundLimit, onTimeout: () {});
   final runs = GameRuns(

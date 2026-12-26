@@ -18,6 +18,7 @@ const Set<int> shippedLoops = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
 class MusicService {
   MusicService({
     required this._player,
+    required this._worlds,
     this._loops = shippedLoops,
     Duration Function()? now,
   }) : _now = now ?? (() => Duration(microseconds: Timeline.now)) {
@@ -50,6 +51,9 @@ class MusicService {
   static const int _syncSteps = stepsPerSecond ~/ 2;
 
   final MusicPlayer _player;
+
+  /// How many worlds there are before Endless.
+  final int _worlds;
   final Set<int> _loops;
 
   final Duration Function() _now;
@@ -64,8 +68,12 @@ class MusicService {
   /// Not tried again before the next run.
   final Set<String> _failed = {};
 
-  /// What the run needs now. Other loops are freed.
+  /// What the run needs now. Other loops but [_next] are freed.
   String? _wanted;
+
+  /// The loop of the next world, from room 5 on. Null before that, or if this
+  /// world has the same.
+  String? _next;
 
   /// What plays now, or null.
   String? _playing;
@@ -85,6 +93,7 @@ class MusicService {
   set on(bool value) {
     if (value == _on) return;
     _on = value;
+    _next = null;
     if (value) {
       _wanted ??= _fileOf(1);
       _loadWanted();
@@ -140,16 +149,16 @@ class MusicService {
       _failed.add(file);
       // It may have started already.
       if (_playing == file) _stop();
-    } else if (file == _wanted || file == _playing) {
+    } else if (file == _wanted || file == _next || file == _playing) {
       _loaded.add(file);
     } else {
       _player.unload(file);
     }
   }
 
-  /// A loop takes 11.5 MB.
+  /// Also keeps [_next]. A loop takes 11.5 MB.
   void _keepOnly(String? file) {
-    for (final other in _loaded.difference({file})) {
+    for (final other in _loaded.difference({file, _next})) {
       _loaded.remove(other);
       _player.unload(other);
     }
@@ -158,7 +167,7 @@ class MusicService {
   /// Also gives up loading the others, which stops the decoder.
   void _dropAllBut(String? file) {
     _keepOnly(file);
-    for (final other in {..._loading.keys}.difference({file})) {
+    for (final other in {..._loading.keys}.difference({file, _next})) {
       _loading.remove(other);
       _player.unload(other);
     }
@@ -173,6 +182,11 @@ class MusicService {
     _wanted = file;
     // Until it is ready, the loop of the world before goes on.
     if (!_loaded.contains(file)) unawaited(_load(file));
+    // Not beside the loop of this world, so there are never three.
+    _next = _loading.containsKey(file) ? null : _nextFile(state, file);
+    if (_next case final next? when !_loaded.contains(next)) {
+      unawaited(_load(next));
+    }
     final calm = _isCalm(state);
     if (_playing == null) {
       final first = _firstFor(file);
@@ -207,12 +221,22 @@ class MusicService {
   /// [file] starts while it loads.
   String? _firstFor(String file) {
     if (_loaded.contains(file)) return file;
-    return _loaded.lastOrNull ?? (_loading.containsKey(file) ? file : null);
+    return _loaded.where((loop) => loop != _next).lastOrNull ??
+        (_loading.containsKey(file) ? file : null);
   }
 
   /// Whether the camera is in a calm room. Endless has none.
   static bool _isCalm(GameState state) =>
       state.world != 0 && state.room == RoomPurpose.calm.index + 1;
+
+  /// The loop to get ready in the last two rooms of a world with [file]. It
+  /// takes longer to load than the border takes to come into view.
+  String? _nextFile(GameState state, String file) {
+    final world = state.world;
+    if (world == 0 || state.room <= RoomPurpose.push.index) return null;
+    final next = _fileOf(world < _worlds ? world + 1 : 0);
+    return next == file ? null : next;
+  }
 
   StepTime _place(GameState state) => (step: state.step, at: _now());
 
@@ -240,6 +264,7 @@ class MusicService {
     if (!ended) _stop();
     _ended = false;
     _paused = false;
+    _next = null;
     // The run may have ended in another world.
     _dropAllBut(_fileOf(1));
     prepare();
@@ -259,6 +284,7 @@ class MusicService {
     _disposed = true;
     _lifecycle.dispose();
     _stop();
+    _next = null;
     _dropAllBut(null);
   }
 }
