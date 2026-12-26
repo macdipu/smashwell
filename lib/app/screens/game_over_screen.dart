@@ -118,6 +118,8 @@ class _GameOverScreenState extends State<GameOverScreen> {
       ),
       null => l10n.worldName('w${widget.world}'),
     };
+    // The name of an endless world says what colour its light has.
+    final nameColor = widget.endless == null ? null : look.lightText;
     Widget quiet(String label, VoidCallback onPressed) => Expanded(
       child: PressGate(
         ready: ready,
@@ -198,9 +200,16 @@ class _GameOverScreenState extends State<GameOverScreen> {
                                 ? GlowingText(
                                     worldName,
                                     size: 22,
-                                    color: look.secondLine,
+                                    color: nameColor ?? look.secondLine,
                                   )
-                                : Text(worldName, style: boldText(context, 22)),
+                                : Text(
+                                    worldName,
+                                    style: boldText(
+                                      context,
+                                      22,
+                                      color: nameColor,
+                                    ),
+                                  ),
                           ),
                         ],
                       ),

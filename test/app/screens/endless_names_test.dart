@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/screen_look.dart';
 import 'package:smashwell/app/screens/screen_style.dart';
+import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/endless_data.dart';
 import 'package:smashwell/render/open_world/endless_world.dart';
+import 'package:smashwell/render/open_world/open_colours.dart';
 
 import '../fonts.dart';
+import '../oklch.dart' show contrast;
 import 'harness.dart' show findLabel, l10n;
 import 'world_screens.dart';
 
@@ -23,10 +26,11 @@ void main() {
     WidgetTester tester,
     EndlessRoom endless, {
     required bool newBest,
+    ScreenLook? look,
   }) => showWorldScreen(
     tester,
     newBest ? WorldScreen.newBest : WorldScreen.gameOver,
-    ScreenLook.of(0, endless: endless),
+    look ?? ScreenLook.of(0, endless: endless),
     endless: endless,
   );
 
@@ -56,8 +60,15 @@ void main() {
     expect(widthOf(names.last), lessThan(widthOf(longest) * 0.6));
   });
 
-  for (final size in const [Size(320, 480), Size(360, 780)]) {
-    for (final scale in [1.0, 1.3, 2.0]) {
+  // The least size that the name is drawn at, in dp, as measured. The smallest
+  // case is 320x480 with kit w24, as in the designed world 24: its button is
+  // high, so the whole panel gets smaller. With larger text the button gets
+  // wider instead, and the panel has more room.
+  for (final (size, leasts) in [
+    (const Size(320, 480), {1.0: 12.3, 1.3: 20.0, 2.0: 15.5}),
+    (const Size(360, 780), {1.0: 22.0, 1.3: 28.5, 2.0: 38.1}),
+  ]) {
+    for (final MapEntry(key: scale, value: least) in leasts.entries) {
       for (final newBest in [false, true]) {
         testWidgets('the longest name fits at $size and font scale $scale'
             '${newBest ? ' with a new best depth' : ''}', (tester) async {
@@ -69,23 +80,105 @@ void main() {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearAllTestValues);
-          await show(tester, endlessWithLongestName, newBest: newBest);
-          expect(tester.takeException(), isNull);
-          final name = findLabel(_nameOf(endlessWithLongestName));
-          final text = tester.getRect(name);
-          final panel = tester.getRect(find.byType(DarkPanel));
-          final safe = Rect.fromLTRB(0, 28, size.width, size.height - 24);
-          expect(panel.deflate(8).expandToInclude(text), panel.deflate(8));
-          expect(safe.expandToInclude(panel), safe);
-          // On one line, and as large as its style and the panel allow.
-          final shrunk = text.height / tester.getSize(name).height;
-          final read = 22 * scale * shrunk;
-          expect(read, greaterThanOrEqualTo(16));
-          expect(tester.getSize(name).height, lessThan(22 * scale * 1.5));
+          // The main button is that of the kit, and a high one leaves less
+          // room for the panel. The first 24 rooms have all kits.
+          final sizes = <int, double>{};
+          for (var room = 1; room <= EndlessData.worldCount; room++) {
+            final look = ScreenLook.of(0, endless: (seed: 1, room: room));
+            await show(
+              tester,
+              endlessWithLongestName,
+              newBest: newBest,
+              look: look,
+            );
+            final reason = 'kit ${look.world}';
+            expect(tester.takeException(), isNull, reason: reason);
+            final name = findLabel(_nameOf(endlessWithLongestName));
+            final text = tester.getRect(name);
+            final panel = tester.getRect(find.byType(DarkPanel));
+            final inside = panel.deflate(8);
+            final safe = Rect.fromLTRB(0, 28, size.width, size.height - 24);
+            expect(inside.expandToInclude(text), inside, reason: reason);
+            expect(safe.expandToInclude(panel), safe, reason: reason);
+            // On one line.
+            final height = tester.getSize(name).height;
+            expect(height, lessThan(22 * scale * 1.5), reason: reason);
+            // How large it is drawn.
+            sizes[look.world] = 22 * scale * text.height / height;
+          }
+          expect(sizes, hasLength(EndlessData.worldCount));
+          final smallest = sizes.entries.reduce(
+            (a, b) => b.value < a.value ? b : a,
+          );
+          expect(
+            smallest.value,
+            greaterThanOrEqualTo(least),
+            reason: 'kit ${smallest.key}',
+          );
         });
       }
     }
   }
+
+  testWidgets('the name has the colour of the light that it says', (
+    tester,
+  ) async {
+    const share = 360 / 8;
+    for (var seed = 0; seed < 25; seed++) {
+      for (final newBest in [false, true]) {
+        final endless = (seed: seed, room: 1 + seed % 4);
+        await show(tester, endless, newBest: newBest);
+        final world = EndlessWorld.of(endless.seed, endless.room);
+        final color = tester
+            .widget<Text>(find.text(_nameOf(endless)))
+            .style!
+            .color!;
+        final from = (Oklab.of(color).hue - EndlessData.nameHueStart) % 360;
+        expect(
+          EndlessData.lightNames[from ~/ share],
+          world.lightName,
+          reason: '$endless, new best $newBest',
+        );
+        expect(color, world.colours.light);
+      }
+    }
+  });
+
+  test('that colour has a contrast of 4.5:1 on the panel', () {
+    const white = Color(0xFFFFFFFF);
+    for (var seed = 0; seed < 2000; seed++) {
+      for (var room = 1; room <= 2; room++) {
+        final look = ScreenLook.of(0, endless: (seed: seed, room: room));
+        final color = look.lightText;
+        final reason = 'seed $seed, room $room';
+        final onWhite = Color.alphaBlend(look.screenFill, white);
+        expect(contrast(color, onWhite), greaterThan(4.5), reason: reason);
+        // Where its own glow is strongest. The panel is over the haze.
+        final onGlow = Color.alphaBlend(
+          color.withValues(alpha: 0.27),
+          Color.alphaBlend(look.screenFill, look.haze),
+        );
+        expect(contrast(color, onGlow), greaterThan(4.5), reason: reason);
+        // So no known world needs the text colour instead.
+        expect(color, look.light, reason: reason);
+      }
+    }
+  });
+
+  test('a light that is too dark to read gives way to the text colour', () {
+    final own = EndlessWorld.of(1, 1).colours;
+    final dark = ScreenLook.madeFrom(
+      OpenColours(
+        0xFF704010,
+        own.second.toARGB32(),
+        own.ground.toARGB32(),
+        own.ground2.toARGB32(),
+        own.haze.toARGB32(),
+      ),
+      kit: 1,
+    );
+    expect(dark.lightText, dark.text);
+  });
 
   testWidgets('a screen reader reads the name once, as it is written', (
     tester,
