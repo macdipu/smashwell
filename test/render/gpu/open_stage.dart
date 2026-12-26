@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/colour_maths.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
@@ -78,7 +79,11 @@ class OpenStage {
   /// Waits until every kit that was asked for is on the GPU. Not in the time of
   /// the test.
   Future<void> settle() async {
-    for (final world in source.worlds) {
+    final endless = [
+      for (var room = 1; room <= 30; room++)
+        EndlessWorld.idOf(scene.seed, room),
+    ];
+    for (final world in {...source.worlds, ...endless}) {
       await kits.settled(world);
     }
     for (var i = 0; i < 40; i++) {

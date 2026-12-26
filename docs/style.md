@@ -296,7 +296,7 @@ Fine texture on lava and see-through jellyfish bells, as in the pictures that th
 
 ## Endless worlds
 
-After w24 a seed makes each world. `openWorlds.endless` in `style.json` holds the numbers and `endless_open` in `tools/assets/lib/looks.py` the steps. Colours are in OKLCH.
+After w24 a seed makes each world, and each room of Endless is one. `openWorlds.endless` in `style.json` holds the numbers and `endless_open` in `tools/assets/lib/looks.py` the steps. The game does the same in `lib/render/open_world/endless_world.dart`. If the two ever differ, `looks.py` is right. Colours are in OKLCH.
 
 - **Same seed, same world:** the look depends only on the seed of the run and the number of the endless world, not on the world before it.
 - **Place:** one kit gives the ground, what glows, the frame and the buttons. In half of the worlds the third landmark comes from a second kit. Props come from three kits. The kits come in a mixed order that uses all 24 before one returns.
@@ -304,9 +304,12 @@ After w24 a seed makes each world. `openWorlds.endless` in `style.json` holds th
 - **Light:** the hue moves on by 137.5 degrees each world, give or take 12. The second light has a hue 120 to 240 degrees away.
 - **Ground and haze:** dark, with the hue of the light, one beside it, or the opposite one.
 - **Limits:** the same as in the designed worlds. If a colour breaks one, the seed tries again, up to 40 times. After that the world takes the colours of its first kit.
+- **Until its kits exist** a world is a walled well in the colours of `endless` in `style.json`, as `endless_world` makes them. It becomes open once all its kits are made.
+- **White rim:** one gem gets it. In a walled well this is a gem under 0.15 from the walls as the game shows them, or else one near the main colour. In an open world `gemRim` decides, as in the others.
+- **Light in the room:** as in the six kinds of room, one after the other, with all three landmarks in each.
 - **Name:** a word for the light and one for the kit, such as "Azure Dunes". When the app shows them, the words belong in the translation file.
 
-**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together.
+**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together. `endless_world_test.dart` measures the same in the game, also for the walled wells. There the lowest were 0.385 for glass, 0.140 for a gem (jade), 0.285 for the ball and 0.131 for a power-up. That one is Rain, which has a white rim in wells.
 
 The shapes are the weak point: after 24 endless worlds each ground has been seen, and only colours, landmarks and props change.
 
