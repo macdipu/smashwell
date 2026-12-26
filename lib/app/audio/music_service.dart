@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -20,8 +19,10 @@ class MusicService {
     required this._player,
     required this._worlds,
     this._loops = shippedLoops,
-    Duration Function()? now,
-  }) : _now = now ?? (() => Duration(microseconds: Timeline.now)) {
+    Duration Function()? frameTime,
+  }) : _frameTime =
+           frameTime ??
+           (() => WidgetsBinding.instance.currentSystemFrameTimeStamp) {
     _inFront = switch (WidgetsBinding.instance.lifecycleState) {
       null || AppLifecycleState.resumed => true,
       _ => false,
@@ -47,8 +48,13 @@ class MusicService {
   static const worldFade = Duration(seconds: 2);
   static const endFade = Duration(seconds: 2);
 
-  /// Half a second. The player corrects the music once in a bar of 2.5 s.
+  /// Half a second. The player compares once in a beat of 0.6 s.
   static const int _syncSteps = stepsPerSecond ~/ 2;
+
+  /// If the run is this much behind its place, it lost a step in a slow frame.
+  /// It is less than 1 because of rounding. Parts of a step may reach it too,
+  /// but then the player is only told once more.
+  static const _lostSteps = 0.9;
 
   final MusicPlayer _player;
 
@@ -56,7 +62,10 @@ class MusicService {
   final int _worlds;
   final Set<int> _loops;
 
-  final Duration Function() _now;
+  /// When the frame of now is due, on the clock of Android's sound. The steps
+  /// of the run follow it. The time of the call would be later by the work done
+  /// before, which a busy phone changes from frame to frame.
+  final Duration Function() _frameTime;
   late final AppLifecycleListener _lifecycle;
 
   final Set<String> _loaded = {};
@@ -81,7 +90,9 @@ class MusicService {
   /// Whether music may still be fading out after a run.
   bool _fading = false;
   bool _calm = false;
-  int _syncedStep = 0;
+
+  /// The place that the player was told last.
+  StepTime _told = (step: 0, at: Duration.zero);
 
   bool _on = true;
   bool _inFront = true;
@@ -188,13 +199,14 @@ class MusicService {
       unawaited(_load(next));
     }
     final calm = _isCalm(state);
+    final place = (step: state.step, at: _frameTime());
     if (_playing == null) {
       final first = _firstFor(file);
       if (first == null) return;
-      _syncedStep = state.step;
+      _told = place;
       _player.start(
         first,
-        from: _place(state),
+        from: place,
         level: _levelIn(calm: calm),
       );
       _fading = false;
@@ -210,9 +222,9 @@ class MusicService {
       _calm = calm;
       _player.setLevel(_levelIn(calm: calm), fade: calmFade);
     }
-    if (state.step - _syncedStep >= _syncSteps) {
-      _syncedStep = state.step;
-      _player.sync(_place(state));
+    if (place.step - _told.step >= _syncSteps || _lost(place) >= _lostSteps) {
+      _told = place;
+      _player.sync(place);
     }
   }
 
@@ -238,7 +250,12 @@ class MusicService {
     return next == file ? null : next;
   }
 
-  StepTime _place(GameState state) => (step: state.step, at: _now());
+  /// How many steps the run is behind the place that the player goes on from.
+  double _lost(StepTime place) =>
+      (place.at - _told.at).inMicroseconds /
+          Duration.microsecondsPerSecond *
+          stepsPerSecond -
+      (place.step - _told.step);
 
   static double _levelIn({required bool calm}) =>
       calm ? level + calmLevel : level;

@@ -16,14 +16,14 @@ private const val RATE = LoopFormat.RATE
  * Time that passes only while the music thread sleeps, so a busy computer changes nothing. What
  * the test planned happens on that thread, exactly then.
  */
-private class FakeTime : MusicTime {
+class FakeTime(private val startMs: Long = 5_000) : MusicTime {
     private val started = CountDownLatch(1)
     private val plans = sortedMapOf<Long, () -> Unit>()
 
     @Volatile
     private var ms = 0L
 
-    override fun nanos() = (START_MS + ms) * 1_000_000
+    override fun nanos() = (startMs + ms) * 1_000_000
 
     override fun sleep(ms: Long) {
         started.await()
@@ -39,10 +39,6 @@ private class FakeTime : MusicTime {
 
     /** Call after the last [at]. */
     fun start() = started.countDown()
-
-    private companion object {
-        const val START_MS = 5_000L
-    }
 }
 
 /** Plays as fast as the time goes, and remembers the last frame it was given. */
@@ -158,10 +154,10 @@ class MusicTrackTest {
     }
 
     @Test
-    fun tooFarFromTheRunItGoesToItsPlaceAtTheNextBar() {
-        // 0.5 s before a bar line, which is written about 0.25 s before it is heard.
+    fun tooFarFromTheRunItGoesToItsPlaceBeforeTheNextBeat() {
+        // 0.5 s before it may jump, which is written about 0.25 s before it is heard.
         val began = time.nanos()
-        val track = play(step = 120)
+        val track = play(step = 114)
         val places = mutableListOf<Int>()
         for (ms in listOf(100L, 200L, 1_000L)) {
             time.at(ms) {
@@ -169,10 +165,10 @@ class MusicTrackTest {
             }
         }
         // The run is 0.2 s further than the clock said.
-        time.at(50) { track.sync(132, began) }
+        time.at(50) { track.sync(126, began) }
         time.at(1_100) { track.end(0) }
         runToTheEnd()
-        assertEquals("waits for the bar", RATE / 10.0, places[1] - places[0] + 0.0, 200.0)
+        assertEquals("waits for its moment", RATE / 10.0, places[1] - places[0] + 0.0, 200.0)
         assertEquals("0.2 s more", RATE * (0.8 + 0.2), places[2] - places[1] + 0.0, 200.0)
     }
 

@@ -109,13 +109,13 @@ class MusicLoopTest {
 
     @Test
     fun itOnlyJumpsToWhatIsDecoded() {
-        val bar = LoopFormat.BAR
-        val loop = Loop(0).apply { put(part(bar + 2 * RATE), SECOND / 4) }
+        val gap = 4 * LoopFormat.BEAT - LoopMixer.GAP
+        val loop = Loop(0).apply { put(part(gap + 2 * RATE), SECOND / 4) }
         val mixer = LoopMixer(loop).apply { start(0) }
-        mixer.take(bar - 100)
-        assertEquals(5_000, mixer.keepTime(bar + 5_000))
+        mixer.take(gap - 100)
+        assertEquals(5_000, mixer.keepTime(gap + 5_000))
         assertFalse(mixer.isJumping)
-        mixer.keepTime(bar - 5_000)
+        mixer.keepTime(gap - 5_000)
         assertTrue(mixer.isJumping)
     }
 
@@ -133,11 +133,11 @@ class MusicLoopTest {
 
     @Test
     fun aJumpBackFromTheLastDecodedFramesDoesNotClick() {
-        val bar = LoopFormat.BAR
-        // The bar line is in the fade before the end of what is decoded.
-        val loop = Loop(0).apply { put(part(bar + 500), SECOND / 4) }
+        val gap = 4 * LoopFormat.BEAT - LoopMixer.GAP
+        // The gap is in the fade before the end of what is decoded.
+        val loop = Loop(0).apply { put(part(gap + 500), SECOND / 4) }
         val mixer = LoopMixer(loop).apply { start(0) }
-        val before = mixer.take(bar - 100)
+        val before = mixer.take(gap - 100)
         assertFalse(mixer.isOpen)
         mixer.keepTime(10_000)
         assertTrue(mixer.isJumping)
