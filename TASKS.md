@@ -267,9 +267,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - The blades of an iris slide by `Balance.irisBlades`, and need 0.49 m beyond the shaft. The glowing line of linked panes and the dust of wind have no rules yet.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
   - Result: all six are drawn and follow the rules in a test room that only tests can open. Reviewed: 60 simulated runs through real rooms showed no picture that disagrees with the rules, and all 25 faults made on purpose were found. Linked panes got marks after the review. At most 142 draw calls and 43,460 triangles. No frame rate was measured, and nothing ran on a phone.
-- [~] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
+- [x] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
   - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
-  - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
+  - Result: Burst, Rain, the flash, free balls and three marks on the button are drawn, and can be seen in a test room that only tests can open. At most 192 of 200 draw calls and 55,168 of 60,000 triangles in the fullest Calm room of w02. Reviewed twice, and the findings are fixed. The frame rate with explosions was not measured: do it on the phone. Nothing ran on a phone or emulator.
 - [~] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
   - Accept: same as T022.
   - Nothing checks the first world of a power-up, so set `minWorld` by hand: 3 for Burst, 5 for Rain.
