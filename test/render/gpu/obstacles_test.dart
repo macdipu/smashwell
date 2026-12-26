@@ -11,6 +11,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -84,7 +85,13 @@ class _Stage {
     addTearDown(_tester.view.reset);
     await _tester.runAsync(() async {
       models = await WellModels.load(renderer);
-      scene = WellScene(renderer, models, balance)..draw(sim.state, 0);
+      scene = WellScene(
+        renderer,
+        models,
+        balance,
+        // Always the walled well, also in a world that has its own kit.
+        kits: KitLibrary(AssetKits(const {})),
+      )..draw(sim.state, 0);
     });
     await _tester.pumpWidget(
       RepaintBoundary(key: _key, child: renderer.buildView()),

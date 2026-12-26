@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_batch.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell/render/well/shaft.dart';
@@ -88,7 +89,13 @@ class _Stage {
     addTearDown(_tester.view.reset);
     await _tester.runAsync(() async {
       models = await WellModels.load(renderer);
-      scene = WellScene(renderer, models, balance)..draw(sim.state, 0);
+      scene = WellScene(
+        renderer,
+        models,
+        balance,
+        // Always the walled well, also in a world that has its own kit.
+        kits: KitLibrary(AssetKits(const {})),
+      )..draw(sim.state, 0);
     });
     await _tester.pumpWidget(
       RepaintBoundary(key: _key, child: renderer.buildView()),
@@ -803,7 +810,7 @@ void main() {
     // The sections of the shaft differ, so this looks from several places.
     const cameras = [0.0, 8.0, 16.0, 24.0, 32.0, 40.0];
     const depths = [10.0, 20.0, 30.0, 45.0];
-    for (var world = 1; world <= worldCount; world++) {
+    for (var world = 1; world <= stage.balance.worldCount; world++) {
       // For each depth, then for the body and the stripe of a near pane.
       final found = List.generate(depths.length + 2, (_) => <double>[]);
       for (final camera in cameras) {
@@ -912,7 +919,7 @@ void main() {
       return sum / count;
     }
 
-    expect(_gemLimits, hasLength(worldCount));
+    expect(_gemLimits, hasLength(stage.balance.worldCount));
     for (final (i, limits) in _gemLimits.indexed) {
       final world = i + 1;
       for (final (depth, panes, least) in [

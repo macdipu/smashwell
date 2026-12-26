@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/scripted.dart';
@@ -50,7 +51,13 @@ void main() {
     await tester.runAsync(() async {
       await renderer.initialize();
       final models = await WellModels.load(renderer);
-      scene = WellScene(renderer, models, balance)..draw(FakeSim().state, 0);
+      scene = WellScene(
+        renderer,
+        models,
+        balance,
+        // Always the walled well, also in a world that has its own kit.
+        kits: KitLibrary(AssetKits(const {})),
+      )..draw(FakeSim().state, 0);
     });
     await tester.pumpWidget(
       RepaintBoundary(key: key, child: renderer.buildView()),
