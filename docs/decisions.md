@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | T041a starts before gate 3, like T033a and T039d. Gates 2 and 3 have not passed. T041b, which shows the icons, still waits | The owner asked again for several agents at once, and the icons do not depend on the look of any world |
 | 2026-12-26 | Each room of Endless is a world from the seed of the run and its number. `looks.py` is the truth, and Dart must match it | 138 shared values are in the tests, and 60,000 worlds were compared once |
 | 2026-12-26 | An endless world is open only if all kits that it takes things from are made. Until then it is a walled well in its own colours | No half-built places, and nothing to switch on. With three kits or more, single rooms can become open by themselves |
 | 2026-12-26 | A room of Endless has all three landmarks and the whole approach of the ground. The light of the six kinds of room goes round in turn | One room is a whole world |

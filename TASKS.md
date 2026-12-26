@@ -309,7 +309,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T040 Beat timing** · renderer · needs T035, T039 · audio
   - Accept: moving panes stay within 50 ms of the beat for 5 minutes.
   - Result: the panes were exact already, but the music was not in time with them. In simulation it now stays within 45 ms for over 5 minutes, with clocks up to 0.03% apart. Not counted: 1.5 s after a start, about 1 s after a frame that loses steps, and about 1.5 s after the sound delay changes. Reviewed twice. Not measured on a phone, and nobody has listened to it.
-- [ ] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
+- [~] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
   - Accept: 20 icons approved or replaced by a listed fallback.
 - [ ] **T041b World select** · app-ui · needs T034, T041a · ui, assets
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
