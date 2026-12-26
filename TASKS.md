@@ -300,8 +300,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: 6 loops pass the checks, and all 13 have matching loudness.
   - Hard attacks may be refused as crackle: the limit is 8, and w05 reaches 6.0. Then soften the attack, and do not raise the limit.
   - Result: 6 loops pass, `asset-checker` approved each, and all 13 are within 0.1 dB of each other. The app plays each in its world, and worlds 13 to 24 use that of world 12. Judged by measurement only, so the owner still has to listen. Not run on a phone.
-- [~] **T040 Beat timing** · renderer · needs T035, T039 · audio
+- [x] **T040 Beat timing** · renderer · needs T035, T039 · audio
   - Accept: moving panes stay within 50 ms of the beat for 5 minutes.
+  - Result: the panes were exact already, but the music was not in time with them. In simulation it now stays within 45 ms for over 5 minutes, with clocks up to 0.03% apart. Not counted: 1.5 s after a start, about 1 s after a frame that loses steps, and about 1.5 s after the sound delay changes. Reviewed twice. Not measured on a phone, and nobody has listened to it.
 - [ ] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
   - Accept: 20 icons approved or replaced by a listed fallback.
 - [ ] **T041b World select** · app-ui · needs T034, T041a · ui, assets

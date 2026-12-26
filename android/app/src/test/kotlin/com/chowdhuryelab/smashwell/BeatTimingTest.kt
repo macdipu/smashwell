@@ -234,7 +234,7 @@ class BeatTimingTest {
 
     @Test
     fun aStepLostEachSecondIsTooFarForLessThanATenthOfTheTime() {
-        // The frame takes 100 ms, and the run makes up 5 steps of 6..
+        // The frame takes 100 ms, and the run makes up 5 steps of 6.
         val far = play(PhoneRun(), 60, stalls = (2..59).associateWith { 100 })
         assertTrue("${far.most()} ms", far.most() <= 70)
         val over = far.count { it > 50 }
