@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | Open, judge on the phone: a grey patch shows for about 3 steps between the pieces of a gem with a rim. The GPU tests take 8.5 minutes, mostly two contrast tests over 24 worlds: if that gets in the way, measure fewer turns for worlds 13 to 24 | Found in the review of T024d. The patch is the back of the fading rim |
 | 2026-12-26 | The pieces of gems share the pool of 60 flying pieces with glass. If a step breaks too much, each pane and gem shows the same share. They fly with reduced motion too, and are gone 0.4 m before the camera | No extra draw calls in a full frame. A piece of a gem hides more than one of glass |
 | 2026-12-26 | The white rim of a broken gem fades within 5 steps where the gem was. The pieces have no rims | It vanished at once, a fifth of the pixels of the gem. One draw call for each broken gem instead of eight |
 | 2026-12-26 | Jade in the walled w07 has a rim | Below a pane it had only 0.128 to 0.133 contrast at 1080 pixels, now at least 0.171. In all other walled worlds from 1 to 12 every gem has at least 0.149 |

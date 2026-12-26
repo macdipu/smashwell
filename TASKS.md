@@ -147,7 +147,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
   - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
   - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.
-  - Result: a run goes through the built rooms of world 1 into Moss Valley and on. Reviewed twice, and on an emulator a run went from world 1 to 1,716 m in world 3 with the right events, saves and looks, and no crash. The next loop is ready before the border. 1,284 core, 810 app, 102 GPU and 48 Kotlin tests passed. Not run on a phone: measure the frame rate in world 2 and in room 5, where the next loop and kit load. `RoomRuns`, `w01_room.json` and `worldCount` in `kinds.dart` are left only for tests in `test/render`.
+  - Result: a run goes through the built rooms of world 1 into Moss Valley and on. Reviewed twice, and on an emulator a run went from world 1 to 1,716 m in world 3 with the right events, saves and looks, and no crash. The next loop is ready before the border. 1,284 core, 810 app, 102 GPU and 48 Kotlin tests passed. Not run on a phone: measure the frame rate in world 2 and in room 5, where the next loop and kit load. `RoomRuns` and `w01_room.json` are left only for tests in `test/render`.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
@@ -212,7 +212,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029c Draw open kits** · renderer · needs T024a, T026a · architecture, assets
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
   - Result: w02 is drawn from its approved kit, worlds without one as walled wells. Off in the app until T022c; `--dart-define=KIT=assets/models` turns it on for tests. The fullest test room has 190 of 200 draw calls and 57,134 of 60,000 triangles. 128 pictures of the default game are unchanged. Reviewed twice, and the findings are fixed. Not run on a phone, and the real app was never started with an open world.
-  - The renderer now covers worlds 13 to 24. `worldCount` in `kinds.dart` still says 12, and `room_runs.dart` uses it: see T022c.
+  - The renderer now covers worlds 13 to 24.
 - [ ] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
   - Accept: the second light leads in the Test room as `docs/style.md` says, shown in pictures, with all contrast limits kept.
   - `OpenPaint` holds its share for each room, but no colour uses it.
