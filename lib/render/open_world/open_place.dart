@@ -78,7 +78,7 @@ class OpenPlace {
     _things = spots((reach / _thingMetres).ceil() + 1, kit.things.first.model);
     _frames = [
       for (var i = 0; i < _frameGroups; i++)
-        _renderer.addGroup(kit.frame, paint.near, copies: _framesTogether),
+        _renderer.addGroup(kit.frame, paint.frame, copies: _framesTogether),
     ];
     final grain = _renderer.grain(0.08);
     _grains = [
@@ -176,7 +176,7 @@ class OpenPlace {
     }
     paint = _paint(glow, second, lead);
     for (final group in _frames) {
-      group.look = paint.near;
+      group.look = paint.frame;
     }
     for (final (i, group) in _grains.indexed) {
       group.look = paint.grains[i];

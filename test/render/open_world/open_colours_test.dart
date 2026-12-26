@@ -52,18 +52,23 @@ void main() {
           key: [...value.ground, ...value.near],
       },
     );
-    // They reach the scene, whatever the light of the room.
+    // They reach the scene, whatever the strength of the light. What is near is
+    // darker while the main light leads.
     final own = OpenColours.kits[2]!;
-    for (final glow in [0.5, 1.0]) {
+    for (final (glow, lead) in [(0.5, 0.0), (1.0, 0.0), (0.5, 1.0)]) {
       final paint = OpenPaint(
         OpenColours.of(2),
         glow: glow,
         second: 1,
-        lead: 0,
+        lead: lead,
         own: own,
       );
       for (final (look, wanted) in [
-        (paint.near, own.near),
+        (
+          paint.near,
+          lead == 1 ? own.near : [for (final c in own.near) _dimmed(c)],
+        ),
+        (paint.frame, own.near),
         (paint.ground(0), own.ground),
       ]) {
         expect([look.color, look.land!.second, look.land!.third], wanted);
@@ -228,13 +233,16 @@ void main() {
         final reason = 'world $world, room $room, kit ${own != null}';
         // Halos have the whole share of the room.
         expect(paint.strength, isTest ? 1 : glow, reason: reason);
-        for (final halo in [paint.halo, paint.frameHalo]) {
-          expect(
-            halo.color.withValues(alpha: 1),
-            OpenColours.shown(leads, small: true),
-            reason: reason,
-          );
-        }
+        final small = OpenColours.shown(leads, small: true);
+        expect(paint.frameHalo.color.withValues(alpha: 1), small);
+        // All that is large is darker in the main light.
+        expect(
+          paint.halo.color.withValues(alpha: 1),
+          isTest
+              ? small
+              : between(const Color(0xFF000000), small, OpenPaint.mainHalos),
+          reason: reason,
+        );
         // Surfaces have less of the second light, so that glass stands out.
         final share = !isTest
             ? glow
@@ -243,7 +251,17 @@ void main() {
             : 0.5;
         final wide = OpenColours.shown(leads, small: false);
         expect(paint.large, between(colours.haze, wide, share), reason: reason);
-        final received = between(const Color(0xFF000000), wide, 0.75 * share);
+        final received = between(
+          const Color(0xFF000000),
+          wide,
+          0.75 * share * (isTest ? 1 : OpenPaint.mainSurfaces),
+        );
+        // Frames have all of the light.
+        expect(
+          paint.frame.land!.received,
+          between(const Color(0xFF000000), wide, 0.75 * share),
+          reason: reason,
+        );
         for (final look in [paint.near, paint.ground(0)]) {
           // The far ground takes none of the second light.
           expect(
@@ -258,6 +276,40 @@ void main() {
             reason: reason,
           );
         }
+      }
+    }
+  });
+
+  test('the main light is held back behind glass, but not on frames', () {
+    // The numbers are written out, so that a change of either share is noticed.
+    // The edges of glass were measured with 75% and 60%.
+    double sum(Color colour) => colour.r + colour.g + colour.b;
+    for (final MapEntry(key: world, value: own) in OpenColours.kits.entries) {
+      final colours = OpenColours.of(world);
+      for (var room = 1; room <= 5; room++) {
+        final RoomLight(:glow, :second, :lead) = RoomLight.of(room);
+        final paint = OpenPaint(
+          colours,
+          glow: glow,
+          second: second,
+          lead: lead,
+          own: own,
+        );
+        final light = OpenColours.shown(colours.light, small: true);
+        final frame = paint.frame;
+        for (final (dark, full, share) in [
+          (paint.near.color, frame.color, 0.75),
+          (paint.near.land!.second, frame.land!.second, 0.75),
+          (paint.near.land!.third, frame.land!.third, 0.75),
+          (paint.near.land!.received, frame.land!.received, 0.75),
+          (paint.ground(0).land!.received, frame.land!.received, 0.75),
+          (paint.halo.color, light, 0.6),
+          (paint.frameHalo.color, light, 1.0),
+        ]) {
+          final reason = 'world $world, room $room';
+          expect(sum(dark) / sum(full), closeTo(share, 0.02), reason: reason);
+        }
+        expect(frame.color, own.near.first);
       }
     }
   });
@@ -277,11 +329,18 @@ void main() {
             );
             for (final (look, before) in [
               (paint.near, last.near),
+              (paint.frame, last.frame),
               (paint.ground(0), last.ground(0)),
             ]) {
-              final (a, b) = (look.land!.received, before.land!.received);
-              for (final (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)]) {
-                expect(x, closeTo(y, 0.025), reason: reason);
+              for (final (a, b) in [
+                (look.color, before.color),
+                (look.land!.second, before.land!.second),
+                (look.land!.third, before.land!.third),
+                (look.land!.received, before.land!.received),
+              ]) {
+                for (final (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)]) {
+                  expect(x, closeTo(y, 0.025), reason: reason);
+                }
               }
             }
             final (now, before) = (added(paint), added(last));
@@ -343,3 +402,7 @@ void main() {
     }
   });
 }
+
+/// A landmark or prop in the main light.
+Color _dimmed(Color colour) =>
+    between(const Color(0xFF000000), colour, OpenPaint.mainSurfaces);

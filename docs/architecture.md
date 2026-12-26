@@ -145,6 +145,8 @@ The large main light is mixed with the haze by the share of the room. A model ca
 - **The far ground** receives none of the second light. It is behind most of the edge of a pane, and a lit river there was the main reason for places under the limit.
 - The points of each light, slot 2/3 of what is near, and all small lights stay as they are.
 
+**Darker in the main light (T029h).** While the main light leads, `OpenPaint` shows landmarks and props, and the light on the far ground, at 75% (`mainSurfaces`), and halos at 60% (`mainHalos`). In Test both have 100%, because there the second light is held back already, and in between they change with `lead`. In full, stems, caps and halos behind a pane were too light for its edge. One share for all slots keeps the hues. Glowing parts, points, the far ground's own colours, frames and their halos stay as they are. A frame lies behind 39 to 70% of the edge and comes with the pane, so with darker frames all the rest had to be darker too. Halos get a darker colour and not less `strength`, so the same ones are chosen as before. The rule holds for every open world.
+
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
 
 ### How well things stand out
@@ -153,41 +155,43 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 
 | What | Limit | 1080 pixels | 360 pixels |
 | --- | --- | --- | --- |
-| Ball, w02 | 0.22 | 0.325, 0.438, 0.428 | 0.311, 0.415, 0.341 |
-| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.385 | 0.246, 0.378, 0.299 |
-| Ball, w12 | 0.22 | 0.348, 0.475, 0.468 | 0.333, 0.451, 0.376 |
-| Ball on Heart glass, w12 | 0.22 | 0.260, 0.420, 0.391 | 0.246, 0.398, 0.309 |
-| Edge of flat glass, w02 | 0.25 | 0.265, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
-| Edge of Heart glass, w12 | 0.25 | 0.345, 0.531, 0.704 | 0.353, 0.526, 0.593 |
+| Ball, w02 | 0.22 | 0.337, 0.405, 0.428 | 0.311, 0.415, 0.341 |
+| Ball on flat glass, w02 | 0.22 | 0.264, 0.401, 0.385 | 0.246, 0.378, 0.299 |
+| Ball, w12 | 0.22 | 0.359, 0.459, 0.468 | 0.333, 0.451, 0.376 |
+| Ball on Heart glass, w12 | 0.22 | 0.266, 0.420, 0.391 | 0.246, 0.398, 0.309 |
+| Edge of flat glass, w02 | 0.25 | 0.265, 0.340, 0.386 | just under 0.25, 0.292, 0.328 |
+| Edge of Heart glass, w12 | 0.25 | 0.366, 0.554, 0.704 | 0.353, 0.526, 0.593 |
 
 Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
 
 | What | w01 alone, on glass, behind glass | w02 | Colours of w12 |
 | --- | --- | --- | --- |
-| Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
-| Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
-| Star | 0.301, 0.226, 0.193 | 0.366, 0.247, 0.251 | 0.279, 0.198, 0.183 |
-| Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+| Amber | 0.349, 0.277, 0.267 | 0.425, 0.332, 0.322 | 0.474, 0.351, 0.352 |
+| Jade | 0.238, 0.174, 0.174 | 0.363, 0.268, 0.268 | 0.324, 0.225, 0.240 |
+| Star | 0.301, 0.226, 0.193 | 0.374, 0.247, 0.253 | 0.335, 0.206, 0.216 |
+| Feather | 0.372, 0.266, 0.276 | 0.389, 0.290, 0.294 | 0.518, 0.377, 0.380 |
 
-The 360 pixels are from before the second light led. Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
+The 360 pixels are from before the second light led (T029g) and surfaces were made darker (T029h). Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
 
-**Edges of glass in Test (T029g).** Limit 0.25, at 1080 pixels:
+**Edges of glass (T029g, T029h).** Limit 0.25, at 1080 pixels. The first row is rooms 1 to 5, the others Test:
 
 | World | Measured | Lowest |
 | --- | --- | --- |
-| w02 | All of Test: every 1.5 m, panes 6.5, 7, 7.5 and 8 m away, three turns | 0.2529, 42 m into the room, 7 m away; then 0.2545 at 0 m, 7.5 m away |
+| w02, rooms 1 to 5 | 4,250 values: every 1.5 m, panes 6, 6.5, 7, 7.5, 8 and 9 m away, their number and turn changing; again with other numbers at 6 and 7 m; the weakest turn of the frame, pane 2, at 6 m; every 0.25 m around the worst places | Mix 0.2541 at 6.25 m, Calm 0.2570 at 120.5 m, Meet 0.2589 at 135.25 m, Practise 0.2605 at 117 m, all 6 m away, and Push 0.2680 at 97.5 m, 8 m away |
+| w02 | All of Test: every 1.5 m, panes 6.5, 7, 7.5 and 8 m away, three turns | 0.2529, 42 m into the room, 7 m away |
 | w07 | 24 places at 7 m, and the worst ones again at 6.5 and 7 m in two turns | 0.2503, 117.1 m into the room, 6.5 m away |
 | w24 | The same | 0.2530, 162.8 m into the room, 7 m away |
 | The other 20 without a kit, not w12 | 24 places at 7 m, one turn | 0.2682, w17 |
 
-The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.184 for a power-up beside glass (Rain, w24).
+The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.169 for a power-up beside glass (Rain, w24).
 
-`open_world_test.dart` repeats the nine worst places of w02 and one place of each other world. For the whole scan add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about a quarter of an hour.
+`open_world_test.dart` repeats 20 of the worst places of w02 and one place of each other world. For a scan of all six rooms add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about an hour.
 
-**Known to be under 0.25.** The second light does not cause the first two, since those rooms look as they did before it:
+**Known to be under 0.25:**
 
-- **w02, rooms 1 to 5**, 46 places in each at 7 and 8 m: Calm 0.2370 at 37.5 m, Push 0.2448 at 97.5 m (8 m away), Meet 0.2458 at 133.5 m and 0.2492 at 109.5 m, Mix 0.2463 at 7.5 m.
-- **Calm of worlds without a kit**, 12 places at 7 m: w07 0.229, w17 0.244, w15 0.245, w19 0.248, w04 0.248, w24 0.249, w14 0.249; w07 also in Meet 0.234 and Push 0.236. The kit task of each world must measure all its rooms again.
+- **Panes nearer than 6 m in w02.** 6 m is the near end of all these scans: nearer, more and more of the edge is off the screen, and the band of thick glass gets wide enough to show its darker tint. Of 155 places each in rooms 1 to 5, none is under 0.25 at 5.5 m (lowest 0.2574) or 5 m (0.2519), one at 4.5 m (0.2324) and ten at 4 m (0.2392).
+- **With the frame hidden** the edge in w02 has 0.234 to 0.257 at 14 of the worst places. It had 0.212 to 0.239 before T029h. So a part of what stands out is the frame. Of linked panes only the first has one, and the edges of the others were not measured in all rooms.
+- **Worlds without a kit** have few measured places. Before T029h, Calm of seven of them was under 0.25. At the same 12 places at 7 m the lowest now is 0.2517 in w07 and 0.2663 in the others (w04, w14, w15, w17, w19, w24). The kit task of each world must measure all its rooms again, also at 6 m, where the edge is weaker.
 - **The last metres before a walled world**, where the pane is already in that world: down to 0.184 (w06) in 11 of the worlds without a kit. The walls behind the pane are probably the reason, so measure it again when the next world has its kit.
 
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.

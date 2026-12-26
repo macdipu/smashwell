@@ -329,13 +329,12 @@ void main() {
     });
   }
 
-  // The places are the worst of a scan of the whole room, every 1.5 m with
-  // panes 6.5, 7, 7.5 and 8 m away in three turns. To repeat that scan, about
-  // a quarter of an hour: --dart-define=EDGE_SCAN=true. EDGE_WORLD scans
+  // The places are the worst of scans of all rooms. To scan them again, about
+  // an hour: --dart-define=EDGE_SCAN=true. That takes every 1.5 m, with panes 6
+  // to 9 m away whose number changes from one to the next. EDGE_WORLD scans
   // another world, with the models of world 2.
   openTest(
-    'the edge of glass stands out in all of the Test room of world '
-    '$_edgeWorld',
+    'the edge of glass stands out in all rooms of world $_edgeWorld',
     {_edgeWorld},
     (stage) async {
       stage.lookClosely();
@@ -343,29 +342,29 @@ void main() {
       final length = stage.balance.roomDepth(world);
       final places = _edgeScan
           ? [
-              for (var into = 0.0; into < length; into += 1.5)
-                for (final down in [6.5, 7.0, 7.5, 8.0])
-                  for (final id in [1, 4, 6]) (into, down, id),
+              for (var room = 1; room <= roomsPerWorld; room++)
+                for (var n = 0; n * 1.5 < length; n++)
+                  for (final (i, down) in _edgeDistances.indexed)
+                    (room, n * 1.5, down, _edgePanes[(n * 3 + i) % 7]),
             ]
           : _worstEdges;
-      final start = _startOf(stage, world) + 5 * length;
       final found = <String, double>{};
-      double? drawn;
+      (int, double)? drawn;
       late ByteData empty;
-      for (final (into, down, id) in places) {
+      for (final (room, into, down, id) in places) {
         FakeState state() => openState(
           world: world,
-          room: 6,
-          start: start,
+          room: room,
+          start: _startOf(stage, world) + (room - 1) * length,
           depth: length,
           into: into,
         );
-        if (into != drawn) empty = await stage.draw(state());
-        drawn = into;
+        if ((room, into) != drawn) empty = await stage.draw(state());
+        drawn = (room, into);
         final now = state();
         now.panes.add(FakePane(id: id, depth: now.cameraDepth + down));
         final image = await stage.draw(now);
-        found['$into m into the room, pane $id $down m away'] = stage.contrast(
+        found['room $room, $into m, pane $id $down m away'] = stage.contrast(
           empty,
           image,
           down,
@@ -374,7 +373,7 @@ void main() {
       }
       final worst = found.entries.toList()
         ..sort((a, b) => a.value.compareTo(b.value));
-      for (final MapEntry(:key, :value) in worst.take(12)) {
+      for (final MapEntry(:key, :value) in worst.take(30)) {
         debugPrint('world $world, $key: ${value.toStringAsFixed(4)}');
       }
       expect(
@@ -383,7 +382,7 @@ void main() {
         reason: worst.first.key,
       );
     },
-    timeout: const Timeout(Duration(minutes: 40)),
+    timeout: const Timeout(Duration(hours: 3)),
   );
 
   // Its second light leads there. Worlds 2 and 12 are measured above. Only the
@@ -420,23 +419,38 @@ void main() {
   }
 }
 
-/// Scans the whole Test room instead of its worst places.
+/// Scans whole rooms instead of their worst places.
 const _edgeScan = bool.fromEnvironment('EDGE_SCAN');
 const _edgeWorld = int.fromEnvironment('EDGE_WORLD', defaultValue: 2);
 
-/// Metres into the Test room of world 2, how far below the camera the pane is,
+const _edgeDistances = [6.0, 6.5, 7.0, 7.5, 8.0, 9.0];
+const _edgePanes = [1, 2, 3, 4, 6, 8, 11];
+
+/// The room of world 2, metres into it, how far below the camera the pane is,
 /// and its number, from which the turn of its frame follows.
 const _worstEdges = [
+  // Under 0.25 while landmarks, props and halos had all of the main light.
+  (1, 133.5, 6.0, 2),
+  (1, 135.0, 6.0, 6),
+  (2, 67.5, 6.0, 3),
+  (2, 130.5, 6.0, 3),
+  (3, 37.5, 7.0, 1),
+  (3, 39.75, 6.0, 8),
+  (3, 49.5, 6.0, 2),
+  (4, 6.25, 6.0, 2),
+  (4, 7.5, 7.0, 4),
+  (5, 97.5, 8.0, 4),
+  (5, 133.5, 6.0, 2),
   // Still in the light of Push, then while the lights change.
-  (0.0, 7.5, 1),
-  (0.0, 8.0, 4),
-  (4.5, 8.0, 1),
-  (42.0, 7.0, 1),
-  (42.0, 7.0, 4),
-  (43.5, 7.0, 6),
-  (93.0, 6.5, 1),
-  (103.5, 7.0, 6),
-  (106.5, 6.5, 1),
+  (6, 0.0, 7.5, 1),
+  (6, 0.0, 8.0, 4),
+  (6, 4.5, 8.0, 1),
+  (6, 42.0, 7.0, 1),
+  (6, 42.0, 7.0, 4),
+  (6, 43.5, 7.0, 6),
+  (6, 93.0, 6.5, 1),
+  (6, 103.5, 7.0, 6),
+  (6, 106.5, 6.5, 1),
 ];
 
 /// Where [world] begins in a run from world 1. What stands around the play zone
