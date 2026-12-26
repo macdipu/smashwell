@@ -31,10 +31,10 @@ class GameRuns {
 
   final Completer<void> _ready = Completer();
   late final RoomBuilder _builder;
-  late _Rooms _next;
+  late RunRooms _next;
 
   /// Those of the last run that started.
-  _Rooms? _current;
+  RunRooms? _current;
   bool _hasFrame = false;
 
   final Expando<int> _seeds = Expando();
@@ -63,7 +63,7 @@ class GameRuns {
   /// Runs can start from now on. Only [load] and tests call this, once.
   @visibleForTesting
   void use(RoomBuilder builder) {
-    _builder = builder;
+    _builder = _SureBuilder(builder, _balance, _log);
     _prepareNext();
     _ready.complete();
   }
@@ -97,7 +97,12 @@ class GameRuns {
   int? seedOf(GameSim sim) => _seeds[sim.state];
 
   void _prepareNext() {
-    _next = _Rooms(_builder, _balance, _newSeed(), _firstWorld, _log);
+    _next = RunRooms(
+      _builder,
+      seed: _newSeed(),
+      firstWorld: _firstWorld,
+      onSafeRoom: (room) => _log('SMASHWELL ROOMS $room'),
+    );
     _askForFrame();
   }
 
@@ -112,47 +117,55 @@ class GameRuns {
   }
 }
 
-/// The rooms of one run. A room that cannot be built is a [plainRoom].
-class _Rooms {
-  _Rooms(this._builder, this._balance, this.seed, this._firstWorld, this._log)
-    : _rooms = RunRooms(
-        _builder,
-        seed: seed,
-        firstWorld: _firstWorld,
-        onSafeRoom: (room) => _log('SMASHWELL ROOMS $room'),
-      );
+/// The builder of the game. Where it can build no room, it gives a [plainRoom],
+/// so that a run always has a next room.
+class _SureBuilder implements RoomBuilder {
+  _SureBuilder(this._builder, this._balance, this._log);
 
   final RoomBuilder _builder;
   final Balance _balance;
-  final int seed;
-  final int _firstWorld;
   final void Function(String line) _log;
-  final RunRooms _rooms;
 
-  /// Whether the room that comes next cannot be built.
-  bool _stuck = false;
+  @override
+  RoomWork begin({required int seed, required int world, required int room}) =>
+      _SureWork(_builder.begin(seed: seed, world: world, room: room), (error) {
+        _log('SMASHWELL ROOMS uses a plain room: $error');
+        return BuiltRoom(
+          room: plainRoom(world, room, _balance),
+          seed: seed,
+          number: room,
+          tries: _balance.levels.roomTries,
+          isSafe: false,
+        );
+      });
 
-  RoomPlan planOf(int index) {
-    _stuck = false;
-    try {
-      return _rooms.planOf(index);
-    } on Object catch (error) {
-      _log('SMASHWELL ROOMS uses a plain room: $error');
-      final (world, number) = _builder.roomOfRun(
-        _builder.firstRoomOf(_firstWorld) + index,
-      );
-      return plainRoom(world, number, _balance);
+  @override
+  BuiltRoom build({required int seed, required int world, required int room}) {
+    final work = begin(seed: seed, world: world, room: room);
+    while (true) {
+      if (work.tryOnce() case final built?) return built;
     }
   }
 
-  /// Makes at most one try, and gives true once there is nothing left to do.
-  bool prepare() {
-    if (_stuck) return true;
+  @override
+  int firstRoomOf(int world) => _builder.firstRoomOf(world);
+
+  @override
+  (int, int) roomOfRun(int index) => _builder.roomOfRun(index);
+}
+
+class _SureWork implements RoomWork {
+  _SureWork(this._work, this._instead);
+
+  final RoomWork _work;
+  final BuiltRoom Function(Object error) _instead;
+
+  @override
+  BuiltRoom? tryOnce() {
     try {
-      return _rooms.prepare();
-    } on Object {
-      // [planOf] meets the same error, and deals with it.
-      return _stuck = true;
+      return _work.tryOnce();
+    } on Object catch (error) {
+      return _instead(error);
     }
   }
 }

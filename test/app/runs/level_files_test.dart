@@ -1,33 +1,17 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/runs/level_files.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import 'game_levels.dart';
 
-/// The files of the app, of which some cannot be read.
-class _Bundle extends CachingAssetBundle {
-  _Bundle({this.missing = const {}});
-
-  final Set<String> missing;
-
-  @override
-  Future<ByteData> load(String key) {
-    for (final name in missing) {
-      if (key.contains(name)) throw StateError('$name is not there');
-    }
-    return rootBundle.load(key);
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final balance = gameBalance();
 
   test('every level file is in the app and good', () async {
-    final levels = await loadLevels(_Bundle(), balance);
+    final levels = await loadLevels(LevelBundle(), balance);
     expect(levels.problems, isEmpty);
     expect(levels.segments, hasLength(segmentTexts.length));
     expect(levels.safeRooms, hasLength(safeTexts.length));
@@ -38,7 +22,7 @@ void main() {
 
   test('a missing file is left out, and a safe room that needs it', () async {
     final levels = await loadLevels(
-      _Bundle(missing: {'w01_flat_alone.json'}),
+      LevelBundle(missing: {'w01_flat_alone.json'}),
       balance,
     );
     expect(levels.segments, hasLength(segmentTexts.length - 1));
@@ -52,7 +36,7 @@ void main() {
 
   test('without the list of files there are no levels, and no error', () async {
     final levels = await loadLevels(
-      _Bundle(missing: {'AssetManifest'}),
+      LevelBundle(missing: {'AssetManifest'}),
       balance,
     );
     expect(levels.segments, isEmpty);

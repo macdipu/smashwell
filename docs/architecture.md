@@ -92,9 +92,9 @@ Both loaders take the texts of the files by name. `w01_room.json` is not a segme
 
 The code is in `lib/render/open_world/`. `Surroundings` draws everything around the play zone: an open world from its kit, and the walled well for every world without one. Glass, gems, balls and obstacles are drawn by the same code in both.
 
-**Switched off in the app.** `KitLibrary.made` lists the worlds whose kit is approved and in `assets/models/`. It is empty, so all worlds are walled and look as before. To switch a world on, add its files and its number. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.
+**Which worlds are open.** `KitLibrary.made` lists the worlds whose kit is drawn from `assets/models/`. So far that is only world 2, Moss Valley. All others are walled. To switch a world on, add its files and its number. To switch it off, take the number out. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.
 
-**Before the first world is switched on**, the app must play the rooms of `RunRooms`. Now it repeats world 1 after room 6, but the renderer expects world 2 there and would show a false border.
+**The rooms come from `RunRooms`**, through `GameRuns` in `lib/app/runs/`. The renderer expects the next world after room 6, so a run that repeats a world would show a false border.
 
 ### Files
 

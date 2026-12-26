@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/runs/plain_room.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -10,7 +12,7 @@ void main() {
 
   test('fits its place in every world', () {
     for (var world = 0; world <= balance.worldCount; world++) {
-      final plan = plainRoom(world, 1, balance)..check();
+      final plan = plainRoom(world, 1, balance).toPlan()..check();
       final budget = balance.levels.budget(world);
       expect(plan.world, world);
       expect(plan.steps, 30 * stepsPerSecond);
@@ -21,6 +23,16 @@ void main() {
           hasLength(budget.gems(kind)),
         );
       }
+      // Halfway to the wall, on all sides.
+      final sides = <(int, int)>{};
+      for (final gem in plan.gems) {
+        expect(
+          math.sqrt(gem.x * gem.x + gem.z * gem.z),
+          closeTo((physics.shaftRadius - physics.gemRadius) / 2, 1e-9),
+        );
+        sides.add((gem.x.round(), gem.z.round()));
+      }
+      expect(sides, {(1, 0), (0, 1), (-1, 0), (0, -1)});
       final depths = [
         for (final pane in plan.panes) pane.depth,
         for (final gem in plan.gems) gem.depth,
@@ -43,7 +55,7 @@ void main() {
       balance,
       seed: 1,
       glass: gameGlass,
-      rooms: (index) => plainRoom(1, index + 1, balance),
+      rooms: (index) => plainRoom(1, index + 1, balance).toPlan(),
     );
     while (sim.state.phase == RunPhase.playing) {
       sim.step();

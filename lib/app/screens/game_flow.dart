@@ -89,11 +89,11 @@ class _GameFlowState extends State<GameFlow> {
       return;
     }
     _waiting = true;
-    final (stage, run) = (_stage, _sim);
+    final stage = _stage;
     unawaited(
       sim.then((sim) {
         _waiting = false;
-        if (mounted && _stage == stage && identical(_sim, run)) use(sim);
+        if (mounted && _stage == stage) use(sim);
       }),
     );
   }

@@ -7,7 +7,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// So a run always goes on, and can still be lost.
 ///
 /// [number] is that of the room in its world, which is 0 for Endless.
-RoomPlan plainRoom(int world, int number, Balance balance) {
+LevelRoom plainRoom(int world, int number, Balance balance) {
   final speed = world == 0
       ? balance.endlessSpeed(number)
       : balance.worldSpeed(world);
@@ -23,31 +23,40 @@ RoomPlan plainRoom(int world, int number, Balance balance) {
   final top = balance.levels.startSeconds * speed;
   final physics = balance.physics;
   final fromAxis = (physics.shaftRadius - physics.gemRadius) / 2;
-  final panes = <PanePlacement>[];
-  final gems = <GemPlacement>[];
+  final items = <SegmentItem>[];
+  var gems = 0;
   for (var i = 0; i < count; i++) {
     final place = top + (depth - top) * (i + 0.5) / count;
     // Whether the next gem is due, if they are spread evenly.
-    if ((i + 1) * kinds.length ~/ count > gems.length) {
+    if ((i + 1) * kinds.length ~/ count > gems) {
       // A quarter turn from one to the next.
-      final angle = gems.length * math.pi / 2;
-      gems.add(
-        GemPlacement(
-          kind: kinds[gems.length],
+      final angle = gems * math.pi / 2;
+      items.add(
+        GemItem(
+          kind: kinds[gems],
           x: fromAxis * math.cos(angle),
-          depth: place,
+          y: place,
           z: fromAxis * math.sin(angle),
         ),
       );
+      gems++;
     } else {
-      panes.add(PanePlacement(type: PaneType.flat, depth: place));
+      items.add(ObstacleItem(type: ObstacleType.flatPane, y: place));
     }
   }
-  return RoomPlan(
+  return LevelRoom(
     world: world,
-    depth: depth,
+    purpose: world == 0 ? null : RoomPurpose.values[number - 1],
     speed: speed,
-    panes: panes,
-    gems: gems,
+    segments: [
+      Segment(
+        id: 'plain',
+        depth: depth,
+        minWorld: 1,
+        weight: 1,
+        maxPerRoom: 1,
+        items: items,
+      ),
+    ],
   );
 }

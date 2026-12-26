@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:smashwell/app/runs/game_runs.dart';
 import 'package:smashwell/app/runs/level_files.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -71,4 +72,19 @@ String thingsOf(GameState state) => [
 RoomBuilder readSafe(Balance balance, String file) {
   final levels = readLevels(segmentTexts, {file: safeTexts[file]!}, balance);
   return RoomBuilder(balance, segments: const [], safeRooms: levels.safeRooms);
+}
+
+/// The files of the app, of which some cannot be read.
+class LevelBundle extends CachingAssetBundle {
+  LevelBundle({this.missing = const {}});
+
+  final Set<String> missing;
+
+  @override
+  Future<ByteData> load(String key) {
+    for (final name in missing) {
+      if (key.contains(name)) throw StateError('$name is not there');
+    }
+    return rootBundle.load(key);
+  }
 }

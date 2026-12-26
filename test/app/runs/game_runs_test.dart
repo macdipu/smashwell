@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/analytics/run_analytics.dart';
 import 'package:smashwell/app/runs/game_runs.dart';
+import 'package:smashwell/app/runs/plain_room.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../analytics/recording_sink.dart';
@@ -9,14 +10,21 @@ import 'game_levels.dart';
 
 /// Counts the tries of the builder around it.
 class _CountingBuilder implements RoomBuilder {
-  _CountingBuilder(this._builder);
+  _CountingBuilder(this._builder, {this.broken});
+
+  /// The world and number of a room for which all tries fail.
+  final (int, int)? broken;
 
   final RoomBuilder _builder;
   int tries = 0;
 
   @override
   RoomWork begin({required int seed, required int world, required int room}) =>
-      _CountingWork(this, _builder.begin(seed: seed, world: world, room: room));
+      _CountingWork(
+        this,
+        _builder.begin(seed: seed, world: world, room: room),
+        isBroken: (world, room) == broken,
+      );
   @override
   BuiltRoom build({required int seed, required int world, required int room}) =>
       throw UnimplementedError();
@@ -27,7 +35,10 @@ class _CountingBuilder implements RoomBuilder {
 }
 
 class _CountingWork implements RoomWork {
-  _CountingWork(this._counter, this._work);
+  _CountingWork(this._counter, this._work, {required this.isBroken});
+
+  final bool isBroken;
+  int _tries = 0;
 
   final _CountingBuilder _counter;
   final RoomWork _work;
@@ -35,9 +46,16 @@ class _CountingWork implements RoomWork {
   @override
   BuiltRoom? tryOnce() {
     _counter.tries++;
-    return _work.tryOnce();
+    if (!isBroken) return _work.tryOnce();
+    if (++_tries < 50) return null;
+    throw const RoomBuildException('broken on purpose');
   }
 }
+
+/// The lines about plain rooms of the run with this [seed].
+Iterable<String> _plainOf(List<String> lines, int seed) => lines.where(
+  (line) => line.contains('uses a plain room') && line.contains('seed $seed:'),
+);
 
 void main() {
   final balance = gameBalance();
@@ -227,7 +245,6 @@ void main() {
       log: lines.add,
     );
     await pumpAll(tester);
-    expect(lines, isEmpty);
     final sim = start(runs);
     final entered = <GameEvent>[];
     while (sim.state.world < 2 || sim.state.room < 2) {
@@ -239,9 +256,76 @@ void main() {
     ]);
     expect(sim.state.roomStartDepth, closeTo(720 + 138, 1e-6));
     expect(sim.state.panes.where((pane) => pane.isWhole), isNotEmpty);
-    final plain = lines.where((line) => line.contains('uses a plain room'));
+    final plain = _plainOf(lines, 1);
     expect(plain, hasLength(8));
     expect(plain.last, contains('world 2, room 2, seed 1'));
+    await pumpAll(tester);
+  });
+
+  testWidgets('after a room that cannot be built, the next ones are made '
+      'ahead too', (tester) async {
+    for (final broken in [(3, 1), (3, 2), (3, 3), (3, 4)]) {
+      final counter = _CountingBuilder(builder, broken: broken);
+      final lines = <String>[];
+      final runs = gameRuns(
+        endless,
+        builder: counter,
+        firstWorld: 3,
+        log: lines.add,
+      );
+      Future<void> frame() async {
+        final before = counter.tries;
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(counter.tries - before, lessThanOrEqualTo(1));
+      }
+
+      while (tester.binding.hasScheduledFrame) {
+        await frame();
+      }
+      final sim = start(runs);
+      final plain = plainRoom(3, broken.$2, balance).toPlan();
+      while (sim.state.room < 6) {
+        final before = counter.tries;
+        sim.step();
+        expect(counter.tries, before, reason: 'room ${sim.state.room}');
+        final top = sim.state.roomStartDepth;
+        // Panes go when they are behind the camera.
+        if (sim.state.room == broken.$2 && sim.state.cameraDepth < top + 9) {
+          expect(sim.state.world, 3);
+          expect(sim.state.roomEndDepth - top, closeTo(plain.depth, 1e-6));
+          expect(sim.state.fallSpeed, plain.speed);
+          final last = top + plain.panes.last.depth;
+          expect(
+            sim.state.panes.any((pane) => (pane.depth - last).abs() < 1e-6),
+            isTrue,
+          );
+        }
+        await frame();
+      }
+      final first = lines.where((line) => line.contains('plain room')).first;
+      expect(first, endsWith('uses a plain room: broken on purpose'));
+      await pumpAll(tester);
+    }
+  });
+
+  testWidgets('names each file that was left out', (tester) async {
+    final lines = <String>[];
+    final runs = GameRuns(
+      balance,
+      glass: gameGlass,
+      newSeed: () => 5,
+      log: lines.add,
+    );
+    await tester.runAsync(
+      () => runs.load(LevelBundle(missing: {'w01_flat_alone.json'})),
+    );
+    expect(
+      lines.first,
+      startsWith(
+        'SMASHWELL LEVELS left out assets/levels/w01_flat_alone.json: ',
+      ),
+    );
+    expect(lines.last, contains('${segmentTexts.length - 1} segments'));
     await pumpAll(tester);
   });
 
@@ -257,9 +341,7 @@ void main() {
     expect(lines.where((line) => line.contains('safe room after')), [
       contains('world 1, room 1'),
     ]);
-    expect(lines.where((line) => line.contains('uses a plain room')), [
-      contains('world 1, room 2'),
-    ]);
+    expect(_plainOf(lines, 1), [contains('world 1, room 2')]);
     expect(sim.state.panes, isNotEmpty);
     await pumpAll(tester);
   });
