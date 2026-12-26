@@ -246,3 +246,5 @@ One file for each room in `assets/levels/safe/`, with any name that ends in `.js
 The spacers at the top and bottom are added, as in a built room, and are not listed. `room` is 1 to 6. Endless has one file, with `world` 0 and `room` 1. It serves every Endless room, so it must be fair at each speed that Endless has. That is only 12 m/s now, so it fits a room of 360 m and the budget of world 24.
 
 `loadSafeRooms` refuses an unknown segment, a room that is too deep or has 8 m or more left, a second file for the same room, and any room that breaks a fairness rule or a rule of the builder. If all tries fail and there is no safe room, building throws a `RoomBuildException` with the world, room and seed.
+
+The app never stops a run for that. It logs the error and plays a plain room there (`lib/app/runs/plain_room.dart`): the panes and gems of the world's budget as flat panes and still gems, evenly spread. The rooms after it are built as usual.

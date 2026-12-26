@@ -26,6 +26,8 @@ Skip the continue offer when ads are off, no ad is loaded, or it was already use
 | World select | 24 worlds in a scrolling list, locked or unlocked | Shows each world's start depth and says the run does not count for best depth |
 | Settings | Music, sound, vibration, reduced motion, privacy, credits | Changes apply at once and are saved. Privacy and credits open their own page. Privacy says what the game keeps, also for analytics (`docs/release.md`), and that nothing is sent. Credits list the licence of each package |
 
+Home does not wait for the level files. They load right after it appears, and if Play is tapped before they are there, the run starts as soon as they are. Until then Home stays, more taps on Play do nothing, and a run is not started if the player has gone to Settings.
+
 A first-time player reaches the first throw in one tap. There are no tutorial text screens.
 
 ## Look of the screens
@@ -91,6 +93,6 @@ The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark f
 - Text contrast is at least 4.5:1, measured with white behind the dark fill. With few balls left, the count turns red and the ball gets a red ring.
 - Layout survives a system font size of 130%.
 - Reduced motion turns off shake, pulsing and glints and slows rotating backgrounds. It is on if the player or the phone asks for it. If the phone does, the switch in Settings is on and fixed, and says why.
-- Best depth is the deepest run that ended by the rules on this phone. A run that broke down or was given up does not count.
+- Best depth is the deepest run that ended by the rules on this phone. A run that broke down, was given up or began in a later world does not count.
 - All text is in `lib/l10n/app_en.arb`. No player-facing text in code.
 - The Android back button pauses during play and in the countdown, and goes back elsewhere: from Paused to the countdown, from game over to Home. In the first 0.4 s of Paused, and while it is pressed again and again, it does nothing. Only from Home does it leave the app.

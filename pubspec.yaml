@@ -34,5 +34,6 @@ flutter:
     - assets/config/
     - assets/home/
     - assets/levels/
+    - assets/levels/safe/
     - assets/models/
     - assets/shaders/

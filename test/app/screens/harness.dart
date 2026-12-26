@@ -111,6 +111,9 @@ class TestApp {
   final vibrator = FakeVibrator();
   FakeMusic musicPlayer = FakeMusic();
 
+  /// Runs can start when this is complete, if set.
+  Completer<void>? levels;
+
   /// The well is prepared when this is complete, if set.
   Completer<void>? preparing;
 
@@ -160,9 +163,9 @@ class TestApp {
     // A new process has nothing loaded.
     musicPlayer = FakeMusic(missing: musicPlayer.missing)
       ..loading = musicPlayer.loading;
-    music = MusicService(player: musicPlayer);
-    addTearDown(music.dispose);
     final balance = loadBalance();
+    music = MusicService(player: musicPlayer, worlds: balance.worldCount);
+    addTearDown(music.dispose);
     final save = SaveStore.open(folder);
     analytics = RunAnalytics(sink: sink, countRun: save.addRun)
       ..phoneModel = 'Test 1';
@@ -172,8 +175,12 @@ class TestApp {
         feedback: feedback,
         music: music,
         newSim: () {
-          sims.add(makeSim?.call() ?? ScriptedGameSim(balance));
-          return sims.last;
+          GameSim make() {
+            sims.add(makeSim?.call() ?? ScriptedGameSim(balance));
+            return sims.last;
+          }
+
+          return levels == null ? make() : levels!.future.then((_) => make());
         },
         buildPlayingView:
             buildView ??

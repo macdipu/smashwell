@@ -188,8 +188,16 @@ class FeedbackChannel(
 
     /** Waits for SoundPool to read the files, and then lets the sounds be played. */
     private fun finish(target: SoundPool, samples: Map<Int, Int>): List<Int> {
-        val giveUp = SystemClock.elapsedRealtime() + LOAD_LIMIT_MS
-        while (pool === target && samples.values.any { it !in loadStatus }) {
+        var missing = samples.size
+        var giveUp = 0L
+        while (pool === target) {
+            val before = missing
+            missing = samples.values.count { it !in loadStatus }
+            if (missing == 0) break
+            // From the last one that came, because all of them can take longer on a busy phone.
+            if (giveUp == 0L || missing < before) {
+                giveUp = SystemClock.elapsedRealtime() + LOAD_LIMIT_MS
+            }
             val left = giveUp - SystemClock.elapsedRealtime()
             if (left <= 0) {
                 Log.w(TAG, "some sounds are still loading")
@@ -324,6 +332,8 @@ class FeedbackChannel(
         const val MAX_SOUNDS = 8
         const val SILENCE_RATE = 44_100
         const val FOLDER = "pitched_sounds"
+
+        /** The longest wait for the next sound. */
         const val LOAD_LIMIT_MS = 10_000L
 
         // 50 ms in all, which is too short to be heard as a sound of the next run.

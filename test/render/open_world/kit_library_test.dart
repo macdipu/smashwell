@@ -39,11 +39,17 @@ void main() {
     }
   }
 
-  test('the app has no open world until a kit is approved', () {
-    expect(KitLibrary.made, isEmpty);
+  test('the only open world of the app is world 2', () {
+    expect(KitLibrary.made, {2});
     // Without the switch for tests.
     if (const String.fromEnvironment('KIT') == '') {
-      expect(KitLibrary.shared.isEmpty, isTrue);
+      expect(
+        [
+          for (var world = 0; world <= 24; world++)
+            if (KitLibrary.shared.has(world)) world,
+        ],
+        [2],
+      );
     }
   });
 
