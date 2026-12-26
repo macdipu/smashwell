@@ -153,10 +153,10 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 | What | Limit | 1080 pixels | 360 pixels |
 | --- | --- | --- | --- |
 | Ball, w02 | 0.22 | 0.325, 0.438, 0.428 | 0.311, 0.415, 0.341 |
-| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.380 | 0.246, 0.378, 0.299 |
+| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.382 | 0.246, 0.378, 0.299 |
 | Ball, w12 | 0.22 | 0.348, 0.475, 0.468 | 0.333, 0.451, 0.376 |
 | Ball on Heart glass, w12 | 0.22 | 0.260, 0.420, 0.391 | 0.246, 0.398, 0.309 |
-| Edge of flat glass, w02 | 0.25 | 0.255, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
+| Edge of flat glass, w02 | 0.25 | 0.256, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
 | Edge of Heart glass, w12 | 0.25 | 0.354, 0.531, 0.704 | 0.353, 0.526, 0.593 |
 
 Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
@@ -165,8 +165,21 @@ Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30
 | --- | --- | --- | --- |
 | Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
 | Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
-| Star | 0.301, 0.226, 0.193 | 0.363, 0.251, 0.249 | 0.279, 0.198, 0.183 |
+| Star | 0.301, 0.226, 0.193 | 0.362, 0.244, 0.243 | 0.279, 0.198, 0.183 |
 | Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+
+The Test room, where the second light leads, was measured in the colours of all 24 worlds with the kit of w02, at four places and 7, 15 and 30 m. These are the lowest values at 1080 pixels:
+
+| What | Limit | Lowest | In |
+| --- | --- | --- | --- |
+| Edge of flat glass | 0.25 | 0.255 | w24, then w02 0.256 and w07 0.257 |
+| Edge of Heart glass | 0.25 | 0.377 | w12 |
+| Ball, on flat glass | 0.22 | 0.354, 0.269 | w01 |
+| Gems, alone | 0.14 | 0.264 | w01, jade |
+| Gems, with glass above or below | 0.14 | 0.174 | w01, jade |
+| Power-ups, with glass above or below | 0.14 | 0.183 | w24, Rain |
+
+The 360 pixels in the first table are from before the second light led.
 
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
 

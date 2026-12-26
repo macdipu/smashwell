@@ -315,6 +315,39 @@ void main() {
       await _expectContrast(stage, world, rooms);
     });
   }
+
+  // Its second light leads there. Worlds 2 and 12 are measured above. All four
+  // places and distances were measured once, at over a minute for each world.
+  // Only the edge of glass at 7 m comes near its limit, so one place is enough
+  // here: for worlds 7 and 24, the nearest to it, the one with the least.
+  for (var world = 1; world <= 24; world++) {
+    if (world == 2 || world == 12) continue;
+    openTest(
+      'everything stands out in the Test room of world $world',
+      {world},
+      (stage) async {
+        if (OpenStage.large) {
+          stage.showLarge();
+          final state = openState(world: world, room: 6, into: 60, start: 1410);
+          _fill(state);
+          await stage.draw(state, 'w${'$world'.padLeft(2, '0')}_test');
+        }
+        await _expectContrast(
+          stage,
+          world,
+          [6],
+          places: [
+            switch (world) {
+              7 => 0.15,
+              24 => 0.9,
+              _ => 0.4,
+            },
+          ],
+          depths: const [7],
+        );
+      },
+    );
+  }
 }
 
 /// What a player usually sees.
@@ -414,18 +447,21 @@ double _fromAxis(PlacedPart part) {
 Future<void> _expectContrast(
   OpenStage stage,
   int world,
-  List<int> rooms,
-) async {
+  List<int> rooms, {
+  List<double> places = const [0.15, 0.4, 0.65, 0.9],
+  List<double> depths = const [7, 15, 30],
+}) async {
+  final isWalled = !stage.source.worlds.contains(world);
   final start = switch (world) {
     1 => 0.0,
-    2 => 720.0,
-    _ => 13320.0,
+    12 => 13320.0,
+    _ => 720.0,
   };
   stage.lookClosely();
   final length = stage.balance.roomDepth(world);
   final found = <String, double>{};
   for (final room in rooms) {
-    for (final (place, part) in [0.15, 0.4, 0.65, 0.9].indexed) {
+    for (final (place, part) in places.indexed) {
       // So that gems show other facets, and power-ups rock from level to their
       // steepest.
       stage.scene.restart();
@@ -441,7 +477,7 @@ Future<void> _expectContrast(
         into: camera - start - (room - 1) * length,
       );
       final empty = await stage.draw(state());
-      for (final depth in [7.0, 15.0, 30.0]) {
+      for (final depth in depths) {
         Future<void> measure(
           String what,
           void Function(FakeState state) put, {
@@ -571,7 +607,7 @@ Future<void> _expectContrast(
     // The limits of glass and ball are for open worlds. In the walled well,
     // whose glass has limits of its own in well_scene_test.dart, the edge of
     // flat glass has only 0.197 at 7 m.
-    if (world == 1 && (key.startsWith('edge') || key.startsWith('ball'))) {
+    if (isWalled && (key.startsWith('edge') || key.startsWith('ball'))) {
       continue;
     }
     final least = key.startsWith('edge')
