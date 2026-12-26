@@ -24,7 +24,7 @@ class _Rig {
       player: player,
       worlds: 24,
       loops: loops,
-      now: () => time,
+      frameTime: () => time,
     );
     addTearDown(service.dispose);
   }

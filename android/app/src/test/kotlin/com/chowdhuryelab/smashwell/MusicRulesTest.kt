@@ -10,7 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val FRAMES = LoopFormat.FRAMES
-private const val BAR = LoopFormat.BAR
+private const val BEAT = LoopFormat.BEAT
+private const val GAP = 4 * BEAT - LoopMixer.GAP
 
 class MusicRulesTest {
     /** A tone that fits into the loop [rounds] times, the right ear quieter than the left. */
@@ -56,18 +57,18 @@ class MusicRulesTest {
 
     @Test
     fun anotherLoopFadesInAtTheSamePlaceWithoutAClick() {
-        val mixer = mixerAt(BAR / 2)
+        val mixer = mixerAt(2 * BEAT)
         mixer.change(high, 10_000)
         val part = mixer.take(10_000)
         assertTrue(largestStep(part) < steepest * 1.5)
         val at = mixer.position
-        assertEquals(BAR / 2 + 10_000, at)
+        assertEquals(2 * BEAT + 10_000, at)
         assertEquals((0 until 200).map { high[at * 2 + it].toInt() }, mixer.take(100).whole())
     }
 
     @Test
     fun aChangeDuringAChangeWaits() {
-        val mixer = mixerAt(BAR / 2)
+        val mixer = mixerAt(2 * BEAT)
         mixer.change(high, 10_000)
         val one = mixer.take(3_000)
         mixer.change(low, 5_000)
@@ -82,38 +83,52 @@ class MusicRulesTest {
     }
 
     @Test
-    fun aJumpWaitsForTheBarAndDoesNotClick() {
-        for (by in listOf(3_060, -3_060)) {
-            val mixer = mixerAt(BAR - 500)
-            assertEquals(500, mixer.framesToBar)
-            assertEquals(by, mixer.keepTime(BAR + by))
+    fun aJumpWaitsForTheGapBeforeABeatAndDoesNotClick() {
+        for (by in listOf(1_260, -1_260)) {
+            val mixer = mixerAt(GAP - 500)
+            assertEquals(500, mixer.framesToGap)
+            assertEquals(by, mixer.keepTime(GAP + by))
             val before = mixer.take(500)
-            assertEquals((0 until 1_000).map { low[(BAR - 500) * 2 + it].toInt() }, before.whole())
-            assertEquals(BAR, mixer.position)
+            assertEquals((0 until 1_000).map { low[(GAP - 500) * 2 + it].toInt() }, before.whole())
+            assertEquals(GAP, mixer.position)
             // Together, because a click would be between the two.
             assertTrue(largestStep(before + mixer.take(2_000)) < steepest * 2)
-            assertEquals(BAR + by + 2_000, mixer.position)
+            assertEquals(GAP + by + 2_000, mixer.position)
         }
     }
 
     @Test
     fun aSmallDriftIsLeftAlone() {
-        for (by in listOf(2_400, -2_400, 2_401, -2_401)) {
-            val jumps = abs(by) > 2_400
-            val mixer = mixerAt(BAR - 500)
-            assertEquals(by, mixer.keepTime(BAR + by))
+        for (by in listOf(1_200, -1_200, 1_201, -1_201)) {
+            val jumps = abs(by) > 1_200
+            val mixer = mixerAt(GAP - 500)
+            assertEquals(by, mixer.keepTime(GAP + by))
             assertEquals(jumps, mixer.isJumping)
             mixer.take(500 + 1_000)
-            assertEquals(BAR + 1_000 + if (jumps) by else 0, mixer.position)
+            assertEquals(GAP + 1_000 + if (jumps) by else 0, mixer.position)
+        }
+    }
+
+    @Test
+    fun aShortJumpNeitherRepeatsNorLeavesOutANote() {
+        // Notes begin on quarter beats, and are over their loudest after 26 ms (docs/audio.md).
+        val quarter = BEAT / 4
+        val heard = LoopFormat.RATE * 26 / 1_000
+        val most = LoopFormat.RATE / 20
+        for (by in listOf(most, -most)) {
+            val from = minOf(GAP, GAP + by)
+            val to = maxOf(GAP, GAP + by) + LoopMixer.JUMP_FRAMES
+            assertEquals("the same quarter beat", from / quarter, to / quarter)
+            assertTrue(from % quarter > heard)
         }
     }
 
     @Test
     fun driftIsCountedTheShortWayRound() {
-        val mixer = mixerAt(FRAMES - 100)
-        assertEquals(100, mixer.framesToBar)
-        assertEquals(50, mixer.drift(50))
-        assertEquals(-50, mixer.drift(FRAMES - 50))
+        val mixer = mixerAt(FRAMES - LoopMixer.GAP - 100)
+        assertEquals(100, mixer.framesToGap)
+        assertEquals(LoopMixer.GAP, mixer.drift(0))
+        assertEquals(-50, mixer.drift(FRAMES - LoopMixer.GAP - 50))
     }
 
     @Test

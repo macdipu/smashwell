@@ -12,8 +12,8 @@ object LoopFormat {
     const val CHANNELS = 2
     const val FRAMES = 2_880_000
 
-    /** 4 beats at 96 a minute. */
-    const val BAR = 120_000
+    /** At 96 a minute. */
+    const val BEAT = 30_000
 }
 
 /**

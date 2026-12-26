@@ -22,7 +22,7 @@ abstract interface class MusicPlayer {
   void change(String file, {required Duration fade});
 
   /// Tells where the run is now. If the music is too far from it, it jumps to
-  /// the right place at the next bar.
+  /// the right place just before the next beat.
   void sync(StepTime from);
 
   /// Changes the level to stay.

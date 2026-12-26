@@ -77,20 +77,21 @@ class LoopMixer(first: Loop) {
         nextLength = frames
     }
 
-    val framesToBar get() = Math.floorMod(-position, LoopFormat.BAR)
+    /** To the next place where it may jump. */
+    val framesToGap get() = Math.floorMod(-GAP - position, LoopFormat.BEAT)
 
-    /** How far the next bar line is from [frame], from minus to plus half a loop. */
+    /** How far that place is from [frame], from minus to plus half a loop. */
     fun drift(frame: Int): Int {
         val half = LoopFormat.FRAMES / 2
-        return Math.floorMod(frame - position - framesToBar + half, LoopFormat.FRAMES) - half
+        return Math.floorMod(frame - position - framesToGap + half, LoopFormat.FRAMES) - half
     }
 
-    /** Whether it goes on at another place after this bar. */
+    /** Whether it goes on at another place from the next gap on. */
     val isJumping get() = jumpTo >= 0
 
     /**
-     * Goes on at [frame] from the next bar line, if that is too far from where it would be. Only to
-     * a place that is decoded. Returns how far that is.
+     * Goes on at [frame] from the next gap on, if that is too far from where it would be. Only to a
+     * place that is decoded. Returns how far that is.
      */
     fun keepTime(frame: Int): Int {
         val drift = drift(frame)
@@ -111,7 +112,7 @@ class LoopMixer(first: Loop) {
     fun read(out: FloatArray) {
         for (i in out.indices step LoopFormat.CHANNELS) {
             if (old == null && next != null) beginChange()
-            if (jumpTo >= 0 && position % LoopFormat.BAR == 0) {
+            if (jumpTo >= 0 && framesToGap == 0) {
                 jumpedFrom = position
                 position = jumpTo
                 jumpTo = -1
@@ -162,8 +163,14 @@ class LoopMixer(first: Loop) {
         const val JUMP_FRAMES = LoopFormat.RATE / 50
         const val START_FRAMES = LoopFormat.RATE / 20
 
-        /** 50 ms, docs/audio.md. */
-        private const val MAX_DRIFT = LoopFormat.RATE / 20
+        /**
+         * How long before a beat it jumps: half of a quarter beat, 78 ms. Notes begin on quarter
+         * beats, so a short jump from here neither repeats one nor leaves one out.
+         */
+        const val GAP = LoopFormat.BEAT / 8
+
+        /** 25 ms, docs/audio.md. */
+        const val MAX_DRIFT = LoopFormat.RATE / 40
         private const val FULL = 32_768f
         private const val HALF_PI = (PI / 2).toFloat()
     }

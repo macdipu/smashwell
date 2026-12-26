@@ -124,7 +124,7 @@ class MusicTrack(
                 do {
                     if (left == 0) {
                         synchronized(lock) {
-                            if (isTimed && mixer.framesToBar < CHUNK_FRAMES) {
+                            if (isTimed && mixer.framesToGap < CHUNK_FRAMES) {
                                 keepTime(stamp.nanoTime + nanosOf(read - stamp.framePosition))
                             }
                             mixer.read(chunk)
@@ -162,9 +162,9 @@ class MusicTrack(
             "${mixer.loop.frames / LoopFormat.RATE} s decoded"
     }
 
-    /** At a bar line. The next frame is heard at [nanos]. */
+    /** Just before each beat. The next frame is heard at [nanos]. */
     private fun keepTime(nanos: Long) {
-        val wanted = clock.frameAt(nanos + nanosOf(mixer.framesToBar.toLong()))
+        val wanted = clock.frameAt(nanos + nanosOf(mixer.framesToGap.toLong()))
         val drift = mixer.keepTime(wanted)
         debug {
             "music is ${-drift * 1_000L / LoopFormat.RATE} ms ahead, corrected: ${mixer.isJumping}"
