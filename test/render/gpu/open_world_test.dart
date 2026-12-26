@@ -429,14 +429,15 @@ const _edgePanes = [1, 2, 3, 4, 6, 8, 11];
 /// The room of world 2, metres into it, how far below the camera the pane is,
 /// and its number, from which the turn of its frame follows.
 const _worstEdges = [
-  // Under 0.25 until surfaces and halos were made darker in the main light.
+  // Under 0.25 while landmarks, props and halos had all of the main light.
   (1, 133.5, 6.0, 2),
   (1, 135.0, 6.0, 6),
   (2, 67.5, 6.0, 3),
   (2, 130.5, 6.0, 3),
   (3, 37.5, 7.0, 1),
   (3, 39.75, 6.0, 8),
-  (4, 6.25, 6.0, 8),
+  (3, 49.5, 6.0, 2),
+  (4, 6.25, 6.0, 2),
   (4, 7.5, 7.0, 4),
   (5, 97.5, 8.0, 4),
   (5, 133.5, 6.0, 2),
