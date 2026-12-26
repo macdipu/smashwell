@@ -218,6 +218,7 @@ Each room of Endless is a world of its own, by "Endless worlds" in `docs/style.m
 - **Kits in memory:** the kit of the next room loads from the start of a room, and that of the last one goes at once. The first one loads from room 5 of the last world on.
 - **Worked out ahead:** from 1 s into a room on, the next two worlds, one in a frame. One took at most 3.4 ms on the PC in debug mode, with 9 tries, and was not measured on a phone. A run that starts in Endless works out its first world behind the cover.
 - **Screens** use the colours of the open place, as they do for designed worlds that are still walled, with the button, letters and landmark of its first kit. Rings of openings do too.
+- **Measured** in `endless_test.dart`, with the shapes of w02 for all kits: the fullest rooms have at most 191 draw calls and 54,626 triangles, the lowest edge of glass is 0.280, the ball 0.291, a gem 0.204 and a power-up 0.185 (29 worlds). In walled wells a gem has at least 0.188 and a power-up 0.172. `ENDLESS_WORLDS=24` measures all 29, otherwise 8 at 7 m. When a third kit is made, measure again: other shapes give other values.
 
 ### Loading a kit
 

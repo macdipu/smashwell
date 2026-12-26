@@ -83,12 +83,17 @@ void main() {
         for (final pair in pairs)
           if (pair.$3 == pair.$2 + 1) pair,
       ];
+      final middle = pairs[pairs.length ~/ 2];
       debugPrint(
         '$name: most alike ${pairs.first}, in a row ${next.first}, '
-        'middle ${pairs[pairs.length ~/ 2]}',
+        'middle $middle',
       );
-      expect(pairs.first.$1, greaterThan(0.01));
-      expect(next.first.$1, greaterThan(0.02));
+      // With one hue for all worlds, light and strength alone make them differ:
+      // by 0.020, 0.050 and 0.080 walled, 0.016, 0.036 and 0.056 open.
+      final least = name == 'open' ? (0.018, 0.04, 0.065) : (0.027, 0.07, 0.1);
+      expect(pairs.first.$1, greaterThan(least.$1));
+      expect(next.first.$1, greaterThan(least.$2));
+      expect(middle.$1, greaterThan(least.$3));
     });
 
     testWidgets('everything stands out in $name worlds', (tester) async {

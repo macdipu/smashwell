@@ -309,7 +309,7 @@ After w24 a seed makes each world, and each room of Endless is one. `openWorlds.
 - **Light in the room:** as in the six kinds of room, one after the other, with all three landmarks in each.
 - **Name:** a word for the light and one for the kit, such as "Azure Dunes". When the app shows them, the words belong in the translation file.
 
-**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together. `endless_world_test.dart` measures the same in the game, also for the walled wells. There the lowest were 0.385 for glass, 0.140 for a gem (jade), 0.285 for the ball and 0.131 for a power-up. That one is Rain, which has a white rim in wells.
+**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together. `endless_world_test.dart` measures the same in the game, also for the walled wells. It takes 10,000 seeds with 4 worlds each in 10 s. In walled wells the lowest were 0.385 for glass, 0.140 for a gem (jade), 0.285 for the ball and 0.131 for a power-up. That one is Rain, which has a white rim in wells.
 
 The shapes are the weak point: after 24 endless worlds each ground has been seen, and only colours, landmarks and props change.
 
