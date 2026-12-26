@@ -97,6 +97,11 @@ class JsonFields {
   int count(String key, {int least = 1, int? most}) =>
       _checkCount(key, _value(key), least: least, most: most);
 
+  /// Like [count], but null if the field is not there. The value null is not a
+  /// way to leave it out.
+  int? countIfAny(String key, {int least = 1, int? most}) =>
+      _json.containsKey(key) ? count(key, least: least, most: most) : null;
+
   int _checkCount(String key, Object? value, {int least = 1, int? most}) {
     if (value is! int) fail(key, 'must be a whole number, not $value');
     if (value < least) fail(key, 'must be $least or more, not $value');

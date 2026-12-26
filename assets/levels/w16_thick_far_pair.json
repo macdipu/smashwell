@@ -1,0 +1,11 @@
+{
+  "id": "w16_thick_far_pair",
+  "depth": 16,
+  "minWorld": 16,
+  "weight": 60,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 2.5 },
+    { "type": "thickPane", "y": 13 }
+  ]
+}

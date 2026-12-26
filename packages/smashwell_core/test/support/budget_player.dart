@@ -168,8 +168,8 @@ class BudgetPlayer {
 
   /// The [aimError] of an [Hand.unsteady] player, by world. Found by trying:
   /// with them 70% of the gems are hit in the rooms of T022 and T036 to T038,
-  /// also counting those that a throw at something else hits. Other segments
-  /// may need others.
+  /// also counting those that a throw at something else hits. With the segments
+  /// of T022b it is 68 to 71% from world 13 on. Other segments may need others.
   static const aimErrors = {
     1: 2.35,
     2: 2.35,

@@ -101,8 +101,8 @@ class RoomRecipe {
   /// What the first room shows, one by one.
   late final Set<ObstacleType> shown = _levels.shownIn(world);
 
-  /// The last world whose segments a room can have.
-  int get lastWorld => world == 0 ? _balance.worldCount : world;
+  /// The world by which segments are chosen: Endless counts as the last one.
+  int get segmentWorld => world == 0 ? _balance.worldCount : world;
 
   /// In the first world all obstacles are new, so there is nothing to put
   /// between them.
@@ -267,8 +267,12 @@ class RoomRecipe {
       if (used[segment.id] == segment.maxPerRoom + 1) {
         problems.add('${segment.id} comes more than ${segment.maxPerRoom}x');
       }
-      if (used[segment.id] == 1 && segment.minWorld > lastWorld) {
-        problems.add('${segment.id} is only for world ${segment.minWorld} on');
+      if (used[segment.id] == 1 && !segment.isIn(segmentWorld)) {
+        problems.add(
+          segment.minWorld > segmentWorld
+              ? '${segment.id} is only for world ${segment.minWorld} on'
+              : '${segment.id} is only for worlds up to ${segment.maxWorld}',
+        );
       }
     }
     for (final goal in goals) {

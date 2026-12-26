@@ -23,7 +23,7 @@ void main() {
   RoomPlan repeating(int index) => RoomPlan(
     world: 1,
     depth: balance.roomDepth(1),
-    speed: balance.worldSpeed(math.min(index + 1, worldCount)),
+    speed: balance.worldSpeed(math.min(index + 1, balance.worldCount)),
     panes: [
       for (var d = 15.0; d < 120; d += 14)
         PanePlacement(type: PaneType.flat, depth: d),
@@ -179,7 +179,7 @@ void main() {
       while (sim.state.room < 14) {
         refill(sim);
         expect(sim.state.world, 1);
-        final world = math.min(sim.state.room, worldCount);
+        final world = math.min(sim.state.room, balance.worldCount);
         final speed = balance.worldSpeed(world);
         expect(sim.state.fallSpeed, closeTo(speed, speed * 0.001));
         sim.step();
@@ -377,7 +377,7 @@ void main() {
           (index) => RoomPlan(
             world: 1,
             depth: depth,
-            speed: balance.worldSpeed(math.min(index + 1, worldCount)),
+            speed: balance.worldSpeed(math.min(index + 1, balance.worldCount)),
             panes: const [PanePlacement(type: PaneType.flat, depth: 1)],
           ),
           rules: balanceWith(physics: {'ballLifeSeconds': lifeSeconds}),

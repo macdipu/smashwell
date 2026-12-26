@@ -219,6 +219,110 @@ void main() {
       }
     });
 
+    group('the last world of a segment', () {
+      /// The test segments, with a last world for some.
+      List<Segment> ending(int? Function(Segment segment) maxWorld) => [
+        for (final one in segments)
+          Segment(
+            id: one.id,
+            depth: one.depth,
+            minWorld: one.minWorld,
+            maxWorld: maxWorld(one),
+            weight: one.weight,
+            maxPerRoom: one.maxPerRoom,
+            items: one.items,
+          ),
+      ];
+
+      String texts(RoomBuilder builder, int world) => [
+        for (var number = 1; number <= roomsPerWorld; number++)
+          for (var seed = 0; seed < 10; seed++)
+            _text(built(seed, world, number, builder)),
+      ].join();
+
+      /// The worlds, with Endless, that have the segment gems_1 in a room.
+      Set<int> worldsWithGem(int? maxWorld) {
+        final other = RoomBuilder(
+          balance,
+          segments: ending((one) => one.id == 'gems_1' ? maxWorld : null),
+        );
+        return {
+          for (var world = 0; world <= balance.worldCount; world++)
+            if (texts(other, world).contains('gems_1')) world,
+        };
+      }
+
+      final all = {for (var w = 0; w <= balance.worldCount; w++) w};
+
+      test('is the last that has it, and Endless does not', () {
+        expect(worldsWithGem(null), all);
+        expect(worldsWithGem(3), {1, 2, 3});
+      });
+
+      test('may be the last of all, and Endless counts as that one', () {
+        expect(worldsWithGem(balance.worldCount), all);
+      });
+
+      test('changes no room up to that world', () {
+        final other = RoomBuilder(
+          balance,
+          segments: ending((one) => one.id == 'gems_1' ? 4 : null),
+        );
+        for (var world = 1; world <= 4; world++) {
+          expect(texts(other, world), texts(builder, world));
+        }
+        expect(texts(other, 5), isNot(texts(builder, 5)));
+      });
+
+      test('must not be before its first world', () {
+        expect(
+          () => RoomBuilder(
+            balance,
+            segments: ending((one) => one.id == 'gems_3' ? 1 : null),
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => '$e',
+              'text',
+              contains('segment gems_3: maxWorld'),
+            ),
+          ),
+        );
+      });
+
+      test('is a problem of a room after it, so also of a safe room', () {
+        final room = built(7, 4, 2);
+        final id = _ids(room).first;
+        List<String> problems(int last, {int world = 4}) {
+          final byId = {
+            for (final one in ending((one) => one.id == id ? last : null))
+              one.id: one,
+          };
+          return checkPurpose(
+            LevelRoom(
+              world: world,
+              purpose: world == 0 ? null : room.purpose,
+              speed: room.speed,
+              segments: [
+                for (final one in room.segments)
+                  if (one.isSpacer) one else byId[one.id]!,
+              ],
+            ),
+            balance,
+          );
+        }
+
+        const problem = 'is only for worlds up to';
+        expect(problems(4), isEmpty);
+        expect(problems(3), ['$id $problem 3']);
+        expect(problems(23, world: 0), contains('$id $problem 23'));
+        expect(
+          problems(balance.worldCount, world: 0),
+          isNot(contains(contains(problem))),
+        );
+      });
+    });
+
     test('a segment with more weight comes more often', () {
       final heavy = [
         for (final segment in segments)

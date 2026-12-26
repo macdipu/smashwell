@@ -2,6 +2,7 @@
   "id": "w01_flat_far_apart",
   "depth": 16,
   "minWorld": 1,
+  "maxWorld": 12,
   "weight": 1,
   "maxPerRoom": 1,
   "items": [

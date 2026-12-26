@@ -35,7 +35,7 @@ void main() {
   /// The example with other items, open to every world.
   Segment withItem(Map<String, Object?> item) => parseJson(
     json()..addAll({
-      'minWorld': worldCount,
+      'minWorld': balance.worldCount,
       'items': [item],
     }),
   );
@@ -592,6 +592,33 @@ void main() {
       () => parseJson(json()..['minWorld'] = 1),
       _refuses('minWorld', 'gapPane'),
     );
+  });
+
+  group('the last world of a segment', () {
+    test('is read, and is none without the field', () {
+      expect(parse(example).maxWorld, isNull);
+      // The first world may also be the last.
+      for (final world in [2, 6, balance.worldCount]) {
+        expect(parseJson(json()..['maxWorld'] = world).maxWorld, world);
+      }
+    });
+
+    test('is refused before its first world', () {
+      expect(
+        () => parseJson(json()..['maxWorld'] = 1),
+        _refuses('maxWorld', 'must be 2 or more, not 1'),
+      );
+    });
+
+    test('is refused after the last world, and if it is no whole number', () {
+      for (final value in [balance.worldCount + 1, 2.5, '6', null, true]) {
+        expect(
+          () => parseJson(json()..['maxWorld'] = value),
+          _refuses('maxWorld', 'must be'),
+          reason: '$value',
+        );
+      }
+    });
   });
 
   test('a repeated field and text that is not an object are refused', () {
