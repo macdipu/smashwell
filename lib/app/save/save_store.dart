@@ -23,6 +23,9 @@ typedef Settings = ({
   bool reducedMotion,
 });
 
+/// A room of Endless in the run with this seed. Its look follows from both.
+typedef EndlessRoom = ({int seed, int room});
+
 /// Takes a change and not the new settings, because a screen may not have been
 /// built again since the last one.
 typedef ChangeSettings = void Function(Settings Function(Settings now) change);
@@ -75,10 +78,13 @@ class SaveStore {
   /// Raise this when an older app could no longer read the file, and convert
   /// older files in [_read].
   ///
-  /// `bestDepth`, `settings`, `worldReached`, `runs` and `music` in the
-  /// settings came later, but are only extra entries. So the build of the fun
-  /// test (e5fccfb) and this one can read each other's file.
+  /// `bestDepth`, `settings`, `worldReached`, `endlessReached`, `runs` and
+  /// `music` in the settings came later, but are only extra entries. So the
+  /// build of the fun test (e5fccfb) and this one can read each other's file.
   static const _version = 3;
+
+  /// Nobody plays for months. A larger number is damage.
+  static const _mostRoom = 1000000;
 
   static const PlayerCounts _newPlayer = (
     replays: 0,
@@ -98,6 +104,7 @@ class SaveStore {
   List<PlayerCounts> _players = [_newPlayer];
   double _bestDepth = 0;
   int _worldReached = 1;
+  EndlessRoom? _endlessReached;
   int _runs = 0;
   Settings _settings = _defaultSettings;
   bool _countsLost = false;
@@ -115,6 +122,11 @@ class SaveStore {
   /// The world where the last finished run ended. 0 is Endless. World 1 before
   /// the first run, and in a save of an older build.
   int get worldReached => _worldReached;
+
+  /// Where that run ended, if that was in Endless. Null in a save of an older
+  /// build.
+  EndlessRoom? get endlessReached =>
+      _worldReached == 0 ? _endlessReached : null;
 
   /// Runs started on this phone, whoever played them and however they ended.
   int get runs => _runs;
@@ -162,14 +174,26 @@ class SaveStore {
     ));
   }
 
-  /// The run ended by the rules at [depth] metres, in [world]. Its depth counts
-  /// only if it began in the first world, or [fromTop].
-  void runFinished(double depth, {required int world, bool fromTop = true}) {
+  /// The run ended by the rules at [depth] metres, in [world], and in the room
+  /// [endless] if that is 0. Its depth counts only if it began in the first
+  /// world, or [fromTop].
+  void runFinished(
+    double depth, {
+    required int world,
+    EndlessRoom? endless,
+    bool fromTop = true,
+  }) {
     final now = _players.last;
     final deeper = fromTop && depth.isFinite && depth > _bestDepth;
-    if (now.finishedRun && !deeper && world == _worldReached) return;
+    if (now.finishedRun &&
+        !deeper &&
+        world == _worldReached &&
+        endless == _endlessReached) {
+      return;
+    }
     if (deeper) _bestDepth = depth;
     _worldReached = world;
+    _endlessReached = endless;
     _setCurrent((
       replays: now.replays,
       reopened: now.reopened,
@@ -266,6 +290,14 @@ class SaveStore {
     if (json['worldReached'] case final int world when world >= 0) {
       _worldReached = world;
     }
+    if (json['endlessReached']
+        case {'seed': final int seed, 'room': final int room}
+        when seed >= 0 &&
+            seed <= 0xffffffff &&
+            room >= 1 &&
+            room <= _mostRoom) {
+      _endlessReached = (seed: seed, room: room);
+    }
     if (json['runs'] case final int runs when runs >= 0) _runs = runs;
     if (json['settings'] case final Map<String, Object?> saved) {
       bool read(String name, {required bool orElse}) => switch (saved[name]) {
@@ -324,6 +356,8 @@ class SaveStore {
             'countsLost': _countsLost,
             'bestDepth': _bestDepth,
             'worldReached': _worldReached,
+            if (_endlessReached case (:final seed, :final room))
+              'endlessReached': {'seed': seed, 'room': room},
             'runs': _runs,
             'settings': {
               'music': _settings.music,

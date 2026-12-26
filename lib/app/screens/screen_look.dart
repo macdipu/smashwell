@@ -1,7 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/screen_look_data.dart';
+import 'package:smashwell/render/open_world/colour_maths.dart';
+import 'package:smashwell/render/open_world/endless_data.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
+import 'package:smashwell/render/open_world/open_colours.dart';
 
 /// How the screens look in one world: thin glowing lines on dark fills.
 class ScreenLook {
@@ -23,10 +28,61 @@ class ScreenLook {
         data.strokes.split(' / ').map(_points).toList(),
       );
 
-  /// The look of [world], from 1. Endless, which is world 0, and worlds
-  /// without a look of their own have that of the last designed world, until
-  /// T029d gives them one.
-  factory ScreenLook.of(int world) {
+  /// The look of an endless world: its own [colours], with the button, the
+  /// letters and the landmark of the [kit] that gives its ground. The colours
+  /// are made as `open_screen` in `tools/assets/lib/looks.py` makes them.
+  @visibleForTesting
+  factory ScreenLook.madeFrom(OpenColours colours, {required int kit}) {
+    int made(String name) {
+      final rule = EndlessData.screens[name]!;
+      final from = Oklab.of(switch (rule.from) {
+        'light' => colours.light,
+        'second' => colours.second,
+        'haze' => colours.haze,
+        final other => throw StateError('No colour $other'),
+      });
+      return Oklab.polar(
+        rule.light,
+        math.min(from.strength * rule.strength, rule.most),
+        from.hue,
+      ).toColor().toARGB32();
+    }
+
+    final button = screenLookData[kit - 1];
+    return ScreenLook._(kit, (
+      light: colours.light.toARGB32(),
+      second: colours.second.toARGB32(),
+      ground: colours.ground.toARGB32(),
+      ground2: colours.ground2.toARGB32(),
+      haze: colours.haze.toARGB32(),
+      fill: made('fill'),
+      line: made('line'),
+      quietLine: made('quietLine'),
+      secondLine: made('secondLine'),
+      text: made('text'),
+      number: made('number'),
+      aspect: button.aspect,
+      outline: button.outline,
+      strokes: button.strokes,
+      // The picture of Home of its kit has other colours.
+    ), null);
+  }
+
+  /// The look of [world], from 1, or of the room [endless] if it is 0. Worlds
+  /// without a look of their own have that of the last designed world, and so
+  /// has Endless if nobody knows the room.
+  factory ScreenLook.of(int world, {EndlessRoom? endless}) {
+    if (world == 0 && endless != null) {
+      final own = EndlessWorld.of(endless.seed, endless.room);
+      if (_endless[own.id] case final known?) return known;
+      if (_endless.length == _mostEndless) {
+        _endless.remove(_endless.keys.first);
+      }
+      return _endless[own.id] = ScreenLook.madeFrom(
+        own.colours,
+        kit: own.kits.kit,
+      );
+    }
     final known = world >= 1 && world <= worldCount ? world : worldCount;
     return _looks[known] ??= ScreenLook._(
       known,
@@ -45,6 +101,10 @@ class ScreenLook {
   static int get worldCount => screenLookData.length;
   static final Map<int, ScreenLook> _looks = {};
 
+  /// By the id of the world. Only the last ones are kept.
+  static final Map<int, ScreenLook> _endless = {};
+  static const _mostEndless = 4;
+
   /// The worlds whose picture of Home is in [homePictureFolder]. Add a world
   /// together with its file. All others get a drawing made in code.
   static const Set<int> worldsWithHomePicture = {2};
@@ -61,6 +121,7 @@ class ScreenLook {
   /// What is nearly used up, and warnings. The same in every world.
   static const low = Color(0xFFFF8A80);
 
+  /// From 1. For an endless world the one whose kit gives its ground.
   final int world;
 
   /// The two lights of the world and its dark places.

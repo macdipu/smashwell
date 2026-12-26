@@ -40,6 +40,7 @@ class PlayingScreen extends StatefulWidget {
     required this.onSettingsChanged,
     required this.onRestart,
     required this.onHome,
+    this.seed = 0,
     super.key,
   });
 
@@ -49,6 +50,9 @@ class PlayingScreen extends StatefulWidget {
   static const Duration tapGuard = PageGuard.time;
 
   final GameSim sim;
+
+  /// The seed of [sim], which gives the looks of Endless.
+  final int seed;
   final PlayingViewBuilder buildView;
   final void Function(List<GameEvent>) onEvents;
   final VoidCallback onFailed;
@@ -73,7 +77,10 @@ class _PlayingScreenState extends State<PlayingScreen> {
   late final AppLifecycleListener _lifecycle;
   bool _inFront = true;
   _Run _run = _Run.going;
-  late int _world = widget.sim.state.world;
+  late ScreenLook _look = _lookOf(
+    widget.sim.state.world,
+    widget.sim.state.room,
+  );
 
   late final Timer _tapGuard;
   bool _takesTaps = false;
@@ -171,11 +178,14 @@ class _PlayingScreenState extends State<PlayingScreen> {
     if (_run == _Run.paused) leave();
   };
 
+  ScreenLook _lookOf(int world, int room) =>
+      ScreenLook.of(world, endless: (seed: widget.seed, room: room));
+
   void _onEvents(List<GameEvent> events) {
     for (final event in events) {
-      if (event is WorldEntered && event.world != _world) {
-        setState(() => _world = event.world);
-      }
+      if (event is! RoomEntered) continue;
+      final look = _lookOf(event.world, event.room);
+      if (look != _look) setState(() => _look = look);
     }
     widget.onEvents(events);
   }
@@ -187,7 +197,7 @@ class _PlayingScreenState extends State<PlayingScreen> {
       if (!didPop) _back();
     },
     child: LookScope(
-      look: ScreenLook.of(_world),
+      look: _look,
       child: Scaffold(
         body: Stack(
           fit: StackFit.expand,

@@ -92,8 +92,10 @@ Future<void> main() async {
       feedback: feedback,
       music: music,
       newSim: runs.start,
+      seedOf: runs.seedOf,
       buildPlayingView: (sim, onEvents, onFailed) => PlayingView(
         sim: sim,
+        seed: runs.seedOf(sim) ?? 0,
         name: 'seed ${runs.seedOf(sim)}',
         lowBalls: balance.lowBalls,
         streakLevels: balance.streakLevels,

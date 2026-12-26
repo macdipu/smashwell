@@ -25,6 +25,7 @@ class GameFlow extends StatefulWidget {
   const GameFlow({
     required this.save,
     required this.newSim,
+    required this.seedOf,
     required this.buildPlayingView,
     required this.motionReducedByPhone,
     required this.onSettingsChanged,
@@ -39,6 +40,10 @@ class GameFlow extends StatefulWidget {
   /// Makes the simulation for one run. It comes later only if Play is tapped
   /// while the app still reads what every run needs.
   final FutureOr<GameSim> Function() newSim;
+
+  /// The seed of a run that [newSim] made. The looks of Endless follow from it.
+  /// Null if nobody knows it.
+  final int? Function(GameSim sim) seedOf;
   final PlayingViewBuilder buildPlayingView;
 
   /// Whether the phone itself asks for less motion, whatever the player chose.
@@ -61,6 +66,9 @@ class _GameFlowState extends State<GameFlow> {
 
   /// Where the last run ended.
   int _world = 1;
+
+  /// The same if that was in Endless.
+  EndlessRoom? _endless;
 
   /// Whether the last run was deeper than all before it, as the player sees
   /// it: in whole metres.
@@ -167,7 +175,7 @@ class _GameFlowState extends State<GameFlow> {
   void _endRun(GameSim sim, RunEnded end) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
     final depth = _depth = end.depth;
-    _world = end.world;
+    _endedIn(sim, end.world, end.room);
     // Nobody knows the best depth in a file that could not be read.
     _newBest =
         _fromTop &&
@@ -176,7 +184,18 @@ class _GameFlowState extends State<GameFlow> {
     setState(() => _stage = _Stage.ending);
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
-    widget.save.runFinished(depth, world: end.world, fromTop: _fromTop);
+    widget.save.runFinished(
+      depth,
+      world: end.world,
+      endless: _endless,
+      fromTop: _fromTop,
+    );
+  }
+
+  void _endedIn(GameSim sim, int world, int room) {
+    _world = world;
+    final seed = widget.seedOf(sim);
+    _endless = world == 0 && seed != null ? (seed: seed, room: room) : null;
   }
 
   /// The player must never be stuck on a picture that stands still.
@@ -184,7 +203,7 @@ class _GameFlowState extends State<GameFlow> {
     if (!identical(sim, _sim)) return;
     if (_stage == _Stage.playing) {
       _depth = sim.state.cameraDepth;
-      _world = sim.state.world;
+      _endedIn(sim, sim.state.world, sim.state.room);
       _broken = true;
       _showGameOver();
       widget.save.addBroken();
@@ -217,9 +236,12 @@ class _GameFlowState extends State<GameFlow> {
 
   /// Home and Settings look like the world where the last finished run ended.
   /// The counters follow the run by themselves, from world to world.
-  ScreenLook get _look => ScreenLook.of(
-    _stage == _Stage.gameOver ? _world : widget.save.worldReached,
-  );
+  ScreenLook get _look => _stage == _Stage.gameOver
+      ? ScreenLook.of(_world, endless: _endless)
+      : ScreenLook.of(
+          widget.save.worldReached,
+          endless: widget.save.endlessReached,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -256,6 +278,7 @@ class _GameFlowState extends State<GameFlow> {
           // A new run gets a new view.
           key: ObjectKey(sim),
           sim: sim,
+          seed: widget.seedOf(sim) ?? 0,
           buildView: widget.buildPlayingView,
           onEvents: (events) => _onEvents(sim, events),
           onFailed: () => _onFailed(sim),

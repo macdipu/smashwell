@@ -384,10 +384,17 @@ void main() {
       state.world = world;
       await tester.pump();
       await tester.pump();
-      final look = ScreenLook.of(world);
+      final look = ScreenLook.of(world, endless: (seed: 0, room: 1));
       expect(fill(), look.playFill);
       expect(colorOf(tester, balls(state)), look.text);
       expect(colorOf(tester, findLabel(l10n.depthMetres(0))), look.number);
     }
+    // Each room of Endless has its own.
+    final before = fill();
+    state.room = 2;
+    await tester.pump();
+    await tester.pump();
+    expect(fill(), isNot(before));
+    expect(fill(), ScreenLook.of(0, endless: (seed: 0, room: 2)).playFill);
   });
 }
