@@ -258,6 +258,7 @@ void main() {
     const seconds = 3.0;
     for (final room in [1, 5, 6]) {
       final fogs = <Color>[];
+      final hidden = <double>[];
       // 12 m/s for the last metres of a room and the first of the next.
       for (var into = -40.0; into <= 40; into += step) {
         final state = into < 0
@@ -267,12 +268,25 @@ void main() {
         surroundings.draw(state, state.cameraDepth, now: 0);
         kits.uploadOne(renderer);
         fogs.add(renderer.fog!);
+        final ground = kits[idOf(into < 0 ? room : room + 1)]!.ground;
+        final looks = [
+          for (final slot in shown(SceneFinish.land))
+            if (identical(slot.model, ground)) slot.look!.land!.hazeShare!,
+        ];
+        // Not drawn at all where the haze would hide it.
+        hidden.add(looks.isEmpty ? 1 : looks.single);
       }
       final (from, to) = (
         EndlessWorld.of(seed, room).place.fog,
         EndlessWorld.of(seed, room + 1).place.fog,
       );
       expect((fogs.first, fogs.last), (from, to));
+      // The grounds change places while the haze hides them.
+      final border = (40 / step).round();
+      for (final i in [border - 1, border, border + 1]) {
+        expect(hidden[i], greaterThan(0.97));
+      }
+      expect([hidden.first, hidden.last], everyElement(closeTo(0.3, 1e-6)));
       // No step is larger than an even change over 3 s has.
       const share = step / (12 * seconds) * 1.05;
       for (var i = 1; i < fogs.length; i++) {
