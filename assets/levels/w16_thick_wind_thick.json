@@ -1,0 +1,12 @@
+{
+  "id": "w16_thick_wind_thick",
+  "depth": 15,
+  "minWorld": 16,
+  "weight": 70,
+  "maxPerRoom": 1,
+  "items": [
+    { "type": "thickPane", "y": 1.5 },
+    { "type": "windZone", "y": 3, "height": 8, "turn": 320 },
+    { "type": "thickPane", "y": 12 }
+  ]
+}
