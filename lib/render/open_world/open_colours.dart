@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Color;
 
 import 'package:smashwell/render/open_world/colour_maths.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/well/world_look.dart' show ItemLooks;
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -10,7 +11,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// `tools/assets/style.json` and the rules from `tools/assets/lib/looks.py`. A
 /// test fails if they differ.
 class OpenColours {
-  const OpenColours._(
+  const OpenColours(
     this._light,
     this._second,
     this._ground,
@@ -19,30 +20,30 @@ class OpenColours {
   );
 
   static const _all = [
-    OpenColours._(0xFFFAC092, 0xFFAED7F5, 0xFF23344A, 0xFF172137, 0xFF1F243F),
-    OpenColours._(0xFF63E9C4, 0xFFFCC270, 0xFF002826, 0xFF003839, 0xFF001B1C),
-    OpenColours._(0xFFFFC75A, 0xFFE08256, 0xFF1F1A29, 0xFF3E2815, 0xFF140E1D),
-    OpenColours._(0xFF7ADFF7, 0xFFC6DFCA, 0xFF132C3A, 0xFF223C45, 0xFF072232),
-    OpenColours._(0xFFFF824F, 0xFFFED25F, 0xFF150A09, 0xFF291412, 0xFF1F0606),
-    OpenColours._(0xFFB89EFF, 0xFF8CE9F4, 0xFF0A081B, 0xFF20133C, 0xFF08061B),
-    OpenColours._(0xFFC2F2F8, 0xFF5AA3EC, 0xFF263B48, 0xFF112B40, 0xFF18313F),
-    OpenColours._(0xFFE8B36A, 0xFF69D3C6, 0xFF231B13, 0xFF372C1D, 0xFF180F09),
-    OpenColours._(0xFFFAB0D9, 0xFFD3E8F7, 0xFF1A1220, 0xFF322235, 0xFF1F1725),
-    OpenColours._(0xFFF5F372, 0xFF92B3CB, 0xFF1F2730, 0xFF2D3A44, 0xFF0E141D),
-    OpenColours._(0xFFDB8EF2, 0xFF70F1DA, 0xFF0A143A, 0xFF162152, 0xFF091235),
-    OpenColours._(0xFFFFC2C3, 0xFFF1E4BF, 0xFF240A0D, 0xFF39131B, 0xFF1B050B),
-    OpenColours._(0xFF68A5FF, 0xFFFFC299, 0xFF222741, 0xFF4C3522, 0xFF1F203E),
-    OpenColours._(0xFFFFA153, 0xFFFC93AC, 0xFF1F183B, 0xFF302853, 0xFF20133C),
-    OpenColours._(0xFFCDEE77, 0xFF99C9C5, 0xFF162110, 0xFF2D2D11, 0xFF11241C),
-    OpenColours._(0xFFFA7090, 0xFFFDD990, 0xFF2B0A1C, 0xFF440F28, 0xFF1E0514),
-    OpenColours._(0xFFECCD20, 0xFFD09ADD, 0xFF331F0A, 0xFF462D0B, 0xFF35190C),
-    OpenColours._(0xFF64D1D7, 0xFFF2AB83, 0xFF142A31, 0xFF3C3423, 0xFF021922),
-    OpenColours._(0xFFFF9B90, 0xFF72D0D0, 0xFF4D1B1E, 0xFF360E24, 0xFF501C2B),
-    OpenColours._(0xFF7CF5A2, 0xFFE484D0, 0xFF19273A, 0xFF1D373F, 0xFF0A182F),
-    OpenColours._(0xFFFF645F, 0xFF88D9A5, 0xFF18130E, 0xFF25211A, 0xFF130B08),
-    OpenColours._(0xFFDBB4FF, 0xFFD6EA83, 0xFF102A1A, 0xFF3D2742, 0xFF301E37),
-    OpenColours._(0xFF68D7A1, 0xFFDEB870, 0xFF2C160C, 0xFF3C3423, 0xFF051609),
-    OpenColours._(0xFFF9E596, 0xFF6BCBF7, 0xFF241E4B, 0xFF26365C, 0xFF242454),
+    OpenColours(0xFFFAC092, 0xFFAED7F5, 0xFF23344A, 0xFF172137, 0xFF1F243F),
+    OpenColours(0xFF63E9C4, 0xFFFCC270, 0xFF002826, 0xFF003839, 0xFF001B1C),
+    OpenColours(0xFFFFC75A, 0xFFE08256, 0xFF1F1A29, 0xFF3E2815, 0xFF140E1D),
+    OpenColours(0xFF7ADFF7, 0xFFC6DFCA, 0xFF132C3A, 0xFF223C45, 0xFF072232),
+    OpenColours(0xFFFF824F, 0xFFFED25F, 0xFF150A09, 0xFF291412, 0xFF1F0606),
+    OpenColours(0xFFB89EFF, 0xFF8CE9F4, 0xFF0A081B, 0xFF20133C, 0xFF08061B),
+    OpenColours(0xFFC2F2F8, 0xFF5AA3EC, 0xFF263B48, 0xFF112B40, 0xFF18313F),
+    OpenColours(0xFFE8B36A, 0xFF69D3C6, 0xFF231B13, 0xFF372C1D, 0xFF180F09),
+    OpenColours(0xFFFAB0D9, 0xFFD3E8F7, 0xFF1A1220, 0xFF322235, 0xFF1F1725),
+    OpenColours(0xFFF5F372, 0xFF92B3CB, 0xFF1F2730, 0xFF2D3A44, 0xFF0E141D),
+    OpenColours(0xFFDB8EF2, 0xFF70F1DA, 0xFF0A143A, 0xFF162152, 0xFF091235),
+    OpenColours(0xFFFFC2C3, 0xFFF1E4BF, 0xFF240A0D, 0xFF39131B, 0xFF1B050B),
+    OpenColours(0xFF68A5FF, 0xFFFFC299, 0xFF222741, 0xFF4C3522, 0xFF1F203E),
+    OpenColours(0xFFFFA153, 0xFFFC93AC, 0xFF1F183B, 0xFF302853, 0xFF20133C),
+    OpenColours(0xFFCDEE77, 0xFF99C9C5, 0xFF162110, 0xFF2D2D11, 0xFF11241C),
+    OpenColours(0xFFFA7090, 0xFFFDD990, 0xFF2B0A1C, 0xFF440F28, 0xFF1E0514),
+    OpenColours(0xFFECCD20, 0xFFD09ADD, 0xFF331F0A, 0xFF462D0B, 0xFF35190C),
+    OpenColours(0xFF64D1D7, 0xFFF2AB83, 0xFF142A31, 0xFF3C3423, 0xFF021922),
+    OpenColours(0xFFFF9B90, 0xFF72D0D0, 0xFF4D1B1E, 0xFF360E24, 0xFF501C2B),
+    OpenColours(0xFF7CF5A2, 0xFFE484D0, 0xFF19273A, 0xFF1D373F, 0xFF0A182F),
+    OpenColours(0xFFFF645F, 0xFF88D9A5, 0xFF18130E, 0xFF25211A, 0xFF130B08),
+    OpenColours(0xFFDBB4FF, 0xFFD6EA83, 0xFF102A1A, 0xFF3D2742, 0xFF301E37),
+    OpenColours(0xFF68D7A1, 0xFFDEB870, 0xFF2C160C, 0xFF3C3423, 0xFF051609),
+    OpenColours(0xFFF9E596, 0xFF6BCBF7, 0xFF241E4B, 0xFF26365C, 0xFF242454),
   ];
 
   /// `kitColours` in `style.json`, for the worlds that have a kit.
@@ -55,10 +56,12 @@ class OpenColours {
 
   static int get worldCount => _all.length;
 
-  /// The colours of [world], from 1. Endless, which is world 0, and any world
-  /// after the last have those of the last one until T029d.
-  static OpenColours of(int world) =>
-      _all[(world >= 1 && world <= worldCount ? world : worldCount) - 1];
+  /// The colours of [world], from 1, or of an endless one by its
+  /// [EndlessWorld.id]. Any world after the last designed one has those of the
+  /// last.
+  static OpenColours of(int world) => world < 0
+      ? EndlessWorld.byId(world).colours
+      : _all[(world >= 1 && world <= worldCount ? world : worldCount) - 1];
 
   final int _light;
   final int _second;
@@ -91,7 +94,7 @@ class OpenColours {
   static Color _lightAt(Color colour, double most) {
     final lab = Oklab.of(colour);
     final darker = math.min(math.max(lab.light - most, 0) / 0.3, 1);
-    final gap = ((lab.hue - 95 + 180) % 360 - 180).abs();
+    final gap = Oklab.hueGap(lab.hue, 95);
     final turn = yellowTurn * math.max(0, 1 - gap / 30) * darker;
     return Oklab.polar(
       math.min(lab.light, most),
@@ -127,11 +130,14 @@ class OpenColours {
   List<Color> get behind {
     // The thing that glows hides the bright middle of its halo.
     const shows = haloPeak * (1 - haloCovered) * (1 - haloCovered);
-    Color added(Color under, Color light) => Color.from(
-      alpha: 1,
-      red: math.min(1, under.r + shows * light.r),
-      green: math.min(1, under.g + shows * light.g),
-      blue: math.min(1, under.b + shows * light.b),
+    int sum(double under, double light) =>
+        (math.min(1, under + shows * light) * 255).round();
+    // Rounded as in looks.py, so that both come to the same result.
+    Color added(Color under, Color light) => Color.fromARGB(
+      255,
+      sum(under.r, light.r),
+      sum(under.g, light.g),
+      sum(under.b, light.b),
     );
     return [
       ground,
@@ -223,8 +229,24 @@ class RoomLight {
     ),
   ];
 
+  static final List<RoomLight> _endless = [
+    for (final room in _all)
+      RoomLight._(
+        glow: room.glow,
+        second: room.second,
+        landmarks: const [1, 2, 3],
+        halos: room.halos,
+        points: room.points,
+        props: room.props,
+      ),
+  ];
+
   /// Rooms count from 1. A world with more rooms begins again.
   static RoomLight of(int room) => _all[(room - 1) % _all.length];
+
+  /// The same for [room] of Endless, which is a whole world: it takes the light
+  /// of the six kinds in turn, and all its landmarks stand in it.
+  static RoomLight ofEndless(int room) => _endless[(room - 1) % _all.length];
 
   /// How strong large areas and halos of the two lights are, from the haze to
   /// their colour in play.

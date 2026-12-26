@@ -116,6 +116,10 @@ class Open(unittest.TestCase):
         self.assertLess(colours.distance(amber, ember["light"]), 0.15)
         self.assertGreater(colours.distance(amber, looks.glow_seen(STYLE, ember["light"])), 0.25)
 
+    def test_values_for_the_game(self):
+        self.assertEqual(looks.VALUES.read_text("utf-8"), looks.endless_values(STYLE),
+                         "run looks.py --write-values, and then the tests of the game")
+
     def test_endless(self):
         order = [looks.endless_open(STYLE, 7, n) for n in range(30)]
         self.assertEqual([looks.endless_open(STYLE, 7, n) for n in reversed(range(30))],

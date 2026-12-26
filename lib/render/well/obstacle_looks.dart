@@ -1,5 +1,6 @@
 import 'dart:ui' show Color;
 
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -30,13 +31,13 @@ abstract final class ObstacleLooks {
   /// The ring at the opening of a gap or rotating pane, and the lines and marks
   /// of linked panes, in each world: a light of it that does not look like a
   /// gem. See [OpenColours.openingRing].
-  static SceneLook openingRing({required int world, required int room}) {
-    // As WorldLook.of does, so that a room of Endless fits its walls.
-    final number = world == 0 ? room * 5 % OpenColours.worldCount + 1 : world;
-    return _rings[number] ??= SceneLook(
-      color: OpenColours.of(number).openingRing,
-    );
-  }
+  static SceneLook openingRing({
+    required int world,
+    required int room,
+    int seed = 0,
+  }) => world == 0
+      ? EndlessWorld.of(seed, room).openingRing
+      : _rings[world] ??= SceneLook(color: OpenColours.of(world).openingRing);
 
   static final Map<int, SceneLook> _rings = {};
 }

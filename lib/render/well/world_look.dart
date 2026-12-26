@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -100,26 +101,35 @@ class WorldLook {
        ];
 
   WorldLook._well(int main, int dark, int accent, [GemKind? gemNeedingRim])
+    : this.endless((
+        main: Color(main),
+        dark: Color(dark),
+        accent: Color(accent),
+        fog: fogBrightness,
+      ), gemNeedingRim: gemNeedingRim);
+
+  /// The walled well of an endless world.
+  WorldLook.endless(WallColours own, {GemKind? gemNeedingRim})
     : this._(
         wall: SceneLook(
-          color: Color(main),
+          color: own.main,
           finish: SceneFinish.wall,
-          shadeColor: Color(dark),
+          shadeColor: own.dark,
           // White light with a hint of the accent.
           edgeColor: Color.lerp(
             const Color(0xFFFFFFFF),
-            Color(accent),
+            own.accent,
             _accentInLight,
           )!,
         ),
-        mirror: Color(main),
-        fog: Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
+        mirror: own.main,
+        fog: Color.lerp(const Color(0xFF000000), own.dark, own.fog)!,
         gemNeedingRim: gemNeedingRim,
         powerUps: _powerUpsInWell,
       );
 
   /// The look of an open world. It has no walls.
-  WorldLook._place(OpenColours colours)
+  WorldLook.inPlace(OpenColours colours)
     : this._(
         wall: SceneLook(color: colours.ground),
         mirror: Color.lerp(
@@ -132,11 +142,13 @@ class WorldLook {
         powerUps: ItemLooks.powerUps,
       );
 
-  /// A [world] from 1 as an open place, for one that has its kit.
-  factory WorldLook.open(int world) =>
-      _open[world] ??= WorldLook._place(OpenColours.of(world));
+  /// A [world] from 1 as an open place, for one that has its kit, or an endless
+  /// one by its [EndlessWorld.id].
+  factory WorldLook.open(int world) => world < 0
+      ? EndlessWorld.byId(world).place
+      : _open[world] ??= WorldLook.inPlace(OpenColours.of(world));
 
-  /// How bright [fog] is, as a share of the dark colour.
+  /// How bright [fog] is in a designed world, as a share of the dark colour.
   static const fogBrightness = 0.4;
 
   /// Chosen by eye.
@@ -183,15 +195,13 @@ class WorldLook {
   /// How many worlds have a look of their own.
   static int get worldCount => _walled.length;
 
-  /// The walled well of a [world] from 1, or of a room of Endless, world 0. A
-  /// world after the last has the look of the last.
-  static WorldLook of({required int world, required int room}) {
-    // Endless shows each world once before one returns, in a mixed order.
-    final number = world == 0
-        ? room * 5 % worldCount
-        : math.min(world, worldCount) - 1;
-    return _walled[number];
-  }
+  /// The walled well of a [world] from 1, or of a [room] of Endless, world 0,
+  /// in the run with this [seed]. A world after the last has the look of the
+  /// last.
+  static WorldLook of({required int world, required int room, int seed = 0}) =>
+      world == 0
+      ? EndlessWorld.of(seed, room).walls
+      : _walled[math.min(world, worldCount) - 1];
 
   static final Map<int, WorldLook> _open = {};
 
