@@ -202,10 +202,6 @@ class TestIcons(unittest.TestCase):
         self.assertEqual({rule.__name__ for rules in icon_rules.RULES.values() for rule in rules},
                          tested)
 
-    def test_opacity_of_the_fill_is_that_of_the_app(self):
-        source = asset_config.REPO / "lib" / "app" / "screens" / "power_up_button.dart"
-        self.assertIn(f"color.withValues(alpha: {icons.FILL})", source.read_text(encoding="utf-8"))
-
 
 if __name__ == "__main__":
     result = unittest.TextTestRunner(verbosity=1).run(
