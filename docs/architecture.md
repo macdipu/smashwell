@@ -155,23 +155,23 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 
 | What | Limit | 1080 pixels | 360 pixels |
 | --- | --- | --- | --- |
-| Ball, w02 | 0.22 | 0.325, 0.438, 0.428 | 0.311, 0.415, 0.341 |
-| Ball on flat glass, w02 | 0.22 | 0.257, 0.399, 0.385 | 0.246, 0.378, 0.299 |
-| Ball, w12 | 0.22 | 0.348, 0.475, 0.468 | 0.333, 0.451, 0.376 |
-| Ball on Heart glass, w12 | 0.22 | 0.260, 0.420, 0.391 | 0.246, 0.398, 0.309 |
-| Edge of flat glass, w02 | 0.25 | 0.265, 0.320, 0.384 | just under 0.25, 0.292, 0.328 |
-| Edge of Heart glass, w12 | 0.25 | 0.345, 0.531, 0.704 | 0.353, 0.526, 0.593 |
+| Ball, w02 | 0.22 | 0.345, 0.406, 0.431 | 0.311, 0.415, 0.341 |
+| Ball on flat glass, w02 | 0.22 | 0.269, 0.402, 0.385 | 0.246, 0.378, 0.299 |
+| Ball, w12 | 0.22 | 0.367, 0.461, 0.470 | 0.333, 0.451, 0.376 |
+| Ball on Heart glass, w12 | 0.22 | 0.269, 0.420, 0.392 | 0.246, 0.398, 0.309 |
+| Edge of flat glass, w02 | 0.25 | 0.265, 0.349, 0.387 | just under 0.25, 0.292, 0.328 |
+| Edge of Heart glass, w12 | 0.25 | 0.362, 0.567, 0.704 | 0.353, 0.526, 0.593 |
 
 Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
 
 | What | w01 alone, on glass, behind glass | w02 | Colours of w12 |
 | --- | --- | --- | --- |
-| Amber | 0.349, 0.277, 0.267 | 0.394, 0.315, 0.303 | 0.442, 0.331, 0.332 |
-| Jade | 0.238, 0.174, 0.174 | 0.337, 0.255, 0.251 | 0.308, 0.218, 0.230 |
-| Star | 0.301, 0.226, 0.193 | 0.366, 0.247, 0.251 | 0.279, 0.198, 0.183 |
-| Feather | 0.372, 0.266, 0.276 | 0.354, 0.265, 0.270 | 0.482, 0.352, 0.356 |
+| Amber | 0.349, 0.277, 0.267 | 0.445, 0.343, 0.334 | 0.495, 0.364, 0.366 |
+| Jade | 0.238, 0.174, 0.174 | 0.379, 0.274, 0.278 | 0.333, 0.229, 0.246 |
+| Star | 0.301, 0.226, 0.193 | 0.374, 0.247, 0.253 | 0.370, 0.217, 0.238 |
+| Feather | 0.372, 0.266, 0.276 | 0.410, 0.305, 0.308 | 0.526, 0.383, 0.385 |
 
-The 360 pixels are from before the second light led. Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
+The 360 pixels are from before the second light led (T029g) and surfaces were made darker (T029h). Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
 
 **Edges of glass (T029g, T029h).** Limit 0.25, at 1080 pixels. The first row is rooms 1 to 5, the others Test:
 
@@ -183,7 +183,7 @@ The 360 pixels are from before the second light led. Both tables come from four 
 | w24 | The same | 0.2530, 162.8 m into the room, 7 m away |
 | The other 20 without a kit, not w12 | 24 places at 7 m, one turn | 0.2682, w17 |
 
-The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.184 for a power-up beside glass (Rain, w24).
+The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.169 for a power-up beside glass (Rain, w24).
 
 `open_world_test.dart` repeats the 19 worst places of w02 and one place of each other world. For a scan of all six rooms add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about an hour.
 
