@@ -59,6 +59,7 @@ void main() {
         OpenColours.of(2),
         glow: glow,
         second: 1,
+        lead: 0,
         own: own,
       );
       for (final (look, wanted) in [
@@ -187,6 +188,7 @@ void main() {
         colours,
         glow: from.glow + (to.glow - from.glow) * step / 50,
         second: from.second + (to.second - from.second) * step / 50,
+        lead: from.lead + (to.lead - from.lead) * step / 50,
       );
     }
   }
@@ -212,9 +214,16 @@ void main() {
     ]) {
       final colours = OpenColours.of(world);
       for (var room = 1; room <= 6; room++) {
-        final RoomLight(:glow, :second) = RoomLight.of(room);
-        final paint = OpenPaint(colours, glow: glow, second: second, own: own);
+        final RoomLight(:glow, :second, :lead) = RoomLight.of(room);
+        final paint = OpenPaint(
+          colours,
+          glow: glow,
+          second: second,
+          lead: lead,
+          own: own,
+        );
         final isTest = room == 6;
+        expect(lead, isTest ? 1 : 0);
         final leads = isTest ? colours.second : colours.light;
         final reason = 'world $world, room $room, kit ${own != null}';
         // Halos have the whole share of the room.
@@ -231,12 +240,17 @@ void main() {
             ? glow
             : own == null
             ? 0.3
-            : 0.6;
+            : 0.5;
         final wide = OpenColours.shown(leads, small: false);
         expect(paint.large, between(colours.haze, wide, share), reason: reason);
         final received = between(const Color(0xFF000000), wide, 0.75 * share);
         for (final look in [paint.near, paint.ground(0)]) {
-          expect(look.land!.received, received, reason: reason);
+          // The far ground takes none of the second light.
+          expect(
+            look.land!.received,
+            isTest && look != paint.near ? const Color(0xFF000000) : received,
+            reason: reason,
+          );
           // Small lights stay as they are.
           expect(
             look.land!.glow,
@@ -261,6 +275,15 @@ void main() {
               lessThan(0.02),
               reason: reason,
             );
+            for (final (look, before) in [
+              (paint.near, last.near),
+              (paint.ground(0), last.ground(0)),
+            ]) {
+              final (a, b) = (look.land!.received, before.land!.received);
+              for (final (x, y) in [(a.r, b.r), (a.g, b.g), (a.b, b.b)]) {
+                expect(x, closeTo(y, 0.025), reason: reason);
+              }
+            }
             final (now, before) = (added(paint), added(last));
             for (var i = 0; i < 3; i++) {
               expect(now[i], closeTo(before[i], 0.015), reason: reason);
