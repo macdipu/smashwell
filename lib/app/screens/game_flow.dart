@@ -36,8 +36,9 @@ class GameFlow extends StatefulWidget {
 
   final SaveStore save;
 
-  /// Makes the simulation for one run.
-  final GameSim Function() newSim;
+  /// Makes the simulation for one run. It comes later only if Play is tapped
+  /// while the app still reads what every run needs.
+  final FutureOr<GameSim> Function() newSim;
   final PlayingViewBuilder buildPlayingView;
 
   /// Whether the phone itself asks for less motion, whatever the player chose.
@@ -69,29 +70,56 @@ class _GameFlowState extends State<GameFlow> {
   /// Whether the last run broke down.
   bool _broken = false;
 
+  /// Whether the last run began in the first world. Only then its depth counts.
+  bool _fromTop = true;
+
+  /// Whether a simulation was asked for and is not there yet.
+  bool _waiting = false;
+
   // The stage changes at once, not at the next frame, so a second tap or a
   // second RunEnded finds the wrong stage and does nothing.
 
+  /// Gives [use] a new simulation: at once if there is one, or else as soon as
+  /// it is ready, if the player has not gone to another screen by then.
+  void _withNewSim(void Function(GameSim sim) use) {
+    if (_waiting) return;
+    final sim = widget.newSim();
+    if (sim is GameSim) {
+      use(sim);
+      return;
+    }
+    _waiting = true;
+    final stage = _stage;
+    unawaited(
+      sim.then((sim) {
+        _waiting = false;
+        if (mounted && _stage == stage) use(sim);
+      }),
+    );
+  }
+
   void _play() {
     if (_stage != _Stage.home) return;
-    final sim = widget.newSim();
-    if (widget.save.players.last.finishedRun) widget.save.addReopened();
-    _startRun(sim);
+    _withNewSim((sim) {
+      if (widget.save.players.last.finishedRun) widget.save.addReopened();
+      _startRun(sim);
+    });
   }
 
   void _playAgain() {
     if (_stage != _Stage.gameOver) return;
     // First, so that nothing is counted if there is no run to play.
-    final sim = widget.newSim();
-    // The player did not get to choose after a run that broke down.
-    if (!_broken) widget.save.addReplay();
-    _startRun(sim);
+    _withNewSim((sim) {
+      // The player did not get to choose after a run that broke down.
+      if (!_broken) widget.save.addReplay();
+      _startRun(sim);
+    });
   }
 
   /// Gives up [sim], which is paused, for a new run.
   void _restart(GameSim sim) {
     if (_stage != _Stage.playing || !identical(sim, _sim)) return;
-    _startRun(widget.newSim());
+    _withNewSim(_startRun);
   }
 
   /// Gives up [sim], which is paused.
@@ -119,6 +147,7 @@ class _GameFlowState extends State<GameFlow> {
   void _startRun(GameSim sim) => setState(() {
     _sim = sim;
     _broken = false;
+    _fromTop = sim.state.world == 1;
     _newBest = false;
     _stage = _Stage.playing;
   });
@@ -141,12 +170,13 @@ class _GameFlowState extends State<GameFlow> {
     _world = end.world;
     // Nobody knows the best depth in a file that could not be read.
     _newBest =
+        _fromTop &&
         !widget.save.unreadable &&
         wholeMetres(depth) > wholeMetres(widget.save.bestDepth);
     setState(() => _stage = _Stage.ending);
     // Not a ticker, which would wait while another app is in front.
     _endTimer = Timer(GameFlow.endHold, _showGameOver);
-    widget.save.runFinished(depth, world: end.world);
+    widget.save.runFinished(depth, world: end.world, fromTop: _fromTop);
   }
 
   /// The player must never be stuck on a picture that stands still.

@@ -71,6 +71,8 @@ The lists are sorted. The 95th percentile of n lines is the line n/20 + 1 from t
 
 All times start at the beginning of the simulation step. Sound and vibration end when Android's call returns, and the shake when the first picture that shows it is drawn. This leaves out the speaker, Bluetooth, the vibration motor and how fast the screen lights up. A slow-motion video with sound shows the whole delay.
 
+Loading gives up when no sound came for 10 s, not 10 s after it began: on an emulator that just started, the 21 other files took 16 s. The rest would be silent until the app starts again.
+
 To see whether loading sounds slows the game, compare "lowest in the first 10 s" of the first run, while the copies at other pitches load, with the same number after Play again, when nothing loads.
 
 ## Music (25 loops)
@@ -86,7 +88,7 @@ Music must use Android's game audio type, not media. Otherwise the game takes it
 - Cross-fade over 2 s between worlds.
 - Loops are 48 kHz stereo Ogg Vorbis of exactly 2,880,000 samples. `make_music.py` holds each world as data. `lib/instruments.py` mixes on a ring, so tails and echo go on at the start.
 - An ordinary Vorbis file of a loop clicks quietly where it joins, because its two ends are in different blocks. `lib/music.py` cuts the file so that it starts and ends in the middle of the same block. Never save a loop again with another program: that brings the click back.
-- Calm rooms lower the percussion by lowering the volume of the whole track by 4 dB, within 1 s. The app does not do it yet, because its one room is never calm: `main.dart` must give `MusicService` an `isCalm` when the real rooms come.
+- Calm rooms lower the percussion by lowering the volume of the whole track by 4 dB, within 1 s. The calm room is room 3 of every world. Endless has none.
 
 ### The loops so far
 
@@ -145,11 +147,11 @@ Deep drums must keep their pitch and ring for about a second. A short or sliding
 
 - **When:** only while a run goes on. Home, Settings, Paused, the countdown and game over have no music. At the end of a run it fades out in 2 s, over game over too. It is silent at once when the run is paused, given up or breaks down, or the app is left.
 - **Where in the loop:** the first beat is the first step of a run, so a new run starts at the beginning, and after a pause the music goes on where the run does. A new world goes on at the same beat in its own loop.
-- **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of a new world loads when the world begins, and the old one plays until all of it is ready, also after a pause.
+- **Which loop:** `shippedLoops` lists the worlds that have a file. Another world has the loop of the last world before it that has one. The loop of the next world loads from room 5 on, 60 s before the border, and is not heard before it. If it is not ready at the border, the old one plays until all of it is, also after a pause.
 - **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s between -24.5 (world 6) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
 - **Other apps:** a call or a short interruption makes music silent, like the sounds. If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The sounds go on.
-- **Memory:** a loop is decoded once, 11.5 MB. Two are held only while the world changes, or while the last one fades out after a run. One is 4% of the limit of 300 MB, two are 7.7%. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing, and a load that is no longer needed is given up.
-- **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run.
+- **Memory:** a loop is decoded once, 11.5 MB. Two are held from room 5 to the end of the change of worlds, or while the last one fades out after a run, and normally never three: the next loop waits until that of its own world is there. A review found three for a while only when a loop took about 2 minutes or more to load, and for up to 2 s in fade-outs. The old one is freed after the change, and the next one when the run ends or starts again. One is 4% of the limit of 300 MB, two are 7.7%. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing, and a load that is no longer needed is given up.
+- **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run. On the emulator with Android 11, a loop takes 25 to 55 s at the start of the app and 31 s in a run. The loop of world 2 was ready about 28 s before the border. Not measured on a phone.
 
 ### Measuring the loop
 

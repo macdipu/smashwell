@@ -143,9 +143,10 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - On `main`: 47 segments and 12 safe rooms. 10,000 rooms per world pass without a safe room, and so did 59,976 more in the review. `RunRooms` plays from world 1 into Endless. Reviewed. Not met: the simulated player ends 3.6 to 8.4 balls a room above the budget, so the owner has to choose. Those tests are skipped and marked NOT MET. 1,284 core tests passed.
 - [~] **T022b Last world of a segment** · game-core, then level-designer · needs the segments of T022 · levels
   - Accept: a segment can say in which world it is used last, with tests, and world 24 needs its safe room in clearly under 1% of 20,000 rooms with seeds outside the tests.
-- [~] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
+- [x] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
   - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
   - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.
+  - Result: a run goes through the built rooms of world 1 into Moss Valley and on. Reviewed twice, and on an emulator a run went from world 1 to 1,716 m in world 3 with the right events, saves and looks, and no crash. The next loop is ready before the border. 1,284 core, 810 app, 102 GPU and 48 Kotlin tests passed. Not run on a phone: measure the frame rate in world 2 and in room 5, where the next loop and kit load. `RoomRuns`, `w01_room.json` and `worldCount` in `kinds.dart` are left only for tests in `test/render`.
 - [x] **T023 Streaks and Feather** · game-core · needs T021 · gameplay
   - Accept: streak levels, resets and Feather timing have tests.
   - Result: Feather is held, used with the button and slows the fall for its time; streak rules needed no change. Reviewed. 804 core tests and 75 GPU tests passed on the branch. T031 must also remove the refusal of Burst and Rain, and say what happens when Rain is replaced with no balls left. T027b clears the Feather display on `RunEnded` too.
@@ -173,8 +174,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T026a World loader** · renderer · needs GATE 2 · architecture
   - Accept: one world loads while another is on screen and the old one is freed, tested with stage 1 assets.
   - Result: done together with T029c. Kits are read in an isolate, one model goes to the GPU per frame, and old kits are freed, shown by weak references over 75 runs. Reviewed twice. On this PC a kit is read in about 44 ms and no draw took over 1 ms. Not run on a phone.
-- [ ] **T026b World change** · renderer · needs T022, T024, T026a · architecture
+- [x] **T026b World change** · renderer · needs T022, T024, T026a · architecture
   - Accept: world 1 to 2 shows no loading screen.
+  - Result: done by T029c and T022c. On an emulator the end of the well opens onto Moss Valley without a loading screen or an empty frame, also seen in the review. Not run on a phone.
 - [x] **T027a Home, Settings and saving** · app-ui · needs GATE 2 · ui
   - Accept: Home and Settings work, and best depth and settings survive a restart. Owns `lib/app/screens/` and `lib/app/save/`.
   - Result: Home with the best depth, and Settings with sound, vibration, reduced motion, privacy and credits. Counts saved by the gate 2 build stay intact. The review found that a double tap could change a setting. That is fixed for every page. The music switch waits for T025. On an Android 16 emulator, best depth and settings survived a force-stop, and a replay count from the gate 2 build survived the update. Not run on a phone.

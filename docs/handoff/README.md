@@ -1,5 +1,14 @@
 # Handoff, 2026-12-24 evening
 
+## Update, 2026-12-26, on the Windows PC
+
+This goes before everything below, which is kept for its details only.
+
+- **The work of the three lost branches is made again and on `main`:** T022 (rooms of worlds 1 and 2), T024a for w02, T026a and T029c. T022c and T026b are done too: the app plays real rooms, from world 1 into Moss Valley and on. World 3 and later are walled wells until they have kits.
+- **Still open:** T022, T036 and T037 because of the ball budget. For all other tasks see `TASKS.md`.
+- **The owner decides next:** the look of world 2 (24 worlds wait for it), the ball budget together with throws that hit what is tapped, and a test on the phone: frame rate in world 2 and in room 5, load times, sounds, music.
+- **Nothing of this has run on a phone.** Gates 2 and 3 are not passed.
+
 ## Update, 2026-12-25, on the Windows PC
 
 This replaces the update of 2026-12-24.

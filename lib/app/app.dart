@@ -27,8 +27,8 @@ class App extends StatefulWidget {
   final FeedbackService feedback;
   final MusicService music;
 
-  /// Makes the simulation for one run.
-  final GameSim Function() newSim;
+  /// Makes the simulation for one run, see [GameFlow.newSim].
+  final FutureOr<GameSim> Function() newSim;
   final PlayingViewBuilder buildPlayingView;
 
   /// Gets ready what the first run draws, behind the start screen. Music loads

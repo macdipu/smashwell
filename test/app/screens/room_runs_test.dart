@@ -55,7 +55,8 @@ void main() {
   final paneDepths = [for (final pane in room.panes) pane.depth]..sort();
   final gemDepths = [for (final gem in room.gems) gem.depth]..sort();
   final speeds = [
-    for (var world = 1; world <= worldCount; world++) balance.worldSpeed(world),
+    for (var world = 1; world <= RoomRuns.lastSpeed; world++)
+      balance.worldSpeed(world),
   ];
 
   group('fairness', () {
@@ -135,7 +136,7 @@ void main() {
     for (final (index, plan) in rooms.indexed) {
       expect(plan.world, 1, reason: 'the look stays');
       expect(plan.depth, 120);
-      expect(plan.speed, speeds[math.min(index, worldCount - 1)]);
+      expect(plan.speed, speeds[math.min(index, RoomRuns.lastSpeed - 1)]);
     }
   });
 

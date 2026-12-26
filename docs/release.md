@@ -34,7 +34,7 @@ No service is chosen yet. Build an `AnalyticsSink` interface with a version that
 - The duration is game time from the steps, without pauses.
 - `perf_sample` comes once for each run, just before its `run_end`. Pauses do not count, and lowest is the fewest frames in any second. Flutter reports frames up to a second late, so the last ones are missing, and a run with less than a second of them sends none. The phone model is Android's `Build.MODEL`, the same for every phone of that kind.
 - The cause of `run_end` is `crash`, `outOfBalls`, `left` or `failed`. `docs/gameplay.md` says which of the first two it is, and to which room a crash belongs.
-- World 0 is Endless. In a build that repeats one room, each repeat has the next room number.
+- World 0 is Endless. A debug or profile build with `--dart-define=WORLD=n` starts in world n, and its depths count from there.
 
 Until a service is chosen, the events are lines in `analytics.jsonl` in the app's private folder, and nothing is sent. The Privacy page in the app says what is kept, so change it with this table. There is no switch for analytics.
 

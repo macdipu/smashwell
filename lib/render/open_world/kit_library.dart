@@ -50,9 +50,9 @@ class FolderKits implements KitSource {
 class KitLibrary {
   KitLibrary(this._source);
 
-  /// The worlds whose kit is approved and in `assets/models/`. All others are
-  /// drawn as the walled well. Add a world together with its files.
-  static const Set<int> made = {};
+  /// The worlds whose kit is in the game and in `assets/models/`. All others
+  /// are drawn as the walled well. Add a world together with its files.
+  static const Set<int> made = {2};
 
   /// Takes the kits from this folder instead, as in
   /// `--dart-define=KIT=C:/smashwell/docs/handoff/kit02`.
