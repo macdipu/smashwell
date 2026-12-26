@@ -32,29 +32,31 @@ class OpenPaint {
     large = between(_colours.haze, wide, share);
     const dark = Color(0xFF000000);
     final dim = mainSurfaces + (1 - mainSurfaces) * lead;
-    Color dimmed(Color colour) => between(dark, colour, dim);
-    final received = between(dark, wide, 0.75 * share * dim);
-    near = SceneLook(
-      // The widest shapes, such as caps and leaves, near the main light.
-      color: dimmed(own?.near[0] ?? between(_colours.ground2, large, 0.25)),
+    // The widest shapes, such as caps and leaves, near the main light.
+    final caps = own?.near[0] ?? between(_colours.ground2, large, 0.25);
+    final sides = own?.near[1] ?? between(_colours.ground2, large, 0.12);
+    // What carries: stems and wood, in the hue of the second light.
+    final stems =
+        own?.near[2] ?? between(_colours.ground2, _colours.second, 0.18);
+    SceneLook lit(double part) => SceneLook(
+      color: between(dark, caps, part),
       finish: SceneFinish.land,
       land: LandColours(
-        second: dimmed(own?.near[1] ?? between(_colours.ground2, large, 0.12)),
-        // What carries: stems and wood, in the hue of the second light.
-        third: dimmed(
-          own?.near[2] ?? between(_colours.ground2, _colours.second, 0.18),
-        ),
+        second: between(dark, sides, part),
+        third: between(dark, stems, part),
         glow: bright,
-        received: received,
+        received: between(dark, wide, 0.75 * share * part),
       ),
     );
+    near = lit(dim);
+    frame = lit(1);
     _groundColour = own?.ground[0] ?? _colours.ground;
     _ground = LandColours(
       second: own?.ground[1] ?? _colours.ground2,
       third: own?.ground[2] ?? between(_colours.ground2, large, 0.5),
       glow: bright,
       // It fills most of the picture, so the second light does not reach it.
-      received: isMain ? received : dark,
+      received: isMain ? near.land!.received : dark,
     );
     grains = [
       for (final own in [light, _colours.second])
@@ -105,16 +107,15 @@ class OpenPaint {
   /// to 1. See [RoomLight.lead].
   final double lead;
 
-  /// How bright surfaces are while the main light leads: what is near, and the
+  /// How bright landmarks and props are while the main light leads, and the
   /// light on the far ground. In full they are too light behind the edges of
-  /// glass. The same share for all keeps their colours, and parts that glow
-  /// stand out more. In the second light only [_heldKit] and [_heldMade] hold
-  /// them back.
-  static const mainSurfaces = 0.6;
+  /// glass. The same share for all keeps their colours. In the second light
+  /// only [_heldKit] and [_heldMade] hold them back.
+  static const mainSurfaces = 0.75;
 
   /// The same for halos, which add to what is behind them. Those of frames keep
   /// their light: they begin 12 m away, inside the edge of a pane that is near.
-  static const mainHalos = 0.4;
+  static const mainHalos = 0.6;
 
   /// How much of the second light things nearby take when it leads. With all of
   /// it the edge of glass 7 m away does not stand out from stems and caps. The
@@ -130,8 +131,12 @@ class OpenPaint {
   /// a kit have some of it.
   late final Color large;
 
-  /// Frames, landmarks and props.
+  /// Landmarks and props.
   late final SceneLook near;
+
+  /// Frames, which stay as bright as the room has them. A frame comes with its
+  /// pane and shows where the edge is, so a darker one would weaken the edge.
+  late final SceneLook frame;
   late final Color _groundColour;
   late final LandColours _ground;
 

@@ -297,11 +297,11 @@ void main() {
         final received = frame.look.land!.received;
         expect(
           received,
-          wanted.near.land!.received,
+          wanted.frame.land!.received,
           reason: 'room $room, $into m',
         );
         seen.add(received);
-        expect(frame.look.color, wanted.near.color);
+        expect(frame.look.color, own!.near.first);
       }
       expect(seen, hasLength(3));
     }
@@ -365,7 +365,7 @@ void main() {
       final reason = '$glow, $second, $lead';
       expect(
         frame.look.land!.received,
-        wanted.near.land!.received,
+        wanted.frame.land!.received,
         reason: reason,
       );
       expect(ground.model, same(kit.ground));
