@@ -94,9 +94,12 @@ def vibration(d):
 
 
 def motion(d):
-    """Three waves."""
-    for y in (6, 12, 18):
-        d.line([(2.9 + 18.2 * n / 48, y - 1.8 * math.sin(math.tau * n / 24)) for n in range(49)])
+    """The same sign with one line behind the ball."""
+    closed(d, arc(15, 12, 6.1, 0, 360)[:-1])
+    d.line([(2.9, 10.6), (5.3, 10.6)])
+    across = [(6.6, 20.8), (21.1, 3.2)]
+    d.clear(across, 1.4)
+    d.line(across)
 
 
 def privacy(d):
@@ -110,9 +113,11 @@ def privacy(d):
 
 
 def credits(d):
-    """A person."""
-    closed(d, arc(12, 7.5, 4.6, 0, 360)[:-1],
-           arc(12, 20.8, 8.4, 180, 360, high=5.4))
+    """A star above two lines in the middle, like the names at the end of a film."""
+    star = [(12 + away * math.sin(math.pi * i / 5), 8.2 - away * math.cos(math.pi * i / 5))
+            for i in range(10) for away in [2.7 if i % 2 else 5.2]]
+    closed(d, rounded(star, 0.3))
+    d.line([(5, 16.4), (19, 16.4)], [(8, 20.8), (16, 20.8)])
 
 
 def ad(d):

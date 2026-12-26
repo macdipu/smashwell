@@ -124,7 +124,7 @@ blender --background --factory-startup --python-exit-code 1 \
 - **One family:** every line is 14 px wide with round ends, 1.75 dp when the icon is 24 dp. Closed shapes have a fill of 28%, like the marks of the power-ups in the app.
 - **The app gives the colour.** A file is white with only opacity in it. Draw it in `text` on a dark button, in `fill` on a part filled with `line`, and in `quietLine` when it is off. Draw it at least 24 dp large and with `FilterQuality.medium`, or the lines get rough when the picture is made smaller.
 - **No glow in the file.** It would look like dirt when the icon is dark on a bright part. Where a button glows, the app paints the glow, as it does for lines and the name.
-- **No icon for off:** the switch and the word beside it show the state.
+- **No icon for off:** the switch and the word beside it show the state. The slash of `motion` does not mean off: it is part of the sign for "Reduced motion", less movement. It stays the same whether the switch is on or off, and always stands beside those words.
 - **Feather, Burst and Rain** are worked out from the models in `lib/items.py`, seen from above.
 
 Look at all of them together at 24, 48 and 96 px, on the darkest and brightest colours of the 24 worlds and on the weakest pair:
@@ -133,6 +133,8 @@ Look at all of them together at 24, 48 and 96 px, on the darkest and brightest c
 blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/preview_ui.py -- --dir build/assets --out build/previews
 ```
+
+With `--blind 1` it writes `blind/sheet.png` instead, with numbers for names and in mixed order, and the answers in `key/key.txt`. Give only the sheet to whoever has to say what the icons mean.
 
 **Plain versions** are made by `fallback/make_icon.py`, with the same arguments, files and rules. They have lines only.
 
@@ -151,9 +153,9 @@ blender --background --factory-startup --python-exit-code 1 \
 | sound | Speaker with two waves | Speaker with one wave |
 | music | Two notes with a beam | One note |
 | vibration | Phone that shakes | Phone between two lines |
-| motion | Ball that flies | Three waves |
+| motion | Ball that flies, crossed out | The same with one line behind the ball, without fill |
 | privacy | Shield with a tick | Eye, crossed out |
-| credits | Page with lines in the middle | Person |
+| credits | The letter i in a circle | Star above two lines |
 | ad | Screen on a foot, with a triangle | The same without a foot |
 | feather | The model, with two splits | Without splits or fill |
 | burst | The model | Without fill |

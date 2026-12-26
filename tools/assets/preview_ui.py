@@ -8,11 +8,16 @@ ui_icons.png has three parts, each with all icons:
 - Bright: `fill` on the brightest `line`, as on a switch that is on.
 - Weak: `quietLine` on the lightest fill, with white behind it, in the world where they differ the
   least. This is a switch that is off, at its worst.
-ui_icons_24.png is the 24 px of the first two parts, 5 times larger.
+ui_icons_24.png is the 24 px of the three parts, 5 times larger.
+
+--blind SEED writes a sheet for somebody who must say what each icon means, without being told: the
+same as ui_icons_24.png in mixed order, with numbers instead of names. It is blind/sheet.png in the
+folder of --out. The answers are in key/key.txt, so that nobody sees them by listing the folder.
 """
 
 import argparse
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -116,6 +121,7 @@ def main():
     parser.add_argument("--dir", type=tools.folder, default=asset_config.REPO / "build" / "assets")
     parser.add_argument("--out", type=tools.folder,
                         default=asset_config.REPO / "build" / "previews")
+    parser.add_argument("--blind", type=int, metavar="SEED", help="only the sheet without names")
     args = parser.parse_args(tools.script_args())
     style, _ = asset_config.load()
     alphas = {}
@@ -124,8 +130,17 @@ def main():
         alphas[kind] = np.array(rows, float)[:, 3::4] / 255
     args.out.mkdir(parents=True, exist_ok=True)
     parts = grounds(style)
+    if args.blind is not None:
+        order = random.Random(args.blind).sample(list(alphas), len(alphas))
+        for folder in ("blind", "key"):
+            (args.out / folder).mkdir(exist_ok=True)
+        larger({str(n): alphas[kind] for n, kind in enumerate(order, 1)}, parts,
+               args.out / "blind" / "sheet.png")
+        key = "".join(f"{n} {kind}\n" for n, kind in enumerate(order, 1))
+        (args.out / "key" / "key.txt").write_text(key, encoding="utf-8")
+        return
     sheet(alphas, parts, args.out / "ui_icons.png")
-    larger(alphas, parts[:2], args.out / "ui_icons_24.png")
+    larger(alphas, parts, args.out / "ui_icons_24.png")
 
 
 if __name__ == "__main__":

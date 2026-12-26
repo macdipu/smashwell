@@ -203,9 +203,13 @@ def vibration(d):
 
 
 def motion(d):
-    """A ball that flies, with lines behind it."""
-    d.shape(arc(15.2, 12, 5.9, 0, 360)[:-1])
-    d.line([(4.6, 7.4), (8.4, 7.4)], [(2.9, 12), (6, 12)], [(4.6, 16.6), (8.4, 16.6)])
+    """Less motion: a ball that flies, crossed out. The line across is part of the sign, whether the
+    setting is on or off."""
+    d.shape(arc(15, 12, 6.1, 0, 360)[:-1])
+    d.line([(2.9, 8.2), (6.2, 8.2)], [(2.9, 13), (5.3, 13)])
+    across = [(6.6, 20.8), (21.1, 3.2)]
+    d.clear(across, 1.4)
+    d.line(across)
 
 
 def privacy(d):
@@ -216,9 +220,9 @@ def privacy(d):
 
 
 def credits(d):
-    """A page with names in the middle, like the end of a film."""
-    d.shape(box(4.4, 2.9, 19.6, 21.1, 2.2))
-    d.line([(10.4, 7.4), (13.6, 7.4)], [(8.6, 12), (15.4, 12)], [(9.7, 16.6), (14.3, 16.6)])
+    """The letter i in a circle: about this game."""
+    d.shape(arc(12, 12, 9.1, 0, 360)[:-1])
+    d.line([(12, 11.2), (12, 16.6)], [(12, 7.3), (12, 7.4)])
 
 
 def ad(d):
