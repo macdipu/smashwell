@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | Segments can have a last world, `maxWorld`. All 47 of worlds 1 and 2 end with world 12, and Endless counts as world 24 for both limits | Worlds 1 to 12 stay as they were measured. Later worlds use 43 to 47 segments fewer, about 200 |
+| 2026-12-26 | `w16_thick_far_pair` is there for room 5 of the late worlds. World 24 needs its safe room in 0.08 to 0.12% of its rooms, which settles the row that accepted 1.005%. Open: it is in about half of the rooms from world 16 on and in 67% of Endless, so a second one like it would help variety | Most thick glass of room 5 must come near its end, and few segments bring enough |
 | 2026-12-26 | The app plays the rooms of `RunRooms`, and `KitLibrary.made` is `{2}`, so world 2 is drawn as Moss Valley. This replaces the row that kept open worlds off. The owner has not judged the look yet: to take it back, revert 5de8a91 and 6d331c1 and the sentence in `docs/architecture.md` | Real rooms make the border a real one |
 | 2026-12-26 | The loop of the next world loads from room 5 on. This replaces the row of 2026-12-25 that loaded it on entering the world | On an emulator a loop takes 31 s to decode, so the old one played far into the new world. Now it is ready about 28 s before the border |
 | 2026-12-26 | A level file that is broken or missing is left out and logged. If a room still cannot be built, a plain room made in code takes its place, with the right world, depth and speed and the number of panes and gems of the budget | A run never breaks, and it can still be lost. A test in `check.sh` fails if a shipped file is broken |

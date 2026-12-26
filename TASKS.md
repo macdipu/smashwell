@@ -141,8 +141,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Make a safe room for each room and one for Endless. World 1 needs segments with 2 panes, with gems only, and of 8 to 9 m. See T021.
   - Made again since 2026-12-26, because the branch `t022-segments` never reached GitHub. Its first version had 56 segments and 13 safe rooms, passed 10,000 rooms per world, and left the simulated player about 4 to 5 balls a room above the budget.
   - On `main`: 47 segments and 12 safe rooms. 10,000 rooms per world pass without a safe room, and so did 59,976 more in the review. `RunRooms` plays from world 1 into Endless. Reviewed. Not met: the simulated player ends 3.6 to 8.4 balls a room above the budget, so the owner has to choose. Those tests are skipped and marked NOT MET. 1,284 core tests passed.
-- [~] **T022b Last world of a segment** · game-core, then level-designer · needs the segments of T022 · levels
+- [x] **T022b Last world of a segment** · game-core, then level-designer · needs the segments of T022 · levels
   - Accept: a segment can say in which world it is used last, with tests, and world 24 needs its safe room in clearly under 1% of 20,000 rooms with seeds outside the tests.
+  - Result: `maxWorld`, and one new segment with thick glass. World 24 needs its safe room in 0.077% of 60,000 rooms of the review, before 1.05%. Rooms of worlds 1 to 12 are unchanged, in 108,000 rooms. Tightest now is world 23 with 0.36%. Reviewed, 11 of 11 planted faults caught. 1,294 core tests passed.
 - [x] **T022c The app plays the real rooms** · app-ui · needs the segments of T022, T029c · levels, architecture
   - Accept: a run goes through built rooms from world 1 on, into world 2 and later ones, with events, music, saving and game over working. Shown on an emulator.
   - List `assets/levels/safe/` in `pubspec.yaml`, load all segments but `w01_room.json`, make one `RoomBuilder`, give `RunRooms.planOf` to `WellGameSim`, and call `RunRooms.prepare()` in each frame. Then set `KitLibrary.made` to `{2}`.

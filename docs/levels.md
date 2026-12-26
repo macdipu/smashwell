@@ -187,7 +187,7 @@ Worlds 13 to 24 and Endless use the segments of worlds 3 to 12, and have few of 
 
 Worlds 1 and 2 have 27 and 20 segments of their own. They also come in later worlds, as 37% of the segments of a room in world 3, 13% in world 7 and 2% in world 12. World 12 is their last (`maxWorld`): they have no thick glass, which the fast worlds need most. When you add or change a segment, measure the later worlds again (`game_rooms_later_test.dart` with `--run-skipped`):
 
-- Room 5 is tight in worlds 16, 17, 18 and 24. Most of its thick panes must come near the end, and most tries fail in the last tenth of the room, because few segments have enough thick glass for the space that is left. `w16_thick_far_pair`, two thick panes and nothing else, is for this. With it, world 24 needs its safe room in about 0.1% of its rooms instead of about 1%. Taking out the segments of worlds 1 and 2 alone does little. The limit is 1%.
+- Room 5 is tight in worlds 16, 17, 18 and 24. Most of its thick panes must come near the end, and most tries fail in the last tenth of the room, because few segments have enough thick glass for the space that is left. `w16_thick_far_pair`, two thick panes and nothing else, is for this. With it, world 24 needs its safe room in about 0.1% of its rooms instead of about 1%. Taking out the segments of worlds 1 and 2 alone brings it only to about 0.7%. The limit is 1%.
 - Do not make a segment with more of something, in all or per metre, than the segments of later worlds have. The room for an uneven spread follows from the densest segment, so one with three gap panes made room 1 of world 13 fail in 6% of runs instead of 1.6%.
 
 The fairness check still judges one room at a time. The same segment can end one room and begin the next.
