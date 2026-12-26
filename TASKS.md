@@ -219,8 +219,14 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029h Glass edges in Moss Valley** · renderer · needs T029g · style, architecture
   - Accept: the edge of flat glass has at least 0.25 in rooms 1 to 5 of w02 too, in a scan of all of them, and the look stays the same at a glance.
   - Result: at least 0.2541 in rooms 1 to 5 for panes 6 m away or further, in 4,250 values. Before, 100 of 2,760 were under 0.25. The scenery is a little darker, by about 0.02 in OKLab, and Test is unchanged after its first 3 s. No extra draw calls. The owner has pictures and has not answered yet. Not run on a phone.
-- [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
+- [x] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
   - Accept: the same seed and room always give the same world, 10,000 seeds in a row pass the contrast limits for glass and gems, and pictures of 24 of them look different.
+  - Result: each room of Endless is a world from the seed, the same in Dart and `looks.py`. 10,000 seeds pass, and 116,000 other worlds in the review. The nearest is jade, at its limit of 0.15 open and 0.14 walled. 24 in a row look different. All are walled until kits are made. Not run on a phone.
+  - When the third kit is made, run `endless_test.dart` with `--dart-define=ENDLESS_WORLDS=24` and look at worlds that mix kits.
+- [ ] **T029i Names of endless worlds** · app-ui · needs T029d · style, ui
+  - Accept: Game over names the endless world by a word for its light and one for its kit, from the translation file.
+- [ ] **T029j Music of Endless** · app-ui · needs T029d · audio
+  - Accept: `docs/audio.md` says which loop a room of Endless plays, and the app plays it. Now all rooms play `music_w00`.
 - [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
   - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
   - Set Endless to start at 12 m/s, or it is slower than world 24.
