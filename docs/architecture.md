@@ -155,21 +155,21 @@ The app draws the scene at the full size of the screen: `Flame3dSceneRenderer.re
 
 | What | Limit | 1080 pixels | 360 pixels |
 | --- | --- | --- | --- |
-| Ball, w02 | 0.22 | 0.345, 0.406, 0.431 | 0.311, 0.415, 0.341 |
-| Ball on flat glass, w02 | 0.22 | 0.269, 0.402, 0.385 | 0.246, 0.378, 0.299 |
-| Ball, w12 | 0.22 | 0.367, 0.461, 0.470 | 0.333, 0.451, 0.376 |
-| Ball on Heart glass, w12 | 0.22 | 0.269, 0.420, 0.392 | 0.246, 0.398, 0.309 |
-| Edge of flat glass, w02 | 0.25 | 0.265, 0.349, 0.387 | just under 0.25, 0.292, 0.328 |
-| Edge of Heart glass, w12 | 0.25 | 0.362, 0.567, 0.704 | 0.353, 0.526, 0.593 |
+| Ball, w02 | 0.22 | 0.337, 0.405, 0.428 | 0.311, 0.415, 0.341 |
+| Ball on flat glass, w02 | 0.22 | 0.264, 0.401, 0.385 | 0.246, 0.378, 0.299 |
+| Ball, w12 | 0.22 | 0.359, 0.459, 0.468 | 0.333, 0.451, 0.376 |
+| Ball on Heart glass, w12 | 0.22 | 0.266, 0.420, 0.391 | 0.246, 0.398, 0.309 |
+| Edge of flat glass, w02 | 0.25 | 0.265, 0.340, 0.386 | just under 0.25, 0.292, 0.328 |
+| Edge of Heart glass, w12 | 0.25 | 0.366, 0.554, 0.704 | 0.353, 0.526, 0.593 |
 
 Gems and power-ups need 0.14. This is the lowest of their values at 7, 15 and 30 m, always the one at 7 m, at 1080 pixels. The glass is a flat pane 1.5 m below or above them, and world 1 is the walled well:
 
 | What | w01 alone, on glass, behind glass | w02 | Colours of w12 |
 | --- | --- | --- | --- |
-| Amber | 0.349, 0.277, 0.267 | 0.445, 0.343, 0.334 | 0.495, 0.364, 0.366 |
-| Jade | 0.238, 0.174, 0.174 | 0.379, 0.274, 0.278 | 0.333, 0.229, 0.246 |
-| Star | 0.301, 0.226, 0.193 | 0.374, 0.247, 0.253 | 0.370, 0.217, 0.238 |
-| Feather | 0.372, 0.266, 0.276 | 0.410, 0.305, 0.308 | 0.526, 0.383, 0.385 |
+| Amber | 0.349, 0.277, 0.267 | 0.425, 0.332, 0.322 | 0.474, 0.351, 0.352 |
+| Jade | 0.238, 0.174, 0.174 | 0.363, 0.268, 0.268 | 0.324, 0.225, 0.240 |
+| Star | 0.301, 0.226, 0.193 | 0.374, 0.247, 0.253 | 0.335, 0.206, 0.216 |
+| Feather | 0.372, 0.266, 0.276 | 0.389, 0.290, 0.294 | 0.518, 0.377, 0.380 |
 
 The 360 pixels are from before the second light led (T029g) and surfaces were made darker (T029h). Both tables come from four places in each measured room, so they are samples and not the lowest of a world.
 
