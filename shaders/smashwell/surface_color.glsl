@@ -223,9 +223,9 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     rgb = mix(look.edge_color.rgb, vec3(1.0), hot) * (0.4 + 0.6 * hot);
     return vec4(rgb * fade, 0.4 * fade);
   } else if (isSurface(RIM)) {
-    // A larger copy of the gem behind it, all in edge_color.
+    // A larger copy of the gem behind it, all in edge_color. Its fade is the
+    // alpha of color.
     rgb = look.edge_color.rgb;
-    alpha = 1.0;
     fog *= fog;
   }
 

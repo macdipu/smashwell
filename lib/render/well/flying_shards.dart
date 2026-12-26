@@ -58,8 +58,8 @@ class FlyingShards {
   /// a gem hides more, because it is not clear.
   static const _nearest = 0.08;
   static const _nearFade = 0.3;
-  static const _nearestGem = 0.4;
-  static const _nearGemFade = 0.8;
+  static const nearestGem = 0.4;
+  static const nearGemFade = 0.8;
 
   final List<SceneSlot> _slots;
   final IrisBlades _blades;
@@ -141,8 +141,8 @@ class FlyingShards {
       ..x = gem.x + besideX
       ..z = gem.z + besideZ
       ..depth = gem.depth - flight.fileUp
-      ..nearest = _nearestGem
-      ..nearFade = _nearGemFade
+      ..nearest = nearestGem
+      ..nearFade = nearGemFade
       // Away from the middle, but near the wall inwards, like glass.
       ..speedX = _gemOutward * besideX / (beside + 0.01) - _gemInward * gem.x
       ..speedZ = _gemOutward * besideZ / (beside + 0.01) - _gemInward * gem.z

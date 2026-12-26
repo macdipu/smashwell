@@ -8,6 +8,7 @@ import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/glints.dart';
 import 'package:smashwell/render/well/iris_panes.dart';
+import 'package:smashwell/render/well/leaving_rims.dart';
 import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
 import 'package:smashwell/render/well/well_models.dart';
@@ -55,6 +56,7 @@ class WellScene {
       _balance.irisBlades,
       gravity: _balance.physics.ballGravity,
     );
+    _rims = LeavingRims(slots(LeavingRims.capacity));
     _glints = Glints(
       _renderer,
       _models.glints,
@@ -94,6 +96,7 @@ class WellScene {
   late final PaneRemains _remains;
   late final Obstacles _obstacles;
   late final FlyingShards _shards;
+  late final LeavingRims _rims;
   late final Glints _glints;
 
   /// Steps since [restart]. The run's own count stops when the run ends, but
@@ -143,6 +146,7 @@ class WellScene {
     _ballIds.fillRange(0, maxLiveBalls, -1);
     _newBalls.fillRange(0, maxLiveBalls, false);
     _shards.clear();
+    _rims.clear();
     _glints.clear();
     _remains.clear();
     _obstacles.clear();
@@ -218,6 +222,10 @@ class WellScene {
 
   void _releaseGem(GemBroken event) {
     final now = _steps / stepsPerSecond;
+    final turn = _gemTurn(event.gemId, now);
+    if (event.kind == surroundings.gemNeedingRim) {
+      _rims.release(event, _models.gem(event.kind), turn: turn, now: now);
+    }
     for (var piece = 0; piece < WellModels.gemPieces; piece++) {
       if (!_flies(piece)) continue;
       _shards.releaseGem(
@@ -225,7 +233,7 @@ class WellScene {
         piece: piece,
         model: _models.brokenGem(event.kind),
         look: ItemLooks.gemPieces[event.kind.index],
-        turn: _gemTurn(event.gemId, now),
+        turn: turn,
         now: now,
       );
     }
@@ -281,6 +289,7 @@ class WellScene {
     _drawPowerUps(state, camera, now);
     _drawBalls(state, camera, mix);
     _shards.draw(now: now, cameraDepth: camera);
+    _rims.draw(now: now, cameraDepth: camera);
     _glints.draw(now: now, cameraDepth: camera);
   }
 

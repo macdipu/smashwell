@@ -229,6 +229,11 @@ class ModelShape {
   late final Matrix4 restTurn = restTransform.clone()
     ..setTranslationRaw(0, 0, 0);
 
+  /// Where the light of a gem is, and how far it reaches. The pieces of a gem
+  /// share the light of the whole one: see [LoadedModel].
+  late Vector3 heart = center;
+  late double glowReach = radius;
+
   int get triangleCount => surface.indexCount ~/ 3;
 
   double _measureRadius() {
@@ -247,7 +252,44 @@ class ModelShape {
 }
 
 class LoadedModel implements SceneModel {
-  LoadedModel(this.shapes);
+  LoadedModel(this.shapes) {
+    if (shapes.length > 1) _shareHeart();
+  }
+
+  /// Gives all shapes one [ModelShape.heart], the middle of the whole file.
+  /// Each piece of a gem then keeps the colours it had before the gem broke.
+  void _shareHeart() {
+    final box = Aabb3();
+    final corner = Vector3.zero();
+    void eachCorner(void Function() use) {
+      for (final shape in shapes) {
+        final at = shape.surface.positions;
+        for (var i = 0; i < at.length; i += 3) {
+          corner.setValues(at[i], at[i + 1], at[i + 2]);
+          shape.restTransform.transform3(corner);
+          use();
+        }
+      }
+    }
+
+    var isFirst = true;
+    eachCorner(() {
+      if (isFirst) box.setCenterAndHalfExtents(corner, Vector3.zero());
+      isFirst = false;
+      box.hullPoint(corner);
+    });
+    final middle = box.center;
+    var longest = 0.0;
+    eachCorner(() {
+      longest = math.max(longest, corner.distanceToSquared(middle));
+    });
+    for (final shape in shapes) {
+      shape
+        ..heart = Matrix4.inverted(shape.restTransform)
+            .transform3(middle.clone())
+        ..glowReach = math.sqrt(longest);
+    }
+  }
 
   final List<ModelShape> shapes;
 
@@ -351,6 +393,11 @@ class PlacedPart implements ScenePart {
 
   void writeCenter(Vector3 out) {
     out.setFrom(shape.center);
+    matrix.transform3(out);
+  }
+
+  void writeHeart(Vector3 out) {
+    out.setFrom(shape.heart);
     matrix.transform3(out);
   }
 }

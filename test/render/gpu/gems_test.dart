@@ -2,10 +2,12 @@
 // pixels and in real rooms. Pictures come with --dart-define=PICTURES=<folder>.
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -39,6 +41,38 @@ void main() {
         i,
   };
 
+  /// How far [pixels] of two pictures are from each other, on average.
+  double meanChange(ByteData a, ByteData b, Set<int> pixels) {
+    Color at(ByteData image, int i) => Color.fromARGB(
+      255,
+      image.getUint8(4 * i),
+      image.getUint8(4 * i + 1),
+      image.getUint8(4 * i + 2),
+    );
+    var sum = 0.0;
+    for (final i in pixels) {
+      sum += colourDistance(at(a, i), at(b, i));
+    }
+    return sum / pixels.length;
+  }
+
+  /// The picture as it is now, but without the rims of broken gems.
+  Future<ByteData> withoutRims(OpenStage stage) async {
+    final shown = [
+      for (final slot in stage.renderer.slots)
+        if (slot.visible && slot.look.rimOnly) slot,
+    ];
+    expect(shown, isNotEmpty);
+    for (final slot in shown) {
+      slot.visible = false;
+    }
+    final image = await stage.picture();
+    for (final slot in shown) {
+      slot.visible = true;
+    }
+    return image;
+  }
+
   /// A gem that breaks in the next step.
   GemBroken hit(FakeGem gem) => GemBroken(
     gemId: gem.id,
@@ -54,31 +88,63 @@ void main() {
   stageTest('nothing jumps when a gem breaks, and then it flies apart', {}, (
     stage,
   ) async {
-    for (final kind in GemKind.values) {
+    for (final (world, kind) in [
+      for (final kind in GemKind.values) (1, kind),
+      // With a white rim.
+      (2, GemKind.jade),
+      (7, GemKind.jade),
+      (11, GemKind.star),
+      (12, GemKind.amber),
+    ]) {
+      final where = 'world $world, ${kind.name}';
+      final rims = world == 1 ? 0 : 1;
       stage.scene.restart();
-      final state = openState(world: 1, start: 0, into: 10);
+      final state = openState(world: world, start: 0, into: 10);
       final camera = state.cameraDepth;
       final empty = await stage.draw(state);
       final calls = stage.calls;
       final gem = FakeGem(id: 5, depth: camera + 4, x: 0.5, z: 0.4, kind: kind);
       state.gems.add(gem);
       stage.scene.afterStep(state, const []);
-      final whole = changed(empty, await stage.draw(state));
+      final before = await stage.draw(state, 'break_w${world}_before');
+      final whole = changed(empty, before);
       expect(whole.length, greaterThan(3000));
+      expect(stage.calls - calls, 1 + rims);
 
       stage.scene.restart();
       gem.isBroken = true;
       stage.scene.afterStep(state, [hit(gem)]);
-      final broken = changed(empty, await stage.draw(state));
+      final after = await stage.draw(state, 'break_w${world}_0');
+      final broken = changed(empty, after);
       expect(
         whole.difference(broken).length + broken.difference(whole).length,
         lessThan(whole.length * 0.03),
-        reason: '${kind.name}: the same outline',
+        reason: '$where: the same outline',
       );
-      // Each piece costs one draw call, at the hit and while it fades.
-      expect(stage.calls - calls, WellModels.gemPieces);
+      final shift = meanChange(before, after, whole);
+      debugPrint('$where: the colours shift by ${shift.toStringAsFixed(3)}');
+      expect(shift, lessThan(0.02), reason: '$where: the same colours');
+      // Each piece costs one draw call, at the hit and while it fades, and a
+      // rim that leaves costs one more.
+      expect(stage.calls - calls, WellModels.gemPieces + rims);
 
-      for (var i = 0; i < 18; i++) {
+      // What the rim adds to the picture gets less in every step.
+      if (rims > 0) {
+        var image = after;
+        var last = double.infinity;
+        for (var i = 0; i < 5; i++) {
+          final without = await withoutRims(stage);
+          final edge = changed(without, image);
+          final now = edge.length * meanChange(without, image, edge);
+          debugPrint('$where, step $i: rim ${now.round()}');
+          expect(now, lessThan(last), reason: '$where, step $i');
+          last = now;
+          stage.scene.afterStep(state, const []);
+          image = await stage.draw(state, 'break_w${world}_${i + 1}');
+        }
+        expect(stage.calls - calls, WellModels.gemPieces);
+      }
+      for (var i = rims * 5; i < 18; i++) {
         stage.scene.afterStep(state, const []);
       }
       final flying = changed(empty, await stage.draw(state));
@@ -94,6 +160,58 @@ void main() {
       }
       expect(changed(empty, await stage.draw(state)), isEmpty);
     }
+  });
+
+  // The worst case of all gems in the walled worlds 1 to 12: dark blue walls
+  // are close to jade in the shade, and glass above it makes both paler.
+  stageTest('jade stands out under glass in the walled world 7', {}, (
+    stage,
+  ) async {
+    stage.lookClosely();
+    const down = 7.0;
+    var least = double.infinity;
+    for (final into in [40.0, 63.0]) {
+      FakeState state() =>
+          openState(world: 7, start: 0, into: into)
+            ..panes.add(FakePane(id: 1, depth: into + down - 1.5));
+      stage.scene.restart();
+      final behind = await stage.draw(state());
+      for (var turn = 0; turn < 4; turn++) {
+        final places = [
+          for (var i = 0; i < 6; i++)
+            (
+              x: 1.6 * math.sin((i + turn / 2) * math.pi / 3),
+              z: -1.6 * math.cos((i + turn / 2) * math.pi / 3),
+            ),
+        ];
+        final image = await stage.draw(
+          state()
+            ..gems.addAll([
+              for (final (:x, :z) in places)
+                FakeGem(
+                  id: turn,
+                  depth: into + down,
+                  x: x,
+                  z: z,
+                  kind: GemKind.jade,
+                ),
+            ]),
+        );
+        for (final (:x, :z) in places) {
+          final value = stage.contrast(
+            behind,
+            image,
+            down,
+            x: x,
+            z: z,
+            within: 0.7,
+          );
+          least = math.min(least, value);
+        }
+      }
+    }
+    debugPrint('jade under glass in world 7: ${least.toStringAsFixed(3)}');
+    expect(least, greaterThan(0.16));
   });
 
   stageTest('the outlines tell all gems and the Feather apart', {}, (

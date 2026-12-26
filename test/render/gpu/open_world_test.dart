@@ -131,8 +131,9 @@ void main() {
       most = _larger(most, all);
       land = _larger(land, cost);
 
-      // The same with pieces of gems instead of glass, at the hit and later.
-      for (final steps in [0, 12]) {
+      // The same with pieces of gems instead of glass: at the hit, while rims
+      // fade, and later.
+      for (final steps in [0, 2, 12]) {
         stage.scene.restart();
         final state = openState(room: 3, start: start, into: into);
         _fillAll(state);

@@ -222,12 +222,13 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 
 - **Broken gems:** `FlyingShards` holds the 8 pieces of a gem in the same pool of 60 as glass, so gems add no draw calls to the fullest frame. They start exactly where they were in the whole gem, at its turn and height. `SceneModel.originOf` has `up` for this, because the origins of the pieces are not level.
 - **Too many at once:** if more shards and pieces come loose in one step than fit, each pane and gem shows the same share of its own. Across steps the oldest go first, as before.
-- **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call.
+- **Their look:** the finish `gem` without a rim. Only the near side of a fading piece is drawn, so each costs one draw call. All pieces share the glow of the whole gem (`ModelShape.heart`), so at the hit their colours differ from the gem by 0.002 in OKLab at most.
+- **The rim of a broken gem:** `LeavingRims` keeps the white rim where the gem was and fades it within 5 steps, so that it does not vanish at the hit. It has 8 places and costs one draw call for each gem that had a rim. `SceneLook.rimOnly` draws a rim without its shape, and only such a rim can fade.
 - **Near the camera** a piece hides more than clear glass. So it is gone at 0.4 m and fully there at 1.2 m.
 - **Reduced motion** keeps the pieces, like shards, because they show what broke.
-- **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape. The lowest of 12 worlds is 0.220, jade behind three panes in w07, and 0.14 is needed. `_gemLimits` in `well_scene_test.dart` was lowered for these two.
+- **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape, and `_gemLimits` in `well_scene_test.dart` was lowered for these two. The needed 0.14 was measured for all gems in worlds 1 to 12 at 1080 px, 7 m away, alone and with flat glass 1.5 m above or below, in 24 turns and 12 places. Only jade in w07 was under it, with 0.128 under glass. It now has a white rim there and 0.171. The lowest others are jade in w01 and w12 with 0.149. The rule is `gemRim.also` in `style.json`: a gem also gets the rim if it is under 0.15 from the walls as the game shows them. A test measures jade in w07 under glass.
 
-The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 186 and 51,426 with pieces of gems instead. The limits are 200 and 60,000.
+The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 189 and 51,618 with pieces of gems and their rims instead. The limits are 200 and 60,000.
 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 

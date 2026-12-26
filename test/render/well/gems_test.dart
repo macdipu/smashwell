@@ -364,6 +364,103 @@ void main() {
     }
   });
 
+  group('the rim of a gem that needs one', () {
+    List<SlotPart> rims() => [
+      for (final slot in renderer.slots)
+        if (slot.visible && slot.look.rimOnly) slot,
+    ];
+
+    /// The game shows a gem before it can be hit.
+    FakeSim inWorld(int world, List<List<FakeGem>> hits) {
+      final sim = breaker(hits)..state.world = world;
+      scene.draw(sim.state, 1);
+      return sim;
+    }
+
+    test('stays where it was at the hit, and fades within 5 steps', () {
+      final gem = FakeGem(id: 7, depth: 9, x: 1.4, z: -0.6, kind: GemKind.star);
+      final sim = inWorld(11, [
+        [],
+        [gem],
+      ]);
+      step(sim);
+      scene.draw(sim.state, 1);
+      final whole = renderer.showing(models.gem(gem.kind)).single;
+      expect(whole.look.rimWidth, greaterThan(0));
+      expect(rims(), isEmpty);
+      final before = whole.matrix.clone();
+      step(sim);
+      // The picture right after the step before the hit.
+      scene.draw(sim.state, 0);
+      final rim = rims().single;
+      expect(rim.look.rimWidth, whole.look.rimWidth);
+      expect(rim.look.edgeColor, whole.look.edgeColor);
+      expect(rim.fade, 1);
+      for (var i = 0; i < 16; i++) {
+        expect(rim.matrix.storage[i], closeTo(before.storage[i], 0.03));
+      }
+      var last = 1.0;
+      for (var i = 0; i < 5; i++) {
+        scene.draw(sim.state, 1);
+        if (rims().isEmpty) break;
+        if (i > 0) expect(rim.fade, lessThan(last));
+        last = rim.fade;
+        step(sim);
+      }
+      scene.draw(sim.state, 1);
+      expect(rims(), isEmpty);
+      expect(pieces(), hasLength(8));
+    });
+
+    test('is not there for other gems and other worlds', () {
+      for (final (world, kind) in [(1, GemKind.jade), (11, GemKind.amber)]) {
+        scene.restart();
+        final sim = inWorld(world, [
+          [FakeGem(id: 1, depth: 9, kind: kind)],
+        ]);
+        step(sim);
+        scene.draw(sim.state, 1);
+        expect(pieces(), hasLength(8));
+        expect(rims(), isEmpty);
+      }
+    });
+
+    test('goes with a restart, and near the camera', () {
+      final sim = inWorld(11, [
+        [FakeGem(id: 1, depth: 9, kind: GemKind.star)],
+      ]);
+      step(sim);
+      void cameraAt(double depth) {
+        sim.state
+          ..cameraDepth = depth
+          ..previousCameraDepth = depth;
+        scene.draw(sim.state, 1);
+      }
+
+      cameraAt(8.7);
+      expect(rims(), isEmpty);
+      cameraAt(8.2);
+      expect(rims().single.fade, inExclusiveRange(0, 0.7));
+      scene.restart();
+      expect(rims(), isEmpty);
+      scene.draw(FakeState(), 0);
+      expect(rims(), isEmpty);
+    });
+
+    test('takes the place of the oldest when 9 gems break at once', () {
+      final sim = inWorld(11, [
+        [
+          for (var i = 0; i < 9; i++)
+            FakeGem(id: i, depth: 9.0 + i, kind: GemKind.star),
+        ],
+      ]);
+      step(sim);
+      scene.draw(sim.state, 1);
+      final depths = [for (final rim in rims()) placeOf(rim).y.round()]..sort();
+      expect(depths, [for (var i = 1; i < 9; i++) 9 + i]);
+    });
+  });
+
   test('they are never large in front of the camera', () {
     final sim = breaker([
       [FakeGem(id: 1, depth: 9)],

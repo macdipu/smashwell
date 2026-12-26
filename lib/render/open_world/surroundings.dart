@@ -54,6 +54,10 @@ class Surroundings {
   WorldLook get look => _look!;
   WorldLook? _look;
 
+  /// The gem that has a rim now, if any. Nothing has one before the first
+  /// [draw].
+  GemKind? get gemNeedingRim => _look?.gemNeedingRim;
+
   /// What the last [draw] left of the triangles for open worlds.
   int get trianglesLeft => _allowance.triangles;
 

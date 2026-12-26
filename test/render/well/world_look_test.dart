@@ -49,7 +49,8 @@ void main() {
         expect(gem.color, _color(entry('gems', kind.name), 'colour'));
         expect(
           gem.rimWidth > 0,
-          (wanted['gemsNeedingRim'] as List).contains(kind.name),
+          (wanted['gemsNeedingRim'] as List).contains(kind.name) ||
+              ((style['gemRim'] as _Json)['also'] as _Json)[key] == kind.name,
           reason: '$key ${kind.name}',
         );
         expect(gem.edgeColor, _color(style['gemRim'] as _Json, 'colour'));
