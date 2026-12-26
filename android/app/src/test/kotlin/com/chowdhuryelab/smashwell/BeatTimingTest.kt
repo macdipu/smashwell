@@ -12,8 +12,8 @@ private const val RATE = LoopFormat.RATE
 
 /**
  * A phone that plays [speed] times as fast as its other clock says, and is heard [delayMs] after
- * its start. It remembers what it was given until that is heard. Now and then it tells a
- * time that is 0.3 s wrong, and then less and less, as the emulator does.
+ * its start. It remembers what it was given until that is heard. The times it tells
+ * are up to 10 ms off, each comes twice, and every 4 s they are 0.3 s wrong for half a second.
  */
 private class PhoneOutput(
     private val time: FakeTime,
@@ -24,7 +24,7 @@ private class PhoneOutput(
     private var began = 0L
     private var written = 0L
     private var asked = 0
-    private var wrongMs = 0L
+    private val told = AudioTimestamp()
 
     override val underruns = 0
 
@@ -40,9 +40,13 @@ private class PhoneOutput(
     override fun setVolume(volume: Float) = Unit
 
     override fun readTime(stamp: AudioTimestamp): Boolean {
-        wrongMs = if (++asked % 100 == 0) 300 else maxOf(0, wrongMs - 20)
-        stamp.nanoTime = time.nanos() - wrongMs * 1_000_000
-        stamp.framePosition = heard()
+        if (asked++ % 2 == 0) {
+            val wrongMs = if (asked % 200 in 100..124) 300 else asked / 2 % 5 * 5 - 10
+            told.nanoTime = time.nanos() - wrongMs * 1_000_000L
+            told.framePosition = heard()
+        }
+        stamp.nanoTime = told.nanoTime
+        stamp.framePosition = told.framePosition
         return stamp.framePosition > 0
     }
 
@@ -85,6 +89,7 @@ private class PhoneRun(private val framesPerSecond: Int = 60) {
     private var part = 0.0
     private var frameAt = 0.0
     private var told = 0L
+    private var toldAt = 0.0
 
     /** Where the rules have the panes at [ms], in ms of the run. They are drawn one step later. */
     fun at(ms: Double) = (step + part) * STEP_MS + ms - frameAt
@@ -92,6 +97,7 @@ private class PhoneRun(private val framesPerSecond: Int = 60) {
     fun begin() {
         frameAt = 0.0
         told = step
+        toldAt = 0.0
     }
 
     /** The frame that is due at [ms]. Returns whether it tells the music where the run is. */
@@ -101,9 +107,11 @@ private class PhoneRun(private val framesPerSecond: Int = 60) {
         val due = part.toInt()
         part -= due
         step += minOf(due, 5)
-        val tells = step - told >= 30 || due > 5
-        if (tells) told = step
-        return tells
+        val lost = (ms - toldAt) / STEP_MS - (step - told)
+        if (step - told < 30 && lost < 0.9) return false
+        told = step
+        toldAt = ms
+        return true
     }
 
     /** Some frames take 2 to 5 times as long, as on a busy phone. No step is lost by that. */
@@ -143,8 +151,7 @@ class BeatTimingTest {
     ): DoubleArray {
         val time = FakeTime()
         val audio = FakeAudio()
-        // Or up to 83 ms later, with a late frame before it.
-            val end = seconds * 1_000
+        val end = seconds * 1_000
         val far = DoubleArray(end) { Double.NaN }
         lateinit var output: PhoneOutput
         run.begin()
@@ -219,7 +226,19 @@ class BeatTimingTest {
             assertTrue("the run lost 0.2 s", far.most(end, end + 200) > 150)
             val most = far.most(end + 1_000, end + 5_000)
             assertTrue("$most ms after the stall at $second s", most <= 50)
+            // Exactly there again, but for a part of a step and the uneven times.
+            val then = far.most(end + 1_000, end + 1_500)
+            assertTrue("$then ms", then <= PhoneRun.STEP_MS + 8)
         }
+    }
+
+    @Test
+    fun aStepLostEachSecondIsTooFarForLessThanATenthOfTheTime() {
+        // The frame takes 100 ms, and the run makes up 5 steps of 6..
+        val far = play(PhoneRun(), 60, stalls = (2..59).associateWith { 100 })
+        assertTrue("${far.most()} ms", far.most() <= 70)
+        val over = far.count { it > 50 }
+        assertTrue("$over ms are over 50", over < 5_900)
     }
 
     @Test

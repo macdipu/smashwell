@@ -9,6 +9,7 @@ import 'package:smashwell/app/audio/music_service.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../../render/well/fake_sim.dart' show FakeState;
 import '../../render/well/obstacle_room.dart';
 import 'fakes.dart' show FakeMusic;
 
@@ -36,6 +37,46 @@ void main() {
       expect(play.panes, greaterThan(10000));
     });
   }
+
+  test('a frame that loses only one step leaves the music within a step of '
+      'the run', () async {
+    final play = _Play(90);
+    await play.start();
+    for (var stall = 0; stall < 100; stall++) {
+      for (var i = 0; i < 20 + stall % 7; i++) {
+        play.frame(0);
+      }
+      // 0.1 s, of which the run makes up 5 steps.
+      play.frame(8);
+      expect(play.off.abs(), lessThan(1.001 * _microsPerStep));
+    }
+  });
+
+  testWidgets('the game tells the music when the frame is due, not when it is '
+      'called', (tester) async {
+    final player = FakeMusic();
+    final music = MusicService(player: player, worlds: 24);
+    addTearDown(music.dispose);
+    music.prepare();
+    await tester.pump();
+    final state = FakeState();
+    Future<Duration> frame(Duration after) async {
+      late Duration due;
+      tester.binding.scheduleFrameCallback((_) {
+        due = tester.binding.currentSystemFrameTimeStamp;
+        music.onFrame(state);
+      });
+      await tester.pump(after);
+      return due;
+    }
+
+    final first = await frame(const Duration(milliseconds: 20));
+    expect(player.syncs.single, (step: 0, at: first));
+    state.step = 30;
+    final second = await frame(const Duration(milliseconds: 500));
+    expect(second - first, const Duration(milliseconds: 500));
+    expect(player.syncs.last, (step: 30, at: second));
+  });
 
   test('a frame that loses steps tells the music at once', () async {
     final play = _Play(60);

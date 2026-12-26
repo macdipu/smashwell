@@ -144,6 +144,28 @@ class MusicRulesTest {
         assertEquals(FRAMES - 480, clock.frameAt(4_990_000_000))
     }
 
+    private fun heardStart(answers: List<Long>) = HeardStart().apply { answers.forEach(::add) }
+
+    @Test
+    fun whenTheMusicIsHeardIsTheMiddleOfTheLastAnswers() {
+        assertFalse(heardStart(List(HeardStart.LEAST - 1) { 7 }).isKnown)
+        assertEquals(7, heardStart(List(HeardStart.LEAST) { 7 }).nanos)
+        // Half a second of wrong ones, all the same, in one second or more of good ones.
+        val good = List(HeardStart.MOST) { 100L }
+        assertEquals(100, heardStart(good + List(25) { -900L } + good.take(5)).nanos)
+        // They never agree.
+        val uneven = heardStart(List(500) { if (it % 2 == 0) 100L else 106L })
+        assertTrue(uneven.nanos in 100..106)
+        assertEquals(6, uneven.spread)
+    }
+
+    @Test
+    fun anOutputThatIsHeardLaterFromNowOnIsBelievedAfterHalfTheAnswers() {
+        val good = List(1_000) { 100L }
+        assertEquals(100, heardStart(good + List(HeardStart.MOST / 2) { 260L }).nanos)
+        assertEquals(260, heardStart(good + List(HeardStart.MOST / 2 + 1) { 260L }).nanos)
+    }
+
     private fun decibels(level: MusicLevel, now: Long) = 20 * kotlin.math.log10(level.at(now))
 
     @Test

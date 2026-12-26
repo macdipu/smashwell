@@ -156,9 +156,9 @@ class MusicTrack(
     private fun learn(heard: HeardStart, began: Long) {
         val delay = heard.nanos - began
         startDelay.nanos = delay.coerceIn(0, LONGEST_DELAY_NS)
-        if (heard.isSettled) debug {
-            "music heard ${delay / 1_000} us after its start, answers ${heard.spread / 1_000} us apart"
-        }
+        if (!heard.isSettled) return
+        val apart = heard.spread / 1_000
+        debug { "music heard ${delay / 1_000} us after its start, answers $apart us apart" }
     }
 
     /** For the log, after [read] frames of this output. */
