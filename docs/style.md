@@ -383,7 +383,7 @@ The game still draws the old closed well of world 1, in the colours below. `fog`
 | w24 | Sun Crown | #31CEF7 | #211D50 | #FDDB72 | Sunbursts of rays | Crowns, spyglasses, globes | Royal and open |
 
 - Fog has the dark colour at 40% of its brightness. It starts beyond 30 m for glass, gems and balls, and walls turn towards it from the camera on.
-- Close to the main colour means an OKLab distance under 0.15. Such a gem has a white rim, at most one in a world.
+- Close to the main colour means an OKLab distance under 0.15. Such a gem has a white rim, at most one in a world. A gem that is under 0.15 from the walls as the game shows them has the rim too: jade in w07 (`gemRim.also` in `style.json`).
 - No more walls are made. The sketches in `tools/assets/lib/wall_sketches.py` and `preview_worlds.py` show the old plan only.
 
 ## Not allowed

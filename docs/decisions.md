@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-26 | The pieces of gems share the pool of 60 flying pieces with glass. If a step breaks too much, each pane and gem shows the same share. They fly with reduced motion too, and are gone 0.4 m before the camera | No extra draw calls in a full frame. A piece of a gem hides more than one of glass |
+| 2026-12-26 | The white rim of a broken gem fades within 5 steps where the gem was. The pieces have no rims | It vanished at once, a fifth of the pixels of the gem. One draw call for each broken gem instead of eight |
+| 2026-12-26 | Jade in the walled w07 has a rim | Below a pane it had only 0.128 to 0.133 contrast at 1080 pixels, now at least 0.171. In all other walled worlds from 1 to 12 every gem has at least 0.149 |
+| 2026-12-26 | The limits for jade and star in `well_scene_test.dart` are those of their own shapes | They were those of the amber shape. The review found the change fair, and all are over the 0.14 of `docs/style.md` |
+| 2026-12-26 | Open: Burst and Rain are still rings, and a power-up that is collected just disappears | T035c |
 | 2026-12-26 | Segments can have a last world, `maxWorld`. All 47 of worlds 1 and 2 end with world 12, and Endless counts as world 24 for both limits | Worlds 1 to 12 stay as they were measured. Later worlds use 43 to 47 segments fewer, about 200 |
 | 2026-12-26 | `w16_thick_far_pair` is there for room 5 of the late worlds. World 24 needs its safe room in 0.08 to 0.12% of its rooms, which settles the row that accepted 1.005%. Open: it is in about half of the rooms from world 16 on and in 67% of Endless, so a second one like it would help variety | Most thick glass of room 5 must come near its end, and few segments bring enough |
 | 2026-12-26 | The app plays the rooms of `RunRooms`, and `KitLibrary.made` is `{2}`, so world 2 is drawn as Moss Valley. This replaces the row that kept open worlds off. The owner has not judged the look yet: to take it back, revert 5de8a91 and 6d331c1 and the sentence in `docs/architecture.md` | Real rooms make the border a real one |

@@ -1,10 +1,3 @@
-/// Out of date: only tests in `test/render` still use this. Remove it when they
-/// no longer do.
-///
-/// How many worlds the game has is `Balance.worldCount`, from the balance file.
-/// The rules here use only that. World 0 is Endless.
-const worldCount = 12;
-
 enum GemKind { amber, jade, star }
 
 enum PowerUpKind { feather, burst, rain }
