@@ -301,7 +301,7 @@ void main() {
           reason: 'room $room, $into m',
         );
         seen.add(received);
-        expect(frame.look.color, own!.near.first);
+        expect(frame.look.color, wanted.near.color);
       }
       expect(seen, hasLength(3));
     }

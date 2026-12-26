@@ -31,15 +31,19 @@ class OpenPaint {
         : second * (own == null ? _heldMade : _heldKit) * (2 * lead - 1);
     large = between(_colours.haze, wide, share);
     const dark = Color(0xFF000000);
-    final received = between(dark, wide, 0.75 * share);
+    final dim = mainDim + (1 - mainDim) * lead;
+    Color dimmed(Color colour) => between(dark, colour, dim);
+    final received = between(dark, wide, 0.75 * share * dim);
     near = SceneLook(
       // The widest shapes, such as caps and leaves, near the main light.
-      color: own?.near[0] ?? between(_colours.ground2, large, 0.25),
+      color: dimmed(own?.near[0] ?? between(_colours.ground2, large, 0.25)),
       finish: SceneFinish.land,
       land: LandColours(
-        second: own?.near[1] ?? between(_colours.ground2, large, 0.12),
+        second: dimmed(own?.near[1] ?? between(_colours.ground2, large, 0.12)),
         // What carries: stems and wood, in the hue of the second light.
-        third: own?.near[2] ?? between(_colours.ground2, _colours.second, 0.18),
+        third: dimmed(
+          own?.near[2] ?? between(_colours.ground2, _colours.second, 0.18),
+        ),
         glow: bright,
         received: received,
       ),
@@ -71,7 +75,11 @@ class OpenPaint {
       OpenColours.shown(_colours.second, small: true),
       lead,
     ).withValues(alpha: 0.99);
-    halo = SceneLook(color: glowing, finish: SceneFinish.halo);
+    halo = SceneLook(
+      // Darker, but not weaker: which halos are shown follows from [strength].
+      color: dimmed(glowing).withValues(alpha: 0.99),
+      finish: SceneFinish.halo,
+    );
     frameHalo = SceneLook(
       color: glowing,
       finish: SceneFinish.halo,
@@ -92,6 +100,13 @@ class OpenPaint {
   /// How much of the light of large areas and halos is the second one, from 0
   /// to 1. See [RoomLight.lead].
   final double lead;
+
+  /// How bright all that is large is while the main light leads: what is near,
+  /// the light on the far ground, and halos but for those of frames. In full
+  /// they are too light behind the edges of glass. The same share for all
+  /// keeps their colours alike, and parts that glow stand out more. In the
+  /// second light only [_heldKit] and [_heldMade] hold them back.
+  static const mainDim = 0.65;
 
   /// How much of the second light things nearby take when it leads. With all of
   /// it the edge of glass 7 m away does not stand out from stems and caps. The
