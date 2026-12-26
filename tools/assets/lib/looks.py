@@ -368,7 +368,7 @@ def endless_line(style, seed, number):
                      "+".join(walls["gemsNeedingRim"]) or "-", str(walls["tries"]),
                      *(place[key] for key in
                        ("light", "second", "groundColour", "groundColour2", "haze")),
-                     open_rim(style, place) or "-", gap_ring(style, place), str(place["tries"])])
+                     open_rim(style, place) or "-", gap_ring(style, place), str(place["tries"]), place["name"]])
 
 
 def endless_values(style, places=SHARED):

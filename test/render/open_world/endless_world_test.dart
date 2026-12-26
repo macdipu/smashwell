@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smashwell/l10n/app_localizations.dart';
 import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/endless_data.dart';
 import 'package:smashwell/render/open_world/endless_world.dart';
@@ -66,6 +67,9 @@ String _line(int seed, int number) {
     place.gemNeedingRim?.name ?? '-',
     _hex(place.openingRing),
     world.openTries,
+    // As the player reads it.
+    lookupAppLocalizations(const Locale('en'))
+        .endlessWorldName(world.lightName, 'w${kits.kit}'),
   ].join(' ');
 }
 

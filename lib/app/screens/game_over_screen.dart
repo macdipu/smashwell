@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/app/audio/feedback_service.dart';
 import 'package:smashwell/app/audio/menu_sounds.dart';
+import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/owner_hold.dart';
 import 'package:smashwell/app/screens/press_gate.dart';
 import 'package:smashwell/app/screens/screen_layout.dart';
@@ -13,6 +14,7 @@ import 'package:smashwell/app/screens/screen_style.dart';
 import 'package:smashwell/app/screens/whole_metres.dart';
 import 'package:smashwell/app/screens/world_backdrop.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
 
 /// The depth of the run as its result, how it compares with the best, and the
 /// world where it ended. Android back goes to Home.
@@ -22,6 +24,7 @@ class GameOverScreen extends StatefulWidget {
     required this.bestDepth,
     required this.newBest,
     required this.world,
+    required this.endless,
     required this.onPlayAgain,
     required this.onHome,
     required this.onOpenSettings,
@@ -46,6 +49,10 @@ class GameOverScreen extends StatefulWidget {
 
   /// Where the run ended, from 1. 0 is Endless.
   final int world;
+
+  /// Which room of Endless that was, for its name. Null in other worlds, or if
+  /// nobody knows it. Then the name is that of [world].
+  final EndlessRoom? endless;
   final VoidCallback onPlayAgain;
   final VoidCallback onHome;
   final VoidCallback onOpenSettings;
@@ -104,7 +111,13 @@ class _GameOverScreenState extends State<GameOverScreen> {
     final best = wholeMetres(widget.bestDepth);
     final ready = _guardOver && _quiet;
     final look = LookScope.of(context);
-    final worldName = l10n.worldName('w${widget.world}');
+    final worldName = switch (widget.endless) {
+      (:final seed, :final room) => _endlessName(
+        l10n,
+        EndlessWorld.of(seed, room),
+      ),
+      null => l10n.worldName('w${widget.world}'),
+    };
     Widget quiet(String label, VoidCallback onPressed) => Expanded(
       child: PressGate(
         ready: ready,
@@ -217,6 +230,9 @@ class _GameOverScreenState extends State<GameOverScreen> {
     );
   }
 }
+
+String _endlessName(AppLocalizations l10n, EndlessWorld world) =>
+    l10n.endlessWorldName(world.lightName, 'w${world.kits.kit}');
 
 /// Smaller if it is too long for one line, such as a very deep run.
 class _OneLine extends StatelessWidget {

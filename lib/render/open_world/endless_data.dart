@@ -101,6 +101,20 @@ abstract final class EndlessData {
   static const groundTurns = [0.0, 40.0, -40.0, 180.0];
   static const groundStep = 0.055;
 
+  /// Words for the light in the name of a world, as the translation file
+  /// calls them. Each has the same share of the hues, from [nameHueStart].
+  static const lightNames = [
+    'coral',
+    'gold',
+    'moss',
+    'fern',
+    'lagoon',
+    'azure',
+    'violet',
+    'orchid',
+  ];
+  static const nameHueStart = 10.0;
+
   /// In an open world, from large areas and from small lights.
   static const EndlessLimits standOut = (
     glass: 0.4,

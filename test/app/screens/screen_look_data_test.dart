@@ -5,6 +5,7 @@ import 'dart:ui' show Color, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/screens/screen_look_data.dart';
 import 'package:smashwell/l10n/app_localizations.dart';
+import 'package:smashwell/render/open_world/endless_data.dart';
 
 import '../oklch.dart';
 
@@ -123,5 +124,27 @@ const List<ScreenLookData> screenLookData = [
       expect(l10n.worldName('w${i + 1}'), world['name']);
     }
     expect(l10n.worldName('w0'), 'Endless');
+  });
+
+  test('so are the words for endless worlds, and no two worlds have the same '
+      'name', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final lights = ((open['endless']! as Json)['names']! as List<Object?>)
+        .cast<String>();
+    expect(lights, hasLength(EndlessData.lightNames.length));
+    final names = <String>{
+      for (final world in worlds.values) '${world['name']}',
+    };
+    for (final (i, light) in lights.indexed) {
+      for (final (kit, world) in worlds.values.indexed) {
+        final name = l10n.endlessWorldName(
+          EndlessData.lightNames[i],
+          'w${kit + 1}',
+        );
+        expect(name, '$light ${world['endlessName']}');
+        expect(names.add(name), isTrue, reason: '$name is there twice');
+      }
+    }
+    expect(names, hasLength(worlds.length * (lights.length + 1)));
   });
 }

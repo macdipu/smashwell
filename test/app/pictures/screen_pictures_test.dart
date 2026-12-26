@@ -23,6 +23,47 @@ void main() {
   const size = Size(360, 780);
   const columns = 8;
 
+  // Fern Ice and Lagoon Lanterns, a short and the longest name of a world.
+  for (final endless in [endlessWithShortName, endlessWithLongestName]) {
+    for (final screen in [WorldScreen.gameOver, WorldScreen.newBest]) {
+      for (final (size, scale) in const [
+        (Size(360, 780), 1.0),
+        (Size(360, 780), 2.0),
+        (Size(320, 480), 1.0),
+        (Size(320, 480), 2.0),
+      ]) {
+        final name =
+            '${screen.name}_endless_${endless.seed}_${endless.room}_'
+            '${size.width.round()}_${(scale * 100).round()}';
+        testWidgets('picture of $name', (tester) async {
+          await tester.runAsync(loadRoboto);
+          tester.view
+            ..devicePixelRatio = 2
+            ..physicalSize = size * 2
+            ..padding = const FakeViewPadding(top: 56, bottom: 48);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          await showWorldScreen(
+            tester,
+            screen,
+            ScreenLook.of(0, endless: endless),
+            endless: endless,
+          );
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(worldScreenKey),
+          );
+          await tester.runAsync(() async {
+            Directory('build/screens').createSync(recursive: true);
+            final image = await boundary.toImage(pixelRatio: 2);
+            await _save(image, 'build/screens/$name.png');
+            image.dispose();
+          });
+        }, skip: !_on);
+      }
+    }
+  }
+
   for (final screen in WorldScreen.values) {
     for (final scale in [1.0, 1.3]) {
       final name = '${screen.name}${scale == 1 ? '' : '_130'}';

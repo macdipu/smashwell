@@ -294,6 +294,7 @@ class _GameFlowState extends State<GameFlow> {
           bestDepth: widget.save.unreadable ? 0 : widget.save.bestDepth,
           newBest: _newBest,
           world: _world,
+          endless: _endless,
           onPlayAgain: _playAgain,
           onHome: _leaveGameOver,
           onOpenSettings: _openSettings,
