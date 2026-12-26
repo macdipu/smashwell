@@ -145,7 +145,7 @@ The large main light is mixed with the haze by the share of the room. A model ca
 - **The far ground** receives none of the second light. It is behind most of the edge of a pane, and a lit river there was the main reason for places under the limit.
 - The points of each light, slot 2/3 of what is near, and all small lights stay as they are.
 
-**Darker in the main light (T029h).** While the main light leads, `OpenPaint` shows what is near, and the light on the far ground, at 60% (`mainSurfaces`), and halos at 40% (`mainHalos`). In Test both have 100%, because there the second light is held back already, and in between they change with `lead`. In full, stems, caps and halos behind a pane were too light for its edge. One share for all slots keeps the hues, and glowing parts, points, the far ground's own colours and the halos of frames stay as they are. Halos get a darker colour and not less `strength`, so the same ones are chosen as before. The rule holds for every open world.
+**Darker in the main light (T029h).** While the main light leads, `OpenPaint` shows landmarks and props, and the light on the far ground, at 75% (`mainSurfaces`), and halos at 60% (`mainHalos`). In Test both have 100%, because there the second light is held back already, and in between they change with `lead`. In full, stems, caps and halos behind a pane were too light for its edge. One share for all slots keeps the hues. Glowing parts, points, the far ground's own colours, frames and their halos stay as they are. A frame lies behind 39 to 70% of the edge and comes with the pane, so with darker frames all the rest had to be darker too. Halos get a darker colour and not less `strength`, so the same ones are chosen as before. The rule holds for every open world.
 
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
 
@@ -177,7 +177,7 @@ The 360 pixels are from before the second light led (T029g) and surfaces were ma
 
 | World | Measured | Lowest |
 | --- | --- | --- |
-| w02, rooms 1 to 5 | Every 1.5 m, panes 6, 6.5, 7, 7.5, 8 and 9 m away, their number and turn changing. Again with other numbers in Calm, and for panes 6 m away in Meet and Mix. Every 0.25 m around the worst places | Calm 0.2523 at 39.75 m, Mix 0.2531 at 6.25 m, Meet 0.2566 at 136.25 m, Practise 0.2611 at 102 m, all 6 m away, and Push 0.2664 at 133.5 m, 7.5 m away |
+| w02, rooms 1 to 5 | 4,250 values: every 1.5 m, panes 6, 6.5, 7, 7.5, 8 and 9 m away, their number and turn changing; again with other numbers at 6 and 7 m; the weakest turn of the frame, pane 2, at 6 m; every 0.25 m around the worst places | Mix 0.2541 at 6.25 m, Calm 0.2570 at 120.5 m, Meet 0.2589 at 135.25 m, Practise 0.2605 at 117 m, all 6 m away, and Push 0.2680 at 97.5 m, 8 m away |
 | w02 | All of Test: every 1.5 m, panes 6.5, 7, 7.5 and 8 m away, three turns | 0.2529, 42 m into the room, 7 m away |
 | w07 | 24 places at 7 m, and the worst ones again at 6.5 and 7 m in two turns | 0.2503, 117.1 m into the room, 6.5 m away |
 | w24 | The same | 0.2530, 162.8 m into the room, 7 m away |
@@ -185,11 +185,13 @@ The 360 pixels are from before the second light led (T029g) and surfaces were ma
 
 The last metres of a room are left out for the worlds without a kit, see below. Those worlds have the shapes of w02 in these tests. At 7 m in one place of each, the lowest others in Test are 0.288 for the ball on glass (w07), 0.190 for a gem beside glass (Star, w19) and 0.169 for a power-up beside glass (Rain, w24).
 
-`open_world_test.dart` repeats the 19 worst places of w02 and one place of each other world. For a scan of all six rooms add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about an hour.
+`open_world_test.dart` repeats 20 of the worst places of w02 and one place of each other world. For a scan of all six rooms add `--dart-define=EDGE_SCAN=true`, and `--dart-define=EDGE_WORLD=7` for another world. It takes about an hour.
 
 **Known to be under 0.25:**
 
-- **w07 in Calm and Push**, which has no kit yet: 0.2448 and 0.2483 in two of 12 places in Calm and 0.2496 in one of Push, at 7 m. Before T029h, Calm of seven worlds without a kit was under it. Of these, w04, w14, w15, w17, w19 and w24 now have at least 0.2599 at the same 12 places. The kit task of each world must measure all its rooms again, also at 6 m, where the edge is weakest.
+- **Panes nearer than 6 m in w02.** 6 m is the near end of all these scans: nearer, more and more of the edge is off the screen, and the band of thick glass gets wide enough to show its darker tint. Of 155 places each in rooms 1 to 5, none is under 0.25 at 5.5 m (lowest 0.2574) or 5 m (0.2519), one at 4.5 m (0.2324) and ten at 4 m (0.2392).
+- **With the frame hidden** the edge in w02 has 0.234 to 0.257 at 14 of the worst places. It had 0.212 to 0.239 before T029h. So a part of what stands out is the frame. Of linked panes only the first has one, and the edges of the others were not measured in all rooms.
+- **Worlds without a kit** have few measured places. Before T029h, Calm of seven of them was under 0.25. At the same 12 places at 7 m the lowest now is 0.2517 in w07 and 0.2663 in the others (w04, w14, w15, w17, w19, w24). The kit task of each world must measure all its rooms again, also at 6 m, where the edge is weaker.
 - **The last metres before a walled world**, where the pane is already in that world: down to 0.184 (w06) in 11 of the worlds without a kit. The walls behind the pane are probably the reason, so measure it again when the next world has its kit.
 
 In an open world the ball mirrors a pale haze, 75% of the way to white. With the haze itself, half of the ball was as dark as what is behind it, and it had only 0.222 at 7 m in w02. If `renderScale` is ever lowered, measure again at that size.
