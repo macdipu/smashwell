@@ -318,7 +318,7 @@ void main() {
   });
 
   test('the world where the run began is not worked out again', () async {
-    await start({});
+    await start(KitLibrary.made);
     surroundings.seed = 778;
     for (var room = 1; room <= 12; room++) {
       final state = at(0, room, 60);
