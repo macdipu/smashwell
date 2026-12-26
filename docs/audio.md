@@ -71,6 +71,8 @@ The lists are sorted. The 95th percentile of n lines is the line n/20 + 1 from t
 
 All times start at the beginning of the simulation step. Sound and vibration end when Android's call returns, and the shake when the first picture that shows it is drawn. This leaves out the speaker, Bluetooth, the vibration motor and how fast the screen lights up. A slow-motion video with sound shows the whole delay.
 
+Loading gives up when no sound came for 10 s, not 10 s after it began: on an emulator that just started, the 21 other files took 16 s. The rest would be silent until the app starts again.
+
 To see whether loading sounds slows the game, compare "lowest in the first 10 s" of the first run, while the copies at other pitches load, with the same number after Play again, when nothing loads.
 
 ## Music (25 loops)
@@ -149,7 +151,7 @@ Deep drums must keep their pitch and ring for about a second. A short or sliding
 - **Volume:** `MusicService.level`, -12 dB, on top of the files. Music is then at -28 LUFS, and its loudest 0.4 s between -24.5 (world 6) and -22 (world 2). In the same measure, mono effects from two speakers are 3 dB above their files: throw -27, break -17, gem -15, crash -11. Calculated from the files, not judged by ear yet.
 - **Other apps:** a call or a short interruption makes music silent, like the sounds. If another app plays music when ours would start, or takes the sound for good, ours stays silent until the next start. The sounds go on.
 - **Memory:** a loop is decoded once, 11.5 MB. Two are held from room 5 to the end of the change of worlds, or while the last one fades out after a run, and never three: the next loop waits until that of its own world is there. The old one is freed after the change, and the next one when the run ends or starts again. One is 4% of the limit of 300 MB, two are 7.7%. A decoder that runs along would need an exact restart in each round, and that differs between phones. Music that is off holds nothing, and a load that is no longer needed is given up.
-- **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run.
+- **Loading:** after everything that the first run needs. A run never waits for it. The first loop plays while it is still being decoded: it comes in when 2 s more than the run needs are there, and the decoder is fast enough to stay ahead. If the music still catches up, it fades out and comes back at the right place. A file that fails is tried again in the next run. On the emulator with Android 11, a loop takes 25 to 55 s at the start of the app and 31 s in a run. The loop of world 2 was ready about 28 s before the border. Not measured on a phone.
 
 ### Measuring the loop
 
