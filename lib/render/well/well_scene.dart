@@ -428,7 +428,10 @@ class WellScene {
         break;
       }
       _powerUps[used++]
-        ..show(_models.powerUp(item.kind), ItemLooks.powerUps[item.kind.index])
+        ..show(
+          _models.powerUp(item.kind),
+          surroundings.look.powerUps[item.kind.index],
+        )
         ..visible = true
         ..moveTo(x: item.x, depth: item.depth, z: item.z)
         // Rocks, so that it never turns edge on and disappears.

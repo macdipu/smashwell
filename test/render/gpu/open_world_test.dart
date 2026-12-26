@@ -120,6 +120,7 @@ void main() {
     var most = (calls: 0, triangles: 0);
     var land = (calls: 0, triangles: 0);
     var gems = (calls: 0, triangles: 0);
+    var made = (calls: 0, triangles: 0);
     for (var into = 0.0; into < 138; into += 6) {
       stage.scene.restart();
       final state = openState(room: 3, start: start, into: into);
@@ -132,6 +133,13 @@ void main() {
       final cost = await stage.costOf(stage.renderer.land);
       most = _larger(most, all);
       land = _larger(land, cost);
+
+      // No room does this: four explosions, and eight gems with rims in the
+      // two steps after them.
+      stage.breakGems(state, steps: 0, kind: GemKind.jade);
+      await stage.draw(state, into == 60 ? 'calm_everything' : null);
+      expect(stage.renderer.flashes, hasLength(4));
+      made = _larger(made, (calls: stage.calls, triangles: stage.triangles));
 
       // The same with pieces of gems instead of glass: at the hit, while rims
       // fade, and later.
@@ -147,8 +155,10 @@ void main() {
     }
     debugPrint(
       'fullest Calm room: at most $most with glass flying, $gems with gems, '
-      'of the world $land',
+      'of the world $land, and $made with explosions and then gems',
     );
+    expect(made.calls, lessThanOrEqualTo(_mostCalls));
+    expect(made.triangles, lessThanOrEqualTo(_mostTriangles));
     expect(gems.calls, lessThanOrEqualTo(_mostCalls));
     expect(gems.triangles, lessThanOrEqualTo(_mostTriangles));
     expect(most.calls, lessThanOrEqualTo(_mostCalls));

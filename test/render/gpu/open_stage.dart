@@ -168,40 +168,37 @@ class OpenStage {
     }
   }
 
-  /// Milliseconds for each frame of what the scene shows now, in the middle of
-  /// five tries. The computer draws them one after the other.
-  Future<double> frameTime(GameState state) async {
-    Future<double> time(int frames) async {
-      final clock = Stopwatch()..start();
-      for (var i = 0; i < frames; i++) {
-        scene.draw(state, 1);
-        await tester.pump(const Duration(milliseconds: 16));
-        await tester.runAsync(() async {
-          final boundary =
-              _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-          final frame = await boundary.toImage(pixelRatio: 3);
-          // Waits until the GPU has finished them.
-          if (i == frames - 1) await frame.toByteData();
-          frame.dispose();
-        });
-      }
-      return clock.elapsedMicroseconds / 1000 / frames;
+  /// Milliseconds for each frame of what the scene shows now. The test draws
+  /// with the processor, so only two times of one computer can be compared.
+  Future<double> frameTime(GameState state, {int frames = 4}) async {
+    final clock = Stopwatch();
+    for (var i = 0; i <= frames; i++) {
+      // The first one is not counted.
+      if (i == 1) clock.start();
+      scene.draw(state, 1);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.runAsync(() async {
+        final boundary =
+            _key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final frame = await boundary.toImage(pixelRatio: 3);
+        // Waits until it is drawn.
+        await frame.toByteData();
+        frame.dispose();
+      });
     }
-
-    await time(5);
-    final times = [for (var i = 0; i < 5; i++) await time(20)]..sort();
-    return times[2];
+    return clock.elapsedMicroseconds / 1000 / frames;
   }
 
   /// Eight gems break in two steps, with more pieces than fit. Then the pieces
-  /// fly for [steps], because only then they are see-through.
-  void breakGems(FakeState state, {int steps = 12}) {
+  /// fly for [steps], because only then they are see-through. All are of one
+  /// [kind], or of all three.
+  void breakGems(FakeState state, {int steps = 12, GemKind? kind}) {
     for (final first in [0, 4]) {
       scene.afterStep(state, [
         for (var i = first; i < first + 4; i++)
           GemBroken(
             gemId: 100 + i,
-            kind: GemKind.values[i % 3],
+            kind: kind ?? GemKind.values[i % 3],
             ballsGained: 1,
             ballsLeft: 30,
             streak: 1,

@@ -83,6 +83,7 @@ class WorldLook {
     required this.fog,
     required Color mirror,
     required this.gemNeedingRim,
+    required this.powerUps,
   }) : ball = SceneLook(
          color: ItemLooks.ball.color,
          finish: SceneFinish.metal,
@@ -113,6 +114,7 @@ class WorldLook {
         mirror: Color(main),
         fog: Color.lerp(const Color(0xFF000000), Color(dark), fogBrightness)!,
         gemNeedingRim: gemNeedingRim,
+        powerUps: _powerUpsInWell,
       );
 
   /// The look of an open world. It has no walls.
@@ -126,6 +128,7 @@ class WorldLook {
         )!,
         fog: colours.haze,
         gemNeedingRim: colours.gemNeedingRim,
+        powerUps: ItemLooks.powerUps,
       );
 
   /// A [world] from 1 as an open place, for one that has its kit.
@@ -162,6 +165,19 @@ class WorldLook {
 
   /// By the index of the [GemKind].
   final List<SceneLook> gems;
+
+  /// By the index of the [PowerUpKind].
+  final List<SceneLook> powerUps;
+
+  /// Rain is close to the lit walls and to the glass of a well. Without a white
+  /// rim it has less than 0.14 there in two worlds and just that in others.
+  static final List<SceneLook> _powerUpsInWell = [
+    for (final kind in PowerUpKind.values)
+      SceneLook(
+        color: ItemLooks.powerUps[kind.index].color,
+        rimWidth: kind == PowerUpKind.rain ? _rimWidth : 0,
+      ),
+  ];
 
   /// How many worlds have a look of their own.
   static int get worldCount => _walled.length;

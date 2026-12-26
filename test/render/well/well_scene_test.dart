@@ -645,7 +645,11 @@ void main() {
         final slot = renderer
             .showing(models.powerUp(kind))
             .singleWhere((s) => placeOf(s).y == 5 + kind.index);
-        expect(slot.look, ItemLooks.powerUps[kind.index]);
+        expect(slot.look.color, ItemLooks.powerUps[kind.index].color);
+        // Only Rain needs a rim, and only in the walled well.
+        final isRain = kind == PowerUpKind.rain;
+        expect(slot.look.rimWidth, isRain ? greaterThan(0) : 0);
+        expect(WorldLook.open(2).powerUps[kind.index].rimWidth, 0);
       }
     });
 

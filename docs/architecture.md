@@ -218,7 +218,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 
 They use the finish `spark`: white in the middle, `edgeColor` towards the tips, and mostly added light, so they hide little.
 
-**Gems and power-ups (T024d).** `WellModels` has a whole and a broken model for each kind of gem and one model for each power-up. Burst and Rain are still rings: T035c changes their file in `_powerUpFile`.
+**Gems and power-ups (T024d).** `WellModels` has a whole and a broken model for each kind of gem and one model for each power-up.
 
 - **Broken gems:** `FlyingShards` holds the 8 pieces of a gem in the same pool of 60 as glass, so gems add no draw calls to the fullest frame. They start exactly where they were in the whole gem, at its turn and height. `SceneModel.originOf` has `up` for this, because the origins of the pieces are not level.
 - **Too many at once:** if more shards and pieces come loose in one step than fit, each pane and gem shows the same share of its own. Across steps the oldest go first, as before.
@@ -228,7 +228,17 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 - **Reduced motion** keeps the pieces, like shards, because they show what broke.
 - **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape, and `_gemLimits` in `well_scene_test.dart` was lowered for these two. The needed 0.14 was measured for all gems in worlds 1 to 12 at 1080 px, 7 m away, alone and with flat glass 1.5 m above or below, in 24 turns and 12 places. Only jade in w07 was under it, with 0.128 under glass. It now has a white rim there and 0.171. The lowest others are jade in w01 and w12 with 0.149. The rule is `gemRim.also` in `style.json`: a gem also gets the rim if it is under 0.15 from the walls as the game shows them. A test measures jade in w07 under glass.
 
-The fullest Calm room of w02, with every pool full, takes at most 190 draw calls and 55,958 triangles with glass flying, and 189 and 51,618 with pieces of gems and their rims instead. A review reached 198 calls there with three panes and then eight jade gems broken one step apart, which no real room does. The limits are 200 and 60,000.
+The fullest Calm room of w02, with every pool full and four explosions, takes at most 192 draw calls and 55,168 triangles with glass flying, and 189 and 50,630 with pieces of gems and their rims instead. With four explosions at three panes and then eight jade gems broken one step apart, which no real room does, it takes exactly 200 calls. The limits are 200 and 60,000, so nothing more can be added to such a frame.
+
+**Burst and Rain (T035c).** The test room is `powerUpRoom` in `test/render/well/obstacle_room.dart`, and the game never plays it.
+
+- **Flash:** `Flashes` in `lib/render/well/flashes.dart` shows each `BallExploded` as a flat star with 12 points, white in the middle and in the colour of Burst at the tips. In 0.3 s it grows to the radius that the explosion clears (`burstRadius`) and fades. It has a pool of 8, one draw call and 192 triangles for all. The newest explosion also has a soft light, a halo that fades within 0.2 s, for one more call.
+- **Near the camera** a flash is not drawn within 1.5 m, and has its full strength from 6 m on, so that it never fills the screen with light.
+- **Free throws:** a ball from a `BallThrown` with cost 0 is violet metal (`ItemLooks.freeBall`) until it is gone, also after Rain has ended.
+- **Glints:** of all that one explosion breaks, only the first thing, which the ball hit, throws glints. Otherwise the last panes would take them away. A power-up that is hit throws 12 glints from the same pool.
+- **Reduced motion** leaves out the flashes and all glints. The falling shards and the colour of free balls stay.
+- **Size:** `ScenePart.size` makes a part larger around its own origin. Only the stars use it.
+- **Contrast in the walled wells:** Rain has a white rim there, for one more draw call. Without it, it had only 0.122 behind glass in w07 and 0.137 on glass in w14, and three more worlds had under 0.15. Now all power-ups have at least 0.18 in all 24 worlds, at 1080 px, 7 m away, alone and with flat glass 1.5 m above or below. A free ball has at least 0.15, also in w07. In open worlds Rain has no rim: it has at least 0.20 in w02 and in the colours of w12.
 
 **Obstacles (T035a).** `Obstacles` in `lib/render/well/obstacles.dart` draws doors, buttons, rods and the lines on panes from the state alone. `WellScene` draws the panes themselves. The test room is `test/render/well/obstacle_room.dart`, and the game never plays it.
 

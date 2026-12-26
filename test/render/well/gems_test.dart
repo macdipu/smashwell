@@ -120,7 +120,7 @@ void main() {
     }
     final feather = renderer.showing(models.powerUp(PowerUpKind.feather));
     expect(placeOf(feather.single).y, 9);
-    expect(feather.single.look, ItemLooks.powerUps[0]);
+    expect(feather.single.look.color, ItemLooks.powerUps[0].color);
   });
 
   for (final kind in GemKind.values) {

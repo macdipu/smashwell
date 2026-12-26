@@ -7,10 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../well/fake_sim.dart';
 import '../well/obstacle_room.dart';
 import 'harness.dart';
 import 'in_world.dart';
 import 'open_stage.dart';
+
+/// See the test that uses it.
+const _lowest = [1, 7, 12, 14, 22];
 
 void main() {
   if (!setUpGpuTests('power-ups')) return;
@@ -55,6 +59,80 @@ void main() {
     }
   }
 
+  // Nearest, where they have the least. The lowest worlds of all 24,
+  // or all of them with --dart-define=ALL_WORLDS=true.
+  testWidgets('power-ups and free balls stand out in walled worlds', (
+    tester,
+  ) async {
+    final stage = OpenStage(tester, {});
+    await stage.open();
+    stage.lookClosely();
+    const down = 7.0;
+    // Of openState.
+    const into = 40.0;
+    const all = bool.fromEnvironment('ALL_WORLDS');
+    final worlds = all ? [for (var w = 1; w <= 24; w++) w] : _lowest;
+    final low = <String>[];
+    for (final world in worlds) {
+      final found = <String, double>{};
+      for (final (where, glass) in [
+        ('', null),
+        (' on glass', 1.5),
+        (' behind glass', -1.5),
+      ]) {
+        FakeState state() {
+          final made = openState(world: world, start: 0);
+          if (glass != null) {
+            made.panes.add(FakePane(id: 1, depth: into + down + glass));
+          }
+          return made;
+        }
+
+        stage.scene.restart();
+        final full = state();
+        for (final kind in PowerUpKind.values) {
+          full.powerUps.add(
+            FakePowerUp(
+              id: kind.index,
+              depth: into + down,
+              x: kind.index - 1,
+              z: kind.index.isEven ? 1 : -1,
+              kind: kind,
+            ),
+          );
+        }
+        full.balls.first
+          ..active = true
+          ..id = 5
+          ..x = -1
+          ..previousX = -1
+          ..z = -1
+          ..previousZ = -1
+          ..depth = into + down
+          ..previousDepth = into + down;
+        stage.scene.afterStep(full, const [
+          BallThrown(ballsInThrow: 1, cost: 0, ballsLeft: 9),
+        ]);
+        final behind = await stage.draw(state());
+        final image = await stage.draw(full, 'stand_out_w$world$where');
+        void measure(String what, double x, double z) => found['$what$where'] =
+            stage.contrast(behind, image, down, x: x, z: z, within: 0.7);
+        for (final item in full.powerUps) {
+          measure(item.kind.name, item.x, item.z);
+        }
+        measure('free ball', -1, -1);
+      }
+      debugPrint(
+        'walled $world: ${found.entries.map((e) => '${e.key} '
+            '${e.value.toStringAsFixed(3)}').join(', ')}',
+      );
+      for (final MapEntry(:key, :value) in found.entries) {
+        if (value < 0.14) low.add('world $world, $key: $value');
+      }
+    }
+    expect(low, isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 20)));
+
   testWidgets('frame times with explosions', (tester) async {
     if (!const bool.fromEnvironment('COST')) {
       markTestSkipped('Measures with --dart-define=COST=true.');
@@ -64,7 +142,9 @@ void main() {
     await stage.open();
     stage.showLarge();
     // More than any room has, and four explosions that clear three panes.
-    for (var round = 0; round < 3; round++) {
+    // In turns, because other programs slow the computer down now and then.
+    final times = <String, List<double>>{};
+    for (var round = 0; round < 12; round++) {
       for (final (what, breaks, exploding) in [
         ('nothing breaks', false, false),
         ('three panes break', true, false),
@@ -76,12 +156,17 @@ void main() {
         if (breaks) stage.breakThree(state, exploding: exploding);
         await stage.draw(state);
         expect(stage.renderer.flashes, hasLength(exploding ? 4 : 0));
-        final time = await stage.frameTime(state);
-        debugPrint(
-          'round $round, $what: ${time.toStringAsFixed(2)} ms a frame, '
-          '${stage.calls} draw calls, ${stage.triangles} triangles',
-        );
+        final key =
+            '$what, ${stage.calls} draw calls, ${stage.triangles} triangles';
+        (times[key] ??= []).add(await stage.frameTime(state));
       }
+    }
+    for (final MapEntry(:key, :value) in times.entries) {
+      value.sort();
+      debugPrint(
+        '$key: least ${value.first.toStringAsFixed(1)} ms a frame, middle '
+        '${value[value.length ~/ 2].toStringAsFixed(1)} ms',
+      );
     }
   }, timeout: const Timeout(Duration(minutes: 10)));
 
