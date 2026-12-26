@@ -120,6 +120,15 @@ class EndlessWorld {
   final int room;
   int get id => idOf(seed, room);
 
+  /// The word for its light, one of [EndlessData.lightNames]. The translation
+  /// file has a name for it together with that of the kit. It is the light of
+  /// the open place and of the screens, also while this is a walled well.
+  String get lightName {
+    const names = EndlessData.lightNames;
+    final from = (Oklab.of(colours.light).hue - EndlessData.nameHueStart) % 360;
+    return names[from * names.length ~/ 360];
+  }
+
   /// Where its things come from.
   final EndlessKits kits;
 

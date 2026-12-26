@@ -145,6 +145,17 @@ class ScreenLook {
   /// Null if the world has none yet.
   final ImageProvider? homePicture;
 
+  /// The main light as the colour of a text on a panel, for the name of an
+  /// endless world, which says what colour the light has. It is [text] if the
+  /// light has less than 4.5 to 1 of contrast with pure white behind the panel.
+  late final Color lightText = _readable(light) ? light : text;
+
+  bool _readable(Color color) {
+    final behind = Color.alphaBlend(screenFill, const Color(0xFFFFFFFF));
+    return color.computeLuminance() + 0.05 >=
+        4.5 * (behind.computeLuminance() + 0.05);
+  }
+
   Color get screenFill => fill.withValues(alpha: fillOpacity);
   Color get playFill => fill.withValues(alpha: playOpacity);
 

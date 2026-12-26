@@ -191,7 +191,8 @@ void main() {
       final look = ScreenLook.of(0, endless: (seed: 9, room: 3));
       expect(look, isNot(same(ScreenLook.of(24))));
       expect(lookOf(tester, find.byType(GameOverScreen)), same(look));
-      expect(findLabel('Endless'), findsOneWidget);
+      expect(findLabel('Lagoon Veils'), findsOneWidget);
+      expect(findLabel('Endless'), findsNothing);
       await app.launch();
       expect(lookOf(tester, find.byType(Scaffold)), same(look));
 
@@ -201,6 +202,14 @@ void main() {
       await app.play();
       await app.reachGameOver(9000, 0, 3);
       expect(worldOf(tester, find.byType(GameOverScreen)), 24);
+      expect(findLabel('Endless'), findsOneWidget);
+
+      // Nor in a designed world, which has its own name.
+      app.seed = 9;
+      await app.launch();
+      await app.play();
+      await app.reachGameOver(500, 5, 3);
+      expect(findLabel('Ember Core'), findsOneWidget);
     });
 
     testWidgets('of Endless has the look of its room after a run that broke '
@@ -218,6 +227,7 @@ void main() {
         lookOf(tester, find.byType(GameOverScreen)),
         same(ScreenLook.of(0, endless: (seed: 9, room: 3))),
       );
+      expect(findLabel('Lagoon Veils'), findsOneWidget);
       await tester.pump(GameOverScreen.tapGuard);
     });
 

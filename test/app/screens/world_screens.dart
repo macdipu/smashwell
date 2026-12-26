@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/game_over_screen.dart';
 import 'package:smashwell/app/screens/home_screen.dart';
 import 'package:smashwell/app/screens/paused_panel.dart';
@@ -37,13 +38,20 @@ enum WorldScreen {
 
 const Key worldScreenKey = ValueKey('screen');
 
+/// Fern Ice and Lagoon Lanterns. No name of an endless world is wider than the
+/// second.
+const EndlessRoom endlessWithShortName = (seed: 23, room: 1);
+const EndlessRoom endlessWithLongestName = (seed: 1036, room: 3);
+
 /// Shows [screen] alone, in [look]. [behind] is what the running game has
-/// behind the counters. It is the world if this is null.
+/// behind the counters. It is the world if this is null. [endless] is the room
+/// that game over names, if it is not a designed world.
 Future<void> showWorldScreen(
   WidgetTester tester,
   WorldScreen screen,
   ScreenLook look, {
   Color? behind,
+  EndlessRoom? endless,
 }) async {
   /// As in PlayingScreen and PlayingView, with [above] on top.
   Widget run(FakeState state, [List<Widget> above = const []]) => Scaffold(
@@ -81,7 +89,8 @@ Future<void> showWorldScreen(
     depth: 1284,
     bestDepth: newBest ? 1284 : 2310,
     newBest: newBest,
-    world: look.world,
+    world: endless == null ? look.world : 0,
+    endless: endless,
     onPlayAgain: () {},
     onHome: () {},
     onOpenSettings: () {},

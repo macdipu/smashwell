@@ -187,6 +187,49 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String endlessWorldName(String light, String kit) {
+    String _temp0 = intl.Intl.selectLogic(light, {
+      'coral': 'Coral',
+      'gold': 'Gold',
+      'moss': 'Moss',
+      'fern': 'Fern',
+      'lagoon': 'Lagoon',
+      'azure': 'Azure',
+      'violet': 'Violet',
+      'orchid': 'Orchid',
+      'other': 'Endless',
+    });
+    String _temp1 = intl.Intl.selectLogic(kit, {
+      'w1': 'Clouds',
+      'w2': 'Caps',
+      'w3': 'Village',
+      'w4': 'Shore',
+      'w5': 'Embers',
+      'w6': 'Stars',
+      'w7': 'Ice',
+      'w8': 'Wheels',
+      'w9': 'Mirrors',
+      'w10': 'Storm',
+      'w11': 'Reef',
+      'w12': 'Heart',
+      'w13': 'Baths',
+      'w14': 'Lanterns',
+      'w15': 'Willows',
+      'w16': 'Cloth',
+      'w17': 'Honey',
+      'w18': 'Bones',
+      'w19': 'Dunes',
+      'w20': 'Veils',
+      'w21': 'Masts',
+      'w22': 'Garden',
+      'w23': 'Books',
+      'w24': 'Rays',
+      'other': 'World',
+    });
+    return '$_temp0 $_temp1';
+  }
+
+  @override
   String depthMetres(int depth) {
     return '$depth m';
   }

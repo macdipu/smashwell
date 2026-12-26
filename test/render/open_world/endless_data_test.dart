@@ -132,6 +132,18 @@ abstract final class EndlessData {
     add(key, _numbers(places[key]));
   }
   add('groundStep', _number(places['groundStep']));
+  line(
+    '\n/// Words for the light in the name of a world, as the translation file',
+  );
+  line(
+    '/// calls them. Each has the same share of the hues, from [nameHueStart].',
+  );
+  line('static const lightNames = [');
+  for (final name in (places['names'] as List).cast<String>()) {
+    line("'${name.toLowerCase()}',");
+  }
+  line('];');
+  add('nameHueStart', _number(walled['nameHueStart']));
   line('\n/// In an open world, from large areas and from small lights.');
   for (final key in ['standOut', 'standOutSmall']) {
     line('static const EndlessLimits $key = ${limits(open[key])};');

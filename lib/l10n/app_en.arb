@@ -164,9 +164,17 @@
   },
   "worldName": "{world, select, w1{Dawn Well} w2{Moss Valley} w3{Lantern Deep} w4{Tide Lights} w5{Ember Core} w6{Star Floor} w7{Frost Vault} w8{Clockwork Drop} w9{Mirror Hall} w10{Storm Throat} w11{Coral Night} w12{Glass Heart} w13{Tile Bath} w14{Paper Fold} w15{Willow Weave} w16{Velvet Drop} w17{Honey Hollow} w18{Fossil Bed} w19{Dune Drift} w20{Northern Veil} w21{Signal Tower} w22{Lilac Arbour} w23{Quiet Library} w24{Sun Crown} other{Endless}}",
   "@worldName": {
-    "description": "Name of the world where a run ended, on the game over screen. After the last world comes Endless.",
+    "description": "Name of the world where a run ended, on the game over screen. After the last world comes Endless, whose worlds have the names in endlessWorldName. Endless itself is shown only if nobody knows which of them it was.",
     "placeholders": {
       "world": { "type": "String" }
+    }
+  },
+  "endlessWorldName": "{light, select, coral{Coral} gold{Gold} moss{Moss} fern{Fern} lagoon{Lagoon} azure{Azure} violet{Violet} orchid{Orchid} other{Endless}} {kit, select, w1{Clouds} w2{Caps} w3{Village} w4{Shore} w5{Embers} w6{Stars} w7{Ice} w8{Wheels} w9{Mirrors} w10{Storm} w11{Reef} w12{Heart} w13{Baths} w14{Lanterns} w15{Willows} w16{Cloth} w17{Honey} w18{Bones} w19{Dunes} w20{Veils} w21{Masts} w22{Garden} w23{Books} w24{Rays} other{World}}",
+  "@endlessWorldName": {
+    "description": "Name of one of the many worlds after the last designed one, on the game over screen, such as Azure Dunes. A short name in title case, not a sentence. The first list is the colour of the light. The second is what stands in the world, always seen in the dark: w2 caps of mushrooms, w4 a shore, w5 embers in lava, w6 stars in space, w8 cogwheels, w12 a heart of glass, w16 hanging cloth, w17 honeycombs, w18 fossil bones, w20 northern lights like veils, w21 signal masts, w24 rays of the sun. Every colour can come with every thing. Change the order or put words between them as your language needs. If the form of the colour depends on the thing, use a form that fits all, such as 'Dunes in azure', or put a list of colours inside each thing. Keep the names in front of the brackets. The words for other are never seen. No name may be a brand or a game, or the same as one in worldName.",
+    "placeholders": {
+      "light": { "type": "String" },
+      "kit": { "type": "String" }
     }
   },
   "depthMetres": "{depth} m",
