@@ -220,7 +220,7 @@ The rooms use the same models. Light, landmarks and small things change, and the
 | Push | 70% | 50% | 1, 2 | 4 | 24 | 50% |
 | Test | 50% | 100% | 1, 2, 3 | 4 | 16 | 25% |
 
-- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once.
+- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once. There halos and the light on things nearby have its colour instead of that of the main light. Surfaces take at most 60% of it, or the edges of glass would not stand out. Parts that glow keep their own light.
 - `Landmarks` are the numbers of the landmarks that appear. A world with two of them leaves out the third.
 - The shares are for large areas and halos. Small lights stay as bright as they are, and only their number changes.
 - Change all of it slowly over the first 3 s of a room.

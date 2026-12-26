@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
@@ -273,25 +274,33 @@ void main() {
     await start({2});
     final colours = OpenColours.of(2);
     final own = OpenColours.kits[2];
-    final (from, to) = (RoomLight.of(2), RoomLight.of(3));
-    expect(from.glow, isNot(to.glow));
-    for (final (into, share) in [(0.0, 0.0), (6.9, 0.5), (13.8, 1.0)]) {
-      await draw(at(2, 3, into));
-      final wanted = OpenPaint(
-        colours,
-        glow: from.glow + (to.glow - from.glow) * share,
-        second: 1,
-        own: own,
-      );
-      final frame = renderer.groups.firstWhere(
-        (group) => identical(group.model, kits[2]!.frame),
-      );
-      expect(
-        frame.look.land!.received,
-        wanted.near.land!.received,
-        reason: '$into m',
-      );
-      expect(frame.look.color, own!.near.first);
+    // In room 6, Test, the second light takes over.
+    for (final room in [3, 6]) {
+      final (from, to) = (RoomLight.of(room - 1), RoomLight.of(room));
+      expect(from.glow, isNot(to.glow));
+      expect(from.second, isNot(to.second));
+      final seen = <Color>{};
+      for (final (into, share) in [(0.0, 0.0), (6.9, 0.5), (13.8, 1.0)]) {
+        await draw(at(2, room, into));
+        final wanted = OpenPaint(
+          colours,
+          glow: from.glow + (to.glow - from.glow) * share,
+          second: from.second + (to.second - from.second) * share,
+          own: own,
+        );
+        final frame = renderer.groups.firstWhere(
+          (group) => identical(group.model, kits[2]!.frame),
+        );
+        final received = frame.look.land!.received;
+        expect(
+          received,
+          wanted.near.land!.received,
+          reason: 'room $room, $into m',
+        );
+        seen.add(received);
+        expect(frame.look.color, own!.near.first);
+      }
+      expect(seen, hasLength(3));
     }
   });
 

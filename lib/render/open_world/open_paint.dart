@@ -6,7 +6,8 @@ import 'package:smashwell/render/scene_renderer.dart';
 
 /// The looks of the things in an open world, for how strong its two lights are
 /// now. The own colours of a kit are given for a world that has one, and made
-/// from the colours of the world for the others. `docs/architecture.md` says which part of a model has which colour.
+/// from the colours of the world for the others. `docs/architecture.md` says
+/// which part of a model has which colour.
 class OpenPaint {
   OpenPaint(
     this._colours, {
@@ -15,10 +16,20 @@ class OpenPaint {
     KitColours? own,
   }) {
     final light = _colours.light;
-    final wide = OpenColours.shown(light, small: false);
-    final large = between(_colours.haze, wide, glow);
     final bright = OpenColours.shown(light, small: true);
-    final received = between(const Color(0xFF000000), wide, 0.75 * glow);
+    final lead = _leadOf(glow, second);
+    Color leading({required bool small}) => between(
+      OpenColours.shown(light, small: small),
+      OpenColours.shown(_colours.second, small: small),
+      lead,
+    );
+    strength = glow + (second - glow) * lead;
+    final wide = leading(small: false);
+    // Surfaces take less of the second light than halos.
+    final held = own == null ? _heldMade : _heldKit;
+    final onSurfaces = strength * (1 - lead + held * lead);
+    large = between(_colours.haze, wide, onSurfaces);
+    final received = between(const Color(0xFF000000), wide, 0.75 * onSurfaces);
     near = SceneLook(
       // The widest shapes, such as caps and leaves, near the main light.
       color: own?.near[0] ?? between(_colours.ground2, large, 0.25),
@@ -52,7 +63,7 @@ class OpenPaint {
         ),
     ];
     // Always see-through, so that it is drawn with the glass.
-    final glowing = bright.withValues(alpha: 0.99);
+    final glowing = leading(small: true).withValues(alpha: 0.99);
     halo = SceneLook(color: glowing, finish: SceneFinish.halo);
     frameHalo = SceneLook(
       color: glowing,
@@ -70,6 +81,31 @@ class OpenPaint {
   /// How strong the lights are, from 0 to 1.
   final double glow;
   final double second;
+
+  /// The second light leads completely when its share is this much larger than
+  /// that of the main light, which is so in the Test room only.
+  static const _fullLead = 0.5;
+
+  /// How much of the light of large areas and halos is the second one, from 0
+  /// to 1. None while the main light has at least the same share, so all rooms
+  /// but Test keep the main light. It has no step, so nothing jumps while the
+  /// shares change from room to room.
+  static double _leadOf(double glow, double second) =>
+      ((second - glow) / _fullLead).clamp(0.0, 1.0);
+
+  /// How much of the second light surfaces take when it leads. With all of it
+  /// they would be as light as in Calm and the edge of glass 7 m away under its
+  /// limit of 0.25: 0.242 in world 2. The colours made for a world without a
+  /// kit are lighter, so they take less until its kit brings its own.
+  static const _heldKit = 0.6;
+  static const _heldMade = 0.3;
+
+  /// How strong halos are, from 0 to 1: the share of the light that leads.
+  late final double strength;
+
+  /// A large area in the light that leads. The colours made for a world without
+  /// a kit have some of it.
+  late final Color large;
 
   /// Frames, landmarks and props.
   late final SceneLook near;

@@ -136,7 +136,13 @@ The colours come from `OpenColours`, a copy of `openWorlds` in `style.json` that
 | 2/3 | `groundColour2` with 18% of the second light: stems, wood and stone | `groundColour2` with 50% of the large main light |
 | 1 | The small main light. It has less haze | The same |
 
-The large main light is mixed with the haze by the share of the room. The second light shows in points and in slot 2/3. A model cannot say that a glowing part has the second light or is a large one.
+The large main light is mixed with the haze by the share of the room. A model cannot say that a glowing part has the second light or is a large one, so parts in slot 1 always have the main light.
+
+**The light that leads (T029g).** `OpenPaint` works out which of the two lights gives halos, the light received (green channel) and the parts of the large light in the table. That is the main light while its share of the room is at least that of the second, so in all rooms but Test. In Test the second light takes over. How much it leads is the difference of the shares, divided by 0.5 and at most 1, so the colours go over without a step while the shares change in the first 3 s. It costs no draw call and nothing in the shader.
+
+- Halos have the full share of the light that leads: 100% in Test, where the main light has 50%.
+- Surfaces take 60% of the second light with the own colours of a kit, and 30% with the colours of the table. With 100% the edge of flat glass at 7 m had 0.242 in w02 and down to 0.206 in other worlds, and it needs 0.25. When a world gets its own `kitColours`, it takes the 60%, so measure its Test room again.
+- The points of each light, slot 2/3 of what is near, and all small lights stay as they are.
 
 Two finishes were added. `land` is solid and takes these colours, the baked shadow and the received light. The haze covers a piece fully at 51 m. `halo` is a flat disc that only adds light. See-through parts write depth, so halos are sorted by height alone and cost one draw call each. `land` cannot be see-through.
 

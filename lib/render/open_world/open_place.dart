@@ -259,7 +259,7 @@ class OpenPlace {
         ..radius = OpenPaint.frameHaloRadius
         ..isFrame = true
         ..look = paint.frameHalo
-        ..strength = _frameHaloPeak * paint.glow * _clear(down);
+        ..strength = _frameHaloPeak * paint.strength * _clear(down);
     }
 
     int? link;
@@ -536,7 +536,7 @@ class OpenPlace {
         ..radius = halo.radius
         ..isFrame = false
         ..look = paint.halo
-        ..strength = _haloPeak * paint.glow * _clear(down);
+        ..strength = _haloPeak * paint.strength * _clear(down);
     }
   }
 }
