@@ -213,7 +213,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Accept: each world draws its own kit, a world without one falls back to world 1, and only the kits near the camera are in memory.
   - Result: w02 is drawn from its approved kit, worlds without one as walled wells. Off in the app until T022c; `--dart-define=KIT=assets/models` turns it on for tests. The fullest test room has 190 of 200 draw calls and 57,134 of 60,000 triangles. 128 pictures of the default game are unchanged. Reviewed twice, and the findings are fixed. Not run on a phone, and the real app was never started with an open world.
   - The renderer now covers worlds 13 to 24.
-- [ ] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
+- [~] **T029g Second light of open worlds** · renderer · needs T029c · style, architecture
   - Accept: the second light leads in the Test room as `docs/style.md` says, shown in pictures, with all contrast limits kept.
   - `OpenPaint` holds its share for each room, but no colour uses it.
 - [ ] **T029d Endless worlds** · renderer · needs T029a, T029c · style, architecture
@@ -267,7 +267,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - The blades of an iris slide by `Balance.irisBlades`, and need 0.49 m beyond the shaft. The glowing line of linked panes and the dust of wind have no rules yet.
   - Frosted glass needs a formula that does not clear the middle. See `docs/decisions.md`.
   - Result: all six are drawn and follow the rules in a test room that only tests can open. Reviewed: 60 simulated runs through real rooms showed no picture that disagrees with the rules, and all 25 faults made on purpose were found. Linked panes got marks after the review. At most 142 draw calls and 43,460 triangles. No frame rate was measured, and nothing ran on a phone.
-- [ ] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
+- [~] **T035c Draw Burst and Rain** · renderer, then app-ui · needs T031, T033c, T024d · architecture, style, ui
   - Accept: both items, the flash of `BallExploded`, and free throws can be seen in a test room, and the power-up button shows Feather, Burst and Rain apart.
   - Measure the frame rate with explosions that clear several panes at once. The button still draws a plain ring for both (`power_up_button.dart`).
 - [~] **T036 Segments, worlds 3 to 6** · level-designer · needs T030, T031 · levels
