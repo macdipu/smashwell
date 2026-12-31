@@ -5,14 +5,15 @@ import 'package:smashwell_core/smashwell_core.dart';
 import 'balance_file.dart';
 import 'glass.dart';
 import 'old_runs.dart';
+import 'run_record.dart';
 
-/// A number that depends on every bit of a run with everything from worlds 1 to
-/// 6: each event, and the whole state after each step. The rooms, the throws
-/// and the use of power-ups follow from [seed].
+/// The result of a run with everything from worlds 1 to 6: each event, and the
+/// whole state after each step. The rooms, the throws and the use of power-ups
+/// follow from [seed].
 ///
 /// It uses only what the package has had since before the obstacles of worlds 7
 /// to 12, so it can also run against an old copy.
-int digestOfObstacleRun(
+RunResult resultOfObstacleRun(
   Balance balance,
   List<ShardLayout> glass,
   int seed, {
@@ -103,12 +104,8 @@ int digestOfObstacleRun(
 
   final sim = WellGameSim(balance, seed: seed, glass: glass, rooms: room);
   final input = SeededRandom(seed, stream: 8);
-  var hash = 17;
-  void add(Object? value) {
-    for (final unit in '$value;'.codeUnits) {
-      hash = (hash * 31 + unit) & 0xffffffffffff;
-    }
-  }
+  final record = RunRecord();
+  final add = record.add;
 
   void addState() {
     final state = sim.state;
@@ -223,19 +220,19 @@ int digestOfObstacleRun(
   }
   add(sim.step().length);
   addState();
-  return hash;
+  return record.result;
 }
 
-/// Glass for [digestOfObstacleRun]. The rotating glass is made up.
+/// Glass for [resultOfObstacleRun]. The rotating glass is made up.
 List<ShardLayout> oldObstacleGlass() => [...oldGlass(), rotatingRing()];
 
-/// Prints the numbers of seeds from the first argument up to the second, to
+/// Prints the results of seeds from the first argument up to the second, to
 /// compare two versions of the package.
 void main(List<String> arguments) {
   final balance = Balance.parse(balanceText());
   final glass = oldObstacleGlass();
   final [from, to] = [for (final text in arguments) int.parse(text)];
   for (var seed = from; seed < to; seed++) {
-    stdout.writeln(digestOfObstacleRun(balance, glass, seed));
+    stdout.writeln('${resultOfObstacleRun(balance, glass, seed)},');
   }
 }

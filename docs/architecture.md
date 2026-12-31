@@ -205,12 +205,12 @@ In an open world the ball mirrors a pale haze, 75% of the way to white. With the
 - **Free space:** landmarks and props stay 4 m from the axis (`KitPiece.freeMetres`). Only frames are nearer. The rim of a rotating pane reaches 3.45 m and the blades of an iris 3.49 m.
 - **Frames** hang around the axis, never around the pane, and do not turn with it. The open side points to the strip that a rotating pane leaves free. Doors and rods have one too. Of linked panes only the first has one.
 - **Limits:** up to 18 frames in 3 draw calls, 64 points in 2, 8 halos, and pieces up to 48 m away. `Allowance` counts triangles up to 30,000. Props come last, so they give way first.
-- **Halos:** the share of the picture, the overlap and the distance follow `docs/style.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
+- **Halos:** the share of the picture, the overlap and the distance follow `docs/style-old.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
 - **Borders:** walls end where an open world begins. Fog and the shares of light change over the first 3 s of a room. Between two walled worlds the fog changes at once, as before. From one open world to the next, both far grounds go into the haze at the border.
 
 ### Endless worlds
 
-Each room of Endless is a world of its own, by "Endless worlds" in `docs/style.md`.
+Each room of Endless is a world of its own, by "Endless worlds" in `docs/style-old.md`.
 
 - **`EndlessWorld.of(seed, room)`** in `endless_world.dart` works out all of it: the kits, the colours of its open place, and those of its walled well. It is `endless_world` and `endless_open` of `tools/assets/lib/looks.py` in Dart. Python is the truth. Its numbers come from `style.json` through `endless_data.dart`, which a test compares and can write again. The random generator is that of the project.
 - **Both give the same worlds.** `tools/assets/lib/endless_values.txt` holds 138 worlds that `looks.py --write-values` wrote, and tests in Python and Dart compare them. 40,000 more were compared once with `--dart-define=ENDLESS_VALUES=<file>`.

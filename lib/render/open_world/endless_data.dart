@@ -27,8 +27,8 @@ typedef ScreenRule = ({
   double most,
 });
 
-/// The numbers by which a seed makes a world. `docs/style.md` says what they
-/// mean, and `EndlessWorld` uses them.
+/// The numbers by which a seed makes a world. `docs/style-old.md` says what
+/// they mean, and `EndlessWorld` uses them.
 abstract final class EndlessData {
   static const worldCount = 24;
   static const runStream = 7000;

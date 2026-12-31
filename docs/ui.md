@@ -23,6 +23,39 @@ The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. 
 - No heavy effect runs behind a menu. Weather there is a few points, and reduced motion stops it.
 - What the player reads is distance, not depth, with the same numbers.
 
+**The owner's brief for screens** (2026-12-31, to be kept in mind in all work on screens). Gameplay, controls and scoring stay unchanged. Where it differs from the plan above, the brief counts.
+
+- **Look:** bright, clean, cheerful low-poly winter village, not photorealistic. Warm sun, soft blue shadows. This is w01; the other worlds use the same shapes of plates and buttons in their own material and colours.
+- **Playing:** ball count top left, distance top centre, pause top right, streak ("combo") text. The middle stays clear for aiming. The power-up button stays bottom right.
+- **Screens:** Home, Paused, Game over and Settings, all inside the safe area.
+- **Parts:** frosted-glass panels, rounded corners, dark outlines, gold accents, snow caps on buttons, one bold rounded font whose licence allows commercial use.
+- **Movement:** buttons squash on a tap, panels slide in, numbers count up. Reduced motion turns these off.
+- **Gems** broken in play fly into the ball counter as a picture only. The count itself changes at once, as the rules say.
+- **Settings:** effects quality, shake, flashes, sound and vibration, each by itself, beside music and reduced motion.
+- Effects never hide glass or targets.
+- **Frosted glass is imitated:** a nearly solid, pale plate with a frosty edge. A live blur of the 3D picture costs too much, and text needs 4.5 to 1.
+
+Open until the owner answers: slow motion at a perfect combo, and the order of the work. See "Open questions" of this brief in `docs/decisions.md`.
+
+**The 12 effects of `docs/open-worlds.md` on screens** (the owner asked on 2026-12-31 to keep them in mind here). Buttons, signs and Home are pictures rendered by our scripts, so most effects are baked in there and cost nothing while a screen is shown. T064a shows them in its pictures.
+
+| Effect | On screens |
+| --- | --- |
+| 1 Noise, 2 normal maps | Baked: grain, dents and carved edges on signs and plates. Never behind small text |
+| 3 Roughness | Baked: ice and glass shine, wood and cloth do not |
+| 4 Ambient occlusion, 6 soft shadows | Baked: soft shade under signs and in their corners, so that they stand in the place |
+| 5 Sky light | Baked: signs have the sun and sky colour of their world. Warm evening only in evening worlds |
+| 7 Reflections | Baked in the pictures of Home, only in worlds with water or ice |
+| 8 Inner glow | Baked: snow on a sign, paper, wax, leaves |
+| 9 Particles | Live, a few points: weather above Home, and a small puff in the material of the sign when Play is tapped |
+| 10 Light beams | Baked in the pictures of Home, where the place has a lamp or low sun |
+| 11 Motion blur | None. Menus are still |
+| 12 Colour grading | The same colours as the world. Text and its plate are left out, so their contrast stays as measured |
+
+- The switches and the quality setting (T066) act on the running game and on the live points of screens. Baked pictures stay the same in all settings.
+- A sign is cut into ends and a middle, so that it grows with its text and its ends keep their shape.
+- Button pictures of all worlds share the limits of `docs/assets.md`. T064a proposes their size and the total for 24 worlds.
+
 ## Flow
 
 - Home -> Playing, World select, Settings
@@ -55,7 +88,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
+The look is "Light in the dark" (`docs/style-old.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
 
 - **World last reached:** the world in which the last finished run ended, also if an earlier run got deeper. It is in the save as `worldReached`; before the first run, and in a save without it, it is 1. Home, Settings and its pages use it. The counters use the world that the run is in. Game over uses the world where its run ended and shows its name. A run that broke down does not change the saved world.
 - **Picture of Home:** `assets/home/wNN_home_01.webp`. A world has one only if it is in `ScreenLook.worldsWithHomePicture`. Without one, or if it cannot be loaded, the app draws the first landmark flat, in the colours of the style file.

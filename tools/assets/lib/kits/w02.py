@@ -1,4 +1,4 @@
-"""Moss Valley (w02): giant mushrooms in the deep forest night. docs/style.md has the plan.
+"""Moss Valley (w02): giant mushrooms in the deep forest night. docs/style-old.md has the plan.
 
 Each function builds one part of the kit with the shapes of kit_shapes.py, in the coordinates of the
 game: metres, +y up. The slots are the colours under `kitColours` in style.json.

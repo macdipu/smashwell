@@ -3,16 +3,17 @@ import 'dart:io';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import 'balance_file.dart';
+import 'run_record.dart';
 import 'shard_geometry.dart';
 
-/// A number that depends on every bit of a run made of things from worlds 1 and
-/// 2 (flat and gap panes, all gems and Feathers) and thick panes: each event,
-/// and the whole state after each step. The rooms, the throws and the use of
-/// power-ups follow from [seed].
+/// The result of a run made of things from worlds 1 and 2 (flat and gap panes,
+/// all gems and Feathers) and thick panes: each event, and the whole state
+/// after each step. The rooms, the throws and the use of power-ups follow from
+/// [seed].
 ///
 /// It uses only what the package has had since before the obstacles of worlds 3
 /// to 6, so it can also run against an old copy.
-int digestOfOldRun(
+RunResult resultOfOldRun(
   Balance balance,
   List<ShardLayout> glass,
   int seed, {
@@ -76,12 +77,8 @@ int digestOfOldRun(
 
   final sim = WellGameSim(balance, seed: seed, glass: glass, rooms: room);
   final input = SeededRandom(seed, stream: 6);
-  var hash = 17;
-  void add(Object? value) {
-    for (final unit in '$value;'.codeUnits) {
-      hash = (hash * 31 + unit) & 0xffffffffffff;
-    }
-  }
+  final record = RunRecord();
+  final add = record.add;
 
   for (var i = 0; i < steps; i++) {
     if (input.nextInt(14) == 0) {
@@ -155,10 +152,10 @@ int digestOfOldRun(
     if (state.phase == RunPhase.ended) break;
   }
   add(sim.step().length);
-  return hash;
+  return record.result;
 }
 
-/// Glass for [digestOfOldRun]. Thick glass has the shards of flat glass.
+/// Glass for [resultOfOldRun]. Thick glass has the shards of flat glass.
 List<ShardLayout> oldGlass() => [
   for (final pattern in flatPatterns) ShardLayout.parse(flatShardText(pattern)),
   for (final pattern in gapPatterns) ShardLayout.parse(gapShardText(pattern)),
@@ -166,13 +163,13 @@ List<ShardLayout> oldGlass() => [
     ShardLayout.parse(flatShardText(pattern).replaceAll('flat', 'thick')),
 ];
 
-/// Prints the numbers of seeds from the first argument up to the second, to
+/// Prints the results of seeds from the first argument up to the second, to
 /// compare two versions of the package.
 void main(List<String> arguments) {
   final balance = Balance.parse(balanceText());
   final glass = oldGlass();
   final [from, to] = [for (final text in arguments) int.parse(text)];
   for (var seed = from; seed < to; seed++) {
-    stdout.writeln(digestOfOldRun(balance, glass, seed));
+    stdout.writeln('${resultOfOldRun(balance, glass, seed)},');
   }
 }

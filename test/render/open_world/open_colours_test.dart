@@ -125,7 +125,7 @@ void main() {
         if (OpenColours.isNearGem(light)) expect(small, large);
       }
     }
-    // Named in docs/style.md.
+    // Named in docs/style-old.md.
     expect(
       [
         for (var world = 1; world <= 24; world++)

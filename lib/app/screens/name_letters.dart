@@ -10,7 +10,7 @@ enum _Corner { sharp, round, cut }
 enum _End { none, foot, slant, dot, curl }
 
 /// The letter style of one world, after "Buttons and letters" in
-/// `docs/style.md`.
+/// `docs/style-old.md`.
 class _Style {
   const _Style({
     this.corner = _Corner.round,

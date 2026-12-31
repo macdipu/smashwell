@@ -14,7 +14,7 @@ hit. Nothing in lib/render draws broken gems yet, so this motion is only like th
 flying_shards.dart.
 
 The background is not the real kit: it has the ground colours and the glowing spots of the world,
-at the light that docs/style.md allows. Fog is left out, because it starts at 34 m.
+at the light that docs/style-old.md allows. Fog is left out, because it starts at 34 m.
 """
 
 import argparse
