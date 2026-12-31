@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/render/engine_test/engine_test_run.dart';
 import 'package:smashwell/render/engine_test/engine_test_screen.dart';
 import 'package:smashwell/render/engine_test/test_device.dart';
+import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class _Part implements ScenePart {
@@ -20,6 +21,8 @@ class _Part implements ScenePart {
   double fade = 1;
   @override
   double size = 1;
+  @override
+  double? slope;
   @override
   void moveTo({required double x, required double depth, required double z}) {}
   @override
@@ -38,9 +41,19 @@ class _Model implements SceneModel {
   @override
   double standOff({required double turn, required double free}) =>
       throw UnimplementedError();
+  @override
+  ({double height, double radius}) get reach => throw UnimplementedError();
+  @override
+  double? heightAt(double x, double z) => throw UnimplementedError();
 }
 
 class _Renderer implements SceneRenderer {
+  @override
+  SceneModel landShape(LandMesh mesh) => throw UnimplementedError();
+  @override
+  SceneModel sky() => throw UnimplementedError();
+  @override
+  void setDaylight(Daylight light) => throw UnimplementedError();
   @override
   SceneModel stars(int count) => throw UnimplementedError();
   @override

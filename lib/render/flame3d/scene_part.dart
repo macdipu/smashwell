@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 import 'package:smashwell/render/flame3d/raw_surface.dart';
+import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -123,6 +124,45 @@ class ModelShape {
             // In the open, no light on it, and the slot of what glows.
             color: const Color(0xFFFF00FF),
           ),
+      ]),
+      restTransform: Matrix4.identity(),
+    );
+  }
+
+  /// Land without a file.
+  factory ModelShape.land(LandMesh mesh) => ModelShape(
+    name: 'land',
+    surface: RawSurface.of([
+      for (final (:x, :y, :z, :normal, :shade, :slot) in mesh.corners)
+        Vertex(
+          position: Vector3(x, y, z),
+          texCoord: Vector2.zero(),
+          normal: Vector3(normal.x, normal.y, normal.z),
+          color: Color.from(alpha: 1, red: shade, green: 0, blue: slot / 3),
+        ),
+    ]),
+    restTransform: Matrix4.identity(),
+  );
+
+  /// One face across the view, just in front of the end of what the camera
+  /// draws. Wide enough for a square picture, and more, for the shake.
+  factory ModelShape.sky() {
+    const ahead = 960.0;
+    const wide = 1000.0;
+    Vertex corner(double x, double y) => Vertex(
+      position: Vector3(x * wide, y * wide, -ahead),
+      texCoord: Vector2.zero(),
+      normal: Vector3(0, 0, 1),
+      color: const Color(0xFFFFFFFF),
+    );
+    return ModelShape(
+      name: 'sky',
+      surface: RawSurface.of([
+        for (final (x, y) in const [
+          (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), //
+          (-1.0, -1.0), (1.0, 1.0), (-1.0, 1.0),
+        ])
+          corner(x, y),
       ]),
       restTransform: Matrix4.identity(),
     );
@@ -346,6 +386,50 @@ class LoadedModel implements SceneModel {
     return most;
   }
 
+  @override
+  late final ({double height, double radius}) reach = _reach();
+
+  ({double height, double radius}) _reach() {
+    var (height, square) = (double.negativeInfinity, 0.0);
+    for (final shape in shapes) {
+      final at = shape.surface.positions;
+      for (var i = 0; i < at.length; i += 3) {
+        height = math.max(height, at[i + 1]);
+        square = math.max(square, at[i] * at[i] + at[i + 2] * at[i + 2]);
+      }
+    }
+    return (height: height, radius: math.sqrt(square));
+  }
+
+  @override
+  double? heightAt(double x, double z) {
+    double? highest;
+    for (final shape in shapes) {
+      final at = shape.surface.positions;
+      final order = shape.surface.indices;
+      for (var i = 0; i < order.length; i += 3) {
+        final (a, b, c) = (3 * order[i], 3 * order[i + 1], 3 * order[i + 2]);
+        final (ax, az) = (at[a] - x, at[a + 2] - z);
+        final (bx, bz) = (at[b] - x, at[b + 2] - z);
+        final (cx, cz) = (at[c] - x, at[c + 2] - z);
+        // Twice the areas of the three faces with the place as a corner.
+        final toA = bx * cz - cx * bz;
+        final toB = cx * az - ax * cz;
+        final toC = ax * bz - bx * az;
+        final all = toA + toB + toC;
+        // On edge, or not above each other.
+        if (all.abs() < 1e-9) continue;
+        const slack = -1e-6;
+        if (toA / all < slack || toB / all < slack || toC / all < slack) {
+          continue;
+        }
+        final y = (at[a + 1] * toA + at[b + 1] * toB + at[c + 1] * toC) / all;
+        if (highest == null || y > highest) highest = y;
+      }
+    }
+    return highest;
+  }
+
   /// Whether every surface has been drawn before a run needed it.
   bool warm = false;
 
@@ -372,6 +456,9 @@ class PlacedPart implements ScenePart {
   final SceneSpace space;
 
   final Vector3 _offset = Vector3.zero();
+
+  /// What [turnTo] says, and the same after the lean of [slope].
+  final Quaternion _own = Quaternion.identity();
   final Quaternion _turn = Quaternion.identity();
   final Vector3 _unit = Vector3.all(1);
   final Matrix4 _matrix = Matrix4.identity();
@@ -409,9 +496,33 @@ class PlacedPart implements ScenePart {
   /// Turns around the part's own origin, in radians.
   @override
   void turnTo({required double x, required double y, required double z}) {
-    _turn.setEuler(y, x, z);
+    _own.setEuler(y, x, z);
+    _lean();
+  }
+
+  double? _slope;
+
+  @override
+  double? get slope => _slope;
+
+  @override
+  set slope(double? value) {
+    if (value == _slope) return;
+    _slope = value;
+    _lean();
+  }
+
+  void _lean() {
+    _turn.setFrom(_own);
+    if (_slope case final slope?) {
+      _turn.setFrom(
+        Quaternion.axisAngle(_acrossAxis, SceneSpace.leanOf(slope)) * _own,
+      );
+    }
     _dirty = true;
   }
+
+  static final Vector3 _acrossAxis = Vector3(1, 0, 0);
 
   Matrix4 get matrix {
     // A part that never moves must still follow the scene's origin.

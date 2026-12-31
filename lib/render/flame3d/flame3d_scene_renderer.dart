@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show BlendMode, Canvas, Color, Offset, Size;
 
 import 'package:flame/flame.dart';
@@ -17,6 +18,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/shaded_model.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
+import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -178,6 +180,39 @@ class Flame3dSceneRenderer implements SceneRenderer {
       LandReader.read(files);
 
   @override
+  SceneModel landShape(LandMesh mesh) => LoadedModel([ModelShape.land(mesh)]);
+
+  @override
+  SceneModel sky() => _models['sky'] ??= LoadedModel([ModelShape.sky()]);
+
+  @override
+  void setDaylight(Daylight light) {
+    void direct(
+      void Function(double x, double y, double z) set, {
+      required double height,
+      required double turn,
+    }) {
+      final (:x, :y, :z) = SceneSpace.fromLand(
+        right: math.cos(height) * math.sin(turn),
+        up: math.sin(height),
+        ahead: math.cos(height) * math.cos(turn),
+        slope: light.slope,
+      );
+      set(x, y, z);
+    }
+
+    direct(_batch.landUp.setValues, height: math.pi / 2, turn: 0);
+    direct(
+      (x, y, z) => _batch.sun.setValues(x, y, z, light.hazeEnd),
+      height: light.sunHeight,
+      turn: light.sunTurn,
+    );
+    _batch
+      ..sunlight.setColor(light.sunlight, light.calm)
+      ..shade.setColor(light.shade, 0);
+  }
+
+  @override
   void upload(SceneModel model, {int copies = 1}) {
     for (final shape in (model as LoadedModel).shapes) {
       // Makes its buffer.
@@ -246,7 +281,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
       // Side by side and in front, so that none of them is hidden. All are
       // inside the view, or they would be skipped.
       final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 1.2 * finish.index - 4.2, depth: metresAway / 2, z: 0);
+        ..moveTo(x: 0.9 * finish.index - 4.05, depth: metresAway / 2, z: 0);
       batch
         ..addUnit(
           SingleUnit(

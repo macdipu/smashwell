@@ -58,6 +58,12 @@ class SceneMaterial extends Material {
   final Vector4 landThird = Vector4.zero();
   final Vector4 landReceived = Vector4.zero();
 
+  /// Of the turned world: see the same names in surface_color.glsl.
+  final Vector4 sun = Vector4.zero();
+  final Vector4 sunlight = Vector4.zero();
+  final Vector4 shade = Vector4.zero();
+  final Vector4 up = Vector4.zero();
+
   @override
   void apply(RenderContext context) {
     fragmentShader
@@ -68,7 +74,11 @@ class SceneMaterial extends Material {
       ..setVector4('SurfaceLook.light', light)
       ..setVector4('SurfaceLook.detail', detail)
       ..setVector4('SurfaceLook.land_third', landThird)
-      ..setVector4('SurfaceLook.land_received', landReceived);
+      ..setVector4('SurfaceLook.land_received', landReceived)
+      ..setVector4('SurfaceLook.sun', sun)
+      ..setVector4('SurfaceLook.sunlight', sunlight)
+      ..setVector4('SurfaceLook.shade', shade)
+      ..setVector4('SurfaceLook.up', up);
   }
 }
 

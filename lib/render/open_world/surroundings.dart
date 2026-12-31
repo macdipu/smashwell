@@ -7,6 +7,9 @@ import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/open_place.dart';
 import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/stand_in_kit.dart';
+import 'package:smashwell/render/turned_world/turned_place.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -22,8 +25,20 @@ class Surroundings {
     this._kits, {
     required this.fogStart,
     required this.fogEnd,
+    TurnedStyle? turned,
   }) : _shaft = Shaft(_renderer, models, ItemLooks.ball),
        _route = Route(_balance.worldCount) {
+    if (turned != null) {
+      _turned = TurnedPlace(
+        _renderer,
+        StandInKit.make(_renderer),
+        turned,
+        fogStart: fogStart,
+        fogEnd: fogEnd,
+      );
+      _look = WorldLook.turned(turned);
+      return;
+    }
     if (_kits.isEmpty) return;
     _halos = Halos(
       _renderer,
@@ -50,6 +65,10 @@ class Surroundings {
   final Shaft _shaft;
   final Route _route;
   Halos? _halos;
+
+  /// Draws all worlds as open land that the flight goes forward over, if the
+  /// game has that view. Then nothing else here is used.
+  TurnedPlace? _turned;
   final Map<int, OpenPlace> _places = {};
   final Allowance _allowance = Allowance();
   Color? _fog;
@@ -71,7 +90,8 @@ class Surroundings {
   int get trianglesLeft => _allowance.triangles;
 
   /// Whether [depth] is in an open world.
-  bool isOpenAt(double depth) => _kits.has(_route.idAt(depth));
+  bool isOpenAt(double depth) =>
+      _turned != null || _kits.has(_route.idAt(depth));
 
   /// The halos on screen, for tests and pictures.
   List<String> get shownHalos => [
@@ -106,7 +126,7 @@ class Surroundings {
   /// ready already. Call it before each run: what failed in the last one is
   /// tried again.
   Future<void>? prepare(GameState state, {required Duration limit}) {
-    if (_kits.isEmpty) return null;
+    if (_kits.isEmpty || _turned != null) return null;
     _kits.forgetFailures();
     final id = _idOf((world: state.world, room: state.room));
     final ready = _kits.isReady(id);
@@ -115,6 +135,10 @@ class Surroundings {
   }
 
   void draw(GameState state, double camera, {required double now}) {
+    if (_turned case final turned?) {
+      turned.draw(state, camera);
+      return;
+    }
     _route.follow(state);
     _lookAhead(camera - state.roomStartDepth);
     if (_kits.isEmpty) {
