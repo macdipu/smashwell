@@ -82,10 +82,25 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump();
+    Future<void> wait(int milliseconds) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(Duration(milliseconds: milliseconds)),
+      );
+      // Takes no time of the run.
+      await tester.pump();
+    }
+
+    await wait(300);
+    if (kits == null) return;
+    // On a busy PC a kit takes longer. Until then only haze is shown.
+    final watch = Stopwatch()..start();
+    while (!kits.isReady(sim.state.world) &&
+        watch.elapsed < KitLibrary.loadLimit) {
+      await wait(20);
+    }
+    expect(kits.isReady(sim.state.world), isTrue);
+    // Lets the view hear of it.
+    await wait(20);
   }
 
   Future<void> frames(WidgetTester tester, int count) async {
