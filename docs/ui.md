@@ -1,6 +1,27 @@
 # Screens
 
-**Coming in stage R** (`docs/open-worlds.md`): screens over bright open places, the word distance instead of depth (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066).
+**Coming in stage R:** the plan below (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066). Until T064b is built, the rest of this file describes the app. After it, T064b rewrites "Look of the screens".
+
+## Plan: screens that belong to the open worlds
+
+The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. The pictures of T064a still need their yes.
+
+**Idea:** the world is the screen. The open place comes first, and buttons look like things from it: a wooden sign with snow on top in the snow village, a lantern board by the lake.
+
+| Screen | Design |
+| --- | --- |
+| Home | Full view of the place last reached, with sky, far land and slow weather. Name at the top, best distance, one large Play sign in reach of a thumb, World select and Settings as small round buttons with a word |
+| Playing | Almost empty. Balls and distance on one small plate at the top, pause at the top right, power-up at the bottom right |
+| World select | A path to scroll along, with a small picture of each place. Places not reached are in fog, with a lock and the word "Locked" |
+| Paused | The world stays visible and calm. Resume is the main button, below it Restart, Home and the switches |
+| Game over | The distance in large numbers, then best distance and the place reached. Play again is the largest button |
+| Settings | Simple rows with large switches, and the picture quality |
+
+- **Changes with the world:** background, weather, colours, and material and outline of the main button.
+- **Never changes:** where things are, the text font, the icons and all display rules of this file.
+- Every text lies on a solid plate with at least 4.5 to 1, on snow, at night and with large text.
+- No heavy effect runs behind a menu. Weather there is a few points, and reduced motion stops it.
+- What the player reads is distance, not depth, with the same numbers.
 
 ## Flow
 

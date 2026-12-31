@@ -240,17 +240,19 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 
 The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the open tasks of stage 4. By the owner's decision it starts although gates 2 and 3 have not passed. In all these tasks the rules, controls, physics and scoring stay unchanged.
 
-- [ ] **T060 Daylight and weather style** · art-director · needs none · open-worlds, style, assets
+- [~] **T060 Daylight and weather style** · art-director · needs none · open-worlds, style, assets
   - Accept: `docs/style.md` and `style.json` have sky, sun, haze, shadow, weather, slope and view for all 24 worlds. Neighbours differ in all of place, hour, weather and view. One concept picture of w01 at the size of a phone shows glass, gems and ball over their contrast limits by day.
   - Propose new names for worlds that no longer fit, such as Dawn Well. The owner decides.
-- [ ] **T061 Turned world** · renderer · needs none · open-worlds, architecture
+- [~] **T061 Turned world** · renderer · needs none · open-worlds, architecture
   - Accept: with simple stand-in land, the view flies forward, with horizon and sky at slopes of 0 to 10 degrees. A test proves that the same taps give the same throws and the same run as before. Tests cover shards, crash shake and the move of the scene every 1,000 m.
   - Turn the scenery only, not the camera or the play. Propose a budget of triangles and draw calls for land, weather and effects from measurements.
 - [ ] **T062 Snow village kit, w01** · modeller · needs T060, T061 · open-worlds, assets, style
   - Accept: far peaks, snow slopes, firs, wooden houses, masts and what holds the panes come from scripts, pass `check.py` and `asset-checker`, and fit the budget of T061.
 - [ ] **T063 Snow village in the game** · renderer · needs T061, T062 · open-worlds, architecture, style
   - Accept: w01 plays from room 1 to 6 in the open valley with a plain sky and haze, goes on into w02 without a loading screen, and passes the contrast limits. Panes in a row do not read as a tube in a moving picture.
-- [ ] **T064 Screens by day** · app-ui · needs T060, T063 · open-worlds, ui, style
+- [ ] **T064a Pictures of the new screens** · art-director · needs T060 · open-worlds, ui, style
+  - Accept: pictures at phone size of Home, Playing, World select and Game over in the snow village, and of Home in one night world, follow the plan in `docs/ui.md`. Then the owner chooses or asks for changes.
+- [ ] **T064b Screens by day** · app-ui · needs T063, T064a and the owner's yes to its pictures · open-worlds, ui, style
   - Accept: texts say distance instead of depth, with the same numbers. Home, Playing, Paused, Game over and Settings are readable over the bright valley, also with large text and on small screens.
 - [ ] **T065 Test build of the valley** · app-ui · needs T063, T064 · testing, open-worlds
   - Accept: `tools/check.sh` passes, a release build is ready for the owner's phone, and pictures and a short film are made.
@@ -381,6 +383,7 @@ All worlds:
   - Accept: 20 icons approved or replaced by a listed fallback.
   - Result: 20 icons of 192 px, 49 KB together, white so that the app colours them, the same bytes each time. All passed `asset-checker`, motion and credits at the second try, with no fallback. They are in `assets/ui/`. T041b adds that folder to `pubspec.yaml` and shows them, always with a word beside motion, credits and privacy. Not seen in the app or on a phone.
 - [ ] **T041b World select** · app-ui · needs T084, T041a · ui, assets
+  - It is a path through the places, see the plan in `docs/ui.md`. It waits for T064b.
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
 - [ ] **T042 Full asset rebuild** · packager · needs T033, T087, T039, T041 · assets
   - Accept: `build_all.sh` works from a clean checkout, the total is 45 MB or less, and the report lists fallbacks.
