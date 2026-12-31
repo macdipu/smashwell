@@ -281,6 +281,16 @@ class MusicService {
     final isReady = _loaded.contains(file);
     // Not until the loop before has faded out, so there are never three.
     if (isReady && _playing != file || state.step < _fadeEnd) return;
+    // One that got ready in the last step of its room was kept for that room.
+    // It goes before another one loads. After a pause, what plays comes first.
+    if (_playing case final playing?) {
+      for (final stale in _loaded.difference({file, playing})) {
+        _loaded.remove(stale);
+        _player.unload(stale);
+      }
+    } else if (_loaded.length > 1) {
+      return;
+    }
     if (_loaded.isEmpty && !_failed.contains(file)) {
       unawaited(_load(file));
       return;

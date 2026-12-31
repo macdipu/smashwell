@@ -270,6 +270,33 @@ void main() {
     expect(run.silentSteps, 0);
   });
 
+  for (final pauses in [false, true]) {
+    test('a loop that is ready in the last step of its room does not stay '
+        'beside two others${pauses ? ', also after a pause' : ''}', () async {
+      final run = _Run(10);
+      await run.fall(1);
+      // This load begins 2 s into room 2 and ends with room 3.
+      run.player.seconds = 58;
+      await run.play(0, 2, steps: 300);
+      run.player.seconds = 10;
+      await run.goOn(_roomSteps - 300);
+      await run.play(0, 3);
+      expect(run.player.held, {_name(11), _name(4)});
+      if (pauses) {
+        run.service
+          ..paused = true
+          ..paused = false;
+      }
+      await run.play(0, 4);
+      await run.play(0, 5);
+      await run.play(0, 6);
+      expect((run.mostLoads, run.mostHeld, run.silentSteps), (1, 2, 0));
+      // The next load was expected to take as long, so it was for room 6.
+      expect(run.heard.last.room, 6);
+      expect(run.heard.last.file, _name(_allDifferent(6)));
+    });
+  }
+
   test('a loop that does not load leaves the one before', () async {
     final missing = _name(_allDifferent(3));
     final run = _Run(10, missing: {missing});
