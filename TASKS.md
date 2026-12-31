@@ -4,7 +4,7 @@ Take the first unchecked task whose dependencies are checked. Tick it when its a
 
 Format: **ID title** · agent · needs · specs, then the acceptance line.
 
-`[ ]` is open, `[~]` is running and `[x]` is done. A letter marks part of a task: "needs T024" means every T024 part.
+`[ ]` is open, `[~]` is running, `[x]` is done and `[-]` is replaced by another task. A letter marks part of a task: "needs T024" means every T024 part.
 
 ## Working in parallel
 
@@ -20,6 +20,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 | 1 | T003a, T003b, T004a | T003c, T003d, T004b, T005 |
 | 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T018c beside T019a, T019b, T017b |
 | 3 | T020, T024a to c, T025, T026a, T027a, T028a | T021. Then T022 beside T023. Then T026b, T027b, T028b |
+| R | T060, T061 | T062 to T066 in order. Then T070 to T081 one at a time, each after the owner's yes. Then T082 to T087 |
 | 4 | T030, T033a to c, T034a to c, T039a to c, T041a | T031, T032, T034d, T035a. Then T035b, T036, T037, T038, T040, T041b, T042, T043 |
 | 5 | T050, T051, T052a | T052b, T053 |
 
@@ -235,6 +236,65 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
   - Result: worlds 13 to 24 are in `balance.json` with checks, and Endless starts at 38,124 m at 12 m/s. Rooms of worlds 1 to 12 are unchanged. Reviewed. 854 core, 489 app and 75 GPU tests passed. There are no real segments for these worlds, most of their obstacles have no rules yet, and the Endless safe room of T022 must be checked again.
 - [ ] **GATE 3** · owner · needs T025, T026, T027, T028 · testing
 
+## Stage R: real open worlds
+
+The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the open tasks of stage 4. By the owner's decision it starts although gates 2 and 3 have not passed. In all these tasks the rules, controls, physics and scoring stay unchanged.
+
+- [ ] **T060 Daylight and weather style** · art-director · needs none · open-worlds, style, assets
+  - Accept: `docs/style.md` and `style.json` have sky, sun, haze, shadow, weather, slope and view for all 24 worlds. Neighbours differ in all of place, hour, weather and view. One concept picture of w01 at the size of a phone shows glass, gems and ball over their contrast limits by day.
+  - Propose new names for worlds that no longer fit, such as Dawn Well. The owner decides.
+- [ ] **T061 Turned world** · renderer · needs none · open-worlds, architecture
+  - Accept: with simple stand-in land, the view flies forward, with horizon and sky at slopes of 0 to 10 degrees. A test proves that the same taps give the same throws and the same run as before. Tests cover shards, crash shake and the move of the scene every 1,000 m.
+  - Turn the scenery only, not the camera or the play. Propose a budget of triangles and draw calls for land, weather and effects from measurements.
+- [ ] **T062 Snow village kit, w01** · modeller · needs T060, T061 · open-worlds, assets, style
+  - Accept: far peaks, snow slopes, firs, wooden houses, masts and what holds the panes come from scripts, pass `check.py` and `asset-checker`, and fit the budget of T061.
+- [ ] **T063 Snow village in the game** · renderer · needs T061, T062 · open-worlds, architecture, style
+  - Accept: w01 plays from room 1 to 6 in the open valley with a plain sky and haze, goes on into w02 without a loading screen, and passes the contrast limits. Panes in a row do not read as a tube in a moving picture.
+- [ ] **T064 Screens by day** · app-ui · needs T060, T063 · open-worlds, ui, style
+  - Accept: texts say distance instead of depth, with the same numbers. Home, Playing, Paused, Game over and Settings are readable over the bright valley, also with large text and on small screens.
+- [ ] **T065 Test build of the valley** · app-ui · needs T063, T064 · testing, open-worlds
+  - Accept: `tools/check.sh` passes, a release build is ready for the owner's phone, and pictures and a short film are made.
+- [ ] **GATE R1** · owner · needs T065 · open-worlds
+  - Pass: the owner likes the valley on the phone, and it holds 60 fps there, never below 45.
+- [ ] **T066 Quality setting** · app-ui, then renderer · needs GATE R1 · open-worlds, ui
+  - Accept: Settings has low, medium and high and a switch for each effect. They are saved, work at once, and low equals the look of gate R1.
+
+The 12 effects, one at a time. Each needs the one before **and the owner's yes to it**. Accept for each: "For each effect" in `docs/open-worlds.md` is met, and w01 still passes the contrast limits.
+
+- [ ] **T070 Procedural noise** · renderer · needs T066 · open-worlds, architecture
+- [ ] **T071 Normal maps** · renderer, modeller · needs T070 · open-worlds, architecture, assets
+- [ ] **T072 Roughness maps** · renderer, modeller · needs T071 · open-worlds, architecture, assets
+- [ ] **T073 Ambient occlusion** · modeller, renderer · needs T072 · open-worlds, assets
+- [ ] **T074 Sky light** · renderer, modeller · needs T073 · open-worlds, architecture, assets
+- [ ] **T075 Soft shadows** · renderer, modeller · needs T074 · open-worlds, architecture
+- [ ] **T076 Reflections** · renderer · needs T075 · open-worlds, architecture
+- [ ] **T077 Inner glow** · renderer · needs T076 · open-worlds, architecture
+- [ ] **T078 Particles** · renderer · needs T077 · open-worlds, architecture
+- [ ] **T079 Light beams** · renderer · needs T078 · open-worlds, architecture
+- [ ] **T080 Speed streaks** · renderer · needs T079 · open-worlds, architecture
+- [ ] **T081 Colour grading** · renderer, art-director · needs T080 · open-worlds, style
+
+All worlds:
+
+- [ ] **T082 Weather kit** · renderer · needs T081 · open-worlds, architecture
+  - Accept: every kind of weather in `docs/open-worlds.md` comes from numbers in the world's data, shows in a test room, keeps gems and glass over their limits, and respects reduced motion.
+- [ ] **T083a Worlds 2 to 4** · modeller, renderer · needs T082 · open-worlds, assets, style
+  - Accept, for a to g: each world is approved by `asset-checker`, plays in the game with its weather and view, and the owner has pictures. w02 is made again for the turned world.
+- [ ] **T083b Worlds 5 to 7** · modeller, renderer · needs T083a · open-worlds, assets, style
+- [ ] **T083c Worlds 8 to 10** · modeller, renderer · needs T083b · open-worlds, assets, style
+- [ ] **T083d Worlds 11 to 13** · modeller, renderer · needs T083c · open-worlds, assets, style
+- [ ] **T083e Worlds 14 to 17** · modeller, renderer · needs T083d · open-worlds, assets, style
+- [ ] **T083f Worlds 18 to 21** · modeller, renderer · needs T083e · open-worlds, assets, style
+- [ ] **T083g Worlds 22 to 24** · modeller, renderer · needs T083f · open-worlds, assets, style
+- [ ] **T084 World comparison** · art-director · needs T083 · open-worlds, style
+  - Accept: a side-by-side picture shows 24 distinct places, and no two neighbours share hour, weather or view.
+- [ ] **T085 Endless in open worlds** · renderer · needs T084 · open-worlds, architecture
+  - Accept: the same seed and room always give the same place, weather and light, and 10,000 seeds pass the contrast limits.
+- [ ] **T086 Home pictures and app icon** · modeller · needs T084 · open-worlds, assets, ui
+  - Accept: Home shows the reached world by its new look, and the icon fits the game.
+- [ ] **T087 Remove the walled well** · renderer, packager · needs T085, T086 · open-worlds, architecture, assets
+  - Accept: no code or asset of the walled well is left, all tests pass, and a missing kit still shows a plain open place.
+
 ## Stage 4: full content
 
 - [x] **T030 Obstacles for worlds 3 to 6** · game-core · needs GATE 3 · levels, gameplay
@@ -256,17 +316,23 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T033c Mechanical parts, Burst and Rain** · modeller · needs GATE 3 · assets
   - Accept: door, button, rods, Burst and Rain approved or replaced by a listed fallback.
   - Result: five models, no fallback used. `asset-checker` passed button, rods and Rain at once, and door and Burst after one change each. Seen only in Blender previews: nothing draws them in the game yet (T035a, T035c). `check.py` still accepts a flattened rod, flat door panels and an octahedron as the glass of the button.
-- [ ] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
+- [-] **T034a Open kits, worlds 3 to 5** · modeller · needs GATE 3 · assets, style
+  - Replaced by T083, see `docs/open-worlds.md`.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
-- [ ] **T034b Open kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
+- [-] **T034b Open kits, worlds 6 to 8** · modeller · needs GATE 3 · assets, style
+  - Replaced by T083, see `docs/open-worlds.md`.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
-- [ ] **T034c Open kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
+- [-] **T034c Open kits, worlds 9 to 12** · modeller · needs GATE 3 · assets, style
+  - Replaced by T083, see `docs/open-worlds.md`.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
-- [ ] **T034e Open kits, worlds 13 to 18** · modeller · needs T029f · assets, style
+- [-] **T034e Open kits, worlds 13 to 18** · modeller · needs T029f · assets, style
+  - Replaced by T083, see `docs/open-worlds.md`.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
-- [ ] **T034f Open kits, worlds 19 to 24** · modeller · needs T029f · assets, style
+- [-] **T034f Open kits, worlds 19 to 24** · modeller · needs T029f · assets, style
+  - Replaced by T083, see `docs/open-worlds.md`.
   - Accept: the open kit of each world approved or replaced by a listed fallback.
-- [ ] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
+- [-] **T034d World comparison** · art-director · needs T034a, T034b, T034c, T034e, T034f · assets, style
+  - Replaced by T084, see `docs/open-worlds.md`.
   - Accept: a side-by-side image shows 24 distinct worlds.
 - [x] **T035a Draw obstacles, worlds 3 to 6** · renderer · needs T030, T033a, T033c · architecture, levels, assets
   - Accept: rotating pane, door, thick pane and rods appear and work in a test room.
@@ -314,9 +380,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T041a Menu icons** · modeller · needs GATE 3 · ui, assets
   - Accept: 20 icons approved or replaced by a listed fallback.
   - Result: 20 icons of 192 px, 49 KB together, white so that the app colours them, the same bytes each time. All passed `asset-checker`, motion and credits at the second try, with no fallback. They are in `assets/ui/`. T041b adds that folder to `pubspec.yaml` and shows them, always with a word beside motion, credits and privacy. Not seen in the app or on a phone.
-- [ ] **T041b World select** · app-ui · needs T034, T041a · ui, assets
+- [ ] **T041b World select** · app-ui · needs T084, T041a · ui, assets
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
-- [ ] **T042 Full asset rebuild** · packager · needs T033, T034, T039, T041 · assets
+- [ ] **T042 Full asset rebuild** · packager · needs T033, T087, T039, T041 · assets
   - Accept: `build_all.sh` works from a clean checkout, the total is 45 MB or less, and the report lists fallbacks.
 - [ ] **T043 Full test pass** · qa-reviewer · needs T038, T040, T042 · testing, product
   - Accept: a table shows every requirement ID with its evidence.

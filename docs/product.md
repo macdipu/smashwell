@@ -2,7 +2,7 @@
 
 ## Goal
 
-Prove that falling and breaking glass is fun enough to replay. Players are casual Android users who want one-handed, offline sessions of 1 to 5 minutes.
+Prove that flying through open worlds and breaking glass is fun enough to replay. Players are casual Android users who want one-handed, offline sessions of 1 to 5 minutes.
 
 | Measure | Proposed target |
 | --- | --- |
@@ -15,7 +15,7 @@ Prove that falling and breaking glass is fun enough to replay. Players are casua
 ## Version 1 scope
 
 - Android 10 or newer, portrait only, playable offline
-- 24 worlds of 6 rooms, each with its own walls, props and look of the screens, then endless worlds made from a seed
+- 24 worlds of 6 rooms, each with its own open place, weather, view and look of the screens, then endless worlds made from a seed
 - 3 gem types, a streak bonus, 3 power-ups
 - Best depth and settings saved on the device
 - Sound, music, vibration, reduced motion
@@ -53,3 +53,5 @@ Do not build "Later" items or add hooks for them.
 | F21 | One-command asset build | Must | A clean machine rebuilds all assets with no manual step |
 | F22 | Automatic asset checks | Must | A file that fails a check cannot enter the build |
 | F23 | Fallback assets | Must | A failed asset is replaced by its plain version and listed in the report |
+| F24 | Open worlds | Must | Every world is an open place with a horizon, and no two neighbours share hour, weather or view |
+| F25 | Quality setting | Must | Low, medium and high, and a switch for each effect, are saved. Low holds 60 fps on the low phone |

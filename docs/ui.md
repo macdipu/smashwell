@@ -1,5 +1,7 @@
 # Screens
 
+**Coming in stage R** (`docs/open-worlds.md`): screens over bright open places, the word distance instead of depth (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066).
+
 ## Flow
 
 - Home -> Playing, World select, Settings

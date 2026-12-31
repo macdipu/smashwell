@@ -90,6 +90,8 @@ Both loaders take the texts of the files by name. `w01_room.json` is not a segme
 
 ## Kits of open worlds
 
+**Changing in stage R.** The scenery will be turned so that the view flies forward, see "The turned world" in `docs/open-worlds.md`. This section describes what is built now.
+
 The code is in `lib/render/open_world/`. `Surroundings` draws everything around the play zone: an open world from its kit, and the walled well for every world without one. Glass, gems, balls and obstacles are drawn by the same code in both.
 
 **Which worlds are open.** `KitLibrary.made` lists the worlds whose kit is drawn from `assets/models/`. So far that is only world 2, Moss Valley. All others are walled. A room of Endless is open only if all kits are made that it takes things from, see "Endless worlds" below. To switch a world on, add its files and its number. To switch it off, take the number out. `--dart-define=KIT=<folder>` takes the kits from a folder of the device instead, for tests and pictures.

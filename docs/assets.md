@@ -32,6 +32,8 @@ The kit of a world also has a list of facts for the renderer, such as `w07_kit.j
 
 ## Kit of an open world
 
+**Changing in stage R.** Kits for the forward view need other shapes and budgets, which T060 and T061 settle. See `docs/open-worlds.md`. This section describes the kit of w02 as it is.
+
 What each world has is in `docs/style.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
 
 | Part | Triangles at most | In view | Size and place |

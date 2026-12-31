@@ -2,6 +2,8 @@
 
 This is the art director's file. Every asset script reads its colours and shapes from `tools/assets/style.json`, which is made from the tables below. The look is "Light in the dark", chosen by the owner on 2026-12-24.
 
+**Being replaced.** The owner chose real open worlds with daylight and weather on 2026-12-31. `docs/open-worlds.md` wins where the two disagree, until T060 rewrites this file. Contrast limits and sizes still hold.
+
 ## Look
 
 - Every world is an open place in the dark, seen from high above. No tube, no shaft and no closed wall.

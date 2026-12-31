@@ -42,6 +42,7 @@ Work on the next stage starts only after the gate is recorded in `docs/decisions
 | 1. Engine test | Blender models load or the fallback works, glass looks right, 60 fps for 5 minutes on the cheapest phone, never below 45 | Owner runs it |
 | 2. Fun test | 7 of 10 new players choose to play again without being asked | Owner runs it |
 | 3. First two worlds | About half of new players reach world 2 within 5 runs | Owner runs it |
+| R1. Open valley | The owner likes w01 as an open valley on the phone, and it holds 60 fps, never below 45. Comes before the open tasks of stage 4 | Owner |
 | 4. Full content | Every Must requirement accepted, all automatic tests pass | Agents, then owner |
 | 5. Closed test | 99.5% crash-free sessions, no blocking bugs | Owner |
 | 6. Release | Crash rate within target at 10%, 50% and 100% | Owner |

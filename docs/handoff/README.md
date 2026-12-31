@@ -1,4 +1,17 @@
-# Handoff, 2026-12-24 evening
+# Handoff
+
+## Start here, 2026-12-31
+
+This goes before everything below, which is older.
+
+- **The look changes.** The owner wants real open worlds, each with its own weather and view, seen while flying **forward**. Read `docs/open-worlds.md` first.
+- **Next tasks:** T060 (art-director) and T061 (renderer) in stage R of `TASKS.md`. They touch different folders and can run at the same time. Nothing of stage R is built yet.
+- **Stop at gate R1** for the owner, and after each of the 12 effects.
+- **Do not go on with T034 or the w01 part of T024a.** T062 and T083 replace them. The kit and pictures of Moss Valley here show the old look.
+- **T029j (Endless music)** is on the branch `worktree-agent-af8bf66f6b64e9966`. See its line in `TASKS.md`: if it is not ticked, finish its checks and review, then merge it.
+- **Still waiting for the owner:** the ball budget (T022, T036, T037), listening to the music and sounds, and all measurements on a phone. Gates 2 and 3 have not passed.
+
+## Older: 2026-12-24 evening
 
 ## Update, 2026-12-26, on the Windows PC
 

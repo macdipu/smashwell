@@ -22,6 +22,11 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | The view flies forward over the land, 0 to 10 degrees below the horizon, not down | The owner said it should go forward. The horizon then stands near the middle of the picture |
+| 2026-12-31 | Real open worlds with daylight, weather and a view of their own replace direction B, "Light in the dark". `docs/open-worlds.md` has the plan, and stage R in `TASKS.md` the tasks. T083 and T084 replace T034 | The owner finds that every world looks like a pipe, and wants places that look real |
+| 2026-12-31 | Only the scenery is turned. Rules, camera, aiming, `balance.json` and levels stay | The owner wants gameplay, controls, physics and scoring unchanged |
+| 2026-12-31 | Twelve visual effects come one at a time, each with a switch, a measured cost and the owner's yes. True shadow maps, mirrored renders, ray-marched light and blur of the whole picture are left out | The owner's order. The engine has one colour pass, and more passes are too heavy for the low phone |
+| 2026-12-31 | Stage R starts although gates 2 and 3 have not passed | The owner decided to go on with the new plan |
 | 2026-12-27 | `w16_thick_quick_pair` and `w16_thick_wind_thick` join `w16_thick_far_pair`, which is now in 35 to 47% of the rooms of worlds 16 to 24 and 50% of Endless. World 24 needs its safe room in less than 0.01% of its rooms. Some pair of the three is still in about 80 to 90% of rooms | One new segment alone left it at 53 to 60% in world 24 and Endless. They differ in distance and wind, as gems do not fit well near the end of room 5 |
 | 2026-12-27 | Open, phone test: in `w16_thick_wind_thick`, tapping fast straight down the middle crashed in 67% of simulated runs, and at 4 taps a second or fewer in none. It stays | `w12_link_wind_thick` does the same in 50%, and aiming a little against the wind solves it |
 | 2026-12-27 | Open: the notes at the skipped budget tests of worlds 18, 24 and Endless are up to 1 ball too high since the two new pairs | They are measured again when the owner has chosen the budget |
