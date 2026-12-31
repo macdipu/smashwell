@@ -55,20 +55,14 @@ class EndlessWorld {
     int tries = EndlessData.tries,
   }) {
     final number = room - 1;
-    final run = SeededRandom(seed, stream: EndlessData.runStream);
-    const last = EndlessData.hueFromLastWorld;
+    final (:turn, band: firstBand, kit: _, step: _) = _runOf(seed);
     final firstHue =
-        Oklab.of(WorldLook.of(world: _worlds, room: 1).wall.color).hue +
-        run.between((last, 360 - last));
-    final firstBand = run.nextInt(EndlessData.bands.length);
-    final step = run.pick(EndlessData.kitSteps);
-    // Never the kit of the last designed world first.
-    final firstKit = run.nextInt(_worlds - 1);
+        Oklab.of(WorldLook.of(world: _worlds, room: 1).wall.color).hue + turn;
 
     final luck = SeededRandom(seed, stream: EndlessData.worldStream + number);
     final band =
         EndlessData.bands[(firstBand + number) % EndlessData.bands.length];
-    final kits = _chooseKits(luck, 1 + (firstKit + step * number) % _worlds);
+    final kits = _chooseKits(luck, kitOf(seed, room));
     final (wall, wallTries) = _wallColours(
       luck,
       firstHue + EndlessData.hueStep * number,
@@ -90,6 +84,29 @@ class EndlessWorld {
   /// The world with this [id].
   factory EndlessWorld.byId(int id) =>
       _kept[id] ?? EndlessWorld.of(-id ~/ _rooms, -id % _rooms);
+
+  /// What all worlds of a run share: how far the first hue is from that of the
+  /// last designed world, the first band, the first kit and the steps from kit
+  /// to kit.
+  static ({double turn, int band, int step, int kit}) _runOf(int seed) {
+    final run = SeededRandom(seed, stream: EndlessData.runStream);
+    const last = EndlessData.hueFromLastWorld;
+    // In this order, because each takes the next random number.
+    return (
+      turn: run.between((last, 360 - last)),
+      band: run.nextInt(EndlessData.bands.length),
+      step: run.pick(EndlessData.kitSteps),
+      // Never the kit of the last designed world first.
+      kit: run.nextInt(_worlds - 1),
+    );
+  }
+
+  /// The [EndlessKits.kit] of a world, without working out the rest of it. So
+  /// this may be asked in every frame.
+  static int kitOf(int seed, int room) {
+    final (turn: _, band: _, :step, :kit) = _runOf(seed);
+    return 1 + (kit + step * (room - 1)) % _worlds;
+  }
 
   /// More than a run and the screens need at once.
   static const _mostKept = 8;
