@@ -18,6 +18,7 @@ import 'package:smashwell/app/screens/room_runs.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/well_view.dart';
@@ -63,6 +64,7 @@ void main() {
     WidgetTester tester, {
     SceneRenderer? renderer,
     VoidCallback? onFailed,
+    TurnedStyle? turned,
   }) async {
     final sim = runs.start(3);
     await tester.pumpWidget(
@@ -73,6 +75,7 @@ void main() {
           sim: sim,
           seed: 3,
           renderer: renderer,
+          turned: turned,
           onEvents: (_, _) {},
           onFailed: onFailed,
         ),
@@ -131,13 +134,16 @@ void main() {
   });
 
   /// A notch and a bar for gestures, and two kinds of screen.
-  for (final (size, ratio) in const [
-    (Size(360, 780), 1.0),
-    (Size(393, 851), 2.75),
+  /// The turned world is one too.
+  for (final (size, ratio, slope) in const [
+    (Size(360, 780), 1.0, null),
+    (Size(393, 851), 2.75, null),
+    (Size(360, 780), 1.0, 0.0),
+    (Size(393, 851), 2.75, 10.0),
   ]) {
-    testWidgets('a tap throws a ball at the pixel touched, at $size x $ratio', (
-      tester,
-    ) async {
+    final land = slope == null ? '' : ' over land at a slope of $slope';
+    testWidgets('a tap throws a ball at the pixel touched, at $size x $ratio'
+        '$land', (tester) async {
       final insets = FakeViewPadding(top: 40 * ratio, bottom: 24 * ratio);
       tester.view
         ..devicePixelRatio = ratio
@@ -149,7 +155,12 @@ void main() {
       final height = size.height.round();
 
       Future<ByteData> after(Offset? tap) async {
-        await show(tester);
+        await show(
+          tester,
+          turned: slope == null
+              ? null
+              : TurnedStyle.standIn(slopeDegrees: slope),
+        );
         await frames(tester, 5);
         if (tap != null) await tester.tapAt(tap);
         await frames(tester, 16);

@@ -26,8 +26,7 @@ class Surroundings {
     required this.fogStart,
     required this.fogEnd,
     TurnedStyle? turned,
-  }) : _shaft = Shaft(_renderer, models, ItemLooks.ball),
-       _route = Route(_balance.worldCount) {
+  }) : _route = Route(_balance.worldCount) {
     if (turned != null) {
       _turned = TurnedPlace(
         _renderer,
@@ -39,6 +38,7 @@ class Surroundings {
       _look = WorldLook.turned(turned);
       return;
     }
+    _shaft = Shaft(_renderer, models, ItemLooks.ball);
     if (_kits.isEmpty) return;
     _halos = Halos(
       _renderer,
@@ -62,7 +62,7 @@ class Surroundings {
   final KitLibrary _kits;
   final double fogStart;
   final double fogEnd;
-  final Shaft _shaft;
+  late final Shaft _shaft;
   final Route _route;
   Halos? _halos;
 
