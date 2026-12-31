@@ -255,9 +255,33 @@ class LandTest(unittest.TestCase):
             land.box((2.9, 0.6, 0), (3.1, 2.0, 0.2), 2)
         def far_fir(land):
             w01.young_fir(land, (6.5, 0, 0), 2.0)
+        def fir_on_the_snow(land):  # As it was: its tips over the snow, with snow of its own above.
+            x, y, z = -3.2, 0.0, 0.0
+            y = w01.Ground(1).ground(x, z)
+            for slot, up in ((3, 0.05), (0, 0.25)):
+                land.cone((x, y + up, z), 0.7, 1.4, 6, slot, wave=0.12, star=0.25)
         self.expect(self.problems("ground_01", far_lamp), "from the middle, at most 4")
         self.expect(self.problems("ground_01", far_fir), "from the middle, at most 4")
+        self.expect(self.problems("ground_01", fir_on_the_snow), "over the snow, not in it")
         self.expect(self.problems("ground_01", loose_post), "over the snow, not in it")
+
+    def test_a_sledge_in_the_snow(self):
+        places = self.places()
+        self.assertEqual(land_rules.shown_and_hidden(places, w01.SHOWN, w01.HIDDEN), [])
+
+        def lower(points, by):
+            return {"piece_02": [(x, y - by, z) for x, y, z in points["piece_02"]]}
+        self.expect(land_rules.shown_and_hidden(places, lower(w01.SHOWN, 0.4), {}), "piece_02", "under the snow")
+        self.expect(land_rules.shown_and_hidden(places, {}, lower(w01.HIDDEN, -0.6)), "piece_02", "over the snow")
+
+    def test_a_sledge_lies_on_its_drift(self):
+        """The points that are looked at are those of the model: the drift is just under the runners."""
+        model = self.models()["piece_02"].parts[0]
+        snow = [t for t in model.triangles if round(model.colours[t[0]][2] * 3) == 1
+                and max(model.points[i][1] for i in t) < 1.6]  # Not the roof.
+        drift = land_place.Mesh(model.points, snow)
+        for x, y, z in w01.SHOWN["piece_02"]:
+            self.assertAlmostEqual(drift.height_at(x, z) - y, 0.02, delta=0.01)
 
     def test_a_hole(self):
         def no_top(land):  # The lowest ball without its top.

@@ -219,14 +219,23 @@ def ground(land, number):
         steps(land, own, side, z, way)
 
 
+# Level and across the way of the sun, so blue shade falls there, also when a ground has half a turn.
+SHADED = (0.643, 0.0, 0.766)
+
+
 def young_fir(land, at, high, green=3, snow=0):
-    """Up to the knee in snow. Each tier is green with snow on it."""
+    """Each tier is green with snow on it. The snow of the ground cuts through the lowest one all around,
+    in a soft drift that is darker at the tree."""
     x, y, z = at
+    rim = land.ring((x, y - 0.12, z), 0.48 * high, 5, land.random.uniform(0, math.tau), 0.08)
+    for k in range(5):
+        land.poly([rim[k], rim[(k + 1) % 5], (x, y + 0.17 * high, z)], snow, (1.0, 1.0, 0.95),
+                  away=(x, y - 1, z), normals=[(0.0, 1.0, 0.0), (0.0, 1.0, 0.0), SHADED])
     start = land.random.uniform(0, math.tau)
-    for n, (low, wide, tall) in enumerate(((0.02, 0.30, 0.62), (0.42, 0.21, 0.58))):
+    for n, (low, wide, tall, bare) in enumerate(((-0.12, 0.31, 0.74, 0.27), (0.40, 0.21, 0.60, 0.11))):
         middle, tip = (x, y + low * high, z), (x, y + (low + tall) * high, z)
         tips = land.ring(middle, wide * high, 6, start + n, 0.06, 0.05 * high, 0.25)
-        for slot, up, size in ((green, 0.0, 1.0), (snow, 0.11, 0.85)):  # The same star, a little smaller.
+        for slot, up, size in ((green, 0.0, 1.0), (snow, bare, 0.85)):  # The same star, a little smaller.
             foot = middle[1] + up * high
             ring = [(x + size * (a - x), b + up * high, z + size * (c - z)) for a, b, c in tips]
             for k in range(6):  # The green takes no light: with one normal its corners need less room.
@@ -234,7 +243,7 @@ def young_fir(land, at, high, green=3, snow=0):
                           normals=[(0.0, 1.0, 0.0)] * 3 if slot == green else None)
 
 
-def steps(land, own, side, z, way, count=9):
+def steps(land, own, side, z, way, count=8):
     """Somebody left the path here: dents one after the other, left and right in turn."""
     ahead = unit((side, 0.0, way))
     across = (ahead[2], 0.0, -ahead[0])
@@ -515,6 +524,9 @@ def chalet(land):
     fence(land, [(x, uphill(v), v) for x, v in ((-3.5, 6.0), (-1.4, 6.4), (0.5, 6.5))], 0, 1)
 
 
+SLEDGE = ((1.4, 1.0, 5.0), 0.9)  # In front of the cabin. See SHOWN and HIDDEN.
+
+
 def cabin(land):
     """The small house: a shed at its side, so that it has another outline than the chalet."""
     wide, deep, wall, ridge = 6.0, 6.6, 3.1, 3.2
@@ -539,10 +551,7 @@ def cabin(land):
     woodpile(land, (4.4, -0.1, front + 0.55), 2.1, 2)
     icicles(land, wide, deep, wall, ridge, 3)
     bank(land, wide, deep)
-    # The sledge has a drift of its own, so that it never hovers, whatever the slope.
-    y = uphill(6.0) + 0.05
-    land.lathe((1.6, y, 6.0), [(2.5, -1.1, 1.0), (1.75, -0.08, 1.0), (0, 0.06, 0.92)], 7, 1, 0.3)
-    sledge(land, (1.6, y - 0.03, 6.0), 0.9)
+    sledge(land, *SLEDGE)
 
 
 def tower(land):
@@ -572,10 +581,12 @@ def tower(land):
     bank(land, 3.8, 3.8, 1.3, 0.4)
 
 
-def hut(land, wide, deep, wall, ridge, side=1):
-    """A house for further away: only what shows from there."""
+def hut(land, wide, deep, wall, ridge, side=1, loft=True):
+    """A house for further away: only what shows from there. It has no door, as the snow in front of it
+    may be 3 m lower or higher from place to place. `loft`: with a window under its gable."""
     w, d = wide / 2, deep / 2
-    land.box((-w, -4.8, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
+    land.box((-w, -4.8, -d), (w, 0.3, d), 2, (0.7, 0.9), "flr")  # Of stone where the snow falls away.
+    land.box((-w, 0.3, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
     land.poly([(-w, wall, d), (w, wall, d), (0, wall + ridge, d)], 0, 0.75, out=(0, 0, 1))
     half, run, top, thick = w + 0.8, ridge / w, wall + ridge, 0.55
     low, front, back = top - run * half, d + 0.7, -d - 0.3
@@ -587,7 +598,8 @@ def hut(land, wide, deep, wall, ridge, side=1):
         land.poly([(s * half, low, front), (s * half, low, back), (s * half, low + thick, back),
                    (s * half, low + thick, front)], 1, 0.75, out=(s, 0, 0))
         window(land, s * w * 0.48, 1.1, d, 0.85, 1.1, shutters=False, panes=1)
-    land.box((-0.47, 0, d), (0.47, 1.9, d + 0.08), 3, 1.0, "f")
+    if loft:
+        window(land, 0, wall + 0.25, d, 0.75, 0.95, shutters=False, panes=1)
     x = side * w * 0.45
     land.box((x - 0.45, wall, -0.9), (x + 0.45, top + 0.8, 0), 2, 0.8, "fr" if side < 0 else "fl")
     land.box((x - 0.55, top + 0.8, -1.0), (x + 0.55, top + 1.15, 0.1), 1, (0.85, 1), "flrt", 0.12)
@@ -595,7 +607,7 @@ def hut(land, wide, deep, wall, ridge, side=1):
 
 def hamlet(land):
     """Three houses one behind the other, not beside each other: that would be up the slope."""
-    for at, turn, size in (((-3.4, 0.0, -8.0), 0.25, (6.0, 6.5, 2.9, 2.7, 1)),
+    for at, turn, size in (((-3.4, 0.0, -8.0), 0.25, (6.0, 6.5, 2.9, 2.7, 1, False)),
                            ((2.9, 0.0, -1.0), -0.15, (5.2, 6.0, 2.6, 2.9, -1)),
                            ((-3.0, 0.0, 6.5), 0.1, (6.4, 6.5, 3.3, 2.8, 1))):
         one = Land(land.random)
@@ -678,8 +690,27 @@ def snowman(land, at):
         land.bar((x + side * 0.6, y + 2.2, z), (x + side * 1.55, y + 2.85, z + 0.2), 0.06, 0, 3, 0.04, 0.6)
 
 
+DRIFT = ((0.62, -1.75), (1.02, -1.0), (1.02, 1.0), (0.62, 1.95), (-0.62, 1.95), (-1.02, 1.0), (-1.02, -1.0),
+         (-0.62, -1.75))  # Around the runners. Its foot is 1.4 m lower and 1 m further out.
+RUNNER = 0.04  # The underside of the runners, a little in the drift.
+
+
+def drift_foot():
+    return [(x * (1 + 1 / math.hypot(x, z)), RUNNER - 1.4, z * (1 + 1 / math.hypot(x, z))) for x, z in DRIFT]
+
+
+def on_slope(x, y, z):
+    return x, y + 0.08 * z, z
+
+
 def sledge(land, at, turn):
+    """On a drift of its own, whose top is higher than the snow of the ground at any place."""
     own = Land(land.random)
+    top, foot = [(x, RUNNER + 0.02, z) for x, z in DRIFT], drift_foot()
+    own.poly(top, 1, 1.0, out=(0, 1, 0))
+    for k in range(len(top)):
+        m = (k + 1) % len(top)
+        own.poly([foot[k], foot[m], top[m], top[k]], 1, 1.0, away=(0, -2, 0))
     for x in (-0.5, 0.5):  # The runners bend up in front.
         for (a, b), (c, d) in zip(((-1.4, 0.1), (1.2, 0.1)), ((1.2, 0.1), (1.85, 0.75))):
             own.bar((x, b, a), (x, d, c), 0.08, 0, 3, shade=0.55)
@@ -689,7 +720,7 @@ def sledge(land, at, turn):
         own.box((x - 0.18, 0.58, -1.45), (x + 0.18, 0.7, 1.2), 0, (0.7, 1.0), "ft")
     own.box((-0.48, 0.7, -1.0), (0.48, 1.02, 0.1), 3, 1.0, "blrt", 0.1)
     for n, (points, *rest) in enumerate(own.faces):  # It lies on ground that goes down ahead.
-        own.faces[n] = (tuple((x, y + 0.08 * z, z) for x, y, z in points), *rest)
+        own.faces[n] = (tuple(on_slope(*p) for p in points), *rest)
     land.join(own, at, turn)
 
 
@@ -798,6 +829,18 @@ def long_rope(land):
         land.poly([(x - 0.27, y - 0.03, 0.05), (x + 0.27, y - 0.03, 0.05), (x + 0.04, y - 0.75, 0.1)],
                   3 if n % 5 == 0 else 1, sway=(0, 0, 1.0), out=(0, 0, 1))
 
+
+def by_the_cabin(points):
+    """Points of the sledge as points of the cabin."""
+    (x, y, z), turn = SLEDGE
+    c, s = math.cos(turn), math.sin(turn)
+    return [(x + c * a + s * b, y + up, z - s * a + c * b) for a, up, b in (on_slope(*p) for p in points)]
+
+
+# Of a piece, wherever it stands: points that the snow of the ground never covers, and points that it
+# always covers. check.py looks at all places.
+SHOWN = {"piece_02": by_the_cabin([(x, RUNNER, z) for x in (-0.5, 0.5) for z in (-1.4, -0.5, 0.4, 1.2)])}
+HIDDEN = {"piece_02": by_the_cabin(drift_foot())}
 
 PARTS = {
     **{f"ground_{n:02d}": lambda land, n=n: ground(land, n) for n in GROUNDS},

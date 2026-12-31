@@ -147,8 +147,10 @@ def ground_feet(asset):
     """Fences, lamps, stumps and young firs of a ground go down into its snow."""
     part, problems = asset.model.parts[0], []
     slots = [round(c[2] * 3) for c in part.colours]
-    snow = land_place.Mesh(part.points, [t for t in part.triangles if slots[t[0]] != WOOD])
-    things = [t for t in part.triangles if slots[t[0]] == WOOD]
+    # The snow is the largest part. Snow on a post or a fir is above its foot and would hide a fault.
+    net = max(land_stand.bodies(part.points, part.triangles), key=lambda body: len(body[1]))[1]
+    snow = land_place.Mesh(part.points, net)
+    things = [t for t in part.triangles if slots[t[0]] in (WOOD, GREEN)]
     over = [p[1] - (snow.height_at(p[0], p[2]) or 0) for p in land_stand.feet(part.points, things)]
     if not over or max(over) > -HOVER_M:
         problems.append(f"a foot of its things is {max(over, default=0):.2f} m over the snow, not in it")
@@ -327,6 +329,22 @@ def free_middle(places):
     return problems
 
 
+def shown_and_hidden(places, shown, hidden):
+    """{model: points} that the snow never covers, such as a sledge, and that it always covers."""
+    problems, worst = [], {}
+    for kind, number, site in places.all_until(WAY_M):
+        model = places.kinds[kind]["model"]
+        for points, sign, what in ((shown, -1, "under"), (hidden, 1, "over")):
+            for right, along, over in (places.where(site, p) for p in points.get(model, ())):
+                wrong = sign * (over - places.ground_height(right, along))
+                worst[model, what] = max(worst.get((model, what), (-math.inf, 0)), (wrong, number))
+    for (model, what), (wrong, number) in worst.items():
+        if wrong > 0:
+            problems.append(f"{model} number {number} has a point {wrong:.2f} m {what} the snow that should "
+                            f"be {'over' if what == 'under' else 'under'} it")
+    return problems
+
+
 def standing(places, strip):
     """Every piece the game shows stands in the snow, out of the strip of path and masts, and not in
     another one. Ponds, houses, trees and small things all count."""
@@ -390,4 +408,5 @@ def facts_problems(folder, world, style):
             problems.append(f"ground_{n:02d} does not join ground_01")
     places = places_of(style, world, facts, models)
     return [*problems, *paint_problems(style, world, facts, models), *budget_problems(facts, models),
-            *free_middle(places), *standing(places, module.PIECE_STRIP)]
+            *free_middle(places), *standing(places, module.PIECE_STRIP),
+            *shown_and_hidden(places, module.SHOWN, module.HIDDEN)]
