@@ -21,7 +21,8 @@ Menu icons have their rules in lib/icon_rules.py. An icon is also compared with 
 in the same folder.
 
 The kits of open worlds have their rules in lib/kit_rules.py. Each world in lib/kits gets them. The
-picture of Home needs Blender itself to be read.
+picture of Home needs Blender itself to be read. The lands of the turned world have theirs in
+lib/land_rules.py, for each world in lib/lands.
 
 Every asset, whatever its rules, must have finite numbers, a different name for each object,
 a material on every face, and no
@@ -48,6 +49,8 @@ import icon_rules  # noqa: E402
 import items  # noqa: E402
 import kit_rules  # noqa: E402
 import kits  # noqa: E402
+import land_rules  # noqa: E402
+import lands  # noqa: E402
 import mech  # noqa: E402
 import music  # noqa: E402
 import shards  # noqa: E402
@@ -1916,6 +1919,18 @@ def kit_model_rules(name):
             kit_rules.small_glow, kit_rules.seen_from_above, kit_rules.kit_size, *own]
 
 
+def land_model_rules(part):
+    """The rules for a model of the land of a turned world, such as piece_01."""
+    kind = part.split("_")[0]
+    own = {"ground": [land_rules.ground_size, land_rules.ground_ends, land_rules.ground_strip,
+                      land_rules.ground_feet],
+           "far": [land_rules.far_place],
+           "piece": [land_rules.piece_size, land_rules.no_holes],
+           "hold": [land_rules.holder_place, land_rules.no_holes, land_rules.ropes_hold]}[kind]
+    return [one_object, triangles(land_rules.TRIANGLES[kind]), kit_rules.open_surface, moved(),
+            one_material, style_material, allow("COLOR_0"), land_rules.corner_colours, *own]
+
+
 ICON = [icon_sizes, icon_bytes, icon_circle, icon_reads_small]
 TEXTURE = [texture_size, quiet, seamless, soft]
 
@@ -1929,6 +1944,9 @@ RULES = {
        for world in kits.KITS for part in kits.models(world)},
     # The picture and the list of a kit are no models: see check_kit_file.
     **{f"{world}_{part}": [] for world in kits.KITS for part in (kits.HOME, kits.FACTS)},
+    **{f"{world}_{part}": land_model_rules(part) for world in lands.LANDS
+       for part in lands.models(world)},
+    **{f"{world}_{lands.FACTS}": [] for world in lands.LANDS},  # See check_kit_file.
     **{name: rules for pane_type in asset_config.PANES
        for name, rules in pane_rules(pane_type).items()},
     **{f"gem_{kind}_whole": gem_rules(kind) for kind in asset_config.GEMS},
@@ -2013,15 +2031,15 @@ def check_menu_icon(name, folder, style):
 
 @dataclass
 class KitFile:
-    """The picture of Home or the list of facts of an open kit."""
+    """The picture of Home or the list of facts of an open kit or a land."""
     summary: str
 
 
 def check_kit_file(name, folder, style):
     world, _, part = name.partition("_")
-    if part == kits.FACTS:
-        path = folder / f"{name}.json"
-        return (kit_rules.facts_problems(folder, world, style),
+    if part in (kits.FACTS, lands.FACTS):
+        path, rules = folder / f"{name}.json", kit_rules if part == kits.FACTS else land_rules
+        return (rules.facts_problems(folder, world, style),
                 KitFile(f"{path.stat().st_size} bytes"))
     path = folder / f"{name}.webp"
     size = path.stat().st_size
@@ -2052,7 +2070,7 @@ def check_asset(name, folder, style, manifest):
         return check_menu_icon(name, folder, style)
     if name == "store_icon":
         return check_icon(name, folder, style, entry)
-    if name.partition("_")[2] in (kits.HOME, kits.FACTS):
+    if name.partition("_")[2] in (kits.HOME, kits.FACTS, lands.FACTS):
         return check_kit_file(name, folder, style)
     try:
         model = glb.read(folder / f"{name}.glb")

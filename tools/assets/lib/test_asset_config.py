@@ -35,7 +35,7 @@ class RealFiles(unittest.TestCase):
     def test_load(self):
         _, manifest = config.load()
         config.require_blender(manifest)
-        self.assertEqual(len(manifest["assets"]), 160)
+        self.assertEqual(len(manifest["assets"]), 177)
 
     def test_only_the_glass_of_the_button_is_glass(self):
         glass = config.material_values(STYLE, "glass_flat_whole")
