@@ -72,7 +72,7 @@ For each effect:
 ## Limits
 
 - 60 fps on the low phone and never below 45, 60,000 triangles, 200 draw calls, 300 MB memory, 60 MB download.
-- The fullest Calm room of w02 already uses 192 draw calls and 55,168 triangles. So scenery, weather and effects need a budget of their own, which T061 proposes from measurements.
+- The fullest Calm room of w02 already uses 192 draw calls and 54,568 triangles. So scenery, weather and effects need a budget of their own, which T061 proposes from measurements.
 - If it is too slow, effects go first, then props, never what the rules need to show.
 - Stylised, not photo detail.
 - The owner's reference picture shows a snowy valley with wooden houses, firs and high peaks under a blue sky. It comes from another game, so it is for the mood only. Do not copy its layout, houses or colours, and do not put it into the repository.
