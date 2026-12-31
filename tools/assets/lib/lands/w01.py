@@ -219,8 +219,8 @@ def ground(land, number):
         steps(land, own, side, z, way)
 
 
-# Level and across the way of the sun, so blue shade falls there, also when a ground has half a turn.
-SHADED = (0.643, 0.0, 0.766)
+# Low and across the way of the sun, so blue shade falls there, also when a ground has half a turn.
+SHADED = unit((0.643, 0.58, 0.766))
 
 
 def young_fir(land, at, high, green=3, snow=0):
@@ -229,7 +229,7 @@ def young_fir(land, at, high, green=3, snow=0):
     x, y, z = at
     rim = land.ring((x, y - 0.12, z), 0.48 * high, 5, land.random.uniform(0, math.tau), 0.08)
     for k in range(5):
-        land.poly([rim[k], rim[(k + 1) % 5], (x, y + 0.17 * high, z)], snow, (1.0, 1.0, 0.95),
+        land.poly([rim[k], rim[(k + 1) % 5], (x, y + 0.12 * high, z)], snow, (1.0, 1.0, 0.72),
                   away=(x, y - 1, z), normals=[(0.0, 1.0, 0.0), (0.0, 1.0, 0.0), SHADED])
     start = land.random.uniform(0, math.tau)
     for n, (low, wide, tall, bare) in enumerate(((-0.12, 0.31, 0.74, 0.27), (0.40, 0.21, 0.60, 0.11))):
