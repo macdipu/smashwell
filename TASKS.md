@@ -228,8 +228,9 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 - [x] **T029i Names of endless worlds** · app-ui · needs T029d · style, ui
   - Accept: Game over names the endless world by a word for its light and one for its kit, from the translation file.
   - Result: Game over names each endless world by its light and kit, such as "Azure Dunes", from one message in the translation file. Dart and `looks.py` agree on the 138 shared worlds and on 20,000 more. All 192 names fit on 320x480 and 360x780 up to 200% text. Reviewed. Not run on a phone.
-- [~] **T029j Music of Endless** · app-ui · needs T029d · audio
+- [x] **T029j Music of Endless** · app-ui · needs T029d · audio
   - Accept: `docs/audio.md` says which loop a room of Endless plays, and the app plays it. Now all rooms play `music_w00`.
+  - Result: room 1 of Endless plays `music_w00`, each later room the loop of the world that gives its ground. Reviewed, 18 of 20 planted faults caught. Its one real bug, three loops in memory for a room, is fixed, and 150 random runs then held two at most. 1295 core, 952 app and 187 GPU tests passed. If a loop file cannot be loaded, Endless may be silent for a while. Not run on a phone, and the owner still has to listen.
 - [x] **T029e 24 worlds in the rules** · game-core · needs T021, T029a · levels, gameplay
   - Accept: depth, speed, budget and mix of worlds 13 to 24 are in `balance.json` with checks, and Endless starts after world 24.
   - Set Endless to start at 12 m/s, or it is slower than world 24.

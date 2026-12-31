@@ -68,6 +68,11 @@ class MusicService {
   final Duration Function() _frameTime;
   late final AppLifecycleListener _lifecycle;
 
+  /// The world whose kit gives the ground of a room of Endless, for the run on
+  /// the screen. Set it for each run. Without it, all rooms have the loop of
+  /// Endless.
+  int Function(int room)? groundOfEndless;
+
   final Set<String> _loaded = {};
 
   /// Each load has its own object, because the same file may load again after
@@ -81,8 +86,21 @@ class MusicService {
   String? _wanted;
 
   /// The loop of the next world, from room 5 on. Null before that, or if this
-  /// world has the same.
+  /// world has the same. In Endless it is that of [_nextRoom].
   String? _next;
+
+  /// The room of Endless that [_next] is for. 0 before Endless.
+  int _nextRoom = 0;
+
+  /// The last step of the run that this was told.
+  int _step = 0;
+
+  /// How many steps of the run the last load took. Less than it really took if
+  /// the run stood still, so at worst one loop comes too late after that.
+  int _loadSteps = 0;
+
+  /// The step in which the loop before is silent and free.
+  int _fadeEnd = 0;
 
   /// What plays now, or null.
   String? _playing;
@@ -153,9 +171,12 @@ class MusicService {
     if (_loaded.contains(file) || _failed.contains(file)) return;
     if (_loading.containsKey(file)) return;
     final load = _loading[file] = Object();
+    final began = _step;
     final ready = await _player.load(file);
     if (!identical(_loading[file], load)) return;
     _loading.remove(file);
+    // It may be left from the run before.
+    if (ready) _loadSteps = max(0, _step - began);
     if (!ready) {
       _failed.add(file);
       // It may have started already.
@@ -187,21 +208,31 @@ class MusicService {
   /// Call after the steps of each frame in which the run goes on, with the
   /// [state] after them.
   void onFrame(GameState state) {
+    final inEndless = state.world == 0;
+    final file = inEndless ? _fileInEndless(state.room) : _fileOf(state.world);
+    // Also while music is off. Else that would count as loading, and it would
+    // come back with the loop of a room that is long over.
+    _step = state.step;
+    if (inEndless) _wanted = file;
     if (!_on || !_inFront || _paused || _ended || _disposed) return;
-    final file = _fileOf(state.world);
     if (file == null) return;
     _wanted = file;
-    // Until it is ready, the loop of the world before goes on.
-    if (!_loaded.contains(file)) unawaited(_load(file));
-    // Not beside the loop of this world, so there are never three.
-    _next = _loading.containsKey(file) ? null : _nextFile(state, file);
-    if (_next case final next? when !_loaded.contains(next)) {
-      unawaited(_load(next));
+    if (inEndless) {
+      _loadInEndless(state, file);
+    } else {
+      _nextRoom = 0;
+      // Until it is ready, the loop of the world before goes on.
+      if (!_loaded.contains(file)) unawaited(_load(file));
+      // Not beside the loop of this world, so there are never three.
+      _next = _loading.containsKey(file) ? null : _nextFile(state, file);
+      if (_next case final next? when !_loaded.contains(next)) {
+        unawaited(_load(next));
+      }
     }
     final calm = _isCalm(state);
     final place = (step: state.step, at: _frameTime());
     if (_playing == null) {
-      final first = _firstFor(file);
+      final first = _firstFor(file) ?? (inEndless ? _loadingNow : null);
       if (first == null) return;
       _told = place;
       _player.start(
@@ -217,6 +248,7 @@ class MusicService {
       _player.change(file, fade: worldFade);
       _playing = file;
       _keepOnly(file);
+      _fadeEnd = state.step + worldFade.inSeconds * stepsPerSecond;
     }
     if (calm != _calm) {
       _calm = calm;
@@ -227,6 +259,68 @@ class MusicService {
       _player.sync(place);
     }
   }
+
+  /// The loop for a [room] of Endless: that of the world whose ground it has,
+  /// or that of Endless if this has none. The first room always has the latter.
+  String? _fileInEndless(int room) {
+    final world = room == 1 ? 0 : groundOfEndless?.call(room) ?? 0;
+    return _fileOf(_loops.contains(world) ? world : 0);
+  }
+
+  /// Loads the loops of Endless, one after the other. [file] is that of the
+  /// room now.
+  ///
+  /// A room may be shorter than a load. So a load is for the room in which it
+  /// will be ready, by the time that the last one took, and the rooms before
+  /// that keep the loop that plays. Once begun it goes on to its end, or a slow
+  /// decoder would never finish any. If its room is over by then, it is freed.
+  void _loadInEndless(GameState state, String file) {
+    // One that failed must not hold back the loops after it.
+    if (_nextRoom <= state.room || _failed.contains(_next)) _next = null;
+    if (_next != null || _loading.isNotEmpty) return;
+    final isReady = _loaded.contains(file);
+    // Not until the loop before has faded out, so there are never three.
+    if (isReady && _playing != file || state.step < _fadeEnd) return;
+    // One that got ready in the last step of its room was kept for that room.
+    // It goes before another one loads. After a pause, what plays comes first.
+    if (_playing case final playing?) {
+      for (final stale in _loaded.difference({file, playing})) {
+        _loaded.remove(stale);
+        _player.unload(stale);
+      }
+    } else if (_loaded.length > 1) {
+      return;
+    }
+    if (_loaded.isEmpty && !_failed.contains(file)) {
+      unawaited(_load(file));
+      return;
+    }
+    final needsNoLoad = isReady || _failed.contains(file);
+    final room = max(needsNoLoad ? state.room + 1 : 0, _roomAfterLoad(state));
+    final next = _fileInEndless(room);
+    if (next == null || _loaded.contains(next) || _failed.contains(next)) {
+      return;
+    }
+    if (room > state.room) {
+      _next = next;
+      _nextRoom = room;
+    }
+    unawaited(_load(next));
+  }
+
+  /// The room in which a load that begins now is ready. If less than half of
+  /// that room is left then, it is the one after.
+  int _roomAfterLoad(GameState state) {
+    final length = state.roomEndDepth - state.roomStartDepth;
+    final fallen = state.cameraDepth - state.roomStartDepth;
+    final falls = _loadSteps / stepsPerSecond * state.fallSpeed;
+    return state.room + ((fallen + falls) / length).round();
+  }
+
+  /// A loop that is still loading for a room that is over, or null. In Endless
+  /// nothing else may be there after a pause.
+  String? get _loadingNow =>
+      _loading.keys.where((loop) => loop != _next).firstOrNull;
 
   /// What to start when the world has [file]. If that is not there yet, it is
   /// the loop of the world before, for example after a pause. Without that,
@@ -282,6 +376,8 @@ class MusicService {
     _ended = false;
     _paused = false;
     _next = null;
+    _step = 0;
+    _fadeEnd = 0;
     // The run may have ended in another world.
     _dropAllBut(_fileOf(1));
     prepare();

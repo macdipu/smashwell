@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | Rooms of Endless play the loop of the world that gives their ground, and room 1 plays `music_w00` (T029j). A world without a loop has `music_w00` too. This answers the open question of 2026-12-26 about loops. Open, owner: judge it by ear | The place and its music belong together, and a long run has more than one loop |
+| 2026-12-31 | On a slow phone some rooms of Endless keep the loop before, and loads run one at a time | A load may take longer than a room of 30 s. Never more than two loops are in memory, and a load that is always given up would never finish |
 | 2026-12-31 | The land of w01 lies 12 m below the flight and its haze is full at 240 m, as in the code, `docs/architecture.md` and `docs/assets.md`. The 7 m and 520 m for w01 in `docs/style.md` are not used yet. T063 looks at both again when it takes over the look from `style.json` | The docs disagree. Placement, tests and the budget of T061 were made with 12 m and 240 m |
 | 2026-12-31 | In the turned world, ground and what holds the panes lie along the flight; houses, trees and mountains stand upright. Shards and gem pieces fall to the bottom of the picture as a picture only; balls keep the path of the rules. Haze ends at 240 m | The rules know no other "down" than the flight. Everything else would look tilted at a slope |
 | 2026-12-31 | Budget of the turned land: 22 draw calls and 20,000 triangles: sky 1 / 2, backdrops 2 / 1,000, ground 5 / 6,000, pieces 8 / 10,000, holders 6 / 3,000. Weather 4 / 2,000 and effects 12 / 3,000 are estimates | Measured with the stand-in land. The whole picture then has 178 calls and 53,000 triangles |

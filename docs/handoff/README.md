@@ -11,9 +11,6 @@
 3. **T065 Test build**, then **stop at gate R1**: the owner tries the valley on the phone and the fps is measured there.
 4. After the gate, in the owner's order: T068 glass break and ball, T069 gems and combo, T064b in-game screen, T064c menus, T066 quality setting, then the 12 effects one by one. **Stop after each** with a test build, the fps on the phone and how to check it.
 
-Apart from that chain:
-
-- **T029j (Endless music)** is on the branch `worktree-agent-af8bf66f6b64e9966`, on the Windows PC and not pushed. Then GPU tests, `qa-reviewer`, merge (a conflict in `docs/decisions.md`) and tick.
 
 `/next-task` finds these in `TASKS.md`.
 

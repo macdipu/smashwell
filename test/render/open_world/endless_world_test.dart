@@ -160,6 +160,18 @@ void main() {
     }
   });
 
+  test('the kit of the ground is known without the rest of the world', () {
+    for (final seed in [0, 1, 7, 4294967295]) {
+      for (var room = 1; room <= 50; room++) {
+        expect(
+          EndlessWorld.kitOf(seed, room),
+          EndlessWorld.of(seed, room).kits.kit,
+          reason: 'seed $seed, room $room',
+        );
+      }
+    }
+  });
+
   test('$_seeds seeds in a row pass the limits', () {
     final (inPlace, inWell) = (_Least(), _Least());
     final neighbours = _Least();

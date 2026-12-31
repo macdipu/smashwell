@@ -18,6 +18,7 @@ import 'package:smashwell/app/runs/game_runs.dart';
 import 'package:smashwell/app/save/save_store.dart';
 import 'package:smashwell/app/screens/playing_view.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
+import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -129,18 +130,23 @@ App gameApp({
   music: music,
   newSim: runs.start,
   seedOf: runs.seedOf,
-  buildPlayingView: (sim, onEvents, onFailed) => PlayingView(
-    sim: sim,
-    seed: runs.seedOf(sim) ?? 0,
-    name: 'seed ${runs.seedOf(sim)}',
-    lowBalls: balance.lowBalls,
-    streakLevels: balance.streakLevels,
-    feedback: feedback,
-    music: music,
-    analytics: analytics,
-    onEvents: onEvents,
-    onFailed: onFailed,
-  ),
+  buildPlayingView: (sim, onEvents, onFailed) {
+    final seed = runs.seedOf(sim) ?? 0;
+    // The same as the look of the rooms, which has this seed too.
+    music.groundOfEndless = (room) => EndlessWorld.kitOf(seed, room);
+    return PlayingView(
+      sim: sim,
+      seed: seed,
+      name: 'seed ${runs.seedOf(sim)}',
+      lowBalls: balance.lowBalls,
+      streakLevels: balance.streakLevels,
+      feedback: feedback,
+      music: music,
+      analytics: analytics,
+      onEvents: onEvents,
+      onFailed: onFailed,
+    );
+  },
   prepareWell: prepareWell,
 );
 
