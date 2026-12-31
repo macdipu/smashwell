@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | Rooms of Endless play the loop of the world that gives their ground, and room 1 plays `music_w00` (T029j). A world without a loop has `music_w00` too. This answers the open question of 2026-12-26 about loops. Open, owner: judge it by ear | The place and its music belong together, and a long run has more than one loop |
+| 2026-12-31 | On a slow phone some rooms of Endless keep the loop before, and loads run one at a time | A load may take longer than a room of 30 s. Never more than two loops are in memory, and a load that is always given up would never finish |
 | 2026-12-27 | `w16_thick_quick_pair` and `w16_thick_wind_thick` join `w16_thick_far_pair`, which is now in 35 to 47% of the rooms of worlds 16 to 24 and 50% of Endless. World 24 needs its safe room in less than 0.01% of its rooms. Some pair of the three is still in about 80 to 90% of rooms | One new segment alone left it at 53 to 60% in world 24 and Endless. They differ in distance and wind, as gems do not fit well near the end of room 5 |
 | 2026-12-27 | Open, phone test: in `w16_thick_wind_thick`, tapping fast straight down the middle crashed in 67% of simulated runs, and at 4 taps a second or fewer in none. It stays | `w12_link_wind_thick` does the same in 50%, and aiming a little against the wind solves it |
 | 2026-12-27 | Open: the notes at the skipped budget tests of worlds 18, 24 and Endless are up to 1 ball too high since the two new pairs | They are measured again when the owner has chosen the budget |

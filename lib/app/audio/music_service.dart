@@ -275,7 +275,8 @@ class MusicService {
   /// that keep the loop that plays. Once begun it goes on to its end, or a slow
   /// decoder would never finish any. If its room is over by then, it is freed.
   void _loadInEndless(GameState state, String file) {
-    if (_nextRoom <= state.room) _next = null;
+    // One that failed must not hold back the loops after it.
+    if (_nextRoom <= state.room || _failed.contains(_next)) _next = null;
     if (_next != null || _loading.isNotEmpty) return;
     final isReady = _loaded.contains(file);
     // Not until the loop before has faded out, so there are never three.
