@@ -20,7 +20,7 @@ Format: **ID title** · agent · needs · specs, then the acceptance line.
 | 1 | T003a, T003b, T004a | T003c, T003d, T004b, T005 |
 | 2 | T010, T015 | T011 to T013 in order, beside T014a, T016a and T017a. Then T014b, T016b beside T018a and T018b, T018c beside T019a, T019b, T017b |
 | 3 | T020, T024a to c, T025, T026a, T027a, T028a | T021. Then T022 beside T023. Then T026b, T027b, T028b |
-| R | T060, T061 | T062 to T066 in order. Then T070 to T081 one at a time, each after the owner's yes. Then T082 to T087 |
+| R | T061, T062 | T063, T065, GATE R1, T068, T069, T064b, T064c, T066 in order. Then T070 to T081 one at a time, each after the owner's yes. Then T082 to T087 |
 | 4 | T030, T033a to c, T034a to c, T039a to c, T041a | T031, T032, T034d, T035a. Then T035b, T036, T037, T038, T040, T041b, T042, T043 |
 | 5 | T050, T051, T052a | T052b, T053 |
 
@@ -250,19 +250,30 @@ The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the ope
 - [~] **T067 The same tests on every computer** · game-core · needs none · testing, architecture
   - Accept: `old_runs_test.dart` passes on Mac and Windows and still notices a changed rule, and `test_near_side_only` checks the code as it is now. The recorded numbers come from another computer, whose sine and cosine differ in the last digit: on this Mac the commits where they were recorded give the same numbers as today's main, and not the recorded ones.
   - So far: passes on this Mac and in review. Whole numbers and events must be equal, decimals within 1e-5; 0.1% more gravity or ball speed is noticed in all seeds. **Open:** one run on Windows, in `packages/smashwell_core`: `bash ../../tools/dart.sh test test/old_runs_test.dart`. Nothing waits for it.
-- [ ] **T062 Snow village kit, w01** · modeller · needs T060, T061 · open-worlds, assets, style
+- [~] **T062 Snow village kit, w01** · modeller · needs T060, T061 · open-worlds, assets, style
   - Accept: far peaks, snow slopes, firs, wooden houses, masts and what holds the panes come from scripts, pass `check.py` and `asset-checker`, and fit the budget of T061.
 - [ ] **T063 Snow village in the game** · renderer · needs T061, T062 · open-worlds, architecture, style
   - Accept: w01 plays from room 1 to 6 in the open valley with a plain sky and haze, goes on into w02 without a loading screen, and passes the contrast limits. Panes in a row do not read as a tube in a moving picture.
-- [~] **T064a Pictures of the new screens** · art-director · needs T060 · open-worlds, ui, style
+- [x] **T064a Pictures of the new screens** · art-director · needs T060 · open-worlds, ui, style
   - Accept: pictures at phone size of Home, Playing, World select and Game over in the snow village, and of Home in one night world, follow the plan in `docs/ui.md`. Then the owner chooses or asks for changes.
-- [ ] **T064b Screens by day** · app-ui · needs T063, T064a and the owner's yes to its pictures · open-worlds, ui, style
-  - Accept: texts say distance instead of depth, with the same numbers. Home, Playing, Paused, Game over and Settings are readable over the bright valley, also with large text and on small screens.
-- [ ] **T065 Test build of the valley** · app-ui · needs T063, T064 · testing, open-worlds
+  - Result: pictures of six screens in w01 and Home in w14, measured at 5.4 to 1 or better. The owner said yes on 2026-12-31. The scripts are `tools/assets/preview_screen*.py`.
+- [ ] **T065 Test build of the valley** · app-ui · needs T063 · testing, open-worlds
   - Accept: `tools/check.sh` passes, a release build is ready for the owner's phone, and pictures and a short film are made.
 - [ ] **GATE R1** · owner · needs T065 · open-worlds
   - Pass: the owner likes the valley on the phone, and it holds 60 fps there, never below 45.
-- [ ] **T066 Quality setting** · app-ui, then renderer · needs GATE R1 · open-worlds, ui
+
+The order the owner chose on 2026-12-31: scenery, glass break, gems, in-game screen, menus, world effects. After each of T068, T069, T064b and T064c: a test build, the measured fps on the phone, how to check it, and the owner's yes.
+
+- [ ] **T068 Glass break and ball** · renderer · needs GATE R1 · open-worlds, architecture, ui
+  - Accept: a crack flash, tumbling shards that mirror the sky, a burst of sparkles, a frosty ball trail and an impact flash, all from fixed pools and inside the budget of T061. A slight shake only on big breaks. Shards never hide glass or targets, also right after flying through a pane. Reduced motion is respected.
+- [ ] **T069 Gems and combo** · renderer, then sound-maker · needs T068 · open-worlds, architecture, ui, audio
+  - Accept: gems spin, glint and burst, and a picture of the gem flies to the ball counter while the count changes at once. A new combo level gives a short glow and its own sound at full speed, never slow motion.
+- [ ] **T064b In-game screen by day** · app-ui · needs T069 · ui, open-worlds, style
+  - Accept: Playing looks like the picture of T064a, says distance and Combo, uses the font Nunito, and is readable over the bright valley, also at 130% text and on a 720 x 1280 screen.
+- [ ] **T064c Menus by day** · modeller, then app-ui · needs T064b · ui, assets, style
+  - Accept: Home, World select, Paused, Game over, Settings and the continue offer look like the pictures of T064a. Buttons squash, panels slide in, numbers count up, and reduced motion stops that. Settings has shake and flashes each by itself. The worlds have their new names. The icon of World select is a path or map, not a planet. All screens are readable at 130% text and on a 720 x 1280 screen.
+- World effects of the snow village (light snow, chimney smoke, flags, the ringing bell, ice reflections) come with T076, T078 and T082.
+- [ ] **T066 Quality setting** · app-ui, then renderer · needs T064c · open-worlds, ui
   - Accept: Settings has low, medium and high and a switch for each effect. They are saved, work at once, and low equals the look of gate R1.
 
 The 12 effects, one at a time. Each needs the one before **and the owner's yes to it**. Accept for each: "For each effect" in `docs/open-worlds.md` is met, and w01 still passes the contrast limits.
@@ -387,7 +398,7 @@ All worlds:
   - Accept: 20 icons approved or replaced by a listed fallback.
   - Result: 20 icons of 192 px, 49 KB together, white so that the app colours them, the same bytes each time. All passed `asset-checker`, motion and credits at the second try, with no fallback. They are in `assets/ui/`. T041b adds that folder to `pubspec.yaml` and shows them, always with a word beside motion, credits and privacy. Not seen in the app or on a phone.
 - [ ] **T041b World select** · app-ui · needs T084, T041a · ui, assets
-  - It is a path through the places, see the plan in `docs/ui.md`. It waits for T064b.
+  - It is a path through the places, see the plan in `docs/ui.md`. It is built in T064c with w01 and the old worlds, and T041b completes it.
   - Accept: 12 worlds unlock correctly, and those runs do not change best depth.
 - [ ] **T042 Full asset rebuild** · packager · needs T033, T087, T039, T041 · assets
   - Accept: `build_all.sh` works from a clean checkout, the total is 45 MB or less, and the report lists fallbacks.

@@ -1,10 +1,10 @@
 # Screens
 
-**Coming in stage R:** the plan below (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066). Until T064b is built, the rest of this file describes the app. After it, T064b rewrites "Look of the screens".
+**Coming in stage R:** the plan below (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066). Until T064b and T064c are built, the rest of this file describes the app. After it, T064b rewrites "Look of the screens".
 
 ## Plan: screens that belong to the open worlds
 
-The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. The pictures of T064a still need their yes.
+The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. They also said yes to the pictures of T064a.
 
 **Idea:** the world is the screen. The open place comes first, and buttons look like things from it: a wooden sign with snow on top in the snow village, a lantern board by the lake.
 
@@ -35,7 +35,7 @@ The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. 
 - Effects never hide glass or targets.
 - **Frosted glass is imitated:** a nearly solid, pale plate with a frosty edge. A live blur of the 3D picture costs too much, and text needs 4.5 to 1.
 
-Open until the owner answers: slow motion at a perfect combo, and the order of the work. See "Open questions" of this brief in `docs/decisions.md`.
+**Settled by the owner:** no slow motion, but a short glow and a sound of its own at a new combo level. The order is scenery, glass break, gems, in-game screen, menus, world effects. The word on the screen is "Combo"; the rules still call it streak. The font is Nunito Black.
 
 **The 12 effects of `docs/open-worlds.md` on screens** (the owner asked on 2026-12-31 to keep them in mind here). Buttons, signs and Home are pictures rendered by our scripts, so most effects are baked in there and cost nothing while a screen is shown. T064a shows them in its pictures.
 
@@ -56,9 +56,9 @@ Open until the owner answers: slow motion at a perfect combo, and the order of t
 - A sign is cut into ends and a middle, so that it grows with its text and its ends keep their shape.
 - Button pictures of all worlds share the limits of `docs/assets.md`. T064a proposes their size and the total for 24 worlds.
 
-## Proposal: parts and measures of the new screens (T064a)
+## Parts and measures of the new screens (T064a)
 
-**Waits for the owner's yes.** The pictures show it: Home, Playing, World select, Paused, Game over and Settings in w01, Home in w14, and a sheet of the parts. `tools/assets/preview_screens.py` draws them, with parts from `preview_screen_parts.py` and places from `preview_screen_places.py`. They are drafts, not assets. All sizes are in dp, for a screen of 360 x 780.
+**The owner said yes on 2026-12-31.** The font is Nunito Black instead of the Roboto in the pictures, and World select gets a path or map as its icon instead of the planet. The pictures show it: Home, Playing, World select, Paused, Game over and Settings in w01, Home in w14, and a sheet of the parts. `tools/assets/preview_screens.py` draws them, with parts from `preview_screen_parts.py` and places from `preview_screen_places.py`. They are drafts, not assets. All sizes are in dp, for a screen of 360 x 780.
 
 **One idea:** every button is a clean plate with something of its world lying on top. In the snow village that is snow, in the paper town a folded paper awning. The main button is a thing of the place: a wooden sign, a long paper lantern. Shapes, places and icons are the same in all worlds.
 

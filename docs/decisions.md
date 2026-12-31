@@ -22,6 +22,8 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | The owner said yes to: the new screens for all worlds, a free round font, the proposed world names, "Combo" instead of "Streak" on the screen, glow and sound instead of slow motion, and scenery first, then glass break, gems, in-game screen, menus, world effects. This settles the open questions and the names below | Asked with pictures of T064a |
+| 2026-12-31 | The font is Nunito, weight 900, in `assets/fonts/`, from the Google Fonts repository. SIL Open Font License 1.1: free for commercial use and embedding, and its text must come with the app | Compared with Baloo 2 and Fredoka: clear when small, digits of equal width, 277 KB |
 | 2026-12-31 | By day, glass rims have a dark line beside the white one, and balls are seen by their two tones. A gem needs 0.10 from what is behind it, and a rim at least 0.35 away wherever that is under 0.15 | One tone always meets a background like itself. A limit of 0.15 for all gems would have turned grass, sand and gold grey |
 | 2026-12-31 | Land may be up to 40% darker or lighter than its colour in `style.json`. Six colours have a narrower `lighter` limit, and Endless skips mixes that fail | Every allowed tone must keep gems and power-ups visible |
 | 2026-12-31 | In pictures, contrast of a rim is measured without the broken pane in front of it, which may cover at most 10% of the rim | Crack lines hide a rim, they do not make it pale |

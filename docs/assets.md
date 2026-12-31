@@ -471,3 +471,7 @@ The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 42 MB. 
 - Sound tools are in `docs/audio.md`.
 - No downloaded models, textures, samples or music.
 - `build_all.sh` works on a clean machine with one command and ends with a report of passed, failed and fallback assets.
+
+## Font
+
+`assets/fonts/Nunito.ttf` (variable weight, 276,932 bytes) is the one file that no script makes. Source: `ofl/nunito/Nunito[wght].ttf` in the Google Fonts repository, taken on 2026-12-31, SHA-256 `bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207`. Copyright 2014 The Nunito Project Authors, SIL Open Font License 1.1. The licence in `Nunito-OFL.txt` must be in Credits when the app uses the font (T064b).
