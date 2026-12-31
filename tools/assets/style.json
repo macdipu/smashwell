@@ -283,7 +283,7 @@
     "worlds": {
       "w01": { "finish": "day", "place": "Snow village in a mountain valley", "placeKind": "village", "hour": "Clear morning", "hourKind": "morning",
         "view": "Down the valley, over the roofs", "viewKind": "over", "slope": 5, "landBelow": 7,
-        "sun": {"is": "Morning sun", "azimuth": -112, "elevation": 27, "colour": "#FFE9C4", "strength": 0.95},
+        "sun": {"is": "Morning sun", "azimuth": -130, "elevation": 27, "colour": "#FFE9C4", "strength": 0.95},
         "sky": {"top": "#2F78C8", "middle": "#69A8E3", "horizon": "#CFE4F4"}, "haze": {"colour": "#BCD6EE", "start": 30, "end": 520},
         "shadow": "#7D9CD3", "land": [{"what": "Snow", "colour": "#F6F8FC"}, {"what": "Firs", "colour": "#274351"}, {"what": "Rock", "colour": "#77879F"}, {"what": "Wood", "colour": "#8C4F2B"}],
         "weather": {"kind": "none", "look": "Clear. Glitter on the snow and smoke from chimneys", "amount": 0, "speed": 0, "direction": 0, "size": 0, "opacity": 0, "colour": "#FFFFFF"},

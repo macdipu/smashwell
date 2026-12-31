@@ -114,6 +114,8 @@ def tone(colour, change):
 # --- Land --------------------------------------------------------------------------
 
 HILLS = Noise(6001)
+POND = (-3.0, 13.2, 2.3, 3.3)  # Middle x and y, half the width and half the length.
+POND_Z = -math.tan(SLOPE) * POND[1] - BELOW - 0.15
 
 
 def lane(y):
@@ -133,8 +135,12 @@ def floor(x, y):
     bumps = 0.55 * HILLS(x * 0.11 + 7, y * 0.11) + 0.22 * HILLS(x * 0.31, y * 0.31 + 9)
     bumps += 2.2 * rise(5, 30, out) * HILLS(x * 0.045, y * 0.045 + 3)
     away = np.abs(x - lane(y))
-    groove = -0.42 * (1 - rise(0.75, 1.25, away)) + 0.20 * np.exp(-((away - 1.5) / 0.35) ** 2)
-    return base + sides + bumps * rise(0.8, 3.0, away) + groove
+    groove = -0.24 * (1 - rise(0.55, 1.55, away)) + 0.10 * np.exp(-((away - 1.75) / 0.5) ** 2)
+    land = base + sides + bumps * rise(0.8, 3.0, away) + groove
+    # The pond lies level in the sloping snow, with a soft bank around it.
+    px, py, wide, long = POND
+    out = np.hypot((x - px) / wide, (y - py) / long)
+    return land + (POND_Z - 0.16 - land) * (1 - rise(0.95, 2.1, out))
 
 
 def ground(colours):
@@ -159,6 +165,15 @@ def ground(colours):
     return shape
 
 
+def pond():
+    shape, count = Shape(), 40
+    px, py, wide, long = POND
+    ring = [(px + 1.12 * wide * math.cos(k * math.tau / count),
+             py + 1.12 * long * math.sin(k * math.tau / count), POND_Z) for k in range(count)]
+    shape.add(ring, [tuple(range(count))], (0.62, 0.77, 0.87), "ice")
+    return shape
+
+
 # (x, y, height of the top over the horizon, steepness, turn of its ridges)
 PEAKS = [(66, 470, 176, 1.30, 0.4), (112, 455, 128, 1.15, 1.9), (24, 520, 116, 1.12, 2.6),
          (-78, 505, 138, 1.22, 1.1), (-128, 470, 166, 1.25, 0.2), (-34, 545, 98, 1.0, 0.9),
@@ -168,7 +183,7 @@ PEAKS = [(66, 470, 176, 1.30, 0.4), (112, 455, 128, 1.15, 1.9), (24, 520, 116, 1
 def peaks(colours, seed=6101):
     """High mountains as one land of ridges, coloured by how steep each face is."""
     shape, hills = Shape(), Noise(seed)
-    xs, ys = np.linspace(-250, 250, 118), np.linspace(330, 580, 46)
+    xs, ys = np.linspace(-250, 250, 92), np.linspace(330, 570, 36)
     x, y = np.meshgrid(xs + 0.0, ys)
     x = x + 1.6 * hills(x * 0.21, y * 0.21)
     y = y + 2.0 * hills(x * 0.19 + 11, y * 0.19)
@@ -183,6 +198,13 @@ def peaks(colours, seed=6101):
     z = z + high * (7.0 * np.abs(hills(x * 0.05, y * 0.05)) + 3.6 * hills(x * 0.13 + 5, y * 0.13)
                     + 1.8 * hills(x * 0.29, y * 0.29))
     points = np.stack([x, y, z], -1).reshape(-1, 3)
+    # How flat the land is over 3 faces, so that rock comes in whole sides and not in specks.
+    soft = z.copy()
+    for _ in range(2):
+        soft[1:-1, 1:-1] = (soft[:-2, 1:-1] + soft[2:, 1:-1] + soft[1:-1, :-2] + soft[1:-1, 2:]
+                            + 2 * soft[1:-1, 1:-1]) / 6
+    along_y, along_x = np.gradient(soft, ys, xs)
+    flat = (1 / np.sqrt(1 + along_x ** 2 + along_y ** 2)).ravel()
     wide, faces, paint = len(xs), [], []
     rock, snow = colours["rock"], colours["snow"]
     for r in range(len(ys) - 1):
@@ -191,15 +213,17 @@ def peaks(colours, seed=6101):
             pairs = ((a, b, c), (a, c, d)) if (r + k) % 2 else ((a, b, d), (b, c, d))
             for face in pairs:
                 p = points[list(face)]
-                normal = np.cross(p[1] - p[0], p[2] - p[0])
-                up = normal[2] / np.linalg.norm(normal)
+                up = flat[list(face)].mean()
                 if p[:, 2].max() < -45:
                     continue
                 at = p.mean(0)
-                bare = up + 0.16 * hills(at[0] * 0.11, at[2] * 0.11) + 0.0012 * at[2]
+                # Bare rock in long bands down the steep sides, with snow between them.
+                bare = (up + 0.15 * hills(at[0] * 0.050 + at[1] * 0.02, at[2] * 0.014)
+                        + 0.04 * hills(at[0] * 0.14, at[2] * 0.04))
                 faces.append(face)
-                paint.append(tone(rock, 0.18 * hills(at[0] * 0.3, at[2] * 0.3)) if bare < 0.50
-                             else snow)
+                share = float(1 - rise(0.485, 0.565, bare))
+                own = tone(rock, 0.18 * hills(at[0] * 0.3, at[2] * 0.3))
+                paint.append(tuple(a + (b - a) * share for a, b in zip(snow, own)))
     shape.add(points, faces, paint, "far")
     return shape
 
@@ -228,7 +252,7 @@ def fir(rng, colours, height, tiers=5, sides=9, snowy=1.0):
                 tip = k % 2 == 0
                 r = radius * size * (1.0 if tip else 0.74) * rng.uniform(0.93, 1.07)
                 if layer:
-                    r *= rng.uniform(0.72, 1.0) * snowy
+                    r *= rng.uniform(0.80, 1.03) * snowy
                 drop = (-0.028 if tip else 0.012) * height * (1 - 0.6 * layer)
                 a = start + k * math.tau / count
                 ring.append((r * math.cos(a), r * math.sin(a), low + lift + drop + (
@@ -357,6 +381,8 @@ def house(rng, colours, width=5.2, depth=6.4, wall=3.0, ridge=2.5, trim="#3E6473
         shape.box((-w * 0.87, -d - 1.08, z + 0.7), (w * 0.87, -d - 0.84, z + 0.84), colours["snow"],
                   "snow", 0.04)
     snow_roof(shape, width, depth, wall, ridge, colours, rng)
+    if balcony:
+        icicles(shape, width, depth, wall, ridge, rng)
     cx, cy = width * 0.24, depth * 0.16
     top = wall + ridge + 0.75
     shape.box((cx - 0.34, cy - 0.34, wall), (cx + 0.34, cy + 0.34, top), stone, "rock")
@@ -446,11 +472,38 @@ def woodpile(rng, colours):
     return shape
 
 
+def icicles(shape, width, depth, wall, ridge, rng):
+    """Ice along the front edge of a roof."""
+    half, drop = width / 2 + 0.75, ridge / (width / 2) * 0.75
+    for side in (-1, 1):
+        for n in range(7):
+            share = 0.52 + 0.075 * n + rng.uniform(-0.02, 0.02)
+            z = wall + ridge - (ridge + drop) * share + 0.02
+            long, r = rng.uniform(0.18, 0.62), rng.uniform(0.035, 0.06)
+            shape.lathe([(0.005, -long), (r, 0)], (0.72, 0.86, 0.95), "ice", 5,
+                        (side * share * half, -depth / 2 - 0.62, z), True)
+
+
+def sledge(colours):
+    shape = Shape()
+    wood = tone(colours["wood"], 0.35)
+    for x in (-0.26, 0.26):
+        for a, b in (((x, -0.7, 0.06), (x, 0.6, 0.06)), ((x, 0.6, 0.06), (x, 0.85, 0.22)),
+                     ((x, 0.85, 0.22), (x, 0.88, 0.42))):
+            shape.rod(a, b, 0.035, tone(wood, -0.35), sides=5)
+        for y in (-0.45, 0.35):
+            shape.rod((x, y, 0.06), (x * 0.9, y, 0.32), 0.03, wood, sides=5)
+    for x in (-0.22, 0, 0.22):
+        shape.box((x - 0.09, -0.75, 0.31), (x + 0.09, 0.62, 0.36), wood, "wood")
+    shape.box((-0.24, -0.5, 0.36), (0.24, 0.05, 0.48), (0.50, 0.22, 0.25), "plain", 0.05)
+    return shape
+
+
 def hold(kind, colours, place, rng, down):
     """What holds one pane. `place(s, x, u)` is a point s metres along the way, x beside it and u
     above it. `down(x, y)` is the height of the snow."""
     shape = Shape()
-    wood, rope = tone(colours["wood"], -0.25), (0.33, 0.26, 0.21)
+    wood, rope = tone(colours["wood"], 0.0), (0.33, 0.26, 0.21)
     snow, iron = colours["snow"], (0.17, 0.20, 0.26)
 
     def mast(foot, top, radius):

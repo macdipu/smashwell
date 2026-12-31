@@ -38,10 +38,10 @@ from nodes import Shader  # noqa: E402
 SIZE = (1080, 2340)
 MODELS = asset_config.REPO / "assets" / "models"
 STEP_M = 14.0  # Between the two moments.
-PANES = (12.5, 27.5, 42.5, 57.5, 71.5)  # Metres along the way.
+PANES = (12.5, 27.5, 42.5, 57.5, 72.5)  # Metres along the way.
 GEMS = {1: ((17.5, -0.95, 1.15, "amber"), (33.0, 1.25, 0.75, "amber"), (47.0, -1.0, -0.6, "amber")),
         2: ((22.0, 1.15, 0.80, "amber"), (47.0, -1.0, -0.6, "amber"), (61.0, 0.9, 1.0, "amber"))}
-BALLS = {1: (7.4, 0.42, -0.62), 2: (20.4, 0.55, 0.05)}  # Along the way, right, up.
+BALLS = {1: (6.4, 0.62, -0.78), 2: (20.4, 0.55, 0.05)}  # Along the way, right, up.
 RINGS = 720
 
 
@@ -75,12 +75,13 @@ def scenery(style, world, way):
     made.append(("ground", valley.ground(paint)))
     made.append(("peaks", valley.peaks(paint)))
 
-    houses = [(5.9, 22.5, -0.30, 1.0, "#3E6473", {}), (-7.6, 31, 0.34, 1.0, "#7C3440", {}),
+    houses = [(6.5, 22.5, -0.30, 1.0, "#3E6473", {}), (-7.6, 31, 0.34, 1.0, "#7C3440", {}),
               (9.6, 41, -0.42, 1.08, "#7C3440", {"width": 6.0, "depth": 7.0}),
               (-10.8, 50, 0.30, 1.0, "#3E6473", {}), (9.6, 61, -0.25, 1.0, "#3E6473", {}),
               (-15.5, 66, 0.5, 1.1, "#54607A", {"width": 6.2}), (17.5, 75, -0.5, 1.1, "#7C3440", {}),
               (-9.5, 86, 0.2, 1.0, "#7C3440", {}), (12.5, 95, -0.2, 1.1, "#54607A", {}),
               (-20, 104, 0.4, 1.2, "#3E6473", {}), (24, 116, -0.4, 1.2, "#3E6473", {}),
+              (-4.4, 44.5, 0.12, 0.72, "#54607A", {"wall": 2.5}), (5.0, 79, -0.1, 0.72, "#7C3440", {}),
               (-13, 125, 0.1, 1.1, "#54607A", {})]
     built = valley.Shape()
     for x, y, turn, size, trim, more in houses:
@@ -112,6 +113,8 @@ def scenery(style, world, way):
                     valley.tone(paint["rock"], rng.uniform(-0.2, 0.05)), "rock", 6, (x, y, z), False)
         small.lathe([(r * 0.88, 0.60 * r), (r * 0.6, 1.0 * r), (0, 1.12 * r)], paint["snow"], "snow", 6,
                     (x, y, z))
+    small.join(valley.pond())
+    small.join(valley.sledge(paint), -0.5, (-0.35, 12.0, float(valley.floor(-0.35, 12.0)) + 0.02), 1.1)
     made.append(("small things", small))
 
     # Firs: a few near ones, groups behind the houses, and woods up the slopes.
@@ -147,7 +150,7 @@ def scenery(style, world, way):
     return made, smoke
 
 
-KINDS = ("snow", "wood", "rock", "leaves", "plain", "window", "rope", "far")
+KINDS = ("snow", "wood", "rock", "leaves", "plain", "window", "ice", "rope", "far")
 
 
 def build(name, shape, tree, materials):
@@ -159,8 +162,6 @@ def build(name, shape, tree, materials):
     mesh.polygons.foreach_set("material_index", [KINDS.index(k) for k in shape.kinds])
     mesh.polygons.foreach_set("use_smooth", shape.smooth)
     mesh.update()
-    paint = mesh.attributes.new("paint", "FLOAT_COLOR", "CORNER")
-    shade = mesh.attributes.new("open", "FLOAT", "CORNER")
     rays = [Vector(v) for v in directions(28)]
     known, colour_of, open_of = {}, [], []
     far = name == "peaks"
@@ -177,8 +178,9 @@ def build(name, shape, tree, materials):
             if key not in known:
                 known[key] = openness(tree, mesh.vertices[at].co, Vector(normal), rays)
             open_of.append(known[key])
-    paint.data.foreach_set("color", colour_of)
-    shade.data.foreach_set("value", open_of)
+    # One after the other: a new attribute can move the ones before it.
+    mesh.attributes.new("paint", "FLOAT_COLOR", "CORNER").data.foreach_set("color", colour_of)
+    mesh.attributes.new("open", "FLOAT", "CORNER").data.foreach_set("value", open_of)
     return obj
 
 
@@ -222,7 +224,7 @@ class Look:
     def land(self, kind):
         s = Shader(kind)
         own, is_open = s.attribute("paint"), s.attribute("open", "Fac")
-        sunlit, shadow = colours.between("#FFFFFF", self.world["sun"]["colour"], 0.35), self.world["shadow"]
+        sunlit, shadow = colours.between("#FFFFFF", self.world["sun"]["colour"], 0.26), self.world["shadow"]
         strength = self.world["sun"]["strength"]
         normal = s.normal
         if not self.effects:
@@ -230,12 +232,11 @@ class Look:
             wrap = 0.5 + 0.5 * s.dot(normal, tuple(self.sun))
             lit = s.step(0.34, 0.80, wrap) * strength
             shown = own * s.mix(lit, shadow, sunlit) * (0.58 + 0.42 * is_open)
-            if kind == "window":
-                shown = shown + self.mirror(s, normal, 0.35)
+            if kind in ("window", "ice"):
+                shown = shown + self.mirror(s, normal, 0.35 if kind == "window" else 0.10)
             return s.emit(self.haze(s, shown)[0])
 
-        place, rough = s.position, {"snow": 0.0, "window": 1.0}.get(kind, 0.0)
-        del rough
+        place = s.position
         near = 1.0 - s.step(14.0, 60.0, s.far)
         fine = 1.0 - s.step(6.0, 26.0, s.far)
         x, y, z = s.split(place)
@@ -244,9 +245,15 @@ class Look:
             wind = s.vector(x * 0.55, y * 0.22, z * 0.9)
             drifts = s.noise(wind, 1.7, 3.0)
             grain = s.noise(place, 34.0, 2.0, 0.7)
-            dents = s.noise(place, 4.2, 2.0)
+            dents = s.step(0.42, 0.70, s.noise(place, 2.1, 2.0))
             own = own * (0.955 + 0.075 * drifts)
-            normal = s.bump(drifts * 0.42 + dents * 0.20 * near + grain * 0.025 * fine, 0.65, 0.55)
+            # Two runners of a sledge along the lane, as grooves.
+            middle = 1.6 * s.maths("SINE", y * 0.075 + 0.6) + y * 0.02 * s.maths("SINE", y * 0.021)
+            beside = s.maths("ABSOLUTE", s.maths("ABSOLUTE", x - middle) - 0.30)
+            runner = (1.0 - s.step(0.035, 0.085, beside)) * near
+            own = own * (1.0 - 0.10 * runner)
+            normal = s.bump(drifts * 0.45 + dents * 0.13 * near + grain * 0.012 * fine - runner * 0.10,
+                            0.60, 0.55)
         elif kind == "far":
             crags = s.noise(s.vector(x, y, z * 0.35), 0.11, 6.0, 0.62)
             own = own * (0.90 + 0.20 * crags)
@@ -268,6 +275,11 @@ class Look:
         elif kind == "rope":
             strands = s.noise(place, 22.0, 1.0)
             own = own * (0.70 + 0.6 * strands)
+        elif kind == "ice":
+            lines = s.noise(s.vector(x * 0.6 + y * 0.35, y * 0.25 - x * 0.3, z), 3.4, 5.0, 0.7)
+            cracks = 1.0 - s.step(0.0, 0.014, s.maths("ABSOLUTE", lines - 0.5))
+            own = own * (0.84 + 0.2 * lines) + s.vector(1, 1, 1) * cracks * 0.16
+            normal = s.bump(lines, 0.10, 0.02)
         elif kind == "plain":
             own = own * (0.93 + 0.14 * s.noise(place, 3.0, 4.0))
         # The shade of the sky from above, light from the snow below, and baked shade in corners.
@@ -291,10 +303,13 @@ class Look:
         if kind == "window":
             shown = shown + self.mirror(s, normal, 0.55)
         # Sun on top, by the lamp of Blender, which also gives the soft shadows.
-        gain = {"snow": 1.75, "far": 1.35}.get(kind, 1.45) * strength
+        gain = {"snow": 1.38, "far": 1.35, "ice": 0.9}.get(kind, 1.45) * strength
         extra = own * tuple(a - b * 0.92 for a, b in zip(colours.rgb(sunlit), colours.rgb(shadow)))
+        if kind in ("snow", "far"):  # Or steep snow in full sun would turn yellow.
+            extra = extra * 0.55 + s.dot(extra, (0.33, 0.33, 0.34)) * s.vector(0.45, 0.45, 0.45)
         colour, thick = self.haze(s, shown)
-        return s.emit(colour, sun=extra * gain * corners * (1.0 - thick), sun_normal=normal)
+        return s.emit(colour, sun=extra * gain * corners * (1.0 - thick), sun_normal=normal,
+                      shine=0.42 if kind == "ice" else None)
 
     def mirror(self, s, normal, share):
         """The sky in a flat shiny thing."""
@@ -304,9 +319,9 @@ class Look:
         shine = share * (0.35 + 0.65 * s.clamp(1.0 - facing) ** 2.0)
         return s.mix(s.step(-0.1, 0.7, up), sky["horizon"], sky["top"]) * shine
 
-    def pane(self):
+    def pane(self, broken=False):
         """The game's glass by day. The rim is a dark line outside and a white one inside it."""
-        s, glass = Shader("pane"), self.play["glass"]
+        s, glass = Shader("broken" if broken else "pane"), self.play["glass"]
         x, y, z = s.split(s.own_place)
         r = s.length(s.vector(x, y, 0.0))
         facing = s.clamp(s.maths("ABSOLUTE", s.dot(s.normal, s.to_camera)))
@@ -328,19 +343,22 @@ class Look:
             colour, opacity = s.mix(stripe * 1.8, colour, "#FFFFFF"), opacity + stripe
         shine = slant * (0.25 + 0.6 * slant)
         colour, opacity = s.mix(shine, colour, "#FFFFFF"), s.mix(shine, opacity, 1.0)
+        if broken:  # The sides of a hole are bright, with a dark line where they meet the flat glass.
+            side = s.maths("LESS_THAN", s.attribute("flat", "Fac"), 0.5)
+            colour, opacity = s.mix(side, colour, "#FFFFFF"), s.mix(side, opacity, 0.95)
         # The two lines get wider far away, so that each keeps about 2 pixels.
         wider = 1.0 + 0.55 * s.step(14.0, 40.0, s.far)
         dark = s.step(-0.006, 0.006, r - (3.0 - glass["darkLineM"] * wider))
         line = s.step(-0.006, 0.006, r - (3.0 - (glass["darkLineM"] + glass["lineM"]) * wider))
         colour, opacity = s.mix(line, colour, glass["line"]), s.mix(line, opacity, 0.98)
         colour = s.mix(dark, colour, glass["darkLine"])
-        thick = 0.55 * s.step(30.0, 75.0, s.far)
-        return s.emit(s.mix(thick, colour, self.world["haze"]["colour"]), opacity * (1.0 - 0.35 * thick))
+        # Panes that are not yet to be hit stay in the haze, so that rims do not line up into a tube.
+        thick = s.step(34.0, 62.0, s.far)
+        return s.emit(s.mix(0.65 * thick, colour, self.world["haze"]["colour"]),
+                      opacity * (1.0 - 0.72 * thick))
 
     def shard(self):
         s, glass = Shader("shard"), self.play["glass"]
-        side = s.maths("LESS_THAN", s.maths("ABSOLUTE", s.dot(s.normal, tuple(self.way.ahead))), 2.0)
-        del side
         facing = s.clamp(s.maths("ABSOLUTE", s.dot(s.normal, s.to_camera)))
         edge = s.maths("LESS_THAN", s.maths("ABSOLUTE", s.attribute("flat", "Fac")), 0.5)
         shine = (1.0 - facing) * 0.7
@@ -349,8 +367,7 @@ class Look:
 
     def gem(self, colour):
         s, own = Shader("gem"), display(colour)
-        side, up = self.way.up.cross(self.way.ahead), self.way.up
-        del side
+        up = self.way.up
         lamp_a = Vector((0.62, 0, 0)) + up * 0.62 - self.way.ahead * 0.48
         lamp_b = Vector((-0.75, 0, 0)) - up * 0.28 - self.way.ahead * 0.60
         bright = s.clamp(0.20 + 0.62 * s.clamp(s.dot(s.normal, tuple(lamp_a.normalized())))
@@ -382,7 +399,8 @@ class Look:
         sky = s.mix(s.step(0.05, 0.9, up), own["bright"], colours.between(own["bright"], "#8FB4DA", 0.55))
         land = s.mix(s.step(0.0, -0.85, up), own["dark"], colours.between(own["dark"], "#6E8FB5", 0.55))
         shown = s.mix(s.step(-0.05, 0.03, up), land, sky)
-        lamp = s.step(0.955, 0.985, s.dot(mirrored, tuple(self.sun * 0.55 - self.way.ahead * 0.65)))
+        lamp = s.step(0.95, 0.985, s.dot(s.normal, tuple(
+            (self.way.up * 0.72 - self.way.ahead * 0.55 - Vector((0.42, 0, 0))).normalized())))
         shown = s.mix(lamp, shown, "#FFFFFF")
         edge = s.step(0.42, 0.26, s.clamp(facing))
         return s.emit(s.mix(edge, shown, own["dark"]))
@@ -413,7 +431,7 @@ class Look:
         none.inputs[0].default_value = (0, 0, 0, 1)
         link = s.tree.links.new
         see = s.maths("MAXIMUM", Value_of(s, path.outputs["Is Camera Ray"]),
-                      Value_of(s, path.outputs["Is Transmission Ray"]))
+                      Value_of(s, path.outputs["Is Glossy Ray"]))
         s.put(see, mix.inputs[0])
         link(none.outputs[0], mix.inputs[1])
         link(back.outputs[0], mix.inputs[2])
@@ -424,7 +442,7 @@ class Look:
         soft = s.clamp(s.dot(s.normal, s.to_camera))
         ragged = s.noise(s.position, 1.1, 4.0, 0.6)
         fade = s.attribute("fade", "Fac")
-        return s.emit("#F1F3F8", soft ** 1.8 * s.step(0.30, 0.72, ragged) * fade)
+        return s.emit("#F1F3F8", soft ** 1.6 * s.step(0.15, 0.75, ragged) * fade)
 
 
 def Value_of(shader, socket):
@@ -471,7 +489,7 @@ def place_model(name, material, way, at, turn=0.0, tilt=0.0, scale=1.0, rim=None
 
 def broken_pane(look, way, s, hit):
     """A pane that a ball has just gone through: the shards by the hit fly on and fall."""
-    rng, material = random.Random(77), look.pane()
+    rng, material = random.Random(77), look.pane(broken=True)
     pieces = load("glass_flat_break_02")
     base = Matrix.Translation(way(s)) @ way.turn()
     count = 0
@@ -507,8 +525,8 @@ def set_up(style, look, samples):
     scene.cycles.samples = samples
     scene.cycles.use_adaptive_sampling = False
     scene.cycles.use_denoising = False
-    scene.cycles.max_bounces = 0
-    scene.cycles.diffuse_bounces = scene.cycles.glossy_bounces = 0
+    scene.cycles.max_bounces = scene.cycles.glossy_bounces = 1  # Only for the ice of the pond.
+    scene.cycles.diffuse_bounces = 0
     scene.cycles.transparent_max_bounces = 40
     scene.cycles.sample_clamp_direct = 0
     scene.cycles.seed = 60

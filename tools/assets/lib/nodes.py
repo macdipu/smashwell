@@ -170,8 +170,9 @@ class Shader:
         self.put(colour, node.inputs[0])
         return node.outputs[0]
 
-    def emit(self, colour, opacity=None, sun=None, sun_normal=None):
-        """Shows a colour as it is. `sun` is what the sun lamp adds where no shadow falls."""
+    def emit(self, colour, opacity=None, sun=None, sun_normal=None, shine=None):
+        """Shows a colour as it is. `sun` is what the sun lamp adds where no shadow falls, and
+        `shine` how much of what lies around is mirrored."""
         out = self._emission(colour)
         if sun is not None:
             diffuse, add = self.node("BsdfDiffuse"), self.node("AddShader")
@@ -181,6 +182,15 @@ class Shader:
             self.tree.links.new(out, add.inputs[0])
             self.tree.links.new(diffuse.outputs[0], add.inputs[1])
             out = add.outputs[0]
+        if shine is not None:
+            gloss, mix = self.node("BsdfGlossy"), self.node("MixShader")
+            gloss.inputs["Roughness"].default_value = 0.12
+            if sun_normal is not None:
+                self.put(sun_normal, gloss.inputs["Normal"])
+            self.put(shine, mix.inputs[0])
+            self.tree.links.new(out, mix.inputs[1])
+            self.tree.links.new(gloss.outputs[0], mix.inputs[2])
+            out = mix.outputs[0]
         if opacity is not None:
             clear, mix = self.node("BsdfTransparent"), self.node("MixShader")
             self.put(opacity, mix.inputs[0])
