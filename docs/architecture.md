@@ -268,7 +268,7 @@ The code is in `lib/render/turned_world/`:
 - **Ground:** pieces of 80 m, 5 at a time, which reach at least 320 m. They lie along the flight, 12 m below it, at any slope. So they always join, and only what stands on them is upright. None is the same as the one before it, and half of them have half a turn.
 - **Pieces:** by number, as in "Where things stand" above. Each kind is one group with one draw call. A new one appears further away than the end of the haze, and an old one goes when it is behind the camera. The renderer reads the height of the ground from its model.
 - **Free middle:** nothing but a holder is nearer to the axis than 4 m. Tall pieces go further out by themselves.
-- **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one. There are three kinds in turn: a gate, a mast on the left and a mast on the right. They come into view over 14 m, just before the pane.
+- **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one, and the others get none when it is gone. One pane after the other has the next of three kinds: a gate, a mast on the left and a mast on the right. Each run begins with the first, so the same run has the same ones. Doors and rods always have the gate and do not count. They come into view over 14 m, just before the pane.
 - **Haze:** all of it at 240 m, and 60% more in the middle of the picture, behind far panes. Glass, gems and balls keep their own fog from 34 to 64 m, in the same colour.
 - **Finish `scenery`:** the four slots and the baked shadow of `land`, lit by a sun and by a light in the shade. Green of `COLOR_0` is not used.
 
@@ -281,12 +281,12 @@ Measured in the fullest Calm room, with all pools full and four explosions. This
 | Sky | 1 | 2 |
 | Backdrops | 2 | 378 |
 | Ground | 5 | 3,360 |
-| Pieces | 4 | 3,992 |
-| Holders, some of them fading in | 5 | 2,176 |
-| **All land at once** | **17** | **9,908** |
-| **All of the picture** | **157** | **37,844** |
-| The same room in w02 as it is now | 192 | 55,168 |
-| Only its land | 46 | 26,790 |
+| Pieces | 4 | 3,956 |
+| Holders, some of them fading in | 5 | 1,136 |
+| **All land at once** | **17** | **8,832** |
+| **All of the picture** | **157** | **36,768** |
+| The same room in w02 as it is now | 192 | 54,568 |
+| Only its land | 46 | 26,190 |
 
 So the play zone needs about 140 calls and 28,000 triangles by itself. Proposed limits for the rest:
 
@@ -296,19 +296,21 @@ So the play zone needs about 140 calls and 28,000 triangles by itself. Proposed 
 | Backdrops | 2 | 1,000 | 0 |
 | Ground, 5 pieces | 5 | 6,000 (1,200 each) | 0 |
 | Pieces, up to 8 kinds with all their copies | 8 | 10,000 | 0 |
-| Holders, 3 kinds with 8 copies each | 6 | 3,000 (125 each) | 1 while fading in |
+| Holders, 3 kinds, at most 24 copies drawn | 6 | 3,000 (125 each) | 1 while fading in |
 | **Land** | **22** | **20,000** | |
 | Weather | 4 | 2,000 | 2 |
 | Effects of T070 to T081 | 12 | 3,000 | 2 |
 | **All with the play zone** | **178** | **53,000** | |
 
-This leaves 22 calls and 7,000 triangles. The halos, points and large landmarks of the old open worlds give way for it: they cannot be added to this land. A group always draws all of its copies, also hidden ones, so triangles of a piece count once for each copy.
+This leaves 22 calls and 7,000 triangles. The halos, points and large landmarks of the old open worlds give way for it: they cannot be added to this land. A group draws its copies up to the last one in use, also hidden ones before it. Pieces take their places in turn, so count all of their copies.
+
+**Holders, for T062:** at most 125 triangles each, in three kinds. A kind is drawn twice while one of its copies fades in, so what counts is copies drawn, not holders in view. In 72 runs through all 24 worlds there were at most 15 holders in view, 6 of one kind and 19 copies drawn (2,375 triangles at 125 each). A test allows 24, which is the 3,000 of the table. Holders should be thinner than those that stand in now, which have 48 and 64 triangles and look heavy near the camera.
 
 If a phone is too slow, effects go first, then weather, then pieces far up the slopes. Holders and ground stay. Pixels may matter more than calls, because land and sky now fill the picture. Only a phone can show that.
 
 ### Known problems
 
-- **Pale glass by day.** With the plain colours in this file, the edge of flat glass has 0.08 to 0.09 at 7, 15 and 30 m, and needs 0.25. The ball has 0.14 to 0.16 and needs 0.22. Feather has 0.04 to 0.09 and a free ball 0.09. Amber, jade, star, Burst and Rain have at least 0.19 and need 0.14. T060 and T063 must solve this before the switch goes.
+- **Pale glass by day.** With the plain colours in this file, the edge of flat glass has 0.08 to 0.09 at 7, 15 and 30 m, and needs 0.25. The ball has 0.14 to 0.16 and needs 0.22. Feather has 0.04 to 0.09 and a free ball 0.09. Amber, jade, star, Burst and Rain have at least 0.19 and need 0.14. Those were limits of the older looks. The new ones are in `limits` under `daylight` in `tools/assets/style.json`: glass 0.25 in a picture (`glassInPicture`), ball and free ball 0.3, power-ups 0.25, and a gem 0.1, with a rim of 0.35 where it is under 0.15. `turned_world_test.dart` only prints what it measures, because it calls `expectStandsOut` with `hasLimits: false`. T063 must turn the limits on, with these new numbers, before the switch goes.
 - **Six panes in a row** no longer look like a tube, because land and sky are around them. But their round rims still lie inside each other, and that comes from the rules.
 - **Borders of worlds.** The land goes on without a change. Another slope, kit or colour behind a border needs the haze or cloud of `docs/open-worlds.md`. Draw only one land at a time there, or the budget does not hold.
 - At a slope of 10 degrees a wide empty band of haze lies between the ground and the mountains.

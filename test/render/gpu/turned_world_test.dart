@@ -33,6 +33,7 @@ const _screens = [
 /// picture. See "The turned world" in docs/architecture.md.
 const _mostLandCalls = 22;
 const _mostLandTriangles = 20000;
+const Cost _mostHolders = (calls: 6, triangles: 3000);
 
 void main() {
   if (!setUpGpuTests('the turned world')) return;
@@ -198,6 +199,53 @@ void main() {
     }
     expect(land.calls, inInclusiveRange(10, _mostLandCalls));
     expect(land.triangles, inInclusiveRange(5000, _mostLandTriangles));
+    expect(parts['holders']!.calls, lessThanOrEqualTo(_mostHolders.calls));
+    expect(
+      parts['holders']!.triangles,
+      lessThanOrEqualTo(_mostHolders.triangles),
+    );
+  });
+
+  testWidgets('only the holders in use are drawn', (tester) async {
+    final stage = TurnedStage(tester, slope: 5, size: const Size(180, 390));
+    await stage.open();
+    final gates = stage.renderer.groups.skip(4).toList();
+    int faces(int kind) =>
+        (gates[kind].parts.first as PlacedPart).shape.triangleCount;
+    Future<Cost> cost(List<double> depths) async {
+      // The kinds begin anew, with the first.
+      stage.scene.restart();
+      stage.scene.draw(at(100), 1);
+      await stage.picture();
+      final (calls, triangles) = (stage.calls, stage.triangles);
+      final state = at(100);
+      for (final (i, depth) in depths.indexed) {
+        state.panes.add(FakePane(id: i, depth: depth));
+      }
+      stage.scene
+        ..restart()
+        ..draw(state, 1);
+      for (final slot in stage.renderer.slots) {
+        if (!_land(stage.renderer).contains(slot)) slot.visible = false;
+      }
+      await stage.picture();
+      return (
+        calls: stage.calls - calls,
+        triangles: stage.triangles - triangles,
+      );
+    }
+
+    expect(await cost([110]), (calls: 1, triangles: faces(0)));
+    expect(await cost([110, 120, 130, 140]), (
+      calls: 3,
+      triangles: 2 * faces(0) + faces(1) + faces(2),
+    ));
+    // The fourth is coming into view, and is the first copy of its kind. The
+    // draw call of the solid one goes past it.
+    expect(await cost([110, 120, 130, 160]), (
+      calls: 4,
+      triangles: 3 * faces(0) + faces(1) + faces(2),
+    ));
   });
 
   // The colours are only plain ones that stand in, so nothing is required yet.

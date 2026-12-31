@@ -134,6 +134,9 @@ class Surroundings {
     return ready ? null : done;
   }
 
+  /// Forgets everything about the last run that is not in the state.
+  void restart() => _turned?.restart();
+
   void draw(GameState state, double camera, {required double now}) {
     if (_turned case final turned?) {
       turned.draw(state, camera);

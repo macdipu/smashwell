@@ -182,6 +182,7 @@ class WellScene {
     _flashes.clear();
     _remains.clear();
     _obstacles.clear();
+    surroundings.restart();
     _tooMany.clear();
   }
 

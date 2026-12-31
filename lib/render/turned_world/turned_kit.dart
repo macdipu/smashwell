@@ -30,10 +30,11 @@ class TurnedKit {
   final List<TurnedPiece> pieces;
 
   /// What holds a pane. The origin is the middle of the pane, which lies in the
-  /// plane of x and y. One pane after the other has the next of these.
+  /// plane of x and y. One pane after the other has the next of these. Doors
+  /// and rods always have the first.
   final List<SceneModel> gates;
 
-  /// So many of each gate share a draw call.
+  /// So many of each gate share a draw call. Only those in use are drawn.
   static const gatesTogether = 8;
 }
 

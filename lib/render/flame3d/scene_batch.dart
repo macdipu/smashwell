@@ -338,13 +338,19 @@ class SceneBatch extends Object3D {
             cull == CullMode.backFace &&
             !_nearSideOnly(unit.look);
         if (!placed) {
+          var last = 0;
           for (var i = 0; i < list.length; i++) {
             // Parts of the other pass shrink to nothing here.
             final drawn = unit.draws(list[i], seeThrough: seeThrough);
+            if (drawn) last = i;
             _fade.x = drawn ? list[i].fade : 0;
             material.vertexShader
               ..setMatrix4(_modelKeys[i], drawn ? list[i].matrix : _hidden)
               ..setVector4(_fadeKeys[i], _fade);
+          }
+          // Hidden parts at the end cost nothing.
+          if (unit.surface case final RawSurface joined) {
+            joined.showParts(last + 1);
           }
         }
         material.color.setColor(unit.look.color, unit.look.color.a);

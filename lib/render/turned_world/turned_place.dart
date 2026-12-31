@@ -137,7 +137,18 @@ class TurnedPlace {
   late final List<SceneGroup> _pieces;
   late final List<List<_Site>> _sites;
   late final List<SceneGroup> _gates;
+
+  /// The kind of holder of each pane that the state has, by its number.
+  final Map<int, int> _gateKinds = {};
+  int _nextGate = 0;
   late final List<int> _gatesUsed = List.filled(kit.gates.length, 0);
+
+  /// Forgets the panes of the last run, so that the same run has the same
+  /// holders again.
+  void restart() {
+    _gateKinds.clear();
+    _nextGate = 0;
+  }
 
   /// Places everything for a camera at depth [camera].
   void draw(GameState state, double camera) {
@@ -274,43 +285,75 @@ class TurnedPlace {
   /// One for every pane, door and set of rods, around the axis, so that it is
   /// never inside the play zone. Of linked panes only the first has one.
   void _drawGates(GameState state, double camera) {
+    _chooseGates(state.panes);
     _gatesUsed.fillRange(0, _gatesUsed.length, 0);
-
-    void place(int id, double depth, {int? kind}) {
-      final down = depth - camera;
-      if (down < 0 || down >= fogEnd) return;
-      final own = kind ?? id % kit.gates.length;
-      final used = _gatesUsed[own];
-      if (used == TurnedKit.gatesTogether) return;
-      _gatesUsed[own]++;
-      _gates[own].parts[used]
-        ..visible = true
-        ..fade = math.min(1, (fogEnd - down) / _gateFade)
-        ..moveTo(x: 0, depth: depth, z: 0);
-    }
-
-    int? link;
-    final panes = state.panes;
-    for (var i = 0; i < panes.length; i++) {
-      final pane = panes[i];
-      if (pane.link != null && pane.link == link) continue;
-      link = pane.link;
-      place(pane.id, pane.depth);
-    }
-    // These need a post on both sides, which is the first gate.
-    final doors = state.doors;
-    for (var i = 0; i < doors.length; i++) {
-      place(doors[i].id, doors[i].depth, kind: 0);
-    }
-    final rods = state.rods;
-    for (var i = 0; i < rods.length; i++) {
-      place(rods[i].id, rods[i].depth, kind: 0);
-    }
+    // A draw call goes up to the last copy that it shows. Few are coming into
+    // view, so with those first, their draw call is short.
+    _placeGates(state, camera, coming: true);
+    _placeGates(state, camera, coming: false);
     for (var kind = 0; kind < _gates.length; kind++) {
       final parts = _gates[kind].parts;
       for (var i = _gatesUsed[kind]; i < parts.length; i++) {
         parts[i].visible = false;
       }
     }
+  }
+
+  /// Whether [pane] hangs from a holder of its own. Its link is the number of
+  /// the first of its group, which the rules drop before the others.
+  static bool _hasGate(PaneState pane) =>
+      pane.link == null || pane.link == pane.id;
+
+  /// Gives each new pane the next kind. The panes of a room come all at once
+  /// and in order, long before they are in view.
+  void _chooseGates(List<PaneState> panes) {
+    var count = 0;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (!_hasGate(pane)) continue;
+      count++;
+      if (_gateKinds.containsKey(pane.id)) continue;
+      _gateKinds[pane.id] = _nextGate;
+      _nextGate = (_nextGate + 1) % kit.gates.length;
+    }
+    if (_gateKinds.length == count) return;
+    _gateKinds.removeWhere((id, _) => !panes.any((pane) => pane.id == id));
+  }
+
+  void _placeGates(GameState state, double camera, {required bool coming}) {
+    final panes = state.panes;
+    for (var i = 0; i < panes.length; i++) {
+      final pane = panes[i];
+      if (!_hasGate(pane)) continue;
+      _placeGate(_gateKinds[pane.id]!, pane.depth, camera, coming: coming);
+    }
+    // These need a post on both sides, which is the first gate.
+    final doors = state.doors;
+    for (var i = 0; i < doors.length; i++) {
+      _placeGate(0, doors[i].depth, camera, coming: coming);
+    }
+    final rods = state.rods;
+    for (var i = 0; i < rods.length; i++) {
+      _placeGate(0, rods[i].depth, camera, coming: coming);
+    }
+  }
+
+  void _placeGate(
+    int kind,
+    double depth,
+    double camera, {
+    required bool coming,
+  }) {
+    final down = depth - camera;
+    if (down < 0 || down >= fogEnd) return;
+    final fade = math.min<double>(1, (fogEnd - down) / _gateFade);
+    if ((fade < 1) != coming) return;
+    final used = _gatesUsed[kind];
+    if (used == TurnedKit.gatesTogether) return;
+    _gatesUsed[kind]++;
+    _gates[kind].parts[used]
+      ..visible = true
+      ..fade = fade
+      ..moveTo(x: 0, depth: depth, z: 0);
   }
 }

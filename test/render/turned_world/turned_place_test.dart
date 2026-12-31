@@ -13,6 +13,7 @@ import 'package:smashwell/render/turned_world/stand_in_kit.dart';
 import 'package:smashwell/render/turned_world/turned_kit.dart';
 import 'package:smashwell/render/turned_world/turned_place.dart';
 import 'package:smashwell/render/turned_world/turned_style.dart';
+import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -392,8 +393,8 @@ void main() {
     final state = at(200)
       ..panes.addAll([
         FakePane(id: 1, depth: 210),
-        FakePane(id: 2, depth: 216, type: PaneType.linked, link: 7),
-        FakePane(id: 3, depth: 217, type: PaneType.linked, link: 7),
+        FakePane(id: 2, depth: 216, type: PaneType.linked, link: 2),
+        FakePane(id: 3, depth: 217, type: PaneType.linked, link: 2),
         FakePane(id: 4, depth: 200 + WellScene.fogEnd - 1),
         // Not in view, before and behind.
         FakePane(id: 5, depth: 200 + WellScene.fogEnd + 1),
@@ -409,6 +410,73 @@ void main() {
     }
     draw(200);
     expect(shown(), isEmpty);
+  });
+
+  test('linked panes get no new holder when the first of them is gone', () {
+    open(5);
+    // The link is the number of the first one, as in the rules, which drop a
+    // pane as soon as the camera reaches it.
+    final panes = [
+      for (var i = 0; i < 4; i++)
+        FakePane(
+          id: 4 + i,
+          depth: 210 + 3.0 * i,
+          type: PaneType.linked,
+          link: 4,
+        ),
+    ];
+    for (var camera = 200.0; camera < 222; camera += 0.5) {
+      draw(
+        camera,
+        at(camera)..panes.addAll(panes.where((pane) => pane.depth > camera)),
+      );
+      final shown = [
+        for (final gate in gates())
+          for (final part in gate)
+            if (part.visible) placeOf(part).y,
+      ];
+      expect(shown, camera < 210 ? [210] : isEmpty, reason: 'at $camera m');
+    }
+  });
+
+  test('one pane after the other has the next kind of holder', () {
+    open(5);
+    // Gems and power-ups take numbers too, and the panes of a room come at
+    // once.
+    final panes = [
+      for (final (i, id) in const [3, 6, 9, 13, 15, 18, 20, 24, 27].indexed)
+        FakePane(id: id, depth: 210 + 7.0 * i),
+      FakePane(id: 30, depth: 273, type: PaneType.linked, link: 30),
+      FakePane(id: 31, depth: 276, type: PaneType.linked, link: 30),
+      FakePane(id: 33, depth: 280),
+    ];
+    Map<double, int> fly() {
+      final kinds = <double, int>{};
+      for (var camera = 200.0; camera < 285; camera += 0.5) {
+        draw(
+          camera,
+          at(camera)..panes.addAll(panes.where((pane) => pane.depth > camera)),
+        );
+        for (final (kind, gate) in gates().indexed) {
+          for (final part in gate) {
+            if (!part.visible) continue;
+            final depth = placeOf(part).y;
+            expect(kinds[depth] ??= kind, kind, reason: 'it changes');
+          }
+        }
+      }
+      return kinds;
+    }
+
+    final first = fly();
+    final inOrder = first.keys.toList()..sort();
+    expect(
+      [for (final depth in inOrder) first[depth]],
+      [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1],
+    );
+    // The next run begins anew.
+    place.restart();
+    expect(fly(), first);
   });
 
   test('the origin of the scene moves every 1,000 m and nothing else does', () {
@@ -493,6 +561,65 @@ void main() {
             placeOf(slot),
       ];
     }
+
+    /// Where the pieces of a set of rods and of a door are, some time after
+    /// they broke.
+    List<Vector3> flyMetal(
+      (DryRenderer, WellScene) game,
+      int steps, {
+      required bool crash,
+    }) {
+      final (renderer, scene) = game;
+      final state = FakeState()
+        ..doors.add(FakeDoor(id: 4, depth: 50))
+        ..rods.add(FakeRods(id: 5, depth: 60, turn: 0.4));
+      final cause = crash ? BreakCause.crash : BreakCause.ball;
+      scene
+        ..restart()
+        ..afterStep(state, [
+          // Only a crash makes a door fall apart.
+          if (crash)
+            PaneBroken.door(paneId: 4, cause: cause, x: 0, depth: 50, z: 0),
+          PaneBroken.rods(paneId: 5, cause: cause, x: 0, depth: 60, z: 0),
+        ]);
+      // They are gone from the state, so only the pieces are left.
+      state.doors.clear();
+      state.rods.clear();
+      for (var i = 0; i < steps; i++) {
+        scene.afterStep(state, const []);
+      }
+      scene.draw(state, 1);
+      return [
+        for (final look in [ObstacleLooks.door, ObstacleLooks.rods])
+          for (final slot in renderer.slots)
+            if (slot.visible && slot.look == look) placeOf(slot),
+      ];
+    }
+
+    test('rods and doors fall to the ground of the land too', () async {
+      final gravity = balance.physics.ballGravity;
+      for (final degrees in _slopes) {
+        final before = await game(null);
+        final slope = degrees * math.pi / 180;
+        final after = await game(TurnedStyle.standIn(slopeDegrees: degrees));
+        for (final crash in [false, true]) {
+          for (final steps in [0, 20, 60]) {
+            final age = steps / stepsPerSecond;
+            final way = gravity * age * age / 2;
+            final old = flyMetal(before, steps, crash: crash);
+            final now = flyMetal(after, steps, crash: crash);
+            expect(old, hasLength(balance.rodCount + (crash ? 2 : 0)));
+            expect(now, hasLength(old.length));
+            for (var i = 0; i < now.length; i++) {
+              final moved = now[i] - old[i];
+              expect(moved.x, closeTo(0, 1e-4));
+              expect(moved.y, closeTo(way * (math.sin(slope) - 1), 1e-3));
+              expect(moved.z, closeTo(way * math.cos(slope), 1e-3));
+            }
+          }
+        }
+      }
+    });
 
     test(
       'falls to the ground of the land, by the same way as before',
