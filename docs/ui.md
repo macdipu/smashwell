@@ -23,6 +23,20 @@ The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. 
 - No heavy effect runs behind a menu. Weather there is a few points, and reduced motion stops it.
 - What the player reads is distance, not depth, with the same numbers.
 
+**The owner's brief for screens** (2026-12-31, to be kept in mind in all work on screens). Gameplay, controls and scoring stay unchanged. Where it differs from the plan above, the brief counts.
+
+- **Look:** bright, clean, cheerful low-poly winter village, not photorealistic. Warm sun, soft blue shadows. This is w01; the other worlds use the same shapes of plates and buttons in their own material and colours.
+- **Playing:** ball count top left, distance top centre, pause top right, streak ("combo") text. The middle stays clear for aiming. The power-up button stays bottom right.
+- **Screens:** Home, Paused, Game over and Settings, all inside the safe area.
+- **Parts:** frosted-glass panels, rounded corners, dark outlines, gold accents, snow caps on buttons, one bold rounded font whose licence allows commercial use.
+- **Movement:** buttons squash on a tap, panels slide in, numbers count up. Reduced motion turns these off.
+- **Gems** broken in play fly into the ball counter as a picture only. The count itself changes at once, as the rules say.
+- **Settings:** effects quality, shake, flashes, sound and vibration, each by itself, beside music and reduced motion.
+- Effects never hide glass or targets.
+- **Frosted glass is imitated:** a nearly solid, pale plate with a frosty edge. A live blur of the 3D picture costs too much, and text needs 4.5 to 1.
+
+Open until the owner answers: slow motion at a perfect combo, and the order of the work. See "Open questions" of this brief in `docs/decisions.md`.
+
 **The 12 effects of `docs/open-worlds.md` on screens** (the owner asked on 2026-12-31 to keep them in mind here). Buttons, signs and Home are pictures rendered by our scripts, so most effects are baked in there and cost nothing while a screen is shown. T064a shows them in its pictures.
 
 | Effect | On screens |
