@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | Screens show the 12 effects mostly baked into rendered pictures of signs and places. Only weather points and a puff on Play are live, and there is no motion blur | The owner asked to keep the effects in mind for the screens. Baked pictures cost no frame time |
 | 2026-12-31 | New plan for all screens: the open place comes first, and buttons look like things from it. World select is a path through the places. `docs/ui.md` has it | The owner said yes. Glowing lines on dark fills do not fit a bright valley |
 | 2026-12-31 | The old branches `t022-segments`, `t024a-open-kit-w02`, `t029c-open-kits` (with `t026c-open-world`), `t024a-world2-kit` and the first T016b are joined into `main` without changing a file | Their work was made again and reviewed. The old versions stay in the history |
 | 2026-12-31 | The view flies forward over the land, 0 to 10 degrees below the horizon, not down | The owner said it should go forward. The horizon then stands near the middle of the picture |
