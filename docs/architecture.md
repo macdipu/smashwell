@@ -322,6 +322,7 @@ If a phone is too slow, effects go first, then weather, then pieces far up the s
 
 - **Glass behind glass.** Glass, gems, balls and power-ups pass the limits of `daylight` in all rooms of world 1, alone and with two panes as far apart as in the picture of the style. The pane that comes next always has 0.392 or more, where 0.25 is needed. But levels also have whole panes only 5 m apart, and the bodies and white stripes of near ones lie over the rims behind them. In a played run, 2 of 48 panes had 0.246 and just under 0.250, both behind two others. In a run in which nobody throws, 77 of 128 panes behind others have too little somewhere, and the least is 0.124. Blender shows the same for the same panes (0.164 to 0.202 where a whole pane is 3 m away), so the engine draws the approved look, and the look needs a decision. `day_contrast_test.dart` holds the limit for panes behind none or one, and prints the rest. `--dart-define=DAY_SCAN=true` measures more.
 - **Six panes in a row** no longer look like a tube, because land and sky are around them. But their round rims still lie inside each other, and that comes from the rules.
+- **Haze at 520 m**, as in the table of `docs/style.md`, does not work with this land. Its pieces repeat too soon, so new copies would appear in front of the haze. `TurnedKit` refuses such a kit, and the world is walled. 240 m is in use.
 - At a slope of 10 degrees a wide empty band of haze lies between the ground and the mountains.
 
 ## flame_3d
