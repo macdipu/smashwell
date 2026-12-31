@@ -7,13 +7,14 @@ docs/style.md says them in words.
 prints the smallest distance of each thing in each world.
 """
 
+import functools
 import json
 import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from colours import between, distance, hexed, rgb  # noqa: E402
+from colours import between, hexed, oklab, rgb  # noqa: E402
 
 FINISHES = ("day", "night")
 WEATHER = ("none", "snow", "rain", "ash", "sand", "spray", "pollen", "petals", "bubbles", "mist",
@@ -21,6 +22,19 @@ WEATHER = ("none", "snow", "rain", "ash", "sand", "spray", "pollen", "petals", "
 VIEWS = ("over", "between", "low", "beside", "through", "towards", "under", "around")
 DIFFERENT = ("placeKind", "hourKind", "viewKind")  # And the kind of weather.
 HAZED = (0, 0.25, 0.5, 0.75)  # How much of the haze lies over land, from near to far.
+TONE_STEP = 0.05  # The tones of land that are looked at, from the darkest to the lightest allowed.
+# No limit may be set lower than this, or the check would say yes to everything.
+LEAST = {"glass": 0.35, "gems": 0.1, "rimBelow": 0.15, "rim": 0.3, "powerUps": 0.2, "ball": 0.25,
+         "freeBall": 0.25, "paidFromFree": 0.12, "glassInPicture": 0.2, "sunFromMiddle": 10,
+         "leastBelow": 3.5}
+
+
+_lab = functools.lru_cache(maxsize=None)(lambda colour: oklab(rgb(colour)))
+
+
+def distance(first, second):
+    """As in colours.py, but it remembers colours, because here the same ones come very often."""
+    return math.dist(_lab(first), _lab(second))
 
 
 def in_shadow(colour, shadow):
@@ -28,7 +42,17 @@ def in_shadow(colour, shadow):
     return hexed(a * b for a, b in zip(rgb(colour), rgb(shadow)))
 
 
-def behind(world):
+def tones(style, land):
+    """{how much lighter or darker: colour} of all tones that a model may give this land."""
+    limits = style["daylight"]["limits"]
+    lighter = land.get("lighter", limits["landLighter"])
+    steps = [round(TONE_STEP * n, 2) for n in range(-round(limits["landDarker"] / TONE_STEP),
+                                                    round(lighter / TONE_STEP) + 1)]
+    own = rgb(land["colour"])
+    return {step: hexed(v * (1 + step) for v in own) for step in sorted(steps, key=abs)}
+
+
+def behind(style, world):
     """{what it is: colour} of every large area that a thing of play can be in front of."""
     sky, haze = world["sky"], world["haze"]["colour"]
     found = {f"sky, {name}": colour for name, colour in sky.items()}
@@ -36,10 +60,12 @@ def behind(world):
     found["sky, lower half"] = between(sky["middle"], sky["horizon"], 0.5)
     found["haze"] = haze
     for land in world["land"]:
-        for name, colour in ((land["what"], land["colour"]),
-                             (f"{land['what']} in shadow", in_shadow(land["colour"], world["shadow"]))):
-            for share in HAZED:
-                found[f"{name}, {share:.0%} haze" if share else name] = between(colour, haze, share)
+        for step, tone in tones(style, land).items():
+            change = f" {abs(step):.0%} {'lighter' if step > 0 else 'darker'}" if step else ""
+            own, shaded = land["what"] + change, in_shadow(tone, world["shadow"])
+            for name, colour in ((own, tone), (f"{own} in shadow", shaded)):
+                for share in HAZED:
+                    found[f"{name}, {share:.0%} haze" if share else name] = between(colour, haze, share)
     return found
 
 
@@ -58,7 +84,7 @@ def things(style, world):
 
 def stand_out(style, world):
     """{name: (group, smallest distance in OKLab, what is behind it there)}"""
-    areas = behind(world)
+    areas = behind(style, world)
     return {name: (group, *min((max(distance(own, colour) for own in colours), what)
                                for what, colour in areas.items()))
             for name, (group, colours) in things(style, world).items()}
@@ -66,7 +92,7 @@ def stand_out(style, world):
 
 def rims(style, world):
     """The gems that have a rim: by day all, so that they look alike in all day worlds. By night only
-    those that are near something behind them."""
+    those that come nearer than `rimBelow` to something behind them."""
     if world["finish"] == "day":
         return list(style["gems"])
     found, below = stand_out(style, world), style["daylight"]["limits"]["rimBelow"]
@@ -74,21 +100,43 @@ def rims(style, world):
 
 
 def too_faint(style, world):
-    """[(name, distance, limit, what is behind it)] of all that breaks a limit. A gem with a rim may
-    be nearer to what is behind it, but only if its rim is clear there."""
-    limits, found = style["daylight"]["limits"], stand_out(style, world)
+    """[(name, distance, limit, what is behind it)] of all that breaks a limit.
+
+    The rule for gems: the body is at least `gems` from everything behind it. Wherever it is under
+    `rimBelow`, the gem has a rim that is at least `rim` away."""
+    limits, areas = style["daylight"]["limits"], behind(style, world)
+    faint = [(name, value, limits[group], what)
+             for name, (group, value, what) in stand_out(style, world).items() if value < limits[group]]
     rimmed, rim = rims(style, world), style["daylight"]["play"]["rim"][world["finish"]]
-    areas, faint = behind(world), []
-    for name, (group, value, what) in found.items():
-        limit = limits["gemsWithRim"] if name in rimmed else limits[group]
-        if value < limit:
-            faint.append((name, value, limit, what))
-        if name in rimmed:
-            own = style["gems"][name]["colour"]
-            for area, colour in areas.items():
-                if distance(own, colour) < limits["gems"] and distance(rim, colour) < limits["rim"]:
-                    faint.append((f"the rim of {name}", distance(rim, colour), limits["rim"], area))
+    for name, gem in style["gems"].items():
+        near = [(distance(rim, colour) if name in rimmed else 0.0, what)
+                for what, colour in areas.items() if distance(gem["colour"], colour) < limits["rimBelow"]]
+        if near and min(near)[0] < limits["rim"]:
+            faint.append((f"the rim of {name}", min(near)[0], limits["rim"], min(near)[1]))
     return faint
+
+
+def picture_faults(limits, measured):
+    """What is too faint in a finished picture, as texts. `measured` is {name: {group, clear, body, rim}}:
+    `clear` is the distance that counts for glass, balls and power-ups. Gems have `body` and `rim`, by
+    the same rule as in too_faint(). Glass has `hidden`, the share of its rim that the edges of a
+    broken pane in front of it cover."""
+    faults = []
+
+    def least(name, what, value, limit):
+        if not value >= limit:  # So that "not a number" is a fault too.
+            faults.append(f"{name}: {what} {value:.3f}, at least {limit}")
+    for name, now in measured.items():
+        if now["group"] == "gems":
+            least(name, "body", now["body"], limits["gems"])
+            if not now["body"] >= limits["rimBelow"]:
+                least(name, "rim", now["rim"], limits["rim"])
+        else:
+            least(name, now["group"], now["clear"], limits[now["group"]])
+        if now.get("hidden", 0) > limits["mostHidden"]:
+            faults.append(f"{name}: {now['hidden']:.0%} of the rim hidden, "
+                          f"at most {limits['mostHidden']:.0%}")
+    return faults
 
 
 def sun_from_middle(world):
@@ -106,15 +154,15 @@ def check(f, worlds):
     top = "daylight"
     f.keys(top, ["about", "limits", "play", "weather", "worlds"])
     f.text(f"{top}.about")
-    limits = ("glass", "gems", "gemsWithRim", "rim", "rimBelow", "powerUps", "ball", "freeBall",
-              "paidFromFree")
-    f.keys(f"{top}.limits", ["about", *limits, "pixels", "sunFromMiddle", "mostSlope", "leastBelow"])
+    f.keys(f"{top}.limits", ["about", *LEAST, "landLighter", "landDarker", "mostSlope", "mostHidden"])
     f.text(f"{top}.limits.about")
-    for name in (*limits, "sunFromMiddle", "mostSlope", "leastBelow"):
-        f.positive(f"{top}.limits.{name}")
-    f.keys(f"{top}.limits.pixels", ["glass", "gems", "powerUps", "ball"])
-    for name in f.data[top]["limits"]["pixels"]:
-        f.positive(f"{top}.limits.pixels.{name}")
+    for name, least in LEAST.items():
+        if f.positive(f"{top}.limits.{name}") < least:
+            f.fail(f"{top}.limits.{name}", f"must be at least {least}, or it checks nothing")
+    f.positive(f"{top}.limits.mostSlope")
+    _number(f, f"{top}.limits.mostHidden", 0, 0.2)
+    for name in ("landLighter", "landDarker"):
+        _tone(f, f"{top}.limits.{name}", f.get(f"{top}.limits.{name}", (int, float)))
     _check_play(f, f"{top}.play")
     f.keys(f"{top}.weather", ["about", "mostPieces", "lowShare", "mediumShare", "freeAroundWayM",
                               "freeBeforeCameraM", "mostVeil", "leastFlashSeconds"])
@@ -184,6 +232,12 @@ def _number(f, path, least, most):
     return value
 
 
+def _tone(f, path, value):
+    if not isinstance(value, (int, float)) or not 0 <= value <= 0.5 or (
+            abs(value / TONE_STEP - round(value / TONE_STEP)) > 1e-6):
+        f.fail(path, f"is {value!r}, must be 0 to 0.5 in steps of {TONE_STEP}")
+
+
 def _check_world(f, path):
     limits, most = f.data["daylight"]["limits"], f.data["daylight"]["weather"]["mostPieces"]
     f.keys(path, ["finish", "place", "placeKind", "hour", "hourKind", "view", "viewKind", "slope",
@@ -215,8 +269,9 @@ def _check_world(f, path):
     if len(land) != 4:
         f.fail(f"{path}.land", f"expected 4 entries, found {len(land)}")
     for number, one in enumerate(land):
-        if not isinstance(one, dict) or set(one) != {"what", "colour"}:
-            f.fail(f"{path}.land[{number}]", "needs what and colour")
+        if not isinstance(one, dict) or set(one) - {"lighter"} != {"what", "colour"}:
+            f.fail(f"{path}.land[{number}]", "needs what and colour, and may have lighter")
+        _tone(f, f"{path}.land[{number}].lighter", one.get("lighter", 0))
         try:
             rgb(one["colour"])
         except (TypeError, ValueError):

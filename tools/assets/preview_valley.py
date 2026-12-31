@@ -7,7 +7,8 @@
                  game, and only the shade that is baked into the vertex colours.
 --look effects   with the effects T070 to T081 that suit this place.
 --moment 1 or 2  two moments, 3.5 s apart at the speed of world 1.
---measure        also measures glass, gems, ball and power-ups against `daylight` in style.json.
+--measure        also measures glass, gems, balls and power-ups, and stops with an error if one breaks a
+                 limit of `daylight` in style.json.
 
 The shapes come from lib/valley.py and are only stand-ins. The pane, gems and balls are the real
 models. All colours are display colours and are blended as on the phone, so the numbers count for
@@ -43,6 +44,7 @@ GEMS = {1: ((17.5, -0.95, 1.15, "amber"), (33.0, 1.25, 0.75, "amber"), (47.0, -1
         2: ((22.0, 1.15, 0.80, "amber"), (47.0, -1.0, -0.6, "amber"), (61.0, 0.9, 1.0, "amber"))}
 BALLS = {1: (6.4, 0.62, -0.78), 2: (20.4, 0.55, 0.05)}  # Along the way, right, up.
 RINGS = 720
+BALL_KINDS = ("ball", "freeBall")
 CLEAR_M = 34.0  # levels.clearView in balance.json: from here on a pane has to be clear.
 
 
@@ -97,19 +99,21 @@ def scenery(style, world, way):
     made.append(("houses", built))
 
     small = valley.Shape()
-    for side, start, count in ((1, 9.0, 9), (-1, 14.0, 8), (1, 36.0, 8), (-1, 44.0, 7)):
+    for side, start, count in ((1, 9.0, 9), (1, 36.0, 8), (-1, 44.0, 7)):
         points = [(float(valley.lane(start + 2.1 * n)) + side * 2.15, start + 2.1 * n)
                   for n in range(count)]
         small.join(valley.fence(paint, points))
-    for x, y, turn in ((-3.3, 20, 0.0), (3.9, 34, math.pi), (-3.4, 57, 0.0), (4.6, 72, math.pi)):
+    for x, y, turn in ((-1.9, 12.7, 0.0), (3.9, 34, math.pi), (-3.4, 57, 0.0), (4.6, 72, math.pi)):
         small.join(valley.lamp(paint), turn, (x, y, float(valley.floor(x, y))))
-    small.join(valley.snowman(paint), 0.2, (-3.6, 25.2, float(valley.floor(-3.6, 25.2)) - 0.08), 0.9)
+    small.join(valley.snowman(paint), 0.2, (-3.4, 25.9, float(valley.floor(-3.4, 25.9)) - 0.08), 0.9)
     small.join(valley.woodpile(rng, paint), -0.3, (2.9, 17.6, float(valley.floor(2.9, 17.6)) - 0.05),
                0.72)
     for _ in range(26):  # Stones with a cap of snow.
         y = rng.uniform(9, 90)
         x = rng.choice((-1, 1)) * rng.uniform(3.2, 6 + 0.25 * y)
         r, z = rng.uniform(0.16, 0.42), float(valley.floor(x, y))
+        if valley.on_pond(x, y, 1.3):
+            continue
         small.lathe([(r, -0.2), (r * 1.05, 0.2 * r), (r * 0.7, 0.75 * r)],
                     valley.tone(paint["rock"], rng.uniform(-0.2, 0.05)), "rock", 6, (x, y, z), False)
         small.lathe([(r * 0.88, 0.60 * r), (r * 0.6, 1.0 * r), (0, 1.12 * r)], paint["snow"], "snow", 6,
@@ -121,7 +125,7 @@ def scenery(style, world, way):
     # Firs: a few near ones, groups behind the houses, and woods up the slopes.
     taken = [(h[0], h[1], 5.2) for h in houses] + [(14.5, 84, 4.0)]
     near, woods = valley.Shape(), valley.Shape()
-    spots = [(-5.1, 15.5, 6.0), (-6.9, 18.5, 8.6), (9.7, 27.5, 9.6), (7.6, 31.0, 6.4),
+    spots = [(-6.4, 14.2, 6.0), (-8.6, 20.5, 8.6), (9.7, 27.5, 9.6), (7.6, 31.0, 6.4),
              (-11.8, 39.5, 10.0), (-7.4, 41.0, 6.2), (6.6, 50.5, 6.6), (12.6, 50.0, 10.4),
              (-7.0, 58.5, 8.6), (-13.2, 58.0, 11.0), (7.4, 70.0, 9.0), (-8.2, 73.5, 9.6)]
     for x, y, high in spots:
@@ -510,6 +514,7 @@ def broken_pane(look, way, s, hit, radius):
             obj.data.transform(own)
             obj.data.materials.append(material)
             obj.matrix_world = base
+            obj["pane"] = obj["broken"] = True
             continue
         obj.data.materials.append(look.shard())
         out = Vector((middle.x - hit[0], middle.y - hit[1], 0))
@@ -647,15 +652,17 @@ def rim_contrast(pixels, camera, way, s):
 
 def spot_contrast(with_it, without, middle, reach, faint=0.012):
     """How far a thing is from what was behind it. Its pixels are those that differ from the picture
-    without it. Gives the middle of all its pixels inside the rim, and the mean of the clearest third of
-    all: a dark or bright part that covers a third is enough to see a thing by."""
+    without it. Gives the middle of all its pixels inside the rim, the mean of the clearest third of
+    all, because a dark or bright part that covers a third is enough to see a thing by, and the mean
+    of the clearest tenth, which for a gem is its rim."""
     there = np.abs(with_it - without).max(-1) > faint
     behind = lab(without[there]).mean(0)
     away = np.linalg.norm(lab(with_it) - behind, axis=-1)
     y, x = np.mgrid[:there.shape[0], :there.shape[1]]
     inside = there & (np.hypot(x - middle[0], y - middle[1]) < reach)
-    clear = np.sort(away[there])[-max(1, int(there.sum()) // 3):]
-    return float(np.median(away[inside])), float(clear.mean())
+    best = np.sort(away[there])[::-1]
+    return (float(np.median(away[inside])), *(float(best[:max(1, len(best) // n)].mean())
+                                              for n in (3, 10)))
 
 
 # --- Main ------------------------------------------------------------------------------
@@ -705,7 +712,8 @@ def main():
             broken_pane(look, way, s, (0.25, -0.1),
                         style["sharedSizes"]["breakRadiusM"]["value"])
         else:
-            place_model("glass_flat_whole", glass, way, way(s))
+            for obj in place_model("glass_flat_whole", glass, way, way(s)):
+                obj["pane"] = True
     rim = (look.rim(), style["daylight"]["play"]["rim"]["widthM"])
     for n, (s, x, u, kind) in enumerate(GEMS[args.moment]):
         place_model(f"gem_{kind}_whole", look.gem(style["gems"][kind]["colour"]), way, way(s, x, u),
@@ -717,7 +725,12 @@ def main():
     picture(path, effects)
     print(f"picture: {path}")
     if args.measure:
-        measure(style, look, camera, way, here, args)
+        faults = measure(style, look, camera, way, here, args)
+        for fault in faults:
+            print(f"TOO FAINT: {fault}")
+        if faults:
+            sys.exit(1)
+        print("all limits are met")
 
 
 def smoke(look, chimneys, here):
@@ -739,30 +752,42 @@ def smoke(look, chimneys, here):
 
 
 def measure(style, look, camera, way, here, args):
-    """Glass in the picture, seen through the panes before it. Gems, balls and power-ups one by one in front of the empty view, at
-    the places where they can be, so that all kinds are measured and not only those of the picture."""
+    """Glass in the picture, seen through the panes before it. Gems, balls and power-ups one by one in
+    front of the empty view, at the places where they can be, so that all kinds are measured and not
+    only those of the picture. Gives what is too faint by the limits of daylight.py."""
     np.seterr(invalid="ignore", divide="ignore", over="ignore")  # False alarms of numpy on a Mac.
-    limits, result = style["daylight"]["limits"]["pixels"], {}
-    # Rims without what flies in front of them: balls, gems, and the pieces of the broken pane.
-    for obj in [o for o in bpy.data.objects if o.get("play") and not o.name.startswith("glass_flat_whole")]:
+    limits, result = style["daylight"]["limits"], {}
+    # Rims without what flies in front of them: balls, gems, and the loose pieces of the broken pane.
+    for obj in [o for o in bpy.data.objects if o.get("play") and not o.get("pane")]:
         bpy.data.objects.remove(obj)
-    pixels = picture(args.out / "measure_rims.png", look.effects)
+    pixels = whole = picture(args.out / "measure_rims.png", look.effects)
+    broken = [o for o in bpy.data.objects if o.get("broken")]
+    if broken:  # Its white edges cover small parts of the rims behind it. That is no faint colour.
+        for obj in broken:
+            obj.hide_render = True
+        whole = picture(args.out / "measure_whole.png", look.effects)
     for s in PANES:
         away = s - here
-        if not 6 < away < CLEAR_M or (args.moment == 2 and s == PANES[1]):
+        if not 6 < away < CLEAR_M:
             continue
-        found = rim_contrast(pixels, camera, way, s)
-        result[f"glass at {away:.1f} m"] = (len(found), float(found.min()),
-                                            float(np.percentile(found, 5)), float(np.median(found)))
-        print(f"glass at {away:5.1f} m: {len(found):4} places, least {found.min():.3f}, 5% under "
-              f"{np.percentile(found, 5):.3f}, middle {np.median(found):.3f}, limit {limits['glass']}")
+        is_broken = args.moment == 2 and s == PANES[1]
+        name, found = "broken glass" if is_broken else "glass", rim_contrast(pixels, camera, way, s)
+        hidden = 0.0
+        if broken and not is_broken:
+            found, before = rim_contrast(whole, camera, way, s), found
+            hidden = float((before < limits["glassInPicture"]).mean())
+        result[f"{name} at {away:.1f} m"] = {
+            "group": "glassInPicture", "places": len(found), "clear": float(found.min()),
+            "middle": float(np.median(found)), "hidden": hidden}
+        print(f"{name} at {away:5.1f} m: {len(found):4} places, least {found.min():.3f}, "
+              f"middle {np.median(found):.3f}, hidden {hidden:.1%}")
     for obj in [o for o in bpy.data.objects if o.get("play")]:
         bpy.data.objects.remove(obj)
     empty = picture(args.out / "measure_empty.png", look.effects)
     rim = (look.rim(), style["daylight"]["play"]["rim"]["widthM"])
     things = [(f"gem_{g}_whole", look.gem(v["colour"]), "gems", g) for g, v in style["gems"].items()]
     things += [("item_ball_01", look.ball(), "ball", "ball"),
-               ("item_ball_01", look.ball("freeBall"), "ball", "free ball")]
+               ("item_ball_01", look.ball("freeBall"), "freeBall", "free ball")]
     things += [(f"item_{p}_01", look.gem(style["items"][p]["colour"]), "powerUps", p)
                for p in ("feather", "burst", "rain")]
     places = [(x, u) for x in (-1.4, 0.0, 1.4) for u in (-1.4, 0.0, 1.4)]
@@ -771,7 +796,7 @@ def measure(style, look, camera, way, here, args):
             made = []
             for x, u in places:
                 made += place_model(model, material, way, way(here + away, x, u), 0.4, -0.45,
-                                    rim=None if group == "ball" else rim)
+                                    rim=None if group in BALL_KINDS else rim)
             shown = picture(args.out / "measure_one.png", look.effects)
             for obj in made:
                 bpy.data.objects.remove(obj)
@@ -783,12 +808,14 @@ def measure(style, look, camera, way, here, args):
                        slice(max(0, int(cx) - half), int(cx) + half))
                 values.append(spot_contrast(
                     shown[box], empty[box], (cx - box[1].start, cy - box[0].start),
-                    0.75 * (0.15 if group == "ball" else 0.42) / 0.62 * (half - 3)))
-            whole, clear = np.array(values).T
-            result[f"{name} at {away:.0f} m"] = (float(whole.min()), float(clear.min()))
-            print(f"{name:10} at {away:4.0f} m: middle {whole.min():.3f}, clearest third "
-                  f"{clear.min():.3f}, limit {limits[group]}")
+                    0.75 * (0.15 if group in BALL_KINDS else 0.42) / 0.62 * (half - 3)))
+            # The least of the 9 places, one by one: a rim must be clear in all of them.
+            body, clear, edge = (float(v) for v in np.array(values).min(0))
+            result[f"{name} at {away:.0f} m"] = {"group": group, "body": body, "clear": clear, "rim": edge}
+            print(f"{name:10} at {away:4.0f} m: body {body:.3f}, clearest third {clear:.3f}, "
+                  f"clearest tenth {edge:.3f}")
     (args.out / f"w01_{args.look}_{args.moment}.json").write_text(json.dumps(result, indent=1))
+    return daylight.picture_faults(limits, result)
 
 
 if __name__ == "__main__":

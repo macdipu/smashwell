@@ -189,7 +189,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/lib/asset_config.py
 ```
 
-Run `tools/assets/lib/test_asset_config.py` and `test_looks.py` the same way after changing the loader, `looks.py`, `style.json`, `docs/style.md` or `docs/style-old.md`. `python3 tools/assets/lib/daylight.py` prints how clear each thing is in each new world. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
+Run `tools/assets/lib/test_asset_config.py`, `test_looks.py` and `test_daylight.py` the same way after changing the loader, `looks.py`, `daylight.py`, `style.json`, `docs/style.md` or `docs/style-old.md`. `python3 tools/assets/lib/daylight.py` prints how clear each thing is in each new world. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
 
 ## Steps for one asset
 

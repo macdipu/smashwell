@@ -1,5 +1,5 @@
 {
-  "about": "Made from docs/style.md. Edit both together. Values under 'choices' are not in the specs: the art director chose them. Check with tools/assets/lib/asset_config.py.",
+  "about": "Made from docs/style-old.md, and the block daylight from docs/style.md. Edit both together. Values under 'choices' are not in the specs: the art director chose them. Check with tools/assets/lib/asset_config.py.",
   "look": {
     "rules": [
       "Every world is an open place in the dark, seen from high above. No tube, no shaft and no closed wall.",
@@ -67,7 +67,7 @@
     "leastDistance": 0.085
   },
   "openWorlds": {
-    "about": "The look since 2026-12-24: open places in the dark, lit by things that glow (docs/style.md). Made from its tables, so edit both together. The keys fog, worlds.*.main to screen, worldsApart, standOut, screens, endless and gemRim outside this block belong to the walled well. lib/ and the asset scripts read them until the open kits replace the walls.",
+    "about": "The look since 2026-12-24: open places in the dark, lit by things that glow (docs/style-old.md). Made from its tables, so edit both together. The keys fog, worlds.*.main to screen, worldsApart, standOut, screens, endless and gemRim outside this block belong to the walled well. lib/ and the asset scripts read them until the open kits replace the walls.",
     "apart": {"about": "Smallest OKLab distance between the lights of two worlds, and of two worlds that follow each other.", "any": 0.045, "neighbours": 0.14},
     "glow": {"about": "Light of things that glow in play (OKLCH). Large areas are at most largeLight, small ones at most smallLight. A part is small if its narrower side is at most smallWidth metres, by where it is: that is 0.05 of its distance when it is closest in view, about 75 pixels on a screen 1080 wide. A light closer than nearGem (OKLab) to a gem in its small form stays at largeLight. Yellow, hue 95 and up to 30 degrees beside it, turns by up to yellowTurn degrees towards orange as it gets darker. A halo adds haloPeak of the small colour in its middle, and the thing that glows covers at least haloCovered of its radius. Halos do not add up: where two overlap, the one further away fades. Halos around frames are only for panes at least frameHaloFrom metres away. The ring of a gap pane is the first light not near a gem, or else the main light mixed with gapRingWhite of white.", "largeLight": 0.5, "smallLight": 0.8, "strength": 0.17, "nearGem": 0.125, "yellowTurn": 22, "smallWidth": {"near": 0.6, "frame": 0.15, "ground": 7.5, "points": 0.1}, "haloPeak": [0.5, 0.8], "haloCovered": 0.4, "frameHaloFrom": 12,"gapRingWhite": 0.6, "gapRingWidth": 0.05},
     "standOut": {"about": "Smallest OKLab distance from everything that can be behind it in play: both ground colours, the haze, both glows, and ground under halos. The renderer's test measures the same limits in pixels.", "glass": 0.4, "gems": 0.15, "powerUps": 0.15, "ball": 0.3},
@@ -271,7 +271,7 @@
   },
   "daylight": {
     "about": "The look since 2026-12-31: real open places with sky, weather and a horizon, seen while flying forward (docs/style.md). Made from its tables, so edit both together. Everything outside this block, except glass, gems, items, mechanical and the sizes, belongs to the two older looks. lib/ and the asset scripts read them until T063 and T083 replace each world. A colour of land is what it looks like in full sun; in shadow it is multiplied by `shadow`. Azimuth: degrees from straight ahead, right is positive. Elevation: degrees above the horizon. Slope: degrees that the way goes down. landBelow: metres from the way down to the land.",
-    "limits": {"about": "Smallest OKLab distances from every large area of a world: sky, haze, and land in sun, in shadow and in haze. Glass, balls and power-ups show two colours side by side, and the clearer one counts. Gems need `gems`, or `gemsWithRim` if they have a rim that is at least `rim` from what is behind. `rimBelow` is for the rims by night. `pixels` is measured in a finished picture. sunFromMiddle in degrees, leastBelow in metres.", "glass": 0.4, "gems": 0.15, "gemsWithRim": 0.1, "rim": 0.35, "rimBelow": 0.2, "powerUps": 0.25, "ball": 0.3, "freeBall": 0.3, "paidFromFree": 0.15, "pixels": {"glass": 0.25, "gems": 0.14, "powerUps": 0.14, "ball": 0.22}, "sunFromMiddle": 15, "mostSlope": 10, "leastBelow": 4},
+    "limits": {"about": "Smallest OKLab distances from every large area of a world: sky, haze, and land in sun, in shadow and in haze, in all its tones. Glass, balls and power-ups show two colours side by side, and the clearer one counts. A gem is at least `gems` away, and wherever it is under `rimBelow` it has a rim that is at least `rim` away. The same limits count in a finished picture, only the thin rim of a pane has glassInPicture there, and the edges of a broken pane before it hide at most the share mostHidden of it. A model may make a colour of land lighter by the share landLighter, or `lighter` of that land, and darker by landDarker. sunFromMiddle in degrees, leastBelow in metres.", "glass": 0.4, "glassInPicture": 0.25, "mostHidden": 0.1, "gems": 0.1, "rimBelow": 0.15, "rim": 0.35, "powerUps": 0.25, "ball": 0.3, "freeBall": 0.3, "paidFromFree": 0.15, "landLighter": 0.4, "landDarker": 0.4, "sunFromMiddle": 15, "mostSlope": 10, "leastBelow": 4},
     "play": {
       "about": "How the things of play look in the new worlds, the same in all 24. The rim of a pane is a dark line outside and a bright line inside it. A ball has a bright and a dark part, darkShare is that of its disc. The rim of gems and power-ups is dark by day and white by night.",
       "glass": {"line": "#FFFFFF", "darkLine": "#021824", "lineM": 0.06, "darkLineM": 0.07, "bodies": {"glass": {"colour": "#8CCBE6", "opacity": 0.22}, "thick": {"colour": "#5FA9CC", "opacity": 0.4}, "frosted": {"colour": "#D3E4EC", "opacity": 0.9}}},
@@ -330,7 +330,7 @@
         "view": "Between large rocks, towards a planet", "viewKind": "between", "slope": 3, "landBelow": 14,
         "sun": {"is": "Far white sun", "azimuth": 75, "elevation": 30, "colour": "#F2F0FF", "strength": 1.0},
         "sky": {"top": "#070616", "middle": "#100C2A", "horizon": "#1E1745"}, "haze": {"colour": "#17123A", "start": 60, "end": 600},
-        "shadow": "#2C2A5E", "land": [{"what": "Rock", "colour": "#5B5672"}, {"what": "Dark rock", "colour": "#2F2B45"}, {"what": "Planet", "colour": "#6A4E9C"}, {"what": "Ring", "colour": "#A68FC4"}],
+        "shadow": "#2C2A5E", "land": [{"what": "Rock", "colour": "#5B5672"}, {"what": "Dark rock", "colour": "#2F2B45"}, {"what": "Planet", "colour": "#6A4E9C"}, {"what": "Ring", "colour": "#A68FC4", "lighter": 0.15}],
         "weather": {"kind": "none", "look": "No air and no weather", "amount": 0, "speed": 0, "direction": 0, "size": 0, "opacity": 0, "colour": "#FFFFFF"},
         "farLand": "The curved edge of a planet with a ring, as a horizon", "landmarks": ["Large cracked rock", "Broken moon", "Crystal rock"],
         "props": ["Star rock", "Small moon", "Satellite with sails"],
@@ -384,7 +384,7 @@
         "view": "Towards one giant crystal heart", "viewKind": "towards", "slope": 3, "landBelow": 8,
         "sun": {"is": "Ring of the covered sun", "azimuth": 0, "elevation": 24, "colour": "#FFE0C8", "strength": 0.5},
         "sky": {"top": "#120A1C", "middle": "#2B1230", "horizon": "#6A2C44"}, "haze": {"colour": "#4A2038", "start": 20, "end": 340},
-        "shadow": "#3E2F5E", "land": [{"what": "Crystal ground", "colour": "#3B2440"}, {"what": "Light crystal", "colour": "#7C5674"}, {"what": "Dark crystal", "colour": "#24142E"}, {"what": "Heart", "colour": "#A14A5C"}],
+        "shadow": "#3E2F5E", "land": [{"what": "Crystal ground", "colour": "#3B2440"}, {"what": "Light crystal", "colour": "#7C5674"}, {"what": "Dark crystal", "colour": "#24142E"}, {"what": "Heart", "colour": "#A14A5C", "lighter": 0.3}],
         "weather": {"kind": "none", "look": "No wind. The air stands still", "amount": 0, "speed": 0, "direction": 0, "size": 0, "opacity": 0, "colour": "#FFFFFF"},
         "farLand": "The heart, as tall as a hill, with ribs around it", "landmarks": ["Curved crystal rib", "Crystal flower", "Half-open shell of ribs"],
         "props": ["Crystal petal", "Splinter group", "Small rib"],
@@ -429,7 +429,7 @@
         "view": "Low over the flowers", "viewKind": "low", "slope": 3, "landBelow": 4,
         "sun": {"is": "Afternoon sun", "azimuth": -70, "elevation": 30, "colour": "#FFE2A0", "strength": 0.9},
         "sky": {"top": "#5E97C8", "middle": "#A5C6D8", "horizon": "#F0E8CC"}, "haze": {"colour": "#E4E2D6", "start": 20, "end": 360},
-        "shadow": "#7A83A0", "land": [{"what": "Grass", "colour": "#A3A052"}, {"what": "White flowers", "colour": "#F1ECE0"}, {"what": "Violet flowers", "colour": "#7A6AA8"}, {"what": "Straw", "colour": "#D6C096"}],
+        "shadow": "#7A83A0", "land": [{"what": "Grass", "colour": "#A3A052", "lighter": 0.15}, {"what": "White flowers", "colour": "#F1ECE0"}, {"what": "Violet flowers", "colour": "#7A6AA8"}, {"what": "Straw", "colour": "#D6C096"}],
         "weather": {"kind": "pollen", "look": "Slow bright grains", "amount": 80, "speed": 0.4, "direction": 60, "size": 0.04, "opacity": 0.7, "colour": "#FFF6D8"},
         "farLand": "Round hills with single trees", "landmarks": ["Hive tower", "Leaning honey spoon", "Giant closed flower"],
         "props": ["Honey pot", "Straw hive", "Beekeeper's cart", "Large daisy"],
@@ -456,7 +456,7 @@
         "view": "Over a frozen river", "viewKind": "over", "slope": 4, "landBelow": 10,
         "sun": {"is": "Northern lights", "azimuth": -10, "elevation": 55, "colour": "#9FF0C8", "strength": 0.5},
         "sky": {"top": "#081430", "middle": "#123050", "horizon": "#2C5A78"}, "haze": {"colour": "#1D4260", "start": 30, "end": 380},
-        "shadow": "#3C4E86", "land": [{"what": "Snow", "colour": "#6C8AB2"}, {"what": "Frozen river", "colour": "#35608A"}, {"what": "Bare birches", "colour": "#40485E"}, {"what": "Dark hill", "colour": "#23365A"}],
+        "shadow": "#3C4E86", "land": [{"what": "Snow", "colour": "#6C8AB2", "lighter": 0.3}, {"what": "Frozen river", "colour": "#35608A"}, {"what": "Bare birches", "colour": "#40485E"}, {"what": "Dark hill", "colour": "#23365A"}],
         "weather": {"kind": "snow", "look": "A few slow flakes", "amount": 60, "speed": 0.8, "direction": 15, "size": 0.05, "opacity": 0.8, "colour": "#DDE9F6"},
         "farLand": "Round hills under wide green and pink veils", "landmarks": ["Bare birch group", "Bell frame", "Standing stone"],
         "props": ["Hand bell", "Fir branch", "Snow lamp, unlit", "Sled runner"],
@@ -483,7 +483,7 @@
         "view": "Through an alley of shelves", "viewKind": "through", "slope": 2, "landBelow": 7,
         "sun": {"is": "Row of street lamps", "azimuth": 20, "elevation": 40, "colour": "#E8D9A8", "strength": 0.5},
         "sky": {"top": "#0B1418", "middle": "#172427", "horizon": "#2F3D3C"}, "haze": {"colour": "#2B3938", "start": 8, "end": 120},
-        "shadow": "#39466A", "land": [{"what": "Paving", "colour": "#3D3A3A"}, {"what": "Shelves", "colour": "#4A3026"}, {"what": "Book spines", "colour": "#5B2E34"}, {"what": "Pages", "colour": "#8E8574"}],
+        "shadow": "#39466A", "land": [{"what": "Paving", "colour": "#3D3A3A"}, {"what": "Shelves", "colour": "#4A3026"}, {"what": "Book spines", "colour": "#5B2E34"}, {"what": "Pages", "colour": "#8E8574", "lighter": 0.05}],
         "weather": {"kind": "mist", "look": "Thick fog that lies in the alley", "amount": 22, "speed": 0.2, "direction": 90, "size": 4.0, "opacity": 0.12, "colour": "#6E7F78"},
         "farLand": "Lamps in a row that get weaker in the fog", "landmarks": ["Tower of books", "Reading lamp", "Shelf with a ladder"],
         "props": ["Pile of books", "Ink pot", "Hourglass", "Rolled map"],
@@ -492,7 +492,7 @@
         "view": "Around the towers", "viewKind": "around", "slope": 7, "landBelow": 16,
         "sun": {"is": "Rising sun", "azimuth": -26, "elevation": 5, "colour": "#FFD9A8", "strength": 0.85},
         "sky": {"top": "#4A6FB4", "middle": "#A9A5D0", "horizon": "#F7D3C4"}, "haze": {"colour": "#EBCBCB", "start": 30, "end": 460},
-        "shadow": "#7A76B8", "land": [{"what": "Clouds", "colour": "#F3E4E4"}, {"what": "White stone", "colour": "#DCD6E2"}, {"what": "Gold roofs", "colour": "#A07C48"}, {"what": "Shaded cloud", "colour": "#A99CC6"}],
+        "shadow": "#7A76B8", "land": [{"what": "Clouds", "colour": "#F3E4E4"}, {"what": "White stone", "colour": "#DCD6E2"}, {"what": "Gold roofs", "colour": "#A07C48", "lighter": 0.25}, {"what": "Shaded cloud", "colour": "#A99CC6"}],
         "weather": {"kind": "clouds", "look": "Slow clouds below and between the towers", "amount": 24, "speed": 1.2, "direction": 85, "size": 8.0, "opacity": 0.14, "colour": "#FFE9DC"},
         "farLand": "A sea of clouds with single towers", "landmarks": ["Sun gate", "Crown tower", "Hanging garden"],
         "props": ["Star globe", "Spyglass", "Small crown", "Flag"],

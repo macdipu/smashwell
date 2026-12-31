@@ -2,7 +2,7 @@
 
 This is the art director's file: how the open worlds of stage R look. The plan behind it is `docs/open-worlds.md`. The tables below are the block `daylight` in `tools/assets/style.json`. Edit both together. `tools/assets/lib/daylight.py` checks them, and a test compares them.
 
-The game still shows the old look until T063 and T083 replace each world. That look is in `docs/style-old.md`. In its walled well the fog starts beyond 30 m.
+The game still shows the old look until T063 and T083 replace each world. That look is in `docs/style-old.md`.
 
 ## What the player sees
 
@@ -119,27 +119,28 @@ Moss Valley, Glass Heart, Dune Drift, Northern Veil, Lilac Arbour, Quiet Library
 | w03 | Water #7C6F92, Boardwalks #694233, Roofs #4A3440, Reeds #5D5544 | 5 m | A flat far shore with low blue hills |
 | w04 | Sea #2F5A7C, Cliff #CEC9BE, Grass #8A8250, Foam #F1F6F6 | 18 m | One headland behind the other, each paler |
 | w05 | Ash ground #3A3032, Lava #B5391B, Black rock #1E191C, Dust slope #5C4A48 | 12 m | Three volcanoes with a red edge and a flat cloud above |
-| w06 | Rock #5B5672, Dark rock #2F2B45, Planet #6A4E9C, Ring #A68FC4 | 14 m | The curved edge of a planet with a ring, as a horizon |
+| w06 | Rock #5B5672, Dark rock #2F2B45, Planet #6A4E9C, Ring #A68FC4 (at most 15% lighter) | 14 m | The curved edge of a planet with a ring, as a horizon |
 | w07 | Ice #B4D3E2, Snow drift #EDF3F7, Needles #6591B8, Deep ice #2C5078 | 5 m | Grey needles that show only when the storm opens |
 | w08 | Iron #54474A, Brass #8A6236, Yard #3B3236, Brick #6E4238 | 10 m | Chimneys in a row and the arms of cranes |
 | w09 | Water #A9A6C6, Stone gates #6E6B84, Wet rock #454862, Moss #63655A | 4 m | A pale mountain that stands twice, in the air and in the water |
 | w10 | Wet rock #4D535E, Scree #767C82, Dark cliff #2B3039, Pass road #8A8378 | 16 m | A bright slit of sky between two black walls |
 | w11 | Sand #608DA9, Purple coral #6B4B88, Red coral #94405A, Reef rock #28506B | 9 m | The reef wall that sinks into deep blue |
-| w12 | Crystal ground #3B2440, Light crystal #7C5674, Dark crystal #24142E, Heart #A14A5C | 8 m | The heart, as tall as a hill, with ribs around it |
+| w12 | Crystal ground #3B2440, Light crystal #7C5674, Dark crystal #24142E, Heart #A14A5C (at most 30% lighter) | 8 m | The heart, as tall as a hill, with ribs around it |
 | w13 | Tiles #4E5F92, Pools #2E63A6, Walls #7A6C86, Gardens #223C4C | 9 m | A dark bay with a few lights below |
 | w14 | Paper roofs #4B3F7C, Paper walls #7A5A78, Street #2B2450, Paper river #36548A | 11 m | Roof after roof, with small lit windows |
 | w15 | Black water #4A5D62, Reed #A09868, Willow leaves #838042, Bark #4B4238 | 5 m | Grey rows of willows on a flat line of water |
 | w16 | Square #A58474, Red cloth #8E2A36, Violet cloth #553568, Cream cloth #E8D9C4 | 9 m | Points of tents against the light |
-| w17 | Grass #A3A052, White flowers #F1ECE0, Violet flowers #7A6AA8, Straw #D6C096 | 4 m | Round hills with single trees |
+| w17 | Grass #A3A052 (at most 15% lighter), White flowers #F1ECE0, Violet flowers #7A6AA8, Straw #D6C096 | 4 m | Round hills with single trees |
 | w18 | Red rock #B0634A, Pale rock #DEBFA6, Sand floor #D6BC9C, Bone #EFE6D3 | 14 m | Flat-topped rocks one behind the other |
 | w19 | Sunny sand #E3C6A2, Shaded sand #A67862, Rock #75534B, Cloth #4B5F86 | 7 m | Crest behind crest, lost in the sand |
-| w20 | Snow #6C8AB2, Frozen river #35608A, Bare birches #40485E, Dark hill #23365A | 10 m | Round hills under wide green and pink veils |
+| w20 | Snow #6C8AB2 (at most 30% lighter), Frozen river #35608A, Bare birches #40485E, Dark hill #23365A | 10 m | Round hills under wide green and pink veils |
 | w21 | Roofs #3A3F50, Steel #5E6476, Streets #262A38, Lit fronts #6E5C58 | 24 m | Masts with red lamps, small and many |
 | w22 | Lawn #AEBB6E, Hedges #586A3C, Lilac #B49AD6, Gravel #E3DACB | 8 m | Rows of blossoming trees and a white garden house |
-| w23 | Paving #3D3A3A, Shelves #4A3026, Book spines #5B2E34, Pages #8E8574 | 7 m | Lamps in a row that get weaker in the fog |
-| w24 | Clouds #F3E4E4, White stone #DCD6E2, Gold roofs #A07C48, Shaded cloud #A99CC6 | 16 m | A sea of clouds with single towers |
+| w23 | Paving #3D3A3A, Shelves #4A3026, Book spines #5B2E34, Pages #8E8574 (at most 5% lighter) | 7 m | Lamps in a row that get weaker in the fog |
+| w24 | Clouds #F3E4E4, White stone #DCD6E2, Gold roofs #A07C48 (at most 25% lighter), Shaded cloud #A99CC6 | 16 m | A sea of clouds with single towers |
 
 - These are the colours in full sun. In the shadow a colour is multiplied by the shadow of its world.
+- **Tones:** a model may make each colour up to 40% lighter or 40% darker, so that faces differ. Where the table names less, lighter tones would hide a gem or a power-up. The loader checks all tones, in steps of 5%.
 - Small things, such as shutters and flags, may have colours of their own if they are under 1 m wide.
 
 ### Weather in numbers
@@ -224,30 +225,30 @@ Colours of gems, power-ups and glass types and all shapes are those of `docs/sty
 | Edges of a hole and of shards | White, as before |
 | Ball | Polished steel: #F4F8FC above, a sharp line, #1B2733 below and at its edge. 45% of the disc is dark |
 | Free ball, during Rain | A dull pearl, #F2ECFF, with a thick violet ring, #35208A, over 50% of the disc. No line across it, so it is unlike a paid ball |
-| Gems and power-ups | By day all have a thin dark rim, #06101A, 0.04 m wide. By night it is white, and only gems under 0.2 from something behind them have it, and all power-ups |
+| Gems and power-ups | By day all have a thin dark rim, #06101A, 0.04 m wide. By night it is white, and only gems that come nearer than 0.15 to something behind them have it, and all power-ups |
 
 In night worlds the same lines and balls are used, so there is only one kind of each.
 
 ## Contrast limits
 
-Distances in OKLab. Black to white is 1. The loader compares each thing with the sky at 5 heights, with the haze, and with each colour of land in the sun, in the shadow, and under 0%, 25%, 50% and 75% haze. So it covers far things in front of the horizon as well as near ones over land.
+Distances in OKLab. Black to white is 1. The loader compares each thing with the sky at 5 heights, with the haze, and with each colour of land in all its tones, in the sun, in the shadow, and under 0%, 25%, 50% and 75% haze. So it covers far things in front of the horizon as well as near ones over land.
 
 | Thing | At least | Smallest found |
 | --- | --- | --- |
-| Glass | 0.4 | 0.404 (w09, wet rock in shadow, 50% haze) |
-| Ball | 0.3 | 0.357 (w09, moss in shadow, 50% haze) |
-| Free ball | 0.3 | 0.315 (w13, sky, horizon) |
-| Amber | 0.15, or 0.1 with a rim | 0.110 (w17, straw) |
-| Jade | 0.15, or 0.1 with a rim | 0.124 (w17, grass) |
-| Star | 0.15, or 0.1 with a rim | 0.145 (w16, red cloth, 75% haze) |
-| Feather | 0.25 | 0.321 (w06, ring) |
-| Burst | 0.25 | 0.296 (w08, sky, middle) |
-| Rain | 0.25 | 0.270 (w11, reef rock, 50% haze) |
+| Glass | 0.4 | 0.402 (w15, black water 40% darker, 50% haze) |
+| Ball | 0.3 | 0.356 (w09, stone gates 10% darker in shadow, 50% haze) |
+| Free ball | 0.3 | 0.311 (w22, lilac 25% lighter in shadow, 25% haze) |
+| Amber | 0.1, and a rim wherever it is under 0.15 | 0.101 (w15, reed 30% lighter) |
+| Jade | 0.1, and a rim wherever it is under 0.15 | 0.102 (w22, hedges 40% lighter) |
+| Star | 0.1, and a rim wherever it is under 0.15 | 0.102 (w11, red coral 40% lighter) |
+| Feather | 0.25 | 0.253 (w06, ring 15% lighter) |
+| Burst | 0.25 | 0.253 (w06, ring 15% lighter) |
+| Rain | 0.25 | 0.253 (w06, ring 15% lighter) |
 
-- **A gem with a rim** may be nearer to what is behind it than the 0.15 of the old look, but never under 0.1. Then the rim has to be at least 0.35 away from it. This is needed in w04, w15 to w19, w22 and w24: without it, grass, sand and gold would have to be grey.
+- **The rule for gems:** the body is at least 0.1 from everything behind it. Wherever it is under 0.15, the gem has a rim that is at least 0.35 away from what is behind it. The old look asked 0.15 of every body; 17 of the 24 worlds could not keep that in all their tones without grey grass, sand and gold.
 - For glass, balls and power-ups the clearer of the two tones counts.
 - A paid and a free ball differ by at least 0.15 in their dark tones.
-- **In a finished picture:** at least 0.25 for the rim of glass up to 34 m away, 0.14 for gems and power-ups and 0.22 for balls. For a ball, gem or power-up this is the clearest third of its pixels against what is behind it. A gem without its rim must also pass, by the middle of its pixels. `preview_valley.py --measure` does it for w01.
+- **In a finished picture** the same limits count, with the same rule for gems. Only the rim of a pane has a lower one, 0.25, because its lines are thin and the screen softens them. It counts for panes up to 34 m away.
 - If a world fails, change its colours in `style.json`, not one model.
 
 ## Concept picture of w01
@@ -267,18 +268,43 @@ Distances in OKLab. Black to white is 1. The loader compares each thing with the
 
 - T079 and T080 are not in the picture: a clear morning has no light beams, and streaks belong to faster worlds.
 - **Not exact:** Blender works out the shadows and the mirrored pond for each pixel. The engine will use baked shadows and only a few mirrored shapes, so both will be softer and simpler. The noise of Blender is not that of the later shader.
-- The land has 51,000 triangles. That is nearly the whole limit of 60,000, so T062 must need fewer: see the budget of T061. Draw calls were not counted.
+- The land has about 52,000 triangles. That is nearly the whole limit of 60,000, so T062 must need fewer: see the budget of T061. Draw calls were not counted.
 - The shapes in `tools/assets/lib/valley.py` are stand-ins. T062 makes the models.
+
+### Measured in the picture
+
+`preview_valley.py --measure` measures it, and stops with an error if a limit is broken. Gems, balls and power-ups were put at 9 places each, 7, 15 and 30 m away. Each number is the lowest of all places and distances.
+
+| Thing | At least | Plain, first | Plain, second | Effects, first | Effects, second |
+| --- | --- | --- | --- | --- | --- |
+| Glass, rim | 0.25 | 0.314 | 0.397 | 0.344 | 0.401 |
+| Broken glass, rim | 0.25 |  | 0.404 |  | 0.407 |
+| Ball | 0.3 | 0.327 | 0.339 | 0.349 | 0.346 |
+| Free ball | 0.3 | 0.328 | 0.335 | 0.350 | 0.336 |
+| Amber, body | 0.1 | 0.170 | 0.191 | 0.188 | 0.200 |
+| Amber, rim | 0.35 | 0.459 | 0.409 | 0.448 | 0.421 |
+| Jade, body | 0.1 | 0.166 | 0.141 | 0.166 | 0.158 |
+| Jade, rim | 0.35 | 0.372 | 0.354 | 0.484 | 0.333 |
+| Star, body | 0.1 | 0.197 | 0.193 | 0.229 | 0.224 |
+| Star, rim | 0.35 | 0.314 | 0.344 | 0.362 | 0.347 |
+| Feather | 0.25 | 0.392 | 0.371 | 0.410 | 0.385 |
+| Burst | 0.25 | 0.311 | 0.307 | 0.361 | 0.321 |
+| Rain | 0.25 | 0.317 | 0.299 | 0.340 | 0.311 |
+
+- **Glass:** the clearer line of the rim, at 720 places around each pane. It is measured without what flies in front of it. "Broken" is the pane of the second moment, with its hole. Its white edges may hide at most 10% of a rim behind it. They hide 6% here.
+- **Balls and power-ups:** the clearest third of their pixels, because one clear tone is enough.
+- **Gems:** the body is the middle value of its pixels inside the rim, and the rim is the clearest tenth of all pixels. A rim under 0.35 is allowed here where the body is at least 0.15.
+- The other 23 worlds are only checked by their colours until they are built.
 
 ## Endless
 
-The seed picks the land of one place and the sky, light, haze, shadow, look and weather of another. Slope, view and what stands there come with the land. The land takes no new colours. A mix must pass "Contrast limits": 481 of the 552 mixes of two different worlds do. The seed goes on to the next one if a mix fails. Two rooms in a row share neither. How the numbers follow from the seed is settled when the kits exist. Until then Endless works as in `docs/style-old.md`.
+The seed picks the land of one place and the sky, light, haze, shadow, look and weather of another. Slope, view and what stands there come with the land. The land takes no new colours. A mix must pass "Contrast limits": 440 of the 552 mixes of two different worlds do. The seed goes on to the next one if a mix fails. Two rooms in a row share neither. How the numbers follow from the seed is settled when the kits exist. Until then Endless works as in `docs/style-old.md`.
 
 ## Rules for the modeller
 
 - Everything is seen from the side and from above at a flat angle, while it passes. Leave out the backs and undersides that never show.
 - A landmark must be known by its outline in front of the sky. Things near the way are at least 3.3 m from its middle.
-- Colours come from the four of the land, lighter or darker by up to 40%, and the small colours named above.
+- Colours come from the four of the land, in the tones that "Land" allows, and the small colours named above.
 - Snow lies on everything flat in w01 and w20, as thick soft shapes with round edges.
 - Vertex colours: red is the baked shade, as before. See `docs/assets.md`.
 - Nothing may look like a thing of play: no closed bright ring between 1 and 3 m wide, no single bright crystal between 0.6 and 1.2 m wide, no steel ball.

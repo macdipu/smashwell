@@ -114,7 +114,7 @@ def tone(colour, change):
 # --- Land --------------------------------------------------------------------------
 
 HILLS = Noise(6001)
-POND = (-3.0, 13.2, 2.3, 3.3)  # Middle x and y, half the width and half the length.
+POND = (-3.5, 19.2, 2.1, 3.0)  # Middle x and y, half the width and half the length.
 POND_Z = -math.tan(SLOPE) * POND[1] - BELOW - 0.15
 
 
@@ -141,6 +141,12 @@ def floor(x, y):
     px, py, wide, long = POND
     out = np.hypot((x - px) / wide, (y - py) / long)
     return land + (POND_Z - 0.16 - land) * (1 - rise(0.95, 2.1, out))
+
+
+def on_pond(x, y, share=1.0):
+    """Whether a place is on the ice, or for a larger share also on its bank."""
+    px, py, wide, long = POND
+    return math.hypot((x - px) / wide, (y - py) / long) < 1.12 * share
 
 
 def ground(colours):
@@ -442,11 +448,20 @@ def fence(colours, way):
 def lamp(colours):
     shape = Shape()
     dark = tone(colours["wood"], -0.55)
-    shape.rod((0, 0, -0.5), (0, 0, 2.7), 0.07, dark, sides=6)
-    shape.rod((0, 0, 2.6), (0.55, 0, 2.75), 0.04, dark, sides=5)
-    shape.box((0.40, -0.15, 2.18), (0.70, 0.15, 2.62), (0.62, 0.68, 0.74), "window")
-    shape.lathe([(0.27, 0), (0.05, 0.22)], dark, "plain", 6, (0.55, 0, 2.6))
-    shape.lathe([(0.27, 0.03), (0.24, 0.12), (0.03, 0.3)], colours["snow"], "snow", 6, (0.55, 0, 2.6))
+    # A lantern on top of a post: a foot, pale panes behind dark bars, and a roof with snow.
+    shape.lathe([(0.17, -0.4), (0.15, 0.35), (0.08, 0.45)], dark, "plain", 8)
+    shape.rod((0, 0, 0.3), (0, 0, 2.2), 0.075, dark, sides=7)
+    shape.rod((-0.34, 0, 1.92), (0.34, 0, 1.92), 0.035, dark, sides=5)
+    shape.lathe([(0.08, 0), (0.25, 0.12), (0.25, 0.17)], dark, "plain", 8, (0, 0, 2.12))
+    shape.box((-0.23, -0.23, 2.26), (0.23, 0.23, 2.86), (1.0, 0.97, 0.88), "window", -0.05)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            shape.rod((0.23 * x, 0.23 * y, 2.24), (0.28 * x, 0.28 * y, 2.88), 0.035, dark, sides=4)
+    shape.rod((0, -0.25, 2.26), (0, -0.29, 2.86), 0.018, dark, sides=4)
+    shape.box((-0.36, -0.36, 2.86), (0.36, 0.36, 2.94), dark, "plain")
+    shape.box((-0.33, -0.33, 2.93), (0.33, 0.33, 3.14), dark, "plain", 0.2)
+    shape.box((-0.35, -0.35, 2.97), (0.35, 0.35, 3.25), colours["snow"], "snow", 0.17)
+    shape.lathe([(0.05, 0), (0.07, 0.06), (0.0, 0.14)], dark, "plain", 6, (0, 0, 3.22))
     return shape
 
 
@@ -539,11 +554,15 @@ def hold(kind, colours, place, rng, down):
         mast(foot_of(side * 4.35), top, 0.17)
         arm = place(0, -side * 2.6, 4.35)
         shape.rod(place(0, side * 4.6, 4.05), arm, 0.115, wood, sides=7, thin=0.08)
-        for n in range(6):  # Snow lies on the arm in pieces.
-            x = side * (3.4 - n * 1.05)
-            u = 4.05 + (4.6 - x) / 7.2 * 0.30 + 0.12
-            a, b = place(-0.1, x - 0.36, u), place(0.1, x + 0.36, u + 0.16)
-            shape.box([min(p) for p in zip(a, b)], [max(p) for p in zip(a, b)], snow, "snow", 0.05)
+        # Snow lies along the arm, deeper here and there. Its lower half is inside the wood.
+        steps, ridge = 14, []
+        for n in range(steps + 1):
+            t = 0.115 + 0.875 * n / steps
+            x, thick = side * (4.6 - 7.2 * t), 0.145 - 0.04 * t
+            deep = 0.02 if n in (0, steps) else thick * rng.uniform(0.85, 1.12)
+            ridge.append((place(0, x, 4.05 + 0.30 * t + 0.75 * thick), deep))
+        for (one, r1), (two, r2) in zip(ridge, ridge[1:]):
+            shape.rod(one, two, r1, snow, "snow", 8, r2)
         shape.rod(place(0, side * 4.17, 2.4), place(0, side * 2.6, 4.12), 0.08, wood, sides=6)
         for x, turn in ((-2.05, -42), (2.0, 42)):
             shape.rope(place(0, x, 4.25 - 0.04 * x), clip(turn), 0.035, rope, 0.0, 2)

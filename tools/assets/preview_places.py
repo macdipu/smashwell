@@ -359,9 +359,13 @@ def far_land(s, kind, y, tone, sky, world, rng):
     elif kind == "walls":
         s.shape([(0, y - .5), (0, HIGH), (2.8, HIGH), (3.4, y + 4.4), (4.3, y - .5)], tone(2, .30))
         s.shape([(10, y - .5), (10, HIGH), (7.4, HIGH), (6.6, y + 4), (5.5, y - .5)], tone(0, .35))
-        s.line((5.4, HIGH), (4.8, y + 4.6), .10, "#F2F4DC")
-        s.line((4.8, y + 4.6), (5.4, y + 3.4), .08, "#F2F4DC")
-        s.line((5.4, y + 3.4), (5.0, y + 1.6), .06, "#F2F4DC")
+        # Far lightning as the slow glow in a cloud, never a bolt.
+        for x, up, wide, high in ((4.0, 5.6, 2.0, 1.0), (5.9, 6.0, 2.3, 1.2), (5.0, 5.0, 2.2, .9)):
+            s.soft(x, y + up, wide, high, tone(1, .45), .8)
+        s.soft(5.1, y + 5.4, 1.9, 1.5, "#E9EDDC", .85)
+        s.soft(5.0, y + 5.2, .8, .6, "#FFFFF2", .7)
+        for x, up, wide in ((4.3, 4.6, 1.5), (5.8, 4.8, 1.4)):  # The dark underside in front of it.
+            s.soft(x, y + up, wide, .45, tone(2, .25), .75)
     elif kind == "reef":
         s.shape([(10, 0), (10, HIGH - 3), (8.6, HIGH - 4.5), (7.5, y + 2), (5.6, y - .4), (5.4, 0)], tone(3, .4))
         for n in range(4):

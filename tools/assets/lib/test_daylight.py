@@ -9,6 +9,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import asset_config as config  # noqa: E402
@@ -44,9 +45,13 @@ class AgainstTheDoc(unittest.TestCase):
              f"{w['sun']['strength']:.0%}", w["haze"]["colour"],
              f"{w['haze']['start']} m, {w['haze']['end']} m", w["shadow"]] for key, w in WORLDS.items()])
 
+    def land(self, one):
+        less = f" (at most {one['lighter']:.0%} lighter)" if "lighter" in one else ""
+        return f"{one['what']} {one['colour']}{less}"
+
     def test_land(self):
         self.assertEqual(rows("Land"), [
-            [key, ", ".join(f"{one['what']} {one['colour']}" for one in w["land"]),
+            [key, ", ".join(self.land(one) for one in w["land"]),
              f"{w['landBelow']} m", w["farLand"]] for key, w in WORLDS.items()])
 
     def test_weather(self):
@@ -63,13 +68,47 @@ class AgainstTheDoc(unittest.TestCase):
             [key, ", ".join(w["landmarks"]), ", ".join(w["props"]), "; ".join(w["holders"])]
             for key, w in WORLDS.items()])
 
+    def limit(self, name):
+        limits = DAY["limits"]
+        if name in STYLE["gems"]:
+            return f"{limits['gems']}, and a rim wherever it is under {limits['rimBelow']}"
+        return str(limits[{"free ball": "freeBall"}.get(name, name if name in limits else "powerUps")])
+
+    def test_limits_in_words(self):
+        limits = DAY["limits"]
+        for text in (f"the body is at least {limits['gems']} from everything behind it. Wherever it is "
+                     f"under {limits['rimBelow']}, the gem has a rim that is at least {limits['rim']} away",
+                     f"a lower one, {limits['glassInPicture']}, because",
+                     f"at most {limits['mostHidden']:.0%} of a rim behind it",
+                     f"differ by at least {limits['paidFromFree']} in their dark tones",
+                     f"up to {limits['landLighter']:.0%} lighter or {limits['landDarker']:.0%} darker"):
+            self.assertIn(text, DOC)
+
+    def test_measured_picture_keeps_the_limits(self):
+        found = rows("Measured in the picture")
+        self.assertEqual(len(found), 13)
+        limits, table = DAY["limits"], {row[0]: row[2:] for row in found}
+        for name, least, *values in found:
+            thing, _, part = name.lower().partition(", ")
+            wanted = (limits["glassInPicture"] if "glass" in thing else
+                      limits["rim" if part == "rim" else "gems"] if thing in STYLE["gems"] else
+                      float(self.limit(thing)))
+            self.assertEqual(float(least), wanted, name)
+            self.assertEqual(len(values), 4)
+            for n, value in enumerate(values):
+                body = table.get(name.replace("rim", "body"), values)[n]
+                if not value or (thing in STYLE["gems"] and part == "rim"
+                                 and float(body) >= limits["rimBelow"]):
+                    continue
+                self.assertGreaterEqual(float(value), wanted, name)
+
     def test_smallest_distances(self):
         least = {}
         for key, world in WORLDS.items():
             for name, (_, value, what) in daylight.stand_out(STYLE, world).items():
                 least[name] = min(least.get(name, (9,)), (value, key, what.lower()))
-        self.assertEqual([[row[0].lower(), row[2]] for row in rows("Contrast limits")],
-                         [[name, f"{value:.3f} ({key}, {what})"]
+        self.assertEqual([[row[0].lower(), *row[1:]] for row in rows("Contrast limits")],
+                         [[name, self.limit(name), f"{value:.3f} ({key}, {what})"]
                           for name, (value, key, what) in least.items()])
 
     def test_colours_of_play(self):
@@ -109,7 +148,76 @@ class Limits(unittest.TestCase):
         self.assertAlmostEqual(daylight.sun_from_middle(world), 90)
 
 
+    def test_tones(self):
+        land = {"what": "Snow", "colour": "#808080"}
+        tones = daylight.tones(STYLE, land)
+        self.assertEqual((min(tones), max(tones), len(tones)), (-0.4, 0.4, 17))
+        self.assertEqual((tones[-0.4], tones[0], tones[0.4]), ("#4D4D4D", "#808080", "#B3B3B3"))
+        self.assertEqual(max(daylight.tones(STYLE, {**land, "lighter": 0.15})), 0.15)
+
+    def test_every_allowed_tone_is_checked(self):
+        """Without its own limit, a lighter tone of these 6 colours hides something."""
+        narrowed = [(key, n) for key, w in WORLDS.items() for n, one in enumerate(w["land"])
+                    if "lighter" in one]
+        self.assertEqual([key for key, _ in narrowed], ["w06", "w12", "w17", "w20", "w23", "w24"])
+        for key, n in narrowed:
+            world = copy.deepcopy(WORLDS[key])
+            world["land"][n]["lighter"] += daylight.TONE_STEP
+            self.assertTrue(daylight.too_faint(STYLE, world), key)
+
+    def test_rims(self):
+        """By day all gems have one. By night only those that need it, and there it must be there."""
+        by_night = {key: daylight.rims(STYLE, w) for key, w in WORLDS.items() if w["finish"] == "night"}
+        self.assertEqual({key: gems for key, gems in by_night.items() if gems},
+                         {"w12": ["star"], "w23": ["jade"]})
+        self.assertEqual(daylight.rims(STYLE, WORLDS["w17"]), ["amber", "jade", "star"])
+        with mock.patch.object(daylight, "rims", lambda *_: []):
+            for key, name in (("w12", "star"), ("w23", "jade"), ("w17", "amber")):
+                self.assertIn(f"the rim of {name}",
+                              [fault[0] for fault in daylight.too_faint(STYLE, WORLDS[key])])
+
+    def test_gem_near_what_is_behind_needs_a_clear_rim(self):
+        """A body at 0.1 to 0.15 is not enough: before something dark, a dark rim cannot be seen."""
+        gem = STYLE["gems"]["jade"]["colour"]
+        near = next(tone for tone in (colours.between(gem, "#06101A", n / 100) for n in range(100))
+                    if 0.11 < colours.distance(gem, tone) < 0.14)
+        style = copy.deepcopy(STYLE)
+        style["daylight"]["play"]["rim"]["day"] = colours.between(near, "#000000", 0.2)
+        world = copy.deepcopy(WORLDS["w01"])
+        world["land"] = [{"what": "Near", "colour": near, "lighter": 0}]
+        style["daylight"]["limits"]["landDarker"] = 0
+        self.assertIn("the rim of jade", [fault[0] for fault in daylight.too_faint(style, world)])
+
+    def test_picture(self):
+        limits = DAY["limits"]
+
+        def faults(group, clear=1.0, body=1.0, rim=1.0):
+            return daylight.picture_faults(limits, {"thing": {"group": group, "clear": clear,
+                                                              "body": body, "rim": rim}})
+        for group in ("glassInPicture", "ball", "freeBall", "powerUps"):
+            self.assertEqual(faults(group, clear=limits[group]), [])
+            self.assertEqual(len(faults(group, clear=limits[group] - 0.001)), 1)
+            self.assertEqual(len(faults(group, clear=float("nan"))), 1)
+        for share, count in ((limits["mostHidden"], 0), (limits["mostHidden"] + 0.01, 1)):
+            rim = {"group": "glassInPicture", "clear": 1.0, "hidden": share}
+            self.assertEqual(len(daylight.picture_faults(limits, {"glass": rim})), count)
+        self.assertEqual(faults("gems", body=0.11, rim=0.35), [])  # Amber before the straw of w17.
+        self.assertEqual(faults("gems", body=0.15, rim=0.0), [])
+        self.assertEqual(len(faults("gems", body=0.149, rim=0.34)), 1)
+        self.assertEqual(len(faults("gems", body=0.099, rim=0.9)), 1)
+
+
 class BrokenCopies(unittest.TestCase):
+    def test_limits_that_check_nothing(self):
+        for name in daylight.LEAST:
+            self.refused(f"limits.{name}", 0.001, f"limits.{name}: must be at least")
+        self.refused("limits.mostHidden", 0.9, "must be 0 to 0.2")
+        self.refused("limits.gemsWithRim", 0.001, "gemsWithRim")
+        self.refused("limits.landLighter", 0.03, "in steps of")
+        self.refused("limits.landDarker", 0.9, "must be 0 to 0.5")
+        self.refused("worlds.w17.land.0.lighter", 0.4, "worlds.w17: amber is only")
+        self.refused("worlds.w17.land.0.lighter", None, "worlds.w17: amber is only")
+
     def refused(self, path, value, message):
         style = copy.deepcopy(STYLE)
         *parents, last = [int(p) if p.isdigit() else p for p in path.split(".")]
@@ -161,4 +269,5 @@ class BrokenCopies(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    result = unittest.main(argv=["test_daylight"], exit=False).result
+    sys.exit(not result.wasSuccessful())
