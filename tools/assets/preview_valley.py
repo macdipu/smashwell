@@ -714,10 +714,10 @@ def main():
     place_model("item_ball_01", look.ball(), way, way(s, x, u))
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / f"w01_{args.look}_{args.moment}.png"
-    pixels = picture(path, effects)
+    picture(path, effects)
     print(f"picture: {path}")
     if args.measure:
-        measure(style, look, camera, way, here, pixels, args)
+        measure(style, look, camera, way, here, args)
 
 
 def smoke(look, chimneys, here):
@@ -738,11 +738,15 @@ def smoke(look, chimneys, here):
             obj.visible_shadow = False
 
 
-def measure(style, look, camera, way, here, pixels, args):
-    """Glass in the picture itself. Gems, balls and power-ups one by one in front of the empty view, at
+def measure(style, look, camera, way, here, args):
+    """Glass in the picture, seen through the panes before it. Gems, balls and power-ups one by one in front of the empty view, at
     the places where they can be, so that all kinds are measured and not only those of the picture."""
     np.seterr(invalid="ignore", divide="ignore", over="ignore")  # False alarms of numpy on a Mac.
     limits, result = style["daylight"]["limits"]["pixels"], {}
+    # Rims without what flies in front of them: balls, gems, and the pieces of the broken pane.
+    for obj in [o for o in bpy.data.objects if o.get("play") and not o.name.startswith("glass_flat_whole")]:
+        bpy.data.objects.remove(obj)
+    pixels = picture(args.out / "measure_rims.png", look.effects)
     for s in PANES:
         away = s - here
         if not 6 < away < CLEAR_M or (args.moment == 2 and s == PANES[1]):
