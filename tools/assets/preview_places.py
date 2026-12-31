@@ -529,15 +529,14 @@ def play(s, style, world):
     for name, x in (("ball", 5.55), ("freeBall", 6.05)):
         ball = rules[name]
         s.round(x, 7.35, .2, .2, ball["dark"])
-        s.round(x, 7.35, .155, .155, ball["bright"], start=0, end=360 if name == "freeBall" else 180)
+        r = .165 if name == "ball" else .2 * (1 - ball["darkShare"]) ** .5
+        s.round(x, 7.35, r, r, ball["bright"], start=0, end=360 if name == "freeBall" else 180)
 
 
-def write(text, x, y, size, colour, bold=False):
+def write(text, x, y, size, colour):
     curve = bpy.data.curves.new("text", "FONT")
     curve.body, curve.size = text, size
-    if bold:
-        curve.offset = size * .007
-    s = Shader("ink " + colour + str(bold))
+    s = Shader("ink " + colour)
     curve.materials.append(s.emit(colour))
     obj = bpy.data.objects.new("text", curve)
     obj.location = (x, y, 40)
@@ -571,11 +570,11 @@ def main():
         x = GAP + (n % ACROSS) * (WIDE + GAP)
         y = high - TITLE - GAP - (n // ACROSS + 1) * (HIGH + LABEL + GAP) + LABEL + GAP
         sketch(s, style, key, world, (x, y))
-        write(f"{key}  {wrap(world['place'], 34)[0]}", x, y - .75, .62, INK, True)
+        write(f"{key}  {wrap(world['place'], 34)[0]}", x, y - .75, .62, INK)
         kind = {"none": "clear air", "clouds": "drifting clouds"}.get(world["weather"]["kind"], world["weather"]["kind"])
         write(f"{world['hour']}, {kind}", x, y - 1.42, .5, QUIET)
         write(f"{world['view']}", x, y - 2.02, .5, QUIET)
-    write("The 24 places: sky, land, light and weather", GAP, high - 1.75, 1.25, INK, True)
+    write("The 24 places: sky, land, light and weather", GAP, high - 1.75, 1.25, INK)
     write("Colour sketches from style.json. The outlines are signs for the places, not models.", 38, high - 1.7, .75, QUIET)
 
     mesh = bpy.data.meshes.new("sheet")

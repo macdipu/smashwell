@@ -490,10 +490,10 @@ def place_model(name, material, way, at, turn=0.0, tilt=0.0, scale=1.0, rim=None
     return made
 
 
-def broken_pane(look, way, s, hit):
+def broken_pane(look, way, s, hit, radius):
     """A pane that a ball has just gone through: the shards by the hit fly on and fall."""
     rng, material = random.Random(77), look.pane(broken=True)
-    pieces = load("glass_flat_break_02")
+    pieces = load("glass_flat_break_01")
     base = Matrix.Translation(way(s)) @ way.turn()
     count = 0
     for obj in pieces:
@@ -503,7 +503,9 @@ def broken_pane(look, way, s, hit):
         flat.data.foreach_set("value", [float(abs(p.normal.z) > 0.99) for p in obj.data.polygons])
         own = obj.matrix_world.copy()
         middle = own.translation
-        if math.hypot(middle.x - hit[0], middle.y - hit[1]) > 1.35:
+        # By the rules every shard comes loose that touches the circle around the hit.
+        if min(math.hypot(p.x - hit[0], p.y - hit[1])
+               for p in (own @ v.co for v in obj.data.vertices)) > radius:
             # Still held. Its rim is found from the middle of the whole pane.
             obj.data.transform(own)
             obj.data.materials.append(material)
@@ -700,7 +702,8 @@ def main():
         if s < here + 1:
             continue
         if args.moment == 2 and s == PANES[1]:
-            broken_pane(look, way, s, (0.25, -0.1))
+            broken_pane(look, way, s, (0.25, -0.1),
+                        style["sharedSizes"]["breakRadiusM"]["value"])
         else:
             place_model("glass_flat_whole", glass, way, way(s))
     rim = (look.rim(), style["daylight"]["play"]["rim"]["widthM"])
