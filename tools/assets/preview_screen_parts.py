@@ -258,7 +258,9 @@ def finish(path, world, line=2.0, shadow=(5, 7, 0.42), light=0.0, inner=None):
     around = np.clip(wider(alpha, line * PX), 0, 1) if line else alpha
     colour = colour * alpha[..., None] + dark * (1 - alpha[..., None])
     down, soft, strong = shadow
-    under = np.roll(blurred(around, round(soft * PX / 2)), round(down * PX), 0) * strong
+    move = round(down * PX)
+    under = np.roll(blurred(around, round(soft * PX / 2)), move, 0) * strong
+    under[:move] = 0  # What came round from the lower edge.
     ground = np.broadcast_to(np.array(colours.rgb(LIGHTS[world][4])), colour.shape)
     if light:
         glow = np.clip(blurred(around, round(9 * PX)) * light, 0, 1)
@@ -307,8 +309,8 @@ def gold_stuff():
 def sign_snow(path, samples):
     """The main button of w01: a wooden sign with a golden edge under deep snow."""
     set_up("w01", 300, 136, samples, (0, 0.06))
-    wood = surface("wood", "#8E4718", 0.65, grain=(1.6, 26, 0.34))
-    frame = surface("frame", "#6E3210", 0.65, grain=(1.6, 26, 0.30))
+    wood = surface("wood", "#B4500F", 0.65, grain=(1.6, 26, 0.34))
+    frame = surface("frame", "#8A3A0C", 0.65, grain=(1.6, 26, 0.30))
     wide, high = 2.72, 0.86
     slab("frame", outline(wide, high, 0.26), 0.16, 0.035, frame)
     slab("gold", outline(wide - 0.13, high - 0.13, 0.205), 0.05, 0.012, gold_stuff(), (0, 0, 0.10),
@@ -505,6 +507,8 @@ def main():
     parts = {
         "w01_sign": sign_snow, "w01_cap": cap_snow, "w01_cap_round": cap_snow_round,
         "w14_sign": sign_paper, "w14_cap": cap_paper, "w14_cap_round": cap_paper_round,
+        "w01_cap_wide": lambda p, s: cap_snow(p, s, 3.24, 21, 0.085, 0.13, (350, 52)),
+        "w14_cap_wide": lambda p, s: cap_paper(p, s, 3.24, 27, (350, 52)),
         "w01_name": lambda p, s: name(p, s, args.font, "w01"),
         "w14_name": lambda p, s: name(p, s, args.font, "w14"),
         "gem": lambda p, s: thing(p, s, "gem_amber_whole", gems["amber"]["colour"], 0.35, 0.3, 40),
