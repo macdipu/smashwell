@@ -21,7 +21,7 @@ import lands
 TRIANGLES = {"ground": 1200, "far": 600, "piece": 300, "hold": 125}  # Of one model.
 FAR_TRIANGLES, PIECE_TRIANGLES, KINDS = 1000, 10_000, 8  # All backdrops, and all copies of all pieces.
 MOST_COPIES = 32  # In one draw call.
-LAND_BYTES = 380_000  # All models of a world together.
+LAND_BYTES = 330_000  # All models of a world together.
 FACT_KEYS = ["grounds", "holders", "light", "paints", "backdrops", "pieces"]
 PIECE_KEYS = ["model", "name", "copies", "metresApart", "from", "to", "smallest", "largest", "sink",
               "room", "turns"]
@@ -44,7 +44,7 @@ HOVER_M = 0.05  # So far over the snow may a foot be.
 INTO_M = 0.05  # So far may two things reach into each other.
 APART_M = 40.0  # Things further from each other than this cannot touch.
 HOLES = 0.02  # The share of a model that one may look through, such as under the edge of a roof.
-WOOD, ROPE = 2, 2  # Slots of what stands on a ground, and of the ropes of a holder.
+WOOD, GREEN, ROPE = 2, 3, 2  # Slots of what stands on a ground, and of the ropes of a holder.
 
 
 def part_of(asset):
@@ -136,14 +136,15 @@ def ground_strip(asset):
     """What stands on a ground stays in the strip of the path, where no piece and no mast stands."""
     part = asset.model.parts[0]
     world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
-    wide = max((abs(p[0]) for p, c in zip(part.points, part.colours) if round(c[2] * 3) == WOOD), default=0)
+    wide = max((abs(p[0]) for p, c in zip(part.points, part.colours) if round(c[2] * 3) in (WOOD, GREEN)),
+               default=0)
     if wide > world.OWN_STRIP:
         return [f"has things {wide:.2f} m from the middle, at most {world.OWN_STRIP:g}, or houses stand on them"]
     return []
 
 
 def ground_feet(asset):
-    """Fences, lamps and stumps of a ground go down into its snow."""
+    """Fences, lamps, stumps and young firs of a ground go down into its snow."""
     part, problems = asset.model.parts[0], []
     slots = [round(c[2] * 3) for c in part.colours]
     snow = land_place.Mesh(part.points, [t for t in part.triangles if slots[t[0]] != WOOD])
