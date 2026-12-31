@@ -248,6 +248,7 @@ The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the ope
   - Turn the scenery only, not the camera or the play. Propose a budget of triangles and draw calls for land, weather and effects from measurements.
 - [~] **T067 The same tests on every computer** · game-core · needs none · testing, architecture
   - Accept: `old_runs_test.dart` passes on Mac and Windows and still notices a changed rule, and `test_near_side_only` checks the code as it is now. The recorded numbers come from another computer, whose sine and cosine differ in the last digit: on this Mac the commits where they were recorded give the same numbers as today's main, and not the recorded ones.
+  - So far: passes on this Mac and in review. Whole numbers and events must be equal, decimals within 1e-5; 0.1% more gravity or ball speed is noticed in all seeds. **Open:** one run on Windows, in `packages/smashwell_core`: `bash ../../tools/dart.sh test test/old_runs_test.dart`. Nothing waits for it.
 - [ ] **T062 Snow village kit, w01** · modeller · needs T060, T061 · open-worlds, assets, style
   - Accept: far peaks, snow slopes, firs, wooden houses, masts and what holds the panes come from scripts, pass `check.py` and `asset-checker`, and fit the budget of T061.
 - [ ] **T063 Snow village in the game** · renderer · needs T061, T062 · open-worlds, architecture, style
