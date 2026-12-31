@@ -224,9 +224,11 @@ def young_fir(land, at, high, green=3, snow=0):
     x, y, z = at
     start = land.random.uniform(0, math.tau)
     for n, (low, wide, tall) in enumerate(((0.02, 0.30, 0.62), (0.42, 0.21, 0.58))):
-        for slot, up, size in ((green, 0.0, 1.0), (snow, 0.11, 0.85)):
-            foot, tip = y + (low + up) * high, (x, y + (low + tall) * high, z)
-            ring = land.ring((x, foot, z), wide * high * size, 6, start + n, 0.06, 0.05 * high, 0.25)
+        middle, tip = (x, y + low * high, z), (x, y + (low + tall) * high, z)
+        tips = land.ring(middle, wide * high, 6, start + n, 0.06, 0.05 * high, 0.25)
+        for slot, up, size in ((green, 0.0, 1.0), (snow, 0.11, 0.85)):  # The same star, a little smaller.
+            foot = middle[1] + up * high
+            ring = [(x + size * (a - x), b + up * high, z + size * (c - z)) for a, b, c in tips]
             for k in range(6):  # The green takes no light: with one normal its corners need less room.
                 land.poly([ring[k], ring[(k + 1) % 6], tip], slot, 1.0, away=(x, foot - 1, z),
                           normals=[(0.0, 1.0, 0.0)] * 3 if slot == green else None)
