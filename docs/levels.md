@@ -38,7 +38,7 @@ The number of worlds, their depths and their budgets come from `balance.json`. `
 
 Endless falls at 12 m/s from its first room. `endlessStartSpeed` and `endlessMaxSpeed` are both 12, so `endlessSpeedStep` does nothing now. With a lower start, Endless would speed up by that step in each room.
 
-For the rules, Endless is one world: `WorldEntered` comes once, with world 0, and `RoomEntered` counts its rooms from 1. Which world a room shows follows from the seed of the run and that number, and is the business of the renderer (`docs/style.md`). Endless has no end but that of the run.
+For the rules, Endless is one world: `WorldEntered` comes once, with world 0, and `RoomEntered` counts its rooms from 1. Which world a room shows follows from the seed of the run and that number, and is the business of the renderer (`docs/style-old.md`). Endless has no end but that of the run.
 
 After the world with the last new obstacle, each world has a featured mix instead of a new element: 2 or 3 earlier obstacle types, but not the Heart pane. An earlier world without a new obstacle, such as world 9, may have one too. They are listed in `levels.featuredMixes`:
 
