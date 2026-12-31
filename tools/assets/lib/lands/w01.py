@@ -35,26 +35,28 @@ PAINTS = {
 # The fields of TurnedPiece in lib/render/turned_world/turned_kit.dart, in this order. Those that
 # need the most room come first. The game does not look at what is on the ground, so each has its own
 # strip: the path, its fences, lamps and stumps stay within OWN_STRIP of the middle, what holds the
-# panes stands from there on to PIECE_STRIP, and no foot of a piece is nearer than that.
+# panes stands from there on to PIECE_STRIP, and no foot of a piece is nearer than that. Numbers and
+# `room` were searched so that over 5,200 m no two things touch and no side is empty for long:
+# check.py says what is wrong after a change.
 
-OWN_STRIP, PIECE_STRIP = 4.0, 5.9
+OWN_STRIP, PIECE_STRIP = 4.0, 5.7
 
 PIECES = {
-    "piece_01": dict(name="chalet", copies=8, metresApart=42, **{"from": 11.5, "to": 14},
-                     smallest=0.92, largest=1.0, sink=0.2, room=13, turns=False),
-    "piece_02": dict(name="cabin", copies=8, metresApart=42, **{"from": 11, "to": 15},
-                     smallest=0.92, largest=1.0, sink=0.2, room=13, turns=False),
-    "piece_03": dict(name="tower", copies=4, metresApart=125, **{"from": 15, "to": 22},
-                     smallest=0.95, largest=1.05, sink=0.4, room=10, turns=False),
-    "piece_04": dict(name="hamlet", copies=9, metresApart=36, **{"from": 28, "to": 46},
-                     smallest=0.95, largest=1.2, sink=0.4, room=13, turns=False),
-    "piece_05": dict(name="firs", copies=12, metresApart=25, **{"from": 11, "to": 24},
-                     smallest=0.85, largest=1.2, sink=0.3, room=8, turns=True),
-    "piece_06": dict(name="wood", copies=11, metresApart=28, **{"from": 30, "to": 64},
+    "piece_01": dict(name="chalet", copies=9, metresApart=39, **{"from": 12.2, "to": 14.7},
+                     smallest=0.92, largest=1.0, sink=0.2, room=12, turns=False),
+    "piece_02": dict(name="cabin", copies=8, metresApart=48, **{"from": 12.9, "to": 15.5},
+                     smallest=0.92, largest=1.0, sink=0.2, room=11, turns=False),
+    "piece_03": dict(name="tower", copies=5, metresApart=124, **{"from": 15, "to": 18.0},
+                     smallest=0.95, largest=1.05, sink=0.4, room=16, turns=False),
+    "piece_04": dict(name="hamlet", copies=8, metresApart=42, **{"from": 31.5, "to": 46},
+                     smallest=0.95, largest=1.2, sink=0.4, room=17, turns=False),
+    "piece_05": dict(name="firs", copies=16, metresApart=18, **{"from": 11.7, "to": 20.5},
+                     smallest=0.85, largest=1.2, sink=0.3, room=9, turns=True),
+    "piece_06": dict(name="wood", copies=8, metresApart=46, **{"from": 35.5, "to": 60.5},
                      smallest=0.95, largest=1.4, sink=0.4, room=0, turns=False),
-    "piece_07": dict(name="snowman and sledge", copies=5, metresApart=84, **{"from": 9, "to": 10.5},
-                     smallest=0.95, largest=1.1, sink=0.18, room=8, turns=False),
-    "piece_08": dict(name="pond", copies=6, metresApart=63, **{"from": 11.5, "to": 13},
+    "piece_07": dict(name="snowman and sledge", copies=6, metresApart=77, **{"from": 8.6, "to": 10.1},
+                     smallest=0.95, largest=1.1, sink=0.18, room=7, turns=False),
+    "piece_08": dict(name="pond", copies=7, metresApart=52, **{"from": 13.5, "to": 14.5},
                      smallest=0.95, largest=1.1, sink=0.0, room=0, turns=False),
 }
 BACKDROPS = {"far_01": dict(leastHaze=0.22, sway=0.05), "far_02": dict(leastHaze=0.40, sway=0.1)}
@@ -89,9 +91,9 @@ RUT_SHADE = {0.45: 1.0, 0.85: 0.94, 1.35: 1.0}
 GROUNDS = {
     1: dict(swing=2.4, waves=1.0, start=0.0, fence=(1, -7, -27), lamps=((-3.3, 14.0),),
             stumps=((-3.0, 24.0), (3.1, -31.0))),
-    2: dict(swing=2.2, waves=0.5, start=0.5, fence=(1, 16, -6), lamps=((3.4, -17.0),),
+    2: dict(swing=2.2, waves=0.5, start=0.5, fence=(1, 16, -6), lamps=((-3.4, -17.0),),
             stumps=((3.2, 22.0), (3.0, 25.0))),
-    3: dict(swing=-2.5, waves=1.0, start=0.3, fence=(-1, -4, -24), lamps=((3.3, 13.0),),
+    3: dict(swing=-2.5, waves=1.0, start=0.3, fence=(1, -4, -24), lamps=((3.3, 13.0),),
             stumps=((-3.1, -29.0),)),
 }
 
@@ -521,7 +523,7 @@ def tower(land):
 def hut(land, wide, deep, wall, ridge, side=1):
     """A house for further away: only what shows from there."""
     w, d = wide / 2, deep / 2
-    land.box((-w, -4.2, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
+    land.box((-w, -4.8, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
     land.poly([(-w, wall, d), (w, wall, d), (0, wall + ridge, d)], 0, 0.75, out=(0, 0, 1))
     half, run, top, thick = w + 0.8, ridge / w, wall + ridge, 0.55
     low, front, back = top - run * half, d + 0.7, -d - 0.3

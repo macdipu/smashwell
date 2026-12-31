@@ -34,7 +34,7 @@ SPREAD_DEGREES = 38.0  # To each side: a tablet of 3 : 4 shows 30, and a backdro
 FOOT_DEGREES = 2.8  # Up to here a backdrop is all haze, so its lower edge does not show.
 RIM_M, TOUCH_M = 3.0, 3.12  # A pane, and how near to it something has to come to hold it.
 HOLDER_DEEP_M, HOLDER_THICK_M = 17.0, 1.5
-PIECE_HIGH_M, PIECE_LOW_M = 22.0, 4.5  # Walls and trunks go down far, for a slope.
+PIECE_HIGH_M, PIECE_LOW_M = 22.0, 5.0  # Walls and trunks go down far, for a slope.
 SMALL_M = 1.0  # A colour that is not one of the land belongs to things narrower than this.
 DARKEST, LIGHTEST = 0.2, 0.9
 SLOT = 0.005
@@ -43,7 +43,7 @@ WAY_M = 5200.0  # So far along the way all places are looked at: a backdrop then
 HOVER_M = 0.05  # So far over the snow may a foot be.
 INTO_M = 0.05  # So far may two things reach into each other.
 APART_M = 40.0  # Things further from each other than this cannot touch.
-HOLES = 0.002  # The share of a model that may show the inside of a face, for rays between two faces.
+HOLES = 0.02  # The share of a model that one may look through, such as under the edge of a roof.
 WOOD, ROPE = 2, 2  # Slots of what stands on a ground, and of the ropes of a holder.
 
 
@@ -191,9 +191,9 @@ def no_holes(asset):
     points, triangles, _ = corners(asset)
     world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
     own = world.PIECES.get(part_name(asset))
-    turns = range(0, 360, 30) if own and own["turns"] else range(-90, 91, 30) if own else (-20, 0, 20)
+    turns = range(0, 360, 30) if own and own["turns"] else (-50, -25, 0, 25, 50) if own else (-20, 0, 20)
     share = land_stand.seen_from_behind(points, triangles, turns)
-    return [f"is open: {share:.1%} of it shows the inside of a face"] if share > HOLES else []
+    return [f"is open: one looks through {share:.1%} of it"] if share > HOLES else []
 
 
 def ropes_hold(asset):
@@ -223,6 +223,12 @@ def holder_place(asset):
         problems.append(f"goes down to {-low[1]:.2f} m, at least {HOLDER_DEEP_M:g}")
     if max(high[2], -low[2]) > HOLDER_THICK_M:
         problems.append(f"is {max(high[2], -low[2]):.2f} m thick before or behind the pane")
+    world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
+    wide = max((abs(p[0]) for p, c in zip(points, found) if round(c[2] * 3) == 0 and p[1] < -ABOVE_M / 2),
+               default=0)
+    if wide > world.PIECE_STRIP:
+        problems.append(f"its mast stands {wide:.2f} m from the middle, at most {world.PIECE_STRIP:g}, or "
+                        "houses stand on it")
     foot = [p for p, c in zip(points, found) if round(c[2] * 3) == 1 and p[1] < -ABOVE_M / 2]
     if not foot or not min(p[1] for p in foot) < -ABOVE_M < max(p[1] for p in foot):
         problems.append(f"has no foot of snow {ABOVE_M:g} m below the pane")

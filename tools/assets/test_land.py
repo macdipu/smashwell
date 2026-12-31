@@ -248,7 +248,7 @@ class LandTest(unittest.TestCase):
             w01.lamp(land, (6.5, 0, 0), 2, 0)
 
         def loose_post(land):
-            land.box((2.9, 1.0, 0), (3.1, 2.0, 0.2), 2)
+            land.box((2.9, 0.6, 0), (3.1, 2.0, 0.2), 2)
         self.expect(self.problems("ground_01", far_lamp), "from the middle, at most 4")
         self.expect(self.problems("ground_01", loose_post), "over the snow, not in it")
 
@@ -256,7 +256,7 @@ class LandTest(unittest.TestCase):
         def no_top(land):  # The lowest ball without its top.
             land.faces = [f for f in land.faces if not (1.0 < min(p[1] for p in f[0])
                                                         and max(p[1] for p in f[0]) < 1.8)]
-        self.expect(self.problems("piece_07", no_top), "shows the inside of a face")
+        self.expect(self.problems("piece_07", no_top), "one looks through")
 
     def test_ropes_that_hold_nothing(self):
         def short(land):  # As it was: from 10 cm under the beam.
@@ -279,14 +279,14 @@ class LandTest(unittest.TestCase):
                          [(0, False), (1, True), (2, True), (0, False), (1, False), (0, True), (2, True),
                           (0, True)])
         known = [
-            (0, 9.797, 1712.164, 12.399),
-            (1, -11.18, 1685.842, 12.289),
-            (2, 18.827, 1545.904, 11.414),
-            (3, 30.564, 1624.453, 7.974),
-            (4, -17.36, 1545.537, 11.599),
-            (5, -66.022, 1554.403, -6.417),
-            (6, -4.726, 1702.131, 12.193),
-            (7, -6.357, 1760.82, 12.101),
+            (0, -14.095, 1769.23, 12.117),
+            (1, 13.437, 1569.467, 12.169),
+            (2, 15.595, 1957.1, 12.21),
+            (3, 34.701, 1694.186, 6.808),
+            (4, -15.038, 1478.567, 12.084),
+            (5, 58.588, 1508.17, -2.597),
+            (6, 9.96, 1477.088, 12.062),
+            (7, -13.531, 1634.472, 11.912),
         ]
         models = self.models()
         meshes = {part: land_place.Mesh(m.parts[0].points, m.parts[0].triangles)

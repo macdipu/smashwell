@@ -5,6 +5,7 @@ land_rules.py, except `seen_from_behind`, `loose_ropes` and what they need, whic
 import math
 
 LOW_M, HIGH_M = -0.3, 3.2  # Between these heights things are in each other's way.
+TOUCH_M = 0.09  # From the middle of the end of a rope to the skin of the next one.
 FOOT_M, UNDER_M = 0.3, 0.35  # The lowest part of a thing, and how near to a thing its support is.
 
 
@@ -95,14 +96,14 @@ def tree(points, triangles):
 
 
 def seen_from_behind(points, triangles, turns, steps=44):
-    """The largest share of a model that shows the inside of a face, over some views of the camera:
-    there it has a hole. `turns`: degrees around it, 0 from the front."""
+    """The largest share of a model through which one looks, over some views of the camera: it shows
+    only insides of faces there, so it has a hole. `turns`: degrees around it, 0 from the front."""
     from mathutils import Vector
     net, worst = tree(points, triangles), 0.0
     middle = Vector([(min(p[k] for p in points) + max(p[k] for p in points)) / 2 for k in range(3)])
     reach = max((Vector(p) - middle).length for p in points)
     for turn in turns:
-        for up in (12, 35, 60):
+        for up in (20, 40):  # As one sees it from 12 m up, nearer than 35 m.
             a, b = math.radians(turn), math.radians(up)
             out = Vector((math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)))
             right = Vector((math.cos(a), 0, -math.sin(a)))
@@ -113,15 +114,20 @@ def seen_from_behind(points, triangles, turns, steps=44):
                         over * reach * (2 * (r + 0.5) / steps - 1))
                     place, normal, _, _ = net.ray_cast(start, -out)
                     # What is under the snow does not show.
-                    if place is not None and place.y > 0.1:
-                        hits, holes = hits + 1, holes + (normal.dot(out) < 0)
+                    if place is None or place.y < 0.1:
+                        continue
+                    hits += 1
+                    # The game does not draw a face from behind, so it shows what comes after it.
+                    while place is not None and normal.dot(out) < 0:
+                        place, normal, _, _ = net.ray_cast(place - out * 0.002, -out)
+                    holes += place is None
             worst = max(worst, holes / max(hits, 1))
     return worst
 
 
 def loose_ropes(points, triangles, slots, slot, rim):
     """How far each end of a rope is from the rim of the pane or from what holds it, if that is more
-    than nothing: [(metres, end)]. A rope is a part of the colour `slot` with open ends."""
+    than nothing: [(metres, end)]. A rope is a part of the colour `slot` with three sides and open ends."""
     from mathutils import Vector
     parts, found = bodies(points, triangles), []
     for number, (_, own) in enumerate(parts):
@@ -132,7 +138,7 @@ def loose_ropes(points, triangles, slots, slot, rim):
         for t in own:
             for k in range(3):
                 edges.setdefault(frozenset((t[k], t[(k + 1) % 3])), []).append(1)
-        rings = {}
+        rings, ends = {}, []
         for a, b in (tuple(e) for e, faces in edges.items() if len(faces) == 1):
             rings.setdefault(a, set()).add(b)
             rings.setdefault(b, set()).add(a)
@@ -144,10 +150,15 @@ def loose_ropes(points, triangles, slots, slot, rim):
                     loop.add(i)
                     todo += rings.pop(i)
             end = sum((Vector(points[i]) for i in loop), Vector()) / len(loop)
+            if len(loop) == 3:  # More if two lengths of the rope share a corner.
+                ends.append(end)
+        for end in ends:
+            if any(other is not end and (other - end).length < TOUCH_M for other in ends):
+                continue  # Two lengths of the same rope meet here.
             place, normal, _, away = net.find_nearest(end)
             to_rim = abs(math.hypot(end.x, end.y) - rim)
             gap = min(to_rim if to_rim > 0.06 else 0.0,
-                      0.0 if (end - place).dot(normal) < 0 or away < 0.03 else away)
+                      0.0 if (end - place).dot(normal) < 0 or away < TOUCH_M else away)
             if gap:
                 found.append((gap, tuple(round(v, 2) for v in end)))
     return found
