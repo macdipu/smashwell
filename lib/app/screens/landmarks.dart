@@ -5,7 +5,7 @@ import 'dart:ui';
 enum Ground { clouds, river, waves, cracks, rings, rays, boards, dots }
 
 /// The first landmark of a world as a flat drawing, for a world without a
-/// picture of Home. After the tables in `docs/style.md`.
+/// picture of Home. After the tables in `docs/style-old.md`.
 ///
 /// It stands on 0,0 and is 100 high, so y goes from 0 up to -100.
 class Landmark {

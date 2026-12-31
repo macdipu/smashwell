@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
@@ -11,6 +12,8 @@ class FakePart implements SceneSlot {
 
   /// Around the axis.
   double turn = 0;
+  @override
+  double? slope;
   SceneModel? model;
   SceneLook? look;
 
@@ -52,6 +55,10 @@ class FakeModel implements SceneModel {
   ({double x, double up, double z}) originOf(int part) => (x: 0, up: 0, z: 0);
   @override
   double standOff({required double turn, required double free}) => free;
+  @override
+  ({double height, double radius}) get reach => (height: 1, radius: 1);
+  @override
+  double? heightAt(double x, double z) => 0;
 }
 
 class FakeGroup implements SceneGroup {
@@ -167,6 +174,13 @@ class FakeRenderer implements SceneRenderer {
   Future<List<SceneModel>> readLand(List<Uint8List> files) async => [
     for (final _ in files) FakeModel(const ['land'], landTriangles),
   ];
+  @override
+  SceneModel landShape(LandMesh mesh) => FakeModel(const ['land'], mesh.faces);
+  @override
+  SceneModel sky() => FakeModel(const ['sky'], 2);
+  @override
+  void setDaylight(Daylight light) => daylight = light;
+  Daylight? daylight;
   @override
   void upload(SceneModel model, {int copies = 1}) {}
   @override

@@ -211,3 +211,32 @@ def _parse(raw):
             raise GlbError(f"{part.name} has no triangles")
         parts.append(part)
     return Model(parts, materials, data)
+
+
+def pack_colours(path):
+    """Rewrites a file with its vertex colours in bytes instead of 16 bits, 4 bytes less for each
+    corner. Slots in steps of 1/3 stay exact, and shades are rounded to 0.01 anyway."""
+    path = Path(path)
+    chunks = _chunks(path.read_bytes())
+    data, binary = strict_json(chunks[b"JSON"]), chunks[b"BIN\0"]
+    colours = {primitive["attributes"]["COLOR_0"] for mesh in data["meshes"]
+               for primitive in mesh["primitives"]}
+    packed = {}
+    for number in colours:
+        accessor = data["accessors"][number]
+        values = [round(v * 255) for colour in _colours(
+            lambda index, *_: _values(data, binary, index), data, number) for v in colour]
+        accessor["componentType"], accessor["normalized"] = 5121, True
+        packed[accessor["bufferView"]] = bytes(values)
+    out = b""
+    for number, view in enumerate(data["bufferViews"]):
+        start = view.get("byteOffset", 0)
+        own = packed.get(number, binary[start:start + view["byteLength"]])
+        view["byteOffset"], view["byteLength"] = len(out), len(own)
+        out += own + b"\0" * (-len(own) % 4)
+    data["buffers"][0]["byteLength"] = len(out)
+    text = json.dumps(data, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(out))
+                     + struct.pack("<I4s", len(text), b"JSON") + text
+                     + struct.pack("<I4s", len(out), b"BIN\0") + out)

@@ -114,7 +114,7 @@ void main() {
 
   test('fog starts beyond 30 m, as the specs ask', () {
     expect(
-      File('docs/style.md').readAsStringSync(),
+      File('docs/style-old.md').readAsStringSync(),
       contains('starts beyond 30 m'),
     );
     expect(EngineTestScene.fogStart, greaterThan(30));

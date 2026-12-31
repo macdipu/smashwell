@@ -15,14 +15,14 @@ class HaloWish {
   bool isFrame = false;
   late SceneLook look;
 
-  /// From 0 to 1. [Halos] lowers it to what the limits of `docs/style.md`
+  /// From 0 to 1. [Halos] lowers it to what the limits of `docs/style-old.md`
   /// allow.
   double strength = 0;
 }
 
 /// Shows the light around things that glow, inside the limits of
-/// `docs/style.md`: how many, how much of the picture they cover, and that no
-/// two add up.
+/// `docs/style-old.md`: how many, how much of the picture they cover, and that
+/// no two add up.
 class Halos {
   Halos(this._renderer, {required double fovDegrees, required double aspect})
     : _halfHeight = math.tan(fovDegrees * math.pi / 360),

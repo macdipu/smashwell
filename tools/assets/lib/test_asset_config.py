@@ -1,4 +1,5 @@
-"""Tests for asset_config.py, and for style.json against docs/style.md.
+"""Tests for asset_config.py, and for the old look in style.json against docs/style-old.md.
+test_daylight.py has the new look.
 
     blender --background --factory-startup --python-exit-code 1 \
         --python tools/assets/lib/test_asset_config.py
@@ -18,7 +19,7 @@ import looks  # noqa: E402
 
 STYLE = json.loads(config.STYLE.read_text(encoding="utf-8"))
 MANIFEST = json.loads(config.MANIFEST.read_text(encoding="utf-8"))
-STYLE_DOC = (config.REPO / "docs" / "style.md").read_text(encoding="utf-8")
+STYLE_DOC = (config.REPO / "docs" / "style-old.md").read_text(encoding="utf-8")
 
 
 def section(title, level="##"):
@@ -34,7 +35,7 @@ class RealFiles(unittest.TestCase):
     def test_load(self):
         _, manifest = config.load()
         config.require_blender(manifest)
-        self.assertEqual(len(manifest["assets"]), 160)
+        self.assertEqual(len(manifest["assets"]), 177)
 
     def test_only_the_glass_of_the_button_is_glass(self):
         glass = config.material_values(STYLE, "glass_flat_whole")

@@ -62,7 +62,8 @@ void fillUsual(FakeState state) {
 }
 
 /// Draws each thing at 7, 15 and 30 m with several backgrounds, and compares
-/// its pixels with what is behind it. World 0 is Endless in a run with the seed
+/// its pixels with what is behind it. Without [hasLimits] it only says what it
+/// found. World 0 is Endless in a run with the seed
 /// of the scene. Gives the least distance of each thing.
 Future<Map<String, double>> expectStandsOut(
   OpenStage stage,
@@ -70,6 +71,7 @@ Future<Map<String, double>> expectStandsOut(
   List<int> rooms, {
   List<double> places = const [0.15, 0.4, 0.65, 0.9],
   List<double> depths = const [7, 15, 30],
+  bool hasLimits = true,
 }) async {
   stage.lookClosely();
   final found = <String, double>{};
@@ -250,6 +252,7 @@ Future<Map<String, double>> expectStandsOut(
   for (final MapEntry(:key, :value) in found.entries) {
     debugPrint('world $world, $key: ${value.toStringAsFixed(3)}');
   }
+  if (!hasLimits) return found;
   for (final MapEntry(:key, :value) in found.entries) {
     if (key.startsWith('(')) continue;
     final least = key.startsWith('edge')

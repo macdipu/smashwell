@@ -270,7 +270,15 @@ class SceneBatch extends Object3D {
       look.finish == SceneFinish.gem ||
       look.finish == SceneFinish.metal ||
       look.finish == SceneFinish.halo ||
+      look.finish == SceneFinish.scenery ||
+      look.finish == SceneFinish.sky ||
       look.finish == SceneFinish.spark;
+
+  /// Up in the turned world, towards its sun, and its light.
+  final Vector3 landUp = Vector3.zero();
+  final Vector4 sun = Vector4.zero();
+  final Vector4 sunlight = Vector4.zero();
+  final Vector4 shade = Vector4.zero();
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
     // Reading `resource` loads the shader, which must come before uniforms.
@@ -278,6 +286,10 @@ class SceneBatch extends Object3D {
     final camera = context.cameraPosition;
     material
       ..fogColor.setFrom(fogColor)
+      ..sun.setFrom(sun)
+      ..sunlight.setFrom(sunlight)
+      ..shade.setFrom(shade)
+      ..up.setValues(landUp.x, landUp.y, landUp.z, -1)
       ..camera.setValues(camera.x, camera.y, camera.z, fogStart)
       ..light.setValues(
         lightDirection.x,
@@ -326,13 +338,19 @@ class SceneBatch extends Object3D {
             cull == CullMode.backFace &&
             !_nearSideOnly(unit.look);
         if (!placed) {
+          var last = 0;
           for (var i = 0; i < list.length; i++) {
             // Parts of the other pass shrink to nothing here.
             final drawn = unit.draws(list[i], seeThrough: seeThrough);
+            if (drawn) last = i;
             _fade.x = drawn ? list[i].fade : 0;
             material.vertexShader
               ..setMatrix4(_modelKeys[i], drawn ? list[i].matrix : _hidden)
               ..setVector4(_fadeKeys[i], _fade);
+          }
+          // Hidden parts at the end cost nothing.
+          if (unit.surface case final RawSurface joined) {
+            joined.showParts(last + 1);
           }
         }
         material.color.setColor(unit.look.color, unit.look.color.a);
@@ -376,7 +394,14 @@ class SceneBatch extends Object3D {
             middle.z,
             ModelShape.haloReach / unit.radius,
           );
-      case SceneFinish.matte || SceneFinish.spark:
+      case SceneFinish.scenery:
+        final land = unit.look.land!;
+        material
+          ..detail.setColor(land.second, 0)
+          ..edgeColor.setColor(land.glow, 0)
+          ..landThird.setColor(land.third, 0)
+          ..up.w = land.hazeShare ?? -1;
+      case SceneFinish.matte || SceneFinish.spark || SceneFinish.sky:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;

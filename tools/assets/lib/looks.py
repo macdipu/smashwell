@@ -9,7 +9,7 @@ tests that many seeds against the limits in style.json. After a change of the st
     python3 tools/assets/lib/looks.py --write-values
 
 writes the worlds again that a test on each side compares with its own. The rules and ranges are in style.json
-under `openWorlds`, and in words in docs/style.md. Those under `standOut`, `screens` and
+under `openWorlds`, and in words in docs/style-old.md. Those under `standOut`, `screens` and
 `endless` belong to the walled well, until the open kits replace it.
 """
 

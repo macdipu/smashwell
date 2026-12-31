@@ -42,6 +42,7 @@ Events: `BallThrown`, `BallExploded`, `PaneCracked`, `PaneBroken` (with released
 
 - Data uses depth as positive metres going down.
 - The render layer uses `y = -depth`. Convert in one place only.
+- In the turned world only the land has another up, see "The turned world". `SceneSpace` works that out too.
 - Every 1,000 m, move the scene back towards the origin to avoid precision errors. Depth in `core` is not changed.
 
 ## Physics
@@ -89,6 +90,8 @@ final sim = WellGameSim(
 Both loaders take the texts of the files by name. `w01_room.json` is not a segment, so leave it out. Keep one `RoomBuilder` for all runs, and make a new `RunRooms` for each. The look of a room of Endless follows from the seed of the run and `room` in the state, see "Endless worlds" below. `GameRuns.seedOf` gives that seed to `WellView`, the screens and the save.
 
 ## Kits of open worlds
+
+**Changing in stage R.** The turned world below takes the place of this section, world by world from T063 on. Until then the game shows what is described here.
 
 The code is in `lib/render/open_world/`. `Surroundings` draws everything around the play zone: an open world from its kit, and the walled well for every world without one. Glass, gems, balls and obstacles are drawn by the same code in both.
 
@@ -202,12 +205,12 @@ In an open world the ball mirrors a pale haze, 75% of the way to white. With the
 - **Free space:** landmarks and props stay 4 m from the axis (`KitPiece.freeMetres`). Only frames are nearer. The rim of a rotating pane reaches 3.45 m and the blades of an iris 3.49 m.
 - **Frames** hang around the axis, never around the pane, and do not turn with it. The open side points to the strip that a rotating pane leaves free. Doors and rods have one too. Of linked panes only the first has one.
 - **Limits:** up to 18 frames in 3 draw calls, 64 points in 2, 8 halos, and pieces up to 48 m away. `Allowance` counts triangles up to 30,000. Props come last, so they give way first.
-- **Halos:** the share of the picture, the overlap and the distance follow `docs/style.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
+- **Halos:** the share of the picture, the overlap and the distance follow `docs/style-old.md`. Around a frame of the usual size, the limit of 20% of the picture hides the halo nearer than about 18 m.
 - **Borders:** walls end where an open world begins. Fog and the shares of light change over the first 3 s of a room. Between two walled worlds the fog changes at once, as before. From one open world to the next, both far grounds go into the haze at the border.
 
 ### Endless worlds
 
-Each room of Endless is a world of its own, by "Endless worlds" in `docs/style.md`.
+Each room of Endless is a world of its own, by "Endless worlds" in `docs/style-old.md`.
 
 - **`EndlessWorld.of(seed, room)`** in `endless_world.dart` works out all of it: the kits, the colours of its open place, and those of its walled well. It is `endless_world` and `endless_open` of `tools/assets/lib/looks.py` in Dart. Python is the truth. Its numbers come from `style.json` through `endless_data.dart`, which a test compares and can write again. The random generator is that of the project.
 - **Both give the same worlds.** `tools/assets/lib/endless_values.txt` holds 138 worlds that `looks.py --write-values` wrote, and tests in Python and Dart compare them. 40,000 more were compared once with `--dart-define=ENDLESS_VALUES=<file>`.
@@ -234,6 +237,84 @@ If a kit fails, or is not there when its world comes into view, the world is wal
 
 When the view of a run goes, all kits are freed except that of the world where runs begin. The app takes the view away at the end of a run, so otherwise Play again would read that kit anew.
 
+## The turned world
+
+Built in T061 from "The turned world" in `docs/open-worlds.md`, behind a switch. The default game does not use it, and its pictures stayed the same byte for byte.
+
+```
+flutter run --enable-flutter-gpu --dart-define=TURNED=true --dart-define=SLOPE=5
+```
+
+`SLOPE` goes from 0 to 10 degrees. `SEED` and `WORLD` work with it. The switch also works in a release build, for a phone. In tests, give `turned` to `WellView` or `WellScene`. All worlds have the same plain land until T063.
+
+The code is in `lib/render/turned_world/`:
+
+| File | Holds |
+| --- | --- |
+| `turned_style.dart` | All colours, the slope, the sun and the haze of a place, as data. The values of T060 go here |
+| `turned_kit.dart` | What a kit has: grounds, backdrops, pieces, holders of panes |
+| `stand_in_kit.dart` | Plain shapes made in code. They go when T062 is in the game |
+| `turned_place.dart` | Where everything stands |
+
+### What is turned
+
+- **Only the land.** `ScenePart.slope` leans a part, so that y of its file is up in the land and -z is ahead. `SceneSpace.leanOf` and `fromLand` are the one place that knows how. Camera, glass, gems, balls and `slopeAt` do not know of it. A test plays 240 runs twice with the same taps and compares every aim, event, ball and tilt of the camera.
+- **What falls apart** falls by `PictureGravity`: at a slope `s`, `cos s` of gravity goes to the bottom of the picture and `sin s` along the flight. That holds for glass, pieces of gems, rods and doors. Balls keep the path of the rules.
+
+### Where things stand
+
+- **Sky:** one face, 960 m ahead, with the finish `sky`. It is drawn last of all solid things, so it costs a pixel only where it is seen. At the horizon it has the colour of the haze.
+- **Backdrops:** rows of mountains around the eye. They move with the camera and turn slowly to the sides by up to 6 degrees, so that they do not stand still. Haze lies over their foot by their height above the horizon, not by distance. It also hides where the ground ends.
+- **Ground:** pieces of 80 m, 5 at a time, which reach at least 320 m. They lie along the flight, 12 m below it, at any slope. So they always join, and only what stands on them is upright. None is the same as the one before it, and half of them have half a turn.
+- **Pieces:** by number, as in "Where things stand" above. Each kind is one group with one draw call. A new one appears further away than the end of the haze, and an old one goes when it is behind the camera. The renderer reads the height of the ground from its model.
+- **Free middle:** nothing but a holder is nearer to the axis than 4 m. Tall pieces go further out by themselves.
+- **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one, and the others get none when it is gone. One pane after the other has the next of three kinds: a gate, a mast on the left and a mast on the right. Each run begins with the first, so the same run has the same ones. Doors and rods always have the gate and do not count. They come into view over 14 m, just before the pane.
+- **Haze:** all of it at 240 m, and 60% more in the middle of the picture, behind far panes. Glass, gems and balls keep their own fog from 34 to 64 m, in the same colour.
+- **Finish `scenery`:** the four slots and the baked shadow of `land`, lit by a sun and by a light in the shade. Green of `COLOR_0` is not used.
+
+### Cost and budget
+
+Measured in the fullest Calm room, with all pools full and four explosions. This is a count and says nothing about frames per second:
+
+| Part | Draw calls | Triangles |
+| --- | --- | --- |
+| Sky | 1 | 2 |
+| Backdrops | 2 | 378 |
+| Ground | 5 | 3,360 |
+| Pieces | 4 | 3,956 |
+| Holders, some of them fading in | 5 | 1,136 |
+| **All land at once** | **17** | **8,832** |
+| **All of the picture** | **157** | **36,768** |
+| The same room in w02 as it is now | 192 | 54,568 |
+| Only its land | 46 | 26,190 |
+
+So the play zone needs about 140 calls and 28,000 triangles by itself. Proposed limits for the rest:
+
+| Part | Draw calls | Triangles | See-through layers over a pixel |
+| --- | --- | --- | --- |
+| Sky | 1 | 2 | 0 |
+| Backdrops | 2 | 1,000 | 0 |
+| Ground, 5 pieces | 5 | 6,000 (1,200 each) | 0 |
+| Pieces, up to 8 kinds with all their copies | 8 | 10,000 | 0 |
+| Holders, 3 kinds, at most 24 copies drawn | 6 | 3,000 (125 each) | 1 while fading in |
+| **Land** | **22** | **20,000** | |
+| Weather | 4 | 2,000 | 2 |
+| Effects of T070 to T081 | 12 | 3,000 | 2 |
+| **All with the play zone** | **178** | **53,000** | |
+
+This leaves 22 calls and 7,000 triangles. The halos, points and large landmarks of the old open worlds give way for it: they cannot be added to this land. A group draws its copies up to the last one in use, also hidden ones before it. Pieces take their places in turn, so count all of their copies.
+
+**Holders, for T062:** at most 125 triangles each, in three kinds. A kind is drawn twice while one of its copies fades in, so what counts is copies drawn, not holders in view. In 72 runs through all 24 worlds there were at most 15 holders in view, 6 of one kind and 19 copies drawn (2,375 triangles at 125 each). A test allows 24, which is the 3,000 of the table. Holders should be thinner than those that stand in now, which have 48 and 64 triangles and look heavy near the camera.
+
+If a phone is too slow, effects go first, then weather, then pieces far up the slopes. Holders and ground stay. Pixels may matter more than calls, because land and sky now fill the picture. Only a phone can show that.
+
+### Known problems
+
+- **Pale glass by day.** With the plain colours in this file, the edge of flat glass has 0.08 to 0.09 at 7, 15 and 30 m, and needs 0.25. The ball has 0.14 to 0.16 and needs 0.22. Feather has 0.04 to 0.09 and a free ball 0.09. Amber, jade, star, Burst and Rain have at least 0.19 and need 0.14. Those were limits of the older looks. The new ones are in `limits` under `daylight` in `tools/assets/style.json`: glass 0.25 in a picture (`glassInPicture`), ball and free ball 0.3, power-ups 0.25, and a gem 0.1, with a rim of 0.35 where it is under 0.15. `turned_world_test.dart` only prints what it measures, because it calls `expectStandsOut` with `hasLimits: false`. T063 must turn the limits on, with these new numbers, before the switch goes.
+- **Six panes in a row** no longer look like a tube, because land and sky are around them. But their round rims still lie inside each other, and that comes from the rules.
+- **Borders of worlds.** The land goes on without a change. Another slope, kit or colour behind a border needs the haze or cloud of `docs/open-worlds.md`. Draw only one land at a time there, or the budget does not hold.
+- At a slope of 10 degrees a wide empty band of haze lies between the ground and the mountains.
+
 ## flame_3d
 
 Known from its [package page](https://pub.dev/packages/flame_3d): it is experimental, needs Flutter 3.47 or newer, uses Flutter GPU and Impeller, was tested on Android, and advises against production use. During development, run with `flutter run --enable-flutter-gpu`.
@@ -258,6 +339,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | `metal` | Mirrors a made-up sky that is brightest at the horizon, a dark line, `mirrorColor` below it and one lamp, with a light rim |
 | `gem` | Two lamps give each facet its own brightness, three more make facets flash as it turns, and a line cuts each facet in two. The line of sight bends at each facet, so the small glow at its middle shows in another place in each. All facets get brighter with depth, by 0.005 of the way to the full colour for each metre and at most 0.2, so that a far gem stands out while its facets still differ. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
 | `land`, `halo` | Only in open worlds, see "Kits of open worlds" |
+| `scenery`, `sky` | Only in the turned world, see there |
 
 **Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. All other worlds, also 13 to 24, use the shapes of world 1 in their own colours until they have an open kit. Each room of Endless has the colours that its seed gives, see "Endless worlds" above. The wall texture is not used.
 
@@ -275,7 +357,7 @@ They use the finish `spark`: white in the middle, `edgeColor` towards the tips, 
 - **Reduced motion** keeps the pieces, like shards, because they show what broke.
 - **Contrast in the walled wells:** with their own shapes, jade and star have up to 0.05 less than with the amber shape, and `_gemLimits` in `well_scene_test.dart` was lowered for these two. The needed 0.14 was measured for all gems in worlds 1 to 12 at 1080 px, 7 m away, alone and with flat glass 1.5 m above or below, in 24 turns and 12 places. Only jade in w07 was under it, with 0.128 under glass. It now has a white rim there and 0.171. The lowest others are jade in w01 and w12 with 0.149. The rule is `gemRim.also` in `style.json`: a gem also gets the rim if it is under 0.15 from the walls as the game shows them. A test measures jade in w07 under glass.
 
-The fullest Calm room of w02, with every pool full and four explosions, takes at most 192 draw calls and 55,168 triangles with glass flying, and 189 and 50,630 with pieces of gems and their rims instead. With four explosions at three panes and then eight jade gems broken one step apart, which no real room does, it takes exactly 200 calls. The limits are 200 and 60,000, so nothing more can be added to such a frame.
+The fullest Calm room of w02, with every pool full and four explosions, takes at most 192 draw calls and 54,568 triangles with glass flying, and 189 and 49,130 with pieces of gems and their rims instead. With four explosions at three panes and then eight jade gems broken one step apart, which no real room does, it takes exactly 200 calls. The limits are 200 and 60,000, so nothing more can be added to such a frame.
 
 **Burst and Rain (T035c).** The test room is `powerUpRoom` in `test/render/well/obstacle_room.dart`, and the game never plays it.
 

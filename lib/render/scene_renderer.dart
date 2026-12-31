@@ -2,6 +2,7 @@ import 'dart:typed_data' show Uint8List;
 import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/widgets.dart' show Widget;
+import 'package:smashwell/render/land_mesh.dart';
 
 /// Draws the well. Nothing outside `lib/render/` may know which engine is
 /// behind it, and no engine type appears in this file.
@@ -37,6 +38,18 @@ abstract interface class SceneRenderer {
   /// models: they are gone when nobody holds them. Give them
   /// [SceneFinish.land].
   Future<List<SceneModel>> readLand(List<Uint8List> files);
+
+  /// Makes one part from [mesh], for simple land that has no file. Give it
+  /// [SceneFinish.scenery]. Like those of [readLand], it is not kept.
+  SceneModel landShape(LandMesh mesh);
+
+  /// Makes a surface that fills the picture behind everything else. Place it
+  /// where the camera is and give it [SceneFinish.sky].
+  SceneModel sky();
+
+  /// The light and the haze on [SceneFinish.scenery] and [SceneFinish.sky]. The
+  /// colour of the haze is that of the fog.
+  void setDaylight(Daylight light);
 
   /// Sends the shape of [model] to the GPU now instead of when it is first
   /// drawn. With more than one of [copies], what [addGroup] needs for that many
@@ -146,6 +159,13 @@ abstract interface class SceneModel {
   /// Its `up` is in metres above the origin of the file. That is 0 for all
   /// shards of glass, but not for the pieces of a gem.
   ({double x, double up, double z}) originOf(int part);
+
+  /// How high above its origin it reaches, and how far from the upright line
+  /// through its origin.
+  ({double height, double radius}) get reach;
+
+  /// How high its surface is at a place, seen from above, or null beside it.
+  double? heightAt(double x, double z);
 }
 
 /// One shape on screen that moves by itself.
@@ -167,6 +187,14 @@ abstract interface class ScenePart {
   void moveTo({required double x, required double depth, required double z});
 
   void turnTo({required double x, required double y, required double z});
+
+  /// Makes the part stand in the turned world, where the flight goes down by
+  /// this angle in radians below the horizon: y of its file is up in that land
+  /// and -z is ahead. [turnTo] then turns it before it is leaned. Null, as at
+  /// the start, for things of the play zone: y of their file is against the
+  /// flight.
+  double? get slope;
+  set slope(double? value);
 }
 
 /// A part that can be reused for something else.
@@ -215,6 +243,48 @@ enum SceneFinish {
   /// Soft light that is added to what is behind it. Its strength is the fade of
   /// the part. Only for [SceneRenderer.halo].
   halo,
+
+  /// The ground and the things of the turned world, in the light of
+  /// [SceneRenderer.setDaylight]. Its corners say the same as those of [land],
+  /// but no light of glowing things falls on it.
+  scenery,
+
+  /// Goes from the colour of the fog at the horizon to [SceneLook.color] high
+  /// up. Only for [SceneRenderer.sky].
+  sky,
+}
+
+/// The light of the turned world. See "The turned world" in
+/// `docs/architecture.md`.
+class Daylight {
+  const Daylight({
+    required this.slope,
+    required this.sunHeight,
+    required this.sunTurn,
+    required this.sunlight,
+    required this.shade,
+    required this.hazeEnd,
+    required this.calm,
+  });
+
+  /// How far the flight goes down below the horizon, in radians.
+  final double slope;
+
+  /// How high the sun is above the horizon, and how far to the right of the
+  /// way ahead, in radians.
+  final double sunHeight;
+  final double sunTurn;
+
+  /// What the sun adds to the colour of a face that it shines straight on, and
+  /// the light on faces that it does not reach. Together they should be white.
+  final Color sunlight;
+  final Color shade;
+
+  /// All is haze from this many metres on.
+  final double hazeEnd;
+
+  /// How much more haze the middle of the picture gets, from 0 to 1.
+  final double calm;
 }
 
 /// Colour of a surface. Colours come from the style file, not the GLB, because
@@ -306,7 +376,8 @@ class LandColours {
   final Color received;
 
   /// How much haze lies over the far ground, from 0 to 1. Null for things that
-  /// get more of it with their distance.
+  /// get more of it with their distance. For [SceneFinish.scenery] it is that
+  /// over the highest parts of a backdrop.
   final double? hazeShare;
 }
 

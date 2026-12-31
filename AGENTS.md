@@ -1,6 +1,6 @@
 # Smashwell: rules for every agent
 
-Smashwell is a portrait 3D arcade game for Android. The player falls down a glass well, taps to throw balls, and breaks glass before hitting it. Balls are both ammo and life.
+Smashwell is a portrait 3D arcade game for Android. The player flies forward through open worlds, taps to throw balls, and breaks glass before hitting it. (Until stage R is done, the game still shows a fall down a glass well.) Balls are both ammo and life.
 
 Stack: Flutter 3.47 or newer, Flame, flame_3d 0.3.2 (pinned), Dart, Blender Python for assets.
 
@@ -22,6 +22,7 @@ If `docs/handoff/README.md` exists, read it first: it says where the last sessio
 | `docs/levels.md` | Worlds, rooms, obstacles, fairness, level file format |
 | `docs/architecture.md` | Code layers, interfaces, engine limits |
 | `docs/ui.md` | Screens, flow, display rules |
+| `docs/open-worlds.md` | The plan for real open worlds: view, places, weather, effects |
 | `docs/style.md` | World colours and shapes |
 | `docs/assets.md` | Blender pipeline, asset list, limits |
 | `docs/audio.md` | Sounds, music, vibration |
@@ -36,7 +37,7 @@ If `docs/handoff/README.md` exists, read it first: it says where the last sessio
 | `tools/assets/` | Blender scripts |
 | `tools/check.sh` | Format, analyze and test in one command (made in task T001) |
 
-If two specs disagree, the more specific file wins: `gameplay.md` for rules, `levels.md` for levels, `assets.md` for assets. Record the conflict in `docs/decisions.md`.
+If two specs disagree, the more specific file wins: `gameplay.md` for rules, `levels.md` for levels, `assets.md` for assets, and `open-worlds.md` for the look until T060 has rewritten `style.md`. Record the conflict in `docs/decisions.md`.
 
 ## Hard rules
 

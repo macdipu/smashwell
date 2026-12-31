@@ -1,5 +1,146 @@
 # Screens
 
+**Coming in stage R:** the plan below (T064), and a quality setting of low, medium and high with a switch for each effect in Settings (T066). Until T064b and T064c are built, the rest of this file describes the app. After it, T064b rewrites "Look of the screens".
+
+## Plan: screens that belong to the open worlds
+
+The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. They also said yes to the pictures of T064a.
+
+**Idea:** the world is the screen. The open place comes first, and buttons look like things from it: a wooden sign with snow on top in the snow village, a lantern board by the lake.
+
+| Screen | Design |
+| --- | --- |
+| Home | Full view of the place last reached, with sky, far land and slow weather. Name at the top, best distance, one large Play sign in reach of a thumb, World select and Settings as small round buttons with a word |
+| Playing | Almost empty. Balls and distance on one small plate at the top, pause at the top right, power-up at the bottom right |
+| World select | A path to scroll along, with a small picture of each place. Places not reached are in fog, with a lock and the word "Locked" |
+| Paused | The world stays visible and calm. Resume is the main button, below it Restart, Home and the switches |
+| Game over | The distance in large numbers, then best distance and the place reached. Play again is the largest button |
+| Settings | Simple rows with large switches, and the picture quality |
+
+- **Changes with the world:** background, weather, colours, and material and outline of the main button.
+- **Never changes:** where things are, the text font, the icons and all display rules of this file.
+- Every text lies on a solid plate with at least 4.5 to 1, on snow, at night and with large text.
+- No heavy effect runs behind a menu. Weather there is a few points, and reduced motion stops it.
+- What the player reads is distance, not depth, with the same numbers.
+
+**The owner's brief for screens** (2026-12-31, to be kept in mind in all work on screens). Gameplay, controls and scoring stay unchanged. Where it differs from the plan above, the brief counts.
+
+- **Look:** bright, clean, cheerful low-poly winter village, not photorealistic. Warm sun, soft blue shadows. This is w01; the other worlds use the same shapes of plates and buttons in their own material and colours.
+- **Playing:** ball count top left, distance top centre, pause top right, streak ("combo") text. The middle stays clear for aiming. The power-up button stays bottom right.
+- **Screens:** Home, Paused, Game over and Settings, all inside the safe area.
+- **Parts:** frosted-glass panels, rounded corners, dark outlines, gold accents, snow caps on buttons, one bold rounded font whose licence allows commercial use.
+- **Movement:** buttons squash on a tap, panels slide in, numbers count up. Reduced motion turns these off.
+- **Gems** broken in play fly into the ball counter as a picture only. The count itself changes at once, as the rules say.
+- **Settings:** effects quality, shake, flashes, sound and vibration, each by itself, beside music and reduced motion.
+- Effects never hide glass or targets.
+- **Frosted glass is imitated:** a nearly solid, pale plate with a frosty edge. A live blur of the 3D picture costs too much, and text needs 4.5 to 1.
+
+**Settled by the owner:** no slow motion, but a short glow and a sound of its own at a new combo level. The order is scenery, glass break, gems, in-game screen, menus, world effects. The word on the screen is "Combo"; the rules still call it streak. The font is Nunito Black.
+
+**The 12 effects of `docs/open-worlds.md` on screens** (the owner asked on 2026-12-31 to keep them in mind here). Buttons, signs and Home are pictures rendered by our scripts, so most effects are baked in there and cost nothing while a screen is shown. T064a shows them in its pictures.
+
+| Effect | On screens |
+| --- | --- |
+| 1 Noise, 2 normal maps | Baked: grain, dents and carved edges on signs and plates. Never behind small text |
+| 3 Roughness | Baked: ice and glass shine, wood and cloth do not |
+| 4 Ambient occlusion, 6 soft shadows | Baked: soft shade under signs and in their corners, so that they stand in the place |
+| 5 Sky light | Baked: signs have the sun and sky colour of their world. Warm evening only in evening worlds |
+| 7 Reflections | Baked in the pictures of Home, only in worlds with water or ice |
+| 8 Inner glow | Baked: snow on a sign, paper, wax, leaves |
+| 9 Particles | Live, a few points: weather above Home, and a small puff in the material of the sign when Play is tapped |
+| 10 Light beams | Baked in the pictures of Home, where the place has a lamp or low sun |
+| 11 Motion blur | None. Menus are still |
+| 12 Colour grading | The same colours as the world. Text and its plate are left out, so their contrast stays as measured |
+
+- The switches and the quality setting (T066) act on the running game and on the live points of screens. Baked pictures stay the same in all settings.
+- A sign is cut into ends and a middle, so that it grows with its text and its ends keep their shape.
+- Button pictures of all worlds share the limits of `docs/assets.md`. T064a proposes their size and the total for 24 worlds.
+
+## Parts and measures of the new screens (T064a)
+
+**The owner said yes on 2026-12-31.** The font is Nunito Black instead of the Roboto in the pictures, and World select gets a path or map as its icon instead of the planet. The pictures show it: Home, Playing, World select, Paused, Game over and Settings in w01, Home in w14, and a sheet of the parts. `tools/assets/preview_screens.py` draws them, with parts from `preview_screen_parts.py` and places from `preview_screen_places.py`. They are drafts, not assets. All sizes are in dp, for a screen of 360 x 780.
+
+**One idea:** every button is a clean plate with something of its world lying on top. In the snow village that is snow, in the paper town a folded paper awning. The main button is a thing of the place: a wooden sign, a long paper lantern. Shapes, places and icons are the same in all worlds.
+
+| Part | Look | Size |
+| --- | --- | --- |
+| Main button | w01: wood with a golden edge, deep snow on top, cream text. w14: a lit paper lantern with dark lids and gold, dark text. One on each screen | 262 to 290 wide, 86 high without its snow. Never under 170 wide. Text 29 to 34 |
+| Quiet button | Pale plate, corners of 18, a darker lower lip of 5, an icon of 24 and a word, a cap on the upper edge | At least 140 x 50, text 16 to 17 |
+| Round button | The same as a circle. The power-up one is gold | 52, power-up 72 |
+| Plate | Solid pale frost, nothing shows through: light above, a little bluer below, a white edge of 2 inside, two pale stripes, corners of 22 to 28. A cap on large plates only | Screen width less 16 on each side |
+| Switch | Gold with the knob at the right when on, grey-blue with it at the left when off, always with the word On or Off | 56 x 32, the whole row of 56 can be touched |
+| Choice of three | One bar with three fields, the chosen one gold | 48 high |
+| Counters | Ball picture and count (30), and the distance (22), each on a pill. With 5 balls or fewer: red number and a red ring around the ball | 52 high |
+| Combo | A gold pill under the distance: "Combo ×2" and 8 dots to the next level. Only while there is a streak | 34 high |
+| Name | Two rows of thick letters with a dark line. Ice with snow on it in w01, lit amber in w14 | 322 wide, 250 on a small phone |
+
+**Colours**
+
+| | w01 | w14 |
+| --- | --- | --- |
+| Plate, above and below | #F6FAFE, #DCE9F6 | #F3E9F7, #D5C6EA |
+| Lower lip | #A9C3DD | #9C86C4 |
+| Text, quiet text | #10263B, #38506A | #26123F, #4B3569 |
+| Text on the main button | #FFF6E3 | #3A1238 |
+| Switch off | #B4C6D8 | #B4A6CE |
+| Dark line, 2.5 wide | #0E2233 | #150C2E |
+| Veil over the world behind a menu | #BCD6EE | #3A2654 |
+
+The same in all worlds: gold #F5B52E with its lip #B97A10, and red #B3122A for few balls. The other 22 worlds get their colours in `style.json` after the yes, with a check of the contrast.
+
+**Where things are**
+
+- Safe area in the pictures: 34 at the top, 24 at the bottom. The app takes the real one of the phone.
+- Home: name, best distance, open view, main button with its middle at 80% of the height, then Worlds and Settings side by side. The small round buttons of the plan became wide ones, because their words need a plate.
+- Playing: counters and combo end at 135 from the top. The way in the middle stays free. The distance is in the middle of the screen as long as it fits there. Beside three-digit balls a long distance moves to the right. With large text the count grows by at most 15%, and the distance as far as there is room.
+- World select: a snowy path from the first world, at the bottom, up into the fog. A locked world is pale and has a lock and the word "Locked". A gold ring and a ball mark the world where the last run ended.
+- Paused: 42% veil over the still game. Game over: the same veil, the distance at 72, and smaller if it is long. Settings: 55% veil over the picture of Home, and "Single effects" opens a page of its own (T066), which is not drawn yet.
+
+**Movement**
+
+- Tap: the button gets 8% lower and 4% wider, sinks by 3 and gets 7% darker, in 0.08 s, and springs back in 0.15 s. This is a transform of the same picture.
+- Plates slide in from below in 0.25 s. Numbers count up in 0.6 s.
+- A gem flies to the ball counter in 0.45 s, on a curve around the middle and beside the combo, with 2 sparkles at a time. The count is already right when it starts.
+- Reduced motion turns all of it off.
+
+**Picture or drawn by Flutter**
+
+| Part | How | Size in pixels | Measured |
+| --- | --- | --- | --- |
+| Main button of a world | Picture, cut into two ends of 252 and a middle. Its shadow is in it | 900 x 408 | 20 to 23 KB |
+| Cap for quiet buttons, for large plates, for round buttons | 3 pictures. The first two are cut into ends and a middle | 516 x 120, 1050 x 156, 216 x 120 | 27 to 34 KB together |
+| Name of a world | Picture | 990 x 570 | 66 to 74 KB |
+| Small picture for World select | Picture | 400 x 400 | About 10 KB, estimated for real pictures. The flat sketches have 3 to 4 KB |
+| Picture of Home | Picture, with the effects baked in | 1080 x 2340 | 121 to 197 KB |
+| Gem and ball | Pictures, one each for all worlds | 120 x 120 | 7 KB together |
+| Plates, pills, switches, choice, path, dots, veil, sparkles, all text | Drawn by Flutter and painted once into a picture where they are above the game | | 0 |
+
+- As WebP with quality 82, this is about 0.14 MB for each world beside its picture of Home, so **about 3.4 MB for 24 worlds**. The pictures of Home stay under the 7.2 MB that `docs/assets.md` already plans for them. All assets together then have about 40 MB of the 45 MB.
+- Only the parts of the world on the screen are in memory. The largest are the picture of Home with 10 MB and the name with 2.3 MB.
+- The limits for calm, dark parts in the picture of Home in `docs/assets.md` are no longer needed, because all text has its own plate. T064b changes that rule.
+
+**Font:** the pictures use Roboto Black from the Flutter SDK (Apache licence 2.0, its file lies beside it), with a line of the same colour and round joins around each letter. Flutter can draw that too. No font of macOS is in any picture. A truly round font would suit better, but has to be downloaded, which the owner must allow. Candidates, licences from memory and **not checked**: Nunito Black and Baloo 2 ExtraBold, both SIL Open Font License 1.1. After a change of font all widths have to be checked again, and the name rendered again.
+
+**Icons** are those of the game, shown with thicker lines to go with the letters: about 20 instead of 14 of their 192 pixels. They have to be made again that way.
+
+**Measured in the finished pictures:** each text against the least favourable pixel behind it, with 4.5 to 1 as the limit.
+
+| Screen | Least contrast | Where |
+| --- | --- | --- |
+| Home w01 | 5.4 | Play |
+| Playing | 9.1 | Combo |
+| World select | 6.9 | The note below the title |
+| Paused | 5.4 | Resume |
+| Game over | 5.4 | Play again |
+| Settings | 6.8 | The word Off |
+| Home w14 | 7.5 | Play |
+| Home w14 with text of 130% | 6.7 | Play |
+
+- Smallest thing to touch: 52 x 52, and 96 x 48 in the choice of three. Smallest text: 13.
+- Home and Playing also pass on 720 x 1280 and with text of 130%. Playing passes with 104 balls and 38,124 m. "Clockwork Drop" fits in World select and "Lagoon Lanterns" in Game over.
+- Not checked: the other screens with text of 130% or on a small phone, where they have to scroll, the 22 other worlds, and anything on a phone.
+- **Names of worlds** in the pictures are the proposals of `docs/style.md`. The names in the app are still the old ones.
+
 ## Flow
 
 - Home -> Playing, World select, Settings
@@ -32,7 +173,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
+The look is "Light in the dark" (`docs/style-old.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
 
 - **World last reached:** the world in which the last finished run ended, also if an earlier run got deeper. It is in the save as `worldReached`; before the first run, and in a save without it, it is 1. Home, Settings and its pages use it. The counters use the world that the run is in. Game over uses the world where its run ended and shows its name. A run that broke down does not change the saved world.
 - **Picture of Home:** `assets/home/wNN_home_01.webp`. A world has one only if it is in `ScreenLook.worldsWithHomePicture`. Without one, or if it cannot be loaded, the app draws the first landmark flat, in the colours of the style file.

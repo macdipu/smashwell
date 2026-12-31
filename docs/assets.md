@@ -32,7 +32,9 @@ The kit of a world also has a list of facts for the renderer, such as `w07_kit.j
 
 ## Kit of an open world
 
-What each world has is in `docs/style.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
+**Changing in stage R.** Kits for the forward view need other shapes and budgets, which T061 settles. What each world has is in `docs/style.md`. This section describes the kit of w02 as it is.
+
+What each world has is in `docs/style-old.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
 
 | Part | Triangles at most | In view | Size and place |
 | --- | --- | --- | --- |
@@ -50,7 +52,7 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
-- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
+- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style-old.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
 - **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Behind the buttons this holds for every pixel. Behind the name 0.2% of the pixels may be stars, up to 0.5. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
 - **Limits that `check.py` adds:** the far ground is at most 20 m from its lowest to its highest point. The radius of a halo is at most 8 m. At most 5% of the area of a model may face down so steeply that no camera angle shows it.
 - **Checked by eye only:** that nothing important is in the outer 12% of Home, and that no single closed glowing shape in play is 0.6 to 1.2 m wide, because it would look like a gem.
@@ -60,7 +62,7 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 
 A kit needs one module, colours, and entries in the manifest. The scripts and rules stay as they are.
 
-1. Read the world's row in `docs/style.md` and its entry in `style.json`: landmarks, props, frame, `glowParts`.
+1. Read the world's row in `docs/style-old.md` and its entry in `style.json`: landmarks, props, frame, `glowParts`.
 2. Add `kitColours` to its entry in `style.json`, three colours for `ground` and three for `near`. The loader stops if a gem, power-up, the ball or glass does not stand out in front of one of them.
 3. Add a line to `KITS` in `tools/assets/lib/kits/__init__.py` with the numbers of landmarks and props. The names, the rules in `check.py` and the entries that the manifest needs all follow from it.
 4. Write `tools/assets/lib/kits/<world>.py`, like `w02.py`. It has:
@@ -88,6 +90,40 @@ What to know when drawing:
 - A stem that goes on needs `flat_ends=True`, the same radius, place, light and shade at both ends, and `shape.same` for the normals.
 - Put triangles where the outline is: a cap has more points on its rim than in its middle.
 - Nothing in the picture of Home may be bright where the name and buttons go. Keep fireflies out of both, with `scene.down`. Stars may only be behind the name.
+
+## Land of the turned world
+
+What the forward view flies over, one land for each world. Only w01, the snow village, is made so far. The budgets come from "The turned world" in `docs/architecture.md`. It replaces the closed walls and, later, the kits of open worlds.
+
+| Part | Files of w01 | Triangles at most | Size and place |
+| --- | --- | --- | --- |
+| Ground | `w01_ground_01` to `03` | 1,200 each, 5 in view | 80 m long, 220 m wide. The middle at usual height is 0, which is 12 m below the flight. Both ends are the same line, also after half a turn, with the same light |
+| Backdrop | `w01_far_01`, `02` | 600 each, 1,000 together | Seen from the camera, which is at 0. At least 38 degrees to each side. Its lower edge is at most 2.8 degrees up, where all is haze |
+| Piece | `w01_piece_01` to `08` | 300 each, 10,000 with all copies | Foot at 0, a little of it below. At most 22 m high and 32 copies |
+| Holder | `w01_hold_01` to `03` | 125 each | Middle of the pane at 0. Touches its rim at 2 to 4 places, stays out of it, and has a foot of snow 12 m below. Goes 17 m down |
+| Facts | `w01_place.json` | | Says how the game puts all this together |
+
+- **Axes:** y up, the way ahead along -z, in metres. All models of a land have at most 330 KB together.
+- **Free middle:** no ground and no piece comes nearer than 4 m to the flight, wherever the game puts it.
+- **Nothing pops up:** `(copies - 2) * metresApart - 10` is at least 240 m, where the haze ends.
+- **`COLOR_0`:** red is the baked shade, 0.2 to 1. Blue is the colour slot: 0, 1/3 and 2/3 for lit colours, 1 for one that is shown as it is, such as ice or a lit window. Alpha is 1. Green is how far a corner may sway: 1 at the free end of a flag or scarf, 0.5 on the bell, 0 elsewhere. The shader does not read green yet.
+- **Flat shades** come from corner normals. `glb.pack_colours` keeps the colours in bytes, which saves 4 bytes a corner.
+- **Colours** are those of the world in `daylight` of `style.json`, in tones that it allows. Another colour is only for things less than 1 m wide, such as a scarf.
+
+`w01_place.json` has the number of `grounds` and `holders`, `light` (`sunlight` and `shade`), `paints` (four colours for `ground`, `hold` and each other model), `backdrops` (`leastHaze`, `sway`) and `pieces` (the fields of `TurnedPiece`). `lib/land_facts.py` writes it from `style.json` and `lib/lands/w01.py`, so change it there.
+
+To add a world, add a line to `LANDS` in `lib/lands/__init__.py`, write `lib/lands/<world>.py` like `w01.py`, add the entries to `manifest.json`, and correct the count in `test_asset_config.py`. Then build, check and look:
+
+```bash
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/make_land.py -- --world w01 --part all --out build/assets
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/check.py -- w01_ground_01 w01_piece_01 w01_hold_01 w01_place
+blender --background --factory-startup --python-exit-code 1 \
+  --python tools/assets/preview_land.py -- --world w01 --at 330 3600 3300 --sheet
+```
+
+`preview_land.py` puts the land together as the game does, with the same places, copies, light and haze, and prints the draw calls and triangles. `--measure` measures how clear glass, gems and balls are, as `preview_valley.py` does, which takes some minutes for each moment. `--scale 25 --samples 8` is a quick look. `lib/land_place.py` is a copy of `turned_place.dart`: change both together. `test_land.py` compares it with numbers from the game.
 
 ## Old walls and props, world 1 only
 
@@ -169,6 +205,7 @@ tools/assets/
   manifest.json    every asset: script, args, seed, status
   lib/             shared helpers
   lib/kits/        one module for each open world
+  lib/lands/       one module for each land of the turned world
   make_*.py        one script per asset group
   check.py         automatic checks
   preview.py       preview renders
@@ -187,7 +224,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/lib/asset_config.py
 ```
 
-Run `tools/assets/lib/test_asset_config.py` and `test_looks.py` the same way after changing the loader, `looks.py`, `style.json` or `docs/style.md`. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
+Run `tools/assets/lib/test_asset_config.py`, `test_looks.py` and `test_daylight.py` the same way after changing the loader, `looks.py`, `daylight.py`, `style.json`, `docs/style.md` or `docs/style-old.md`. `python3 tools/assets/lib/daylight.py` prints how clear each thing is in each new world. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
 
 ## Steps for one asset
 
@@ -379,6 +416,7 @@ blender --background --factory-startup --python-exit-code 1 \
 | Check | Limit |
 | --- | --- |
 | Open kit | The limits in "Kit of an open world", and 330 KB for the models of a world. A landmark that goes on ends as it begins, also in its light. The calm parts of Home are measured. Rules: `lib/kit_rules.py`, tests: `test_kits.py` |
+| Land of the turned world | The limits in "Land of the turned world". The places of all pieces over 5,200 m are tried. Rules: `lib/land_rules.py`, tests: `test_land.py` |
 | Old wall section | 2,800 triangles, with no outside or flat ends |
 | Old prop | 768 triangles |
 | Whole pane | 220 triangles, with no side or bottom |
@@ -449,6 +487,7 @@ A broken pane adds up to 714. Doors and rods count as panes in the budget of a r
 | Part | Files | MB |
 | --- | --- | --- |
 | Open kits, about 330 KB each | 24 | 8.0 |
+| Land of the turned world, w01, at most 330 KB | 1 | 0.3 |
 | Pictures of Home, at most 300 KB each | 24 | 7.2 |
 | Broken panes, 65 KB each with JSON | 32 | 2.1 |
 | Whole panes, gems, ball, power-ups, mechanical | 21 | 0.4 |
@@ -456,9 +495,9 @@ A broken pane adds up to 714. Doors and rods count as panes in the budget of a r
 | Sound effects | 30 | 0.3 |
 | Menu icons, about 8 KB each | 20 | 0.2 |
 | Shaders and settings | | 0.2 |
-| Together | | 36.4 |
+| Together | | 36.7 |
 
-The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 42 MB. The 12 wall textures would add 0.2 MB.
+The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 43 MB. The 12 wall textures would add 0.2 MB.
 
 ## Rules
 
@@ -469,3 +508,7 @@ The limit is 45 MB. At 128 kbit/s music would take 24 MB, and all assets 42 MB. 
 - Sound tools are in `docs/audio.md`.
 - No downloaded models, textures, samples or music.
 - `build_all.sh` works on a clean machine with one command and ends with a report of passed, failed and fallback assets.
+
+## Font
+
+`assets/fonts/Nunito.ttf` (variable weight, 276,932 bytes) is the one file that no script makes. Source: `ofl/nunito/Nunito[wght].ttf` in the Google Fonts repository, taken on 2026-12-31, SHA-256 `bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207`. Copyright 2014 The Nunito Project Authors, SIL Open Font License 1.1. The licence in `Nunito-OFL.txt` must be in Credits when the app uses the font (T064b).
