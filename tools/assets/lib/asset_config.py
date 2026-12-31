@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import colours  # noqa: E402
 import daylight  # noqa: E402
 import kits  # noqa: E402
+import lands  # noqa: E402
 import looks  # noqa: E402
 
 ASSETS_DIR = Path(__file__).resolve().parents[1]
@@ -74,6 +75,9 @@ GROUPS = {
     **{f"kit of {w}" + ("" if ext == ".glb" else f", {ext[1:]}"): (
         [n for n, own in kits.outputs(w).items() if own == ext], [ext])
        for w in kits.KITS for ext in (".glb", ".webp", ".json")},
+    **{f"land of {w}" + ("" if ext == ".glb" else f", {ext[1:]}"): (
+        [n for n, own in lands.outputs(w).items() if own == ext], [ext])
+       for w in lands.LANDS for ext in (".glb", ".json")},
     "texture": ([f"{w}_tex_01" for w in TEXTURED], [".png"]),
     "whole pane": ([f"glass_{p}_whole" for p in PANES], [".glb"]),
     "broken pane": ([n for p in PANES for n in _numbered(f"glass_{p}_break", 4)],
@@ -227,6 +231,8 @@ def material_values(style, name, part=""):
         values["colour"] = style["worlds"][group]["main"]
     elif group in kits.KITS and rest in kits.models(group):  # The first of its colours, slot 0.
         values["colour"] = kit_colours(style, name)[0]
+    elif group in lands.LANDS and rest in lands.models(group):  # The game takes the list of facts.
+        values["colour"] = style["daylight"]["worlds"][group]["land"][0]["colour"]
     else:
         raise ConfigError(f"style.json: no single material for {name!r}")
     return values
@@ -691,7 +697,8 @@ def check_manifest(manifest, file="manifest.json"):
     assets = top.get("assets", list)
 
     extensions = {n: ext for names, ext in GROUPS.values() for n in names}
-    kit_parts = {name for world in kits.KITS for name in kits.outputs(world)}
+    kit_parts = {name for own in (*map(kits.outputs, kits.KITS), *map(lands.outputs, lands.LANDS))
+                 for name in own}
     seen = {"name": {}, "seed": {}, "script and args": {}}
     for index, asset in enumerate(assets):
         label = asset.get("name") if isinstance(asset, dict) else None

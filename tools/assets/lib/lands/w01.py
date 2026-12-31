@@ -1,0 +1,707 @@
+"""The snow village of w01: a valley in the mountains, on a clear morning. See docs/style.md.
+
+Things are larger than real ones, because the flight is 12 m above the snow and the panes are 6 m
+wide. The camera is always on the +z side, so houses have no back.
+"""
+
+import math
+
+from kit_shapes import add, cross, unit
+from land_shapes import Land
+
+# --- Colours ---------------------------------------------------------------------------
+# (land of the style file, tone) or a colour of its own for something under 1 m wide. The first
+# three slots of a model take the light of the place, the last one is shown as it is.
+
+SNOW, FIRS, ROCK, WOOD = (("Snow", 0), ("Firs", 0), ("Rock", 0), ("Wood", 0))
+RED, TEAL, GOLD, ROPE = "#8E3140", "#3E6473", "#C79A3C", "#54423A"
+HOUSE = [WOOD, SNOW, ROCK]
+PAINTS = {
+    "ground": [SNOW, ("Snow", 0, 0.4), WOOD, ("Rock", 0.4)],  # Snow, the path, fences, ice.
+    "far_01": [SNOW, ("Rock", 0.2), ("Rock", 0), SNOW],
+    "far_02": [SNOW, FIRS, ROCK, SNOW],
+    "piece_01": [*HOUSE, TEAL],
+    "piece_02": [*HOUSE, RED],
+    "piece_03": [WOOD, SNOW, ("Rock", 0.35), GOLD],
+    "piece_04": [*HOUSE, TEAL],
+    "piece_05": [FIRS, SNOW, WOOD, SNOW],
+    "piece_06": [FIRS, SNOW, WOOD, SNOW],
+    "piece_07": [WOOD, SNOW, FIRS, RED],
+    "piece_08": [WOOD, SNOW, ROCK, RED],
+    "hold": [WOOD, SNOW, ROPE, RED],
+}
+
+# --- Where things stand ------------------------------------------------------------------
+# The fields of TurnedPiece in lib/render/turned_world/turned_kit.dart, in this order. Those that
+# need the most room come first.
+
+PIECES = {
+    "piece_01": dict(name="chalet", copies=8, metresApart=42, **{"from": 11, "to": 16},
+                     smallest=0.95, largest=1.12, sink=0.3, room=9, turns=False),
+    "piece_02": dict(name="cabin", copies=8, metresApart=42, **{"from": 9.5, "to": 18},
+                     smallest=0.95, largest=1.15, sink=0.3, room=8, turns=False),
+    "piece_03": dict(name="tower", copies=4, metresApart=125, **{"from": 15, "to": 24},
+                     smallest=0.95, largest=1.05, sink=0.4, room=8, turns=False),
+    "piece_04": dict(name="hamlet", copies=9, metresApart=36, **{"from": 27, "to": 58},
+                     smallest=0.95, largest=1.2, sink=0.6, room=11, turns=False),
+    "piece_05": dict(name="firs", copies=13, metresApart=23, **{"from": 8, "to": 30},
+                     smallest=0.85, largest=1.2, sink=0.4, room=0, turns=True),
+    "piece_06": dict(name="wood", copies=14, metresApart=21, **{"from": 28, "to": 88},
+                     smallest=0.9, largest=1.4, sink=0.8, room=0, turns=True),
+    "piece_07": dict(name="lamp and snowman", copies=6, metresApart=63, **{"from": 5, "to": 7.5},
+                     smallest=0.95, largest=1.1, sink=0.1, room=0, turns=False),
+    "piece_08": dict(name="sledge and logs", copies=6, metresApart=63, **{"from": 5, "to": 8},
+                     smallest=0.95, largest=1.1, sink=0.1, room=0, turns=False),
+}
+BACKDROPS = {"far_01": dict(leastHaze=0.22, sway=0.05), "far_02": dict(leastHaze=0.40, sway=0.1)}
+
+# The light of the game's finish `scenery`: what the sun adds to a face that looks at it, and the light
+# where it does not reach. The sun stands where the style file says.
+LIGHT = {"sunlight": "#8C7650", "shade": "#A3B4D6"}
+
+# How the shadow of each model on itself is baked: see Land.build.
+SHADOW = {"ground": dict(shadow_on=False), "far": dict(shadow_on=False),
+          "piece": dict(floor=0.0), "hold": dict(reach=0.6)}
+
+LONG, HALF_WIDE, FOOT = 80.0, 110.0, 12.0  # Of a ground, and from the flight down to it.
+
+
+def rise(low, high, x):
+    t = min(max((x - low) / (high - low), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+# --- Ground --------------------------------------------------------------------------------
+
+NEAR_COLUMNS = (0.6, 1.15, 1.9, 3.0, 5.0, 7.5, 11.0, 15.5, 21.0, 28.0)
+FAR_COLUMNS = (40.0, 58.0, 80.0, HALF_WIDE)  # With half as many rows.
+ROWS = 20
+RUT = {0.6: -0.17, 1.15: -0.27, 1.9: 0.10, 3.0: 0.05}  # The trodden path lies in the snow.
+RUT_SHADE = {0.6: 0.97, 1.15: 0.84, 1.9: 1.0}
+
+# How far the path swings, how often and from where; the pond as x, z, half width and half length;
+# and the fence as its side, and from where to where along z.
+GROUNDS = {
+    1: dict(swing=2.6, waves=1.0, start=0.0, pond=(-8.2, 4.0, 3.4, 5.4), fence=(1, 26, 6)),
+    2: dict(swing=2.4, waves=0.5, start=0.5, pond=None, fence=(-1, 8, -14)),
+    3: dict(swing=-2.7, waves=1.0, start=0.3, pond=(8.6, -10.0, 3.2, 5.0), fence=(1, 26, 6)),
+    4: dict(swing=-2.2, waves=0.75, start=0.2, pond=None, fence=(1, 2, -20)),
+}
+
+
+class Ground:
+    def __init__(self, number):
+        self.number = number
+        for name, value in GROUNDS[number].items():
+            setattr(self, name, value)
+
+    @staticmethod
+    def window(z):
+        """0 at both ends, so that every piece fits every other one, and flat there."""
+        return math.sin(math.pi * (z / LONG + 0.5)) ** 2 if abs(z) < LONG / 2 else 0.0
+
+    def path(self, z):
+        return self.swing * self.window(z) * math.sin(math.tau * (self.waves * z / LONG + self.start))
+
+    def place(self, own, z):
+        """Where a column goes: those by the path swing with it."""
+        return own + self.path(z) * max(0.0, 1 - abs(own) / 26)
+
+    def height(self, own, z):
+        x, away = self.place(own, z), abs(own)
+        out = max(0.0, away - 15)
+        high, n = 0.24 * out + 0.0024 * out * out, self.number
+        wide = min(max(away / 13, 0.1), 2.6)
+        high += self.window(z) * wide * (
+            0.42 * math.sin(x * 0.23 + 2.1 * n) * math.sin(z * 0.19 + n)
+            + 0.34 * math.sin(x * 0.41 - z * 0.27 + 1.3 * n)
+            + 0.26 * math.sin(x * 0.11 + z * 0.33 - n))
+        high += RUT.get(away, 0.0)
+        if self.pond:
+            out = self.off_pond(x, z)
+            high += (-0.55 - high) * (1 - rise(1.05, 1.9, out))
+        return high
+
+    def off_pond(self, x, z):
+        px, pz, wide, long = self.pond
+        return math.hypot((x - px) / wide, (z - pz) / long)
+
+
+def ground(land, number):
+    own = Ground(number)
+    columns = [-c for c in (*NEAR_COLUMNS, *FAR_COLUMNS)][::-1] + [*NEAR_COLUMNS, *FAR_COLUMNS]
+    step = LONG / ROWS
+    points = [[(own.place(c, z), own.height(c, z), z) for c in columns]
+              for z in (LONG / 2 - r * step for r in range(ROWS + 1))]
+    first_near = len(FAR_COLUMNS)  # Its strips have all rows, those outside of it half.
+    last_near = len(columns) - 1 - first_near
+    faces = []
+    for r in range(ROWS):
+        for c in range(first_near, last_near):
+            faces.append(((r, c), (r, c + 1), (r + 1, c + 1), (r + 1, c)))
+    for r in range(0, ROWS, 2):
+        for c in [*range(first_near), *range(last_near, len(columns) - 1)]:
+            quad = [(r, c), (r, c + 1), (r + 2, c + 1), (r + 2, c)]
+            if c == first_near - 1:
+                quad.insert(2, (r + 1, c + 1))
+            elif c == last_near:
+                quad.insert(4, (r + 1, c))
+                quad = quad[1:] + quad[:1]
+            faces.append(tuple(quad))
+    triangles = []
+    for face in faces:
+        if len(face) == 4 and (face[0][0] + face[0][1]) % 2:
+            face = face[1:] + face[:1]
+        if len(face) == 5:  # The point in the middle of the seam sees all the others.
+            middle = next(n for n, (r, _) in enumerate(face) if r % 2)
+            face = face[middle:] + face[:middle]
+        triangles += [(face[0], face[k], face[k + 1]) for k in range(1, len(face) - 1)]
+    sums = {}
+    for triangle in triangles:
+        a, b, c = (points[r][k] for r, k in triangle)
+        normal = cross(add(b, a, -1), add(c, a, -1))
+        for corner in triangle:
+            sums[corner] = add(sums.get(corner, (0, 0, 0)), normal)
+    for r in (0, ROWS):  # The ends: the same for all pieces, and from both sides.
+        for k, c in enumerate(columns):
+            before, after = points[r][max(k - 1, 0)], points[r][min(k + 1, len(columns) - 1)]
+            sums[r, k] = (-(after[1] - before[1]), after[0] - before[0], 0.0)
+    for triangle in triangles:
+        away = max(abs(columns[k]) for _, k in triangle)
+        is_path = away <= NEAR_COLUMNS[2]
+        shades = []
+        for r, k in triangle:
+            shade = RUT_SHADE.get(abs(columns[k]), 1.0) if is_path else 1.0
+            if own.pond and not is_path:  # The bank of the pond is a little darker.
+                x, _, z = points[r][k]
+                shade *= 0.80 + 0.20 * rise(0.9, 1.7, own.off_pond(x, z))
+            shades.append(shade)
+        land.poly([points[r][k] for r, k in triangle], 1 if is_path else 0, shades, out=(0, 1, 0),
+                  normals=[unit(sums[corner]) for corner in triangle])
+    if own.pond:
+        px, pz, wide, long = own.pond
+        ring = [(px + 1.08 * wide * f * math.cos(k * math.tau / 12), -0.32,
+                 pz + 1.08 * long * f * math.sin(k * math.tau / 12))
+                for k, f in enumerate(land.vary(1, 0.07) for _ in range(12))]
+        land.poly(ring, 3, out=(0, 1, 0), normals=[(0, 1, 0)] * 12)
+    side, start, end = own.fence
+    count = 8
+    posts = []
+    for n in range(count):
+        z = start + (end - start) * n / (count - 1)
+        c = side * 3.9
+        x = own.place(c, z) + land.random.uniform(-0.12, 0.12)
+        posts.append((x, min(own.height(side * 3.0, z), own.height(side * 5.0, z)), z))
+    fence(land, posts, 2, 1)
+
+
+def fence(land, posts, wood, snow, both=True, high=1.35):
+    """Posts with caps of snow and two rails. Only its front unless `both`."""
+    for x, y, z in posts:
+        land.bar((x, y - 0.5, z), (x, y + high, z), 0.17, wood, 4, shade=(0.6, 0.85), turn=math.pi / 4)
+        land.cone((x, y + high - 0.04, z), 0.27, 0.34, 4, snow, (0.85, 1.0), turn=0.4)
+    for (x, y, z), (u, v, w) in zip(posts, posts[1:]):
+        for up, shade in ((0.45, 0.7), (0.95, 0.85)):
+            corners = [(x, y + up, z), (u, v + up, w), (u, v + up + 0.17, w), (x, y + up + 0.17, z)]
+            across = unit((z - w, 0, u - x))
+            for face in (1, -1) if both else (1,):
+                land.poly([add(p, across, 0.05 * face) for p in corners], wood, shade,
+                          out=(across[0] * face, 0, across[2] * face))
+
+
+# --- Far land ------------------------------------------------------------------------------
+
+# Degrees to the right of straight ahead, metres away, degrees over the horizon, steepness.
+PEAKS = ((8.0, 850, 21.0, 1.55), (-15.5, 860, 19.5, 1.45), (-8.6, 900, 14.6, 1.3),
+         (17.5, 830, 14.8, 1.35), (0.6, 930, 10.2, 1.0), (26.0, 860, 18.5, 1.5),
+         (-25.5, 850, 15.5, 1.35), (36.0, 850, 16.0, 1.4), (-36.0, 860, 19.0, 1.5))
+SPREAD = 41.0  # Degrees to each side: a wide screen, and how far a backdrop turns.
+
+
+def at_angle(degrees, away, up):
+    a = math.radians(degrees)
+    return (away * math.sin(a), up, -away * math.cos(a))
+
+
+def far_land(land, columns, rows, height, tall=()):
+    """A net of points around the eye, of which only the faces that look at it are kept."""
+    step = 2 * SPREAD / columns
+    net = []
+    for r, away in enumerate(rows):
+        line = []
+        for c in range(columns + 1):
+            loose = 0.36 if 0 < r < len(rows) - 1 else 0.0
+            turn = -SPREAD + (c + land.random.uniform(-loose, loose)) * step
+            line.append([turn, away + land.random.uniform(-loose, loose) * 50])
+        net.append(line)
+    for turn, away, *_ in tall:  # A point of the net goes to the tip of each mountain.
+        r = min(range(len(rows)), key=lambda n: abs(rows[n] - away))
+        c = min(range(columns + 1), key=lambda n: abs(net[r][n][0] - turn))
+        net[r][c] = [turn, away]
+    points = [[at_angle(turn, away, height(turn, away)) for turn, away in line] for line in net]
+    faces = []
+    for r in range(len(rows) - 1):
+        for c in range(columns):
+            a, b, d, e = points[r][c], points[r][c + 1], points[r + 1][c + 1], points[r + 1][c]
+            for face in (((a, b, d), (a, d, e)) if (r + c) % 2 else ((a, b, e), (b, d, e))):
+                normal = cross(add(face[1], face[0], -1), add(face[2], face[0], -1))
+                normal = unit(normal if normal[1] > 0 else [-v for v in normal])
+                middle = [sum(p[k] for p in face) / 3 for k in range(3)]
+                if sum(n * m for n, m in zip(normal, middle)) < 0:  # It looks at the eye.
+                    faces.append((face, normal, middle))
+    return faces
+
+
+def peaks(land):
+    def height(turn, away):
+        x, _, z = at_angle(turn, away, 0)
+        high = -70.0
+        for px, far, up, steep in PEAKS:
+            top = far * math.tan(math.radians(up))
+            a, _, b = at_angle(px, far, 0)
+            dx, dz = x - a, z - b
+            angle = math.atan2(dz, dx)
+            ridges = 1 + 0.34 * abs(math.sin(1.5 * angle + px)) + 0.12 * math.sin(4 * angle + px)
+            high = max(high, top - steep * math.hypot(dx, dz) * ridges)
+        return high
+    for face, normal, middle in far_land(land, 62, (610, 680, 740, 790, 830, 860, 900, 940), height,
+                                         PEAKS):
+        if max(p[1] for p in face) < -25:
+            continue
+        # Bare rock where it is steep, in bands down the sides.
+        bare = normal[1] + 0.13 * math.sin(middle[0] * 0.034 + middle[1] * 0.011) + land.random.uniform(
+            -0.05, 0.05)
+        slot = 0 if bare > 0.44 else 1 if bare > 0.36 else 2
+        land.poly(face, slot, land.vary(0.96, 0.04), out=normal)
+
+
+def woods(land):
+    def height(turn, away):
+        side = min(1.0, abs(turn + 1.5) / 15)
+        up = 0.6 + 5.0 * side ** 1.3 + 0.8 * math.sin(turn * 0.5 + 1) + 0.5 * math.sin(turn * 1.3)
+        return away * math.tan(math.radians(up * rise(400, 560, away) - 2.2 * (1 - rise(400, 560, away))))
+    for face, normal, _ in far_land(land, 34, (400, 480, 560), height):
+        land.poly(face, 0, land.vary(0.95, 0.05), out=normal)
+    trees = []
+    for n in range(150):
+        turn = -SPREAD + 2 * SPREAD * (n + land.random.uniform(0.1, 0.9)) / 150
+        away = land.random.uniform(500, 556)
+        trees.append((away, turn, land.random.uniform(17, 30)))
+    for away, turn, high in sorted(trees):  # Each has a side in the sun and one in the shade.
+        foot = height(turn, away) - 3
+        half = math.degrees(high * 0.21 / away)
+        tip, low = at_angle(turn, away, foot + high), at_angle(turn, away - 5, foot)
+        for side, shade in ((-1, 1.0), (1, 0.8)):
+            land.poly([at_angle(turn + side * half, away, foot + 1), low, tip], 1, shade,
+                      away=at_angle(turn, away + 50, foot))
+
+
+# --- Houses -------------------------------------------------------------------------------
+
+def roof(land, wide, deep, wall, ridge, over=0.85, end=0.8, thick=0.5, back=None):
+    """Two slopes of deep snow with a round edge on dark boards. The gable is at the front."""
+    half, run = wide / 2 + over, ridge / (wide / 2)
+    front, rear = deep / 2 + end, -deep / 2 - 0.3 if back is None else back
+    top = wall + ridge
+
+    def under(x):
+        return top - run * abs(x)
+    for side in (-1, 1):
+        line = [(0, top + thick * 1.05), (side * half * 0.62, under(half * 0.62) + thick * 1.1),
+                (side * (half + 0.02), under(half) + thick * 0.75), (side * (half + 0.12), under(half) + 0.1)]
+        shades = (1.0, 1.0, 0.97, 0.72)
+        for (x, y), (u, v), dark, light in zip(line, line[1:], shades, shades[1:]):
+            land.poly([(x, y, front), (u, v, front), (u, v, rear), (x, y, rear)], 1,
+                      (dark, light, light, dark), out=(side * (v < y), 1 if u != x else 0, 0))
+        land.poly([(0, top, front), (side * half, under(half), front),
+                   *[(x, y, front) for x, y in line[::-1]]], 1, (0.8, 0.8, 0.8, 0.92, 0.95, 0.95),
+                  out=(0, 0, 1))
+        land.poly([(0, top, front - 0.06), (side * half, under(half), front - 0.06),
+                   (side * half, under(half) - 0.32, front - 0.06), (0, top - 0.36, front - 0.06)], 0,
+                  0.5, out=(0, 0, 1))
+    return under
+
+
+def walls(land, wide, deep, wall, ridge, courses=4, low=-1.2):
+    """Of logs: each course is a little lighter or darker than the next."""
+    w, d = wide / 2, deep / 2
+    for n in range(courses):
+        a, b = (low if n == 0 else wall * n / courses), wall * (n + 1) / courses
+        tone = 1.0 if n % 2 else 0.84
+        shade = (tone * (0.75 if n == 0 else 1), tone * (0.62 if n == courses - 1 else 1))
+        land.box((-w, a, -d), (w, b, d), 0, shade, "flr")
+    for side in (-1, 1):  # The gable of upright boards.
+        land.poly([(0, wall, d), (side * w, wall, d), (0, wall + ridge, d)], 0,
+                  (0.8, 0.62, 0.62) if side < 0 else (0.92, 0.7, 0.7), out=(0, 0, 1))
+
+
+def window(land, x, y, z, wide=1.0, high=1.15, shutters=True, side=0, panes=2):
+    """On the front at z, or on the wall at x that faces `side`."""
+    def face(a, b, c, d, lift, slot, shade):  # From a to b along the wall and from c to d up.
+        if side:
+            corners = [(x + side * lift, v, z - side * u) for u, v in ((a, c), (b, c), (b, d), (a, d))]
+        else:
+            corners = [(x + u, v, z + lift) for u, v in ((a, c), (b, c), (b, d), (a, d))]
+        land.poly(corners, slot, shade, out=(side, 0, 0) if side else (0, 0, 1))
+    w = wide / 2
+    face(-w - 0.13, w + 0.13, y - 0.13, y + high + 0.13, 0.05, 1, 0.93)
+    step = wide / panes
+    for n in range(panes):
+        face(-w + n * step + 0.04, -w + (n + 1) * step - 0.04, y, y + high, 0.09, 2, (0.42, 0.42, 0.6, 0.6))
+    if shutters:
+        for s in (-1, 1):
+            a = s * (w + 0.42)
+            face(a - 0.24, a + 0.24, y - 0.08, y + high + 0.08, 0.10, 3, 1.0)
+
+
+def door(land, x, z, wide=1.25, high=2.3):
+    land.box((x - wide / 2 - 0.16, 0, z), (x + wide / 2 + 0.16, high + 0.16, z + 0.07), 0, 0.45, "f")
+    land.box((x - wide / 2, 0, z), (x + wide / 2, high, z + 0.12), 3, 1.0, "f")
+    land.box((x - 1.1, -0.6, z), (x + 1.1, 0.32, z + 1.2), 1, (0.8, 0.95), "flrt", 0.15)
+
+
+def chimney(land, x, z, low, top, wide=0.95):
+    w = wide / 2
+    land.box((x - w, low, z - w), (x + w, top, z + w), 2, (0.7, 0.9), "flr")
+    land.box((x - w - 0.12, top, z - w - 0.12), (x + w + 0.12, top + 0.42, z + w + 0.12), 1,
+             (0.8, 1.0), "flrt", 0.16)
+
+
+def bank(land, wide, deep, out=1.5, high=0.5):
+    """Snow that has drifted against the walls, darker where it meets them."""
+    w, d = wide / 2, deep / 2
+    inner = [(-w, high, -d), (-w, high, d), (w, high, d), (w, high, -d)]
+    outer = [(-w - out, -0.35, -d), (-w - out, -0.35, d + 0.3), (-w + 0.2, -0.35, d + out),
+             (w - 0.2, -0.35, d + out), (w + out, -0.35, d + 0.3), (w + out, -0.35, -d)]
+    dark, light = 0.66, 1.0
+    for corners, shades in (((inner[0], outer[0], outer[1], inner[1]), (dark, light, light, dark)),
+                            ((inner[1], outer[1], outer[2]), (dark, light, light)),
+                            ((inner[1], outer[2], outer[3], inner[2]), (dark, light, light, dark)),
+                            ((inner[2], outer[3], outer[4]), (dark, light, light)),
+                            ((inner[2], outer[4], outer[5], inner[3]), (dark, light, light, dark))):
+        land.poly(corners, 1, shades, out=(0, 1, 0))
+
+
+def icicles(land, wide, deep, wall, ridge, count, over=0.85, end=0.8):
+    half, run = wide / 2 + over, ridge / (wide / 2)
+    for side in (-1, 1):
+        for n in range(count):
+            x = side * half * (0.42 + 0.56 * n / (count - 1))
+            y, z = wall + ridge - run * abs(x) - 0.28, deep / 2 + end - 0.03
+            long = land.random.uniform(0.35, 0.95)
+            land.poly([(x - 0.09, y, z), (x + 0.09, y, z), (x, y - long, z)], 1, (0.9, 0.9, 0.75),
+                      out=(0, 0, 1))
+
+
+def woodpile(land, at, wide=2.6, rows=3):
+    """Cut logs, their ends to the front, under snow."""
+    x, y, z = at
+    count = round(wide / 0.52)
+    land.box((x - wide / 2, y - 0.5, z - 1.1), (x + wide / 2, y + rows * 0.46, z), 0, 0.42, "flr")
+    for r in range(rows):
+        for n in range(count - r % 2):
+            a, b = x - wide / 2 + 0.27 + (n + 0.5 * (r % 2)) * 0.52, y + 0.23 + r * 0.46
+            land.poly([(a - 0.23, b, z + 0.05), (a, b - 0.21, z + 0.05), (a + 0.23, b, z + 0.05),
+                       (a, b + 0.21, z + 0.05)], 0, land.random.uniform(0.85, 1.0), out=(0, 0, 1))
+    top = y + rows * 0.46
+    land.box((x - wide / 2 - 0.15, top, z - 1.2), (x + wide / 2 + 0.15, top + 0.4, z + 0.18), 1,
+             (0.8, 1.0), "flrt", 0.16)
+
+
+def chalet(land):
+    """The large house: a balcony under its gable, logs by the wall and a fence in front."""
+    wide, deep, wall, ridge = 7.4, 8.2, 4.0, 3.4
+    z = deep / 2
+    walls(land, wide, deep, wall, ridge)
+    roof(land, wide, deep, wall, ridge)
+    chimney(land, 1.9, -0.6, 5.0, 8.4)
+    window(land, -1.7, 1.25, z)
+    door(land, 1.6, z)
+    window(land, 0, 4.9, z, 0.95, 1.1)
+    for side in (-1, 1):
+        window(land, side * wide / 2, 1.3, 1.6, 1.0, 1.1, side=side)
+        window(land, side * wide / 2, 1.3, -1.8, 1.0, 1.1, side=side)
+    y = wall + 0.05  # The balcony.
+    land.box((-3.2, y - 0.25, z), (3.2, y, z + 1.2), 0, (0.45, 0.6), "flrt")
+    land.box((-3.25, y + 0.75, z + 1.05), (3.25, y + 0.9, z + 1.25), 0, 0.6, "f")
+    land.box((-3.3, y + 0.9, z + 0.98), (3.3, y + 1.12, z + 1.32), 1, (0.85, 1.0), "ft", 0.04)
+    for n in range(7):
+        x = -3.0 + n
+        land.poly([(x - 0.09, y, z + 1.2), (x + 0.09, y, z + 1.2), (x + 0.09, y + 0.8, z + 1.2),
+                   (x - 0.09, y + 0.8, z + 1.2)], 0, 0.95, out=(0, 0, 1))
+    icicles(land, wide, deep, wall, ridge, 6)
+    bank(land, wide, deep)
+    woodpile(land, (-wide / 2 - 1.5, -0.1, 2.4), 2.6)
+    fence(land, [(-6.0 + 2.05 * n, -0.15, z + 3.4 + (0.12 if n % 2 else 0)) for n in range(4)], 0, 1,
+          both=False)
+
+
+def cabin(land):
+    """The small house: a shed at its side, so that it has another outline than the chalet."""
+    wide, deep, wall, ridge = 6.0, 6.8, 3.1, 3.3
+    z = deep / 2
+    walls(land, wide, deep, wall, ridge, 3)
+    roof(land, wide, deep, wall, ridge)
+    chimney(land, -1.5, 0.3, 4.2, 7.2, 0.9)
+    window(land, 1.45, 1.05, z)
+    door(land, -1.2, z, 1.2, 2.2)
+    window(land, 0, 3.6, z, 0.8, 1.0, shutters=False)
+    window(land, -wide / 2, 1.05, 0.9, 1.0, 1.1, side=-1)
+    # The shed leans against the right wall. Its roof has one slope.
+    a, b, back, front = wide / 2, wide / 2 + 2.9, -2.9, 1.7
+    land.box((a, -1.2, back), (b, 1.7, front), 0, (0.6, 0.72), "fr")
+    land.poly([(a, 1.7, front), (b, 1.7, front), (a, 2.9, front)], 0, 0.62, out=(0, 0, 1))
+    land.poly([(a, 3.1, front + 0.5), (b + 0.6, 1.75, front + 0.5), (b + 0.6, 1.75, back),
+               (a, 3.1, back)], 1, (0.75, 1, 1, 0.75), out=(0, 1, 0))
+    land.poly([(a, 2.7, front + 0.5), (b + 0.6, 1.35, front + 0.5), (b + 0.6, 1.75, front + 0.5),
+               (a, 3.1, front + 0.5)], 1, 0.85, out=(0, 0, 1))
+    land.poly([(b + 0.6, 1.35, front + 0.5), (b + 0.6, 1.75, front + 0.5), (b + 0.6, 1.75, back),
+               (b + 0.6, 1.35, back)], 1, 0.8, out=(1, 0, 0))
+    woodpile(land, (4.4, -0.1, front + 0.55), 2.1, 2)
+    icicles(land, wide, deep, wall, ridge, 5)
+    bank(land, wide, deep)
+    fence(land, [(1.6 + 1.9 * n, -0.15, z + 2.9 - 0.25 * n) for n in range(4)], 0, 1, both=False)
+
+
+def tower(land):
+    """The bell tower with its onion roof, and the small hall beside it."""
+    s = 1.75
+    land.box((-s - 0.3, -1.5, -s - 0.3), (s + 0.3, 1.5, s + 0.3), 2, (0.5, 0.7), "flr", 0.25)
+    land.box((-s, 1.5, -s), (s, 9.4, s), 2, (0.85, 1.0), "flr", 0.12)
+    for low, high in ((9.4, 9.8), (12.6, 13.0)):
+        land.box((-s - 0.15, low, -s - 0.15), (s + 0.15, high, s + 0.15), 0, 0.55, "flr")
+    land.box((-s - 0.25, 9.8, -s - 0.25), (s + 0.25, 10.1, s + 0.25), 1, (0.85, 1), "flrt", 0.2)
+    land.box((-1.0, 10.0, -1.0), (1.0, 12.6, 0.1), 0, 0.28, "flr")
+    for x in (-1.4, 1.4):
+        for z in (-1.4, 1.4):
+            land.box((x - 0.24, 10.0, z - 0.24), (x + 0.24, 12.6, z + 0.24), 0, (0.7, 0.55), "flr")
+    # The bell. Its sway is the share of a swing around its upper end.
+    land.lathe((0, 10.4, 0.95), [(0.72, 0), (0.5, 0.4), (0.34, 1.0), (0, 1.25)], 6, 3, sway=0.5)
+    onion = [(2.05, 13.0, 0.6), (2.5, 13.8, 0.62), (2.2, 14.8, 1.0), (1.2, 16.0, 1.0), (0.45, 17.0, 1.0),
+             (0.14, 18.2, 0.6), (0, 19.8, 0.6)]
+    land.lathe((0, 0, 0), onion, 8, (2, 1, 1, 1, 2, 2), turn=math.pi / 8)
+    for y, high in ((3.4, 1.5), (6.4, 1.5)):
+        window(land, 0, y, s - 0.02, 0.7, high, shutters=False, panes=1)
+    hall = Land(land.random)
+    walls(hall, 4.6, 6.0, 2.9, 2.9, 2)
+    roof(hall, 4.6, 6.0, 2.9, 2.9, 0.7, 0.6)
+    window(hall, 0, 1.1, 3.0, 0.9, 1.4, shutters=False)
+    land.join(hall, (-4.0, 0, -0.8))
+    bank(land, 3.8, 3.8, 1.3, 0.4)
+
+
+def hut(land, wide, deep, wall, ridge, side=1):
+    """A house for further away: only what shows from there."""
+    w, d = wide / 2, deep / 2
+    land.box((-w, -2.0, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
+    land.poly([(-w, wall, d), (w, wall, d), (0, wall + ridge, d)], 0, 0.75, out=(0, 0, 1))
+    half, run, top, thick = w + 0.8, ridge / w, wall + ridge, 0.55
+    low, front, back = top - run * half, d + 0.7, -d - 0.3
+    for s in (-1, 1):
+        land.poly([(0, top + thick, front), (s * half, low + thick, front), (s * half, low + thick, back),
+                   (0, top + thick, back)], 1, 1.0, out=(0, 1, 0))
+        land.poly([(0, top - 0.05, front), (s * half, low - 0.05, front), (s * half, low + thick, front),
+                   (0, top + thick, front)], 1, 0.86, out=(0, 0, 1))
+        land.poly([(s * half, low, front), (s * half, low, back), (s * half, low + thick, back),
+                   (s * half, low + thick, front)], 1, 0.75, out=(s, 0, 0))
+        window(land, s * w * 0.48, 1.1, d, 0.85, 1.1, shutters=False, panes=1)
+    land.box((-0.5, 0, d), (0.5, 1.9, d + 0.08), 3, 1.0, "f")
+    x = side * w * 0.45
+    land.box((x - 0.45, wall, -0.9), (x + 0.45, top + 0.8, 0), 2, 0.8, "flr")
+    land.box((x - 0.55, top + 0.8, -1.0), (x + 0.55, top + 1.15, 0.1), 1, (0.85, 1), "flrt", 0.12)
+
+
+def hamlet(land):
+    """Three houses in a row up the slope."""
+    for at, turn, size in (((-6.0, 0.3, 1.5), 0.35, (6.0, 6.5, 2.9, 2.7, 1)),
+                           ((2.6, 0.0, 3.0), -0.15, (5.2, 6.0, 2.6, 2.9, -1)),
+                           ((8.6, 0.9, -4.5), -0.45, (6.4, 6.5, 3.3, 2.8, 1))):
+        one = Land(land.random)
+        hut(one, *size)
+        land.join(one, at, turn)
+
+
+# --- Trees and small things ------------------------------------------------------------------
+
+def fir(land, at, high, tiers, sides, trunk=True):
+    """Each tier is a cone of green and one of snow, turned by half a side: so the edge of the snow
+    goes up and down like snow on branches."""
+    x, y, z = at
+    start = land.random.uniform(0, math.tau)
+    if trunk:
+        land.bar((x, y - 1.0, z), (x, y + 0.2 * high, z), 0.036 * high, 2, 3, shade=0.6)
+    wide = 0.235 * high
+    for n in range(tiers):
+        share = n / tiers
+        low = y + high * (0.10 + 0.86 * share * (1 - 0.12 * share))
+        radius = wide * (1 - share) ** 0.8 + 0.035 * high
+        tall = high * (0.44 - 0.16 * share) if n < tiers - 1 else y + high - low
+        turn = start + n * 0.7
+        dark = 0.55 if n == 0 else 0.68
+        land.cone((x, low, z), radius, tall, sides, 0, (dark, 1.0), turn, 0.09)
+        land.cone((x, low + 0.30 * tall, z), radius * 0.80, tall * 0.74, sides, 1, (0.92, 1.0),
+                  turn + math.pi / sides, 0.12)
+
+
+def firs(land):
+    fir(land, (0, 0, 0), 11.5, 4, 7)
+    fir(land, (3.3, 0.1, 1.9), 7.6, 3, 7)
+    fir(land, (-2.7, -0.1, 2.6), 5.4, 3, 6)
+
+
+def wood(land):
+    for x, z, high in ((0, 0, 12.0), (4.6, 2.2, 9.6), (-4.2, 1.6, 10.6), (1.8, -4.6, 11.0),
+                       (-2.6, 5.6, 8.0), (-7.6, -2.8, 9.4)):
+        fir(land, (x, 0, z), high, 2, 5, trunk=False)
+
+
+def ball(land, at, radius, sides, slot=1):
+    r = radius
+    land.lathe(at, [(0.62 * r, -0.80 * r, 0.62), (r, -0.12 * r, 0.9), (0.80 * r, 0.60 * r, 1.0),
+                    (0, r, 1.0)], sides, slot, turn=0.3)
+
+
+def lamp(land, at, high=4.4):
+    """Not lit by day: pale panes between dark bars, under a roof with snow."""
+    x, y, z = at
+    land.bar((x, y - 0.4, z), (x, y + 0.7, z), 0.24, 0, 5, 0.17, 0.4)
+    land.bar((x, y + 0.7, z), (x, y + high - 1.1, z), 0.11, 0, 4, shade=0.42)
+    land.box((x - 0.6, y + high - 1.75, z - 0.06), (x + 0.6, y + high - 1.62, z + 0.06), 0, 0.42, "ft")
+    low, top = y + high - 1.1, y + high - 0.1
+    for grow, slot, shade, a, b in ((0.40, 0, 0.38, low, top), (0.0, 1, 0.86, low + 0.16, top - 0.1)):
+        for turn in range(4):  # Dark sides, and a pale pane a little in front of each.
+            c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[turn]
+            half, out = (0.40, 0.40) if slot == 0 else (0.29, 0.43)
+            corners = [(x + c * u + s * out, v, z - s * u + c * out)
+                       for u, v in ((-half, a), (half, a), (half, b), (-half, b))]
+            land.poly(corners, slot, shade, out=(s, 0, c))
+    land.cone((x, top - 0.02, z), 0.78, 0.75, 4, 1, (0.88, 1.0), turn=math.pi / 4)
+    land.box((x - 0.56, top - 0.12, z - 0.56), (x + 0.56, top - 0.01, z + 0.56), 0, 0.4, "flr")
+
+
+def snowman(land, at):
+    x, y, z = at
+    for radius, up in ((1.0, 0.75), (0.72, 2.05), (0.5, 3.0)):
+        ball(land, (x, y + up, z), radius, 7)
+    land.lathe((x, y + 3.3, z), [(0.72, 0, 0.8), (0.70, 0.09, 1.0), (0.42, 0.1, 0.8), (0.40, 0.72, 1.0),
+                                 (0, 0.73, 1.0)], 7, 2)
+    land.lathe((x, y + 2.52, z), [(0.60, 0), (0.62, 0.16), (0.45, 0.30)], 7, 3)
+    land.poly([(x + 0.18, y + 2.6, z + 0.60), (x + 0.44, y + 2.6, z + 0.55), (x + 0.50, y + 1.75, z + 0.80),
+               (x + 0.24, y + 1.75, z + 0.84)], 3, sway=(0, 0, 0.6, 0.6), out=(0, 0, 1))
+    for side in (-1, 1):
+        land.bar((x + side * 0.6, y + 2.2, z), (x + side * 1.55, y + 2.85, z + 0.2), 0.06, 0, 3, 0.04, 0.6)
+    land.cone((x, y - 0.35, z), 1.75, 0.95, 7, 1, (1.0, 0.75))
+
+
+def lamp_and_snowman(land):
+    lamp(land, (-1.2, 0, 0.6))
+    snowman(land, (1.6, 0, -0.4))
+
+
+def sledge(land, at, turn):
+    own = Land(land.random)
+    for x in (-0.5, 0.5):  # The runners bend up in front.
+        for (a, b), (c, d) in zip(((-1.4, 0.1), (1.2, 0.1), (1.75, 0.5)), ((1.2, 0.1), (1.75, 0.5), (1.8, 1.0))):
+            own.bar((x, b, a), (x, d, c), 0.075, 0, 3, shade=0.55)
+        for z in (-0.9, 0.7):
+            own.box((x - 0.05, 0.1, z - 0.05), (x + 0.05, 0.6, z + 0.05), 0, 0.7, "flr")
+    for x in (-0.42, 0, 0.42):
+        own.box((x - 0.18, 0.58, -1.45), (x + 0.18, 0.7, 1.2), 0, (0.7, 1.0), "fblrt")
+    own.box((-0.48, 0.7, -1.0), (0.48, 1.02, 0.1), 3, 1.0, "fblrt", 0.1)
+    land.join(own, at, turn)
+
+
+def rock(land, at, radius, sides=6):
+    x, y, z = at
+    turn = land.random.uniform(0, 6)
+    low = land.ring((x, y - 0.4, z), radius, sides, turn, 0.12)
+    high = [(x + (p[0] - x) * 0.82, y + radius * 0.62, z + (p[2] - z) * 0.82) for p in low]
+    for k in range(sides):
+        m = (k + 1) % sides
+        land.poly([low[k], low[m], high[m], high[k]], 2, (0.6, 0.6, 0.95, 0.95), away=(x, y, z))
+    land.fan((x, y + radius * 1.05, z), [(x + (p[0] - x) * 1.06, p[1] - 0.05, z + (p[2] - z) * 1.06)
+                                         for p in high], 1, (0.9, 1.0))
+
+
+def sledge_and_logs(land):
+    sledge(land, (-1.6, 0.05, 1.4), 0.55)
+    woodpile(land, (1.9, -0.05, -0.4), 2.7, 3)
+    rock(land, (4.0, 0, 0.5), 0.75)
+    rock(land, (0.1, 0, -2.2), 0.55, 5)
+
+
+# --- What holds the panes --------------------------------------------------------------------
+# The middle of the pane is 0, 0, 0 and its rim 3 m away. The snow is 12 m below, a little higher
+# or lower, so posts go on to 17 m.
+
+RIM = 3.03
+DEEP = -17.0
+
+
+def on_rim(degrees, out=RIM):
+    """Degrees from straight up, to the right."""
+    a = math.radians(degrees)
+    return (out * math.sin(a), out * math.cos(a), 0.0)
+
+
+def mast(land, x, top, lean=0.25, radius=0.17):
+    foot = (x + math.copysign(lean, x), DEEP, 0)
+    land.bar(foot, (x, top, 0), radius, 0, 5, radius * 0.72, (0.75, 1.0))
+    land.cone((x, top - 0.04, 0), radius * 1.5, 0.42, 5, 1, (0.85, 1.0))
+    middle = x + math.copysign(lean, x) * (top + FOOT) / (top - DEEP)
+    land.cone((middle, -FOOT - 0.55, 0), 1.25, 1.35, 6, 1, (1.0, 0.8), 0.4, 0.1)
+
+
+def rope(land, start, end, sag=0.0, steps=1, radius=0.045):
+    points = []
+    for k in range(steps + 1):
+        t = k / steps
+        points.append((start[0] + (end[0] - start[0]) * t,
+                       start[1] + (end[1] - start[1]) * t - 4 * sag * t * (1 - t), 0.0))
+    for a, b in zip(points, points[1:]):
+        land.bar(a, b, radius, 2, 3)
+    return points
+
+
+def two_masts(land):
+    for side, top in ((-1, 5.2), (1, 5.7)):
+        mast(land, side * 5.0, top)
+        rope(land, (side * 5.02, 4.6, 0), on_rim(side * 48), 0.12, 2)
+        rope(land, (side * 5.08, -3.4, 0), on_rim(side * 127), 0.18, 2)
+
+
+def one_mast(land):
+    mast(land, 5.2, 6.2, radius=0.2)
+    start, end = (5.7, 4.75, 0), (-2.7, 5.15, 0)
+    land.bar(start, end, 0.15, 0, 4, 0.1, (0.8, 1.0), turn=math.pi / 4)
+    land.bar((5.25, 2.6, 0), (3.0, 4.8, 0), 0.09, 0, 3, shade=0.85)
+    for (a, low), (b, high) in (((5.0, 4.9), (1.2, 5.08)), ((1.2, 5.08), (-2.6, 5.24))):
+        land.poly([(a, low - 0.04, 0.17), (b, high - 0.04, 0.15), (b, high + 0.16, 0), (a, low + 0.17, 0)],
+                  1, (0.88, 0.88, 1, 1), out=(0, 0, 1))
+        land.poly([(a, low - 0.04, -0.17), (b, high - 0.04, -0.15), (b, high + 0.16, 0),
+                   (a, low + 0.17, 0)], 1, 1.0, out=(0, 1, -0.2))
+    for x, turn in ((-2.15, -43), (2.15, 43)):
+        rope(land, (x, 4.95, 0), on_rim(turn))
+    rope(land, (5.3, -3.2, 0), on_rim(125), 0.15, 2)
+
+
+def long_rope(land):
+    """A rope between two stakes, with small flags on it, from which the pane hangs."""
+    for side, top in ((-1, 5.6), (1, 6.1)):
+        mast(land, side * 6.0, top, radius=0.15)
+    line = rope(land, (-6.0, 5.35, 0), (6.0, 5.85, 0), 1.25, 6, 0.05)
+    for n, turn in ((2, -42), (3, 0), (4, 42)):
+        rope(land, line[n], on_rim(turn))
+    for n, share in ((0, 0.45), (1, 0.35), (4, 0.65), (5, 0.55)):
+        x, y, _ = [a + (b - a) * share for a, b in zip(line[n], line[n + 1])]
+        land.poly([(x - 0.27, y - 0.03, 0.05), (x + 0.27, y - 0.03, 0.05), (x + 0.04, y - 0.75, 0.1)],
+                  3 if n % 5 == 0 else 1, sway=(0, 0, 1.0), out=(0, 0, 1))
+
+
+PARTS = {
+    **{f"ground_{n:02d}": lambda land, n=n: ground(land, n) for n in GROUNDS},
+    "far_01": peaks, "far_02": woods,
+    "piece_01": chalet, "piece_02": cabin, "piece_03": tower, "piece_04": hamlet, "piece_05": firs,
+    "piece_06": wood, "piece_07": lamp_and_snowman, "piece_08": sledge_and_logs,
+    "hold_01": two_masts, "hold_02": one_mast, "hold_03": long_rope,
+}
