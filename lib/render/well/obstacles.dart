@@ -50,6 +50,10 @@ class Obstacles {
     );
   }
 
+  /// Where pieces that come loose now fall to.
+  PictureGravity get gravity => _flying.gravity;
+  set gravity(PictureGravity value) => _flying.gravity = value;
+
   static const SceneLook _hidden = ObstacleLooks.door;
 
   // As many as can be in view. Doors are 4 s apart. Rods have no such rule.

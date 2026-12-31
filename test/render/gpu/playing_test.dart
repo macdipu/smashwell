@@ -17,13 +17,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/screens/room_runs.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../open_world/kits.dart';
 import 'harness.dart';
 
 /// Cannot be drawn.
@@ -64,7 +65,7 @@ void main() {
     WidgetTester tester, {
     SceneRenderer? renderer,
     VoidCallback? onFailed,
-    TurnedStyle? turned,
+    KitLibrary? kits,
   }) async {
     final sim = runs.start(3);
     await tester.pumpWidget(
@@ -75,7 +76,7 @@ void main() {
           sim: sim,
           seed: 3,
           renderer: renderer,
-          turned: turned,
+          kits: kits,
           onEvents: (_, _) {},
           onFailed: onFailed,
         ),
@@ -157,9 +158,9 @@ void main() {
       Future<ByteData> after(Offset? tap) async {
         await show(
           tester,
-          turned: slope == null
+          kits: slope == null
               ? null
-              : TurnedStyle.standIn(slopeDegrees: slope),
+              : KitLibrary(BorrowedKits.allTurned(slope: slope)),
         );
         await frames(tester, 5);
         if (tap != null) await tester.tapAt(tap);

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class FakePart implements SceneSlot {
@@ -158,7 +157,7 @@ class FakeRenderer implements SceneRenderer {
   );
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
-      _keep(List.generate(count, (_) => FakePart()));
+      _keep(List.generate(count, (_) => FakePart()..show(model, look)));
 
   /// Everything that moves by itself.
   final List<FakePart> slots = [];
@@ -175,12 +174,13 @@ class FakeRenderer implements SceneRenderer {
     for (final _ in files) FakeModel(const ['land'], landTriangles),
   ];
   @override
-  SceneModel landShape(LandMesh mesh) => FakeModel(const ['land'], mesh.faces);
-  @override
   SceneModel sky() => FakeModel(const ['sky'], 2);
   @override
   void setDaylight(Daylight light) => daylight = light;
   Daylight? daylight;
+  @override
+  void setVeil(double share) => veil = share;
+  double veil = 0;
   @override
   void upload(SceneModel model, {int copies = 1}) {}
   @override

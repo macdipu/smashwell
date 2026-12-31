@@ -7,6 +7,8 @@ import 'package:smashwell/render/well/picture_gravity.dart';
 
 /// Where one piece started and how it moves. Reused, never replaced.
 class _Flight {
+  late PictureGravity gravity;
+
   double x = 0;
   double depth = 0;
   double z = 0;
@@ -50,7 +52,9 @@ class FlyingMetal {
   static const _nearFade = 0.6;
 
   final List<SceneSlot> _slots;
-  final PictureGravity gravity;
+
+  /// Where things that come loose now fall to. Each keeps its own.
+  PictureGravity gravity;
   final List<_Flight> _flights = List.generate(capacity, (_) => _Flight());
 
   late final ShardPool _pool = ShardPool(
@@ -77,6 +81,7 @@ class FlyingMetal {
     _slots[id].show(model, look, part: part);
     final origin = model.originOf(part);
     return _flights[id]
+      ..gravity = gravity
       ..fileX = origin.x
       ..fileZ = origin.z;
   }
@@ -145,7 +150,9 @@ class FlyingMetal {
       // The picture is up to one step behind the rules.
       final age = math.max<double>(0, now - live.born);
       final depth =
-          flight.depth + flight.speedDown * age + gravity.along * age * age / 2;
+          flight.depth +
+          flight.speedDown * age +
+          flight.gravity.along * age * age / 2;
       final near = (depth - cameraDepth - _nearest) / _nearFade;
       if (near <= 0) {
         slot.visible = false;
@@ -163,7 +170,7 @@ class FlyingMetal {
               flight.arm * (1 - math.cos(tipped)) -
               flight.fileX,
           depth: depth + flight.arm * math.sin(tipped),
-          z: flight.z + gravity.aside * age * age / 2 - flight.fileZ,
+          z: flight.z + flight.gravity.aside * age * age / 2 - flight.fileZ,
         )
         ..turnTo(x: 0, y: flight.turn, z: tipped);
     }

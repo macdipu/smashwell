@@ -2,10 +2,9 @@ import 'dart:math' as math;
 
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
-import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// The white rims of gems that have just broken. Each fades where its gem was
+/// The rims of gems that have just broken. Each fades where its gem was
 /// while the pieces fly off, so that it does not vanish in the step of the hit.
 class LeavingRims {
   LeavingRims(this._slots) : assert(_slots.length == capacity, 'one each');
@@ -35,14 +34,15 @@ class LeavingRims {
   /// the oldest.
   void release(
     GemBroken gem,
-    SceneModel model, {
+    SceneModel model,
+    SceneLook look, {
     required double turn,
     required double now,
   }) {
     _born[_next] = now;
     _depth[_next] = gem.depth;
     _slots[_next]
-      ..show(model, ItemLooks.leavingRim)
+      ..show(model, look)
       ..moveTo(x: gem.x, depth: gem.depth, z: gem.z)
       ..turnTo(x: 0, y: turn, z: 0);
     _next = (_next + 1) % capacity;

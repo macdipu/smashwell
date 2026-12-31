@@ -14,6 +14,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
+import 'day_contrast.dart';
 import 'harness.dart';
 import 'open_stage.dart';
 import 'stands_out.dart';
@@ -54,7 +55,7 @@ void main() {
         await stage.open();
         // Only the ground, without haze, in front of a colour that it never
         // has.
-        final style = TurnedStyle.standIn(slopeDegrees: slope);
+        final style = TurnedStyle.snowVillage.atSlope(slope);
         stage.renderer
           ..setFog(
             color: const Color(0xFFFF00FF),
@@ -139,8 +140,8 @@ void main() {
   }
 
   testWidgets('the fullest Calm room is inside the limits', (tester) async {
-    final stage = OpenStage(tester, const {});
-    await stage.open(turned: const TurnedStyle.standIn());
+    final stage = OpenStage.turned(tester, all: true);
+    await stage.open();
     const start = 720 + 2 * 138.0;
     const none = (calls: 0, triangles: 0);
     var (glass, gems, all, land) = (none, none, none, none);
@@ -164,11 +165,11 @@ void main() {
         ('ground', _land(stage.renderer).skip(3)),
         (
           'pieces',
-          stage.renderer.groups.take(4).expand((group) => group.parts),
+          stage.renderer.groups.take(8).expand((group) => group.parts),
         ),
         (
           'holders',
-          stage.renderer.groups.skip(4).expand((group) => group.parts),
+          stage.renderer.groups.skip(8).expand((group) => group.parts),
         ),
       ]) {
         parts[name] = larger(
@@ -209,7 +210,7 @@ void main() {
   testWidgets('only the holders in use are drawn', (tester) async {
     final stage = TurnedStage(tester, slope: 5, size: const Size(180, 390));
     await stage.open();
-    final gates = stage.renderer.groups.skip(4).toList();
+    final gates = stage.renderer.groups.skip(8).toList();
     int faces(int kind) =>
         (gates[kind].parts.first as PlacedPart).shape.triangleCount;
     Future<Cost> cost(List<double> depths) async {
@@ -248,13 +249,39 @@ void main() {
     ));
   });
 
-  // The colours are only plain ones that stand in, so nothing is required yet.
-  // The task that sets the real ones takes the limits back in.
-  testWidgets('how well things stand out by day', (tester) async {
-    final stage = OpenStage(tester, const {});
-    await stage.open(turned: const TurnedStyle.standIn());
-    await expectStandsOut(stage, 1, [1], places: [0.4], hasLimits: false);
-  });
+  /// Places in every room of world 1, and how many metres into it.
+  final calmPlaces = [
+    for (var room = 1; room <= roomsPerWorld; room++)
+      for (final into in [8.0, 38.0, 68.0, 98.0]) (room: room, into: into),
+  ];
+
+  // The limits of the style file, measured as preview_valley.py does.
+  testWidgets('things of play stand out in all rooms of world 1', (
+    tester,
+  ) async {
+    final day = DayContrast(OpenStage.turned(tester));
+    await day.stage.open();
+    for (final (:room, :into) in calmPlaces) {
+      await day.measure(world: 1, room: room, into: into);
+    }
+    day.expectNoFaults();
+  }, timeout: const Timeout(Duration(minutes: 10)));
+
+  testWidgets('things of play stand out across the change to world 2', (
+    tester,
+  ) async {
+    final day = DayContrast(OpenStage.turned(tester));
+    await day.stage.open();
+    final length = day.stage.balance.roomDepth(1);
+    // The haze closes over the last three seconds and opens over the next.
+    for (final left in [30.0, 22.0, 16.0, 11.0, 5.0, 0.5]) {
+      await day.measure(world: 1, room: 6, into: length - left);
+    }
+    for (final into in [0.5, 5.0, 11.0, 16.0, 22.0, 26.0, 40.0]) {
+      await day.measure(world: 2, room: 1, into: into);
+    }
+    day.expectNoFaults();
+  }, timeout: const Timeout(Duration(minutes: 10)));
 }
 
 /// The sky, the two rows of mountains and the grounds, in this order.

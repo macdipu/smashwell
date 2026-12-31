@@ -8,6 +8,8 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 /// Where one shard started and how it moves. Reused, never replaced.
 class _Flight {
+  late PictureGravity gravity;
+
   /// Where the shard's own origin was.
   double x = 0;
   double depth = 0;
@@ -64,7 +66,9 @@ class FlyingShards {
 
   final List<SceneSlot> _slots;
   final IrisBlades _blades;
-  final PictureGravity gravity;
+
+  /// Where things that come loose now fall to. Each keeps its own.
+  PictureGravity gravity;
   final List<_Flight> _flights = List.generate(capacity, (_) => _Flight());
 
   late final ShardPool _pool = ShardPool(
@@ -169,6 +173,7 @@ class FlyingShards {
     _slots[id].show(model, look, part: part);
     final origin = model.originOf(part);
     return _flights[id]
+      ..gravity = gravity
       ..fileX = origin.x
       ..fileUp = origin.up
       ..fileZ = origin.z;
@@ -184,7 +189,9 @@ class FlyingShards {
       // The picture is up to one step behind the rules.
       final age = math.max<double>(0, now - live.born);
       final depth =
-          flight.depth + flight.speedDown * age + gravity.along * age * age / 2;
+          flight.depth +
+          flight.speedDown * age +
+          flight.gravity.along * age * age / 2;
       final near = (depth - cameraDepth - flight.nearest) / flight.nearFade;
       if (near <= 0) {
         slot.visible = false;
@@ -200,7 +207,7 @@ class FlyingShards {
           z:
               flight.z +
               flight.speedZ * age +
-              gravity.aside * age * age / 2 -
+              flight.gravity.aside * age * age / 2 -
               flight.fileZ,
         )
         ..turnTo(

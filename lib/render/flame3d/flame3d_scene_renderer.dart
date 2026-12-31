@@ -18,7 +18,6 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/shaded_model.dart';
 import 'package:smashwell/render/flame3d/smooth_backend.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
-import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -180,9 +179,6 @@ class Flame3dSceneRenderer implements SceneRenderer {
       LandReader.read(files);
 
   @override
-  SceneModel landShape(LandMesh mesh) => LoadedModel([ModelShape.land(mesh)]);
-
-  @override
   SceneModel sky() => _models['sky'] ??= LoadedModel([ModelShape.sky()]);
 
   @override
@@ -209,8 +205,12 @@ class Flame3dSceneRenderer implements SceneRenderer {
     );
     _batch
       ..sunlight.setColor(light.sunlight, light.calm)
-      ..shade.setColor(light.shade, 0);
+      // Its last value is the veil.
+      ..shade.setColor(light.shade, _batch.shade.w);
   }
+
+  @override
+  void setVeil(double share) => _batch.shade.w = share;
 
   @override
   void upload(SceneModel model, {int copies = 1}) {
@@ -243,6 +243,8 @@ class Flame3dSceneRenderer implements SceneRenderer {
     glow: Color(0xFFFFFFFF),
     received: Color(0xFFFFFFFF),
   );
+
+  static const _anyRim = RimLines(radius: 1, darkWidth: 0.1, brightWidth: 0.1);
 
   /// Draw calls of the last [warmUp] that drew something.
   @visibleForTesting
@@ -281,7 +283,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
       // Side by side and in front, so that none of them is hidden. All are
       // inside the view, or they would be skipped.
       final sample = PlacedPart(cold.first.shapes.first, space)
-        ..moveTo(x: 0.9 * finish.index - 4.05, depth: metresAway / 2, z: 0);
+        ..moveTo(x: 0.75 * finish.index - 4.5, depth: metresAway / 2, z: 0);
       batch
         ..addUnit(
           SingleUnit(
@@ -290,6 +292,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
               color: const Color(0xFFFFFFFF),
               finish: finish,
               land: _anyLand,
+              rim: _anyRim,
             ),
           ),
         )
@@ -301,6 +304,7 @@ class Flame3dSceneRenderer implements SceneRenderer {
               color: const Color(0x80FFFFFF),
               finish: finish,
               land: _anyLand,
+              rim: _anyRim,
             ),
           ),
         );

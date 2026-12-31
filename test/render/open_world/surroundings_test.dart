@@ -11,6 +11,7 @@ import 'package:smashwell/render/open_world/open_place.dart';
 import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/world_look.dart';
@@ -28,10 +29,13 @@ void main() {
   late KitLibrary kits;
   late Surroundings surroundings;
 
-  Future<void> start(Set<int> open) async {
+  Future<void> start(
+    Set<int> open, {
+    Map<int, TurnedStyle> turned = const {},
+  }) async {
     TestWidgetsFlutterBinding.ensureInitialized();
     renderer = FakeRenderer();
-    kits = KitLibrary(BorrowedKits(open));
+    kits = KitLibrary(BorrowedKits(open, turned: turned));
     surroundings = Surroundings(
       renderer,
       await WellModels.load(renderer),
@@ -39,6 +43,7 @@ void main() {
       kits,
       fogStart: 34,
       fogEnd: 64,
+      tooMany: (what, most) => fail('more than $most $what'),
     );
   }
 
@@ -432,6 +437,124 @@ void main() {
         reason: 'world $world',
       );
     }
+  });
+
+  group('from turned land', () {
+    const seconds = 3;
+    double way(int world) => seconds * balance.worldSpeed(world);
+    final day = WorldLook.turned(TurnedStyle.snowVillage.haze);
+
+    Iterable<FakePart> land() => shown(SceneFinish.scenery);
+
+    test('to the next world: one land at a time, and both are all haze at the '
+        'border', () async {
+      await start({2}, turned: TurnedStyle.made);
+      await draw(at(1, 6, 20));
+      expect(renderer.veil, 0);
+      expect(shown(SceneFinish.sky), hasLength(1));
+      expect(shown(SceneFinish.land), isEmpty);
+      expect(shown(SceneFinish.wall), isEmpty);
+      expect(renderer.daylight!.slope, closeTo(5 * math.pi / 180, 1e-9));
+      expect(renderer.fog, TurnedStyle.snowVillage.haze);
+
+      // The haze closes over the last seconds.
+      await draw(at(1, 6, 138 - way(1) / 2));
+      expect(renderer.veil, closeTo(0.5, 1e-9));
+      expect(shown(SceneFinish.land), isEmpty);
+      await draw(at(1, 6, 138 - 0.001));
+      expect(renderer.veil, closeTo(1, 1e-3));
+      expect(renderer.fog, TurnedStyle.snowVillage.haze);
+      expect(shown(SceneFinish.sky), hasLength(1));
+      expect(shown(SceneFinish.wall), isEmpty);
+
+      // And opens over the next land, while its colour changes.
+      await draw(at(2, 1, 0));
+      expect(renderer.veil, 1);
+      expect(renderer.fog, TurnedStyle.snowVillage.haze);
+      expect(land(), isEmpty);
+      expect(shown(SceneFinish.sky), isEmpty);
+      expect(shown(SceneFinish.land), isNotEmpty);
+      await draw(at(2, 1, way(2) / 2));
+      expect(renderer.veil, closeTo(0.5, 1e-9));
+      await draw(at(2, 1, way(2)));
+      expect(renderer.veil, closeTo(0, 1e-9));
+      expect(renderer.fog, OpenColours.of(2).haze);
+    });
+
+    test('things keep the look with which they came into view', () async {
+      await start({2}, turned: TurnedStyle.made);
+      await draw(at(1, 6, 100));
+      for (final depth in [1000.0, 1120.0, 1138.0, 1164.0]) {
+        expect(surroundings.lookAt(depth).ball, day.ball);
+      }
+      for (final into in [0.0, 5.0, way(2), 60.0, way(2) + 64]) {
+        await draw(at(2, 1, into));
+        expect(surroundings.look.isDay, isFalse);
+        final until = 1000 + way(2) + 64;
+        expect(surroundings.lookAt(until - 0.1).isDay, isTrue);
+        expect(surroundings.lookAt(until).isDay, isFalse);
+      }
+      await draw(at(2, 2, 0));
+      expect(surroundings.lookAt(1000).isDay, isFalse);
+    });
+
+    test('to a walled well, which is not seen before the border', () async {
+      await start(const {}, turned: TurnedStyle.made);
+      await draw(at(1, 6, 137));
+      expect(shown(SceneFinish.wall), isEmpty);
+      expect(land(), isNotEmpty);
+      await draw(at(2, 1, 0));
+      expect(renderer.veil, 1);
+      expect(shown(SceneFinish.wall), isNotEmpty);
+      expect(land(), isEmpty);
+    });
+
+    test('a well before turned land ends in the haze', () async {
+      await start(const {}, turned: {2: TurnedStyle.snowVillage});
+      await draw(at(1, 6, 137.99));
+      expect(renderer.veil, closeTo(1, 1e-2));
+      expect(land(), isEmpty);
+      // What comes after the border looks as by day.
+      expect(surroundings.lookAt(1137).isDay, isFalse);
+      expect(surroundings.lookAt(1139).isDay, isTrue);
+      await draw(at(2, 1, 0));
+      expect(renderer.veil, 1);
+      expect(land(), isNotEmpty);
+      expect(shown(SceneFinish.wall), isEmpty);
+    });
+
+    test('loose things fall as in the world of the camera', () async {
+      await start({2}, turned: TurnedStyle.made);
+      expect(surroundings.gravity.aside, 0);
+      await draw(at(1, 6, 100));
+      final inLand = surroundings.gravity;
+      expect(inLand.aside, greaterThan(5 * inLand.along));
+      await draw(at(2, 1, 0));
+      expect(surroundings.gravity.aside, 0);
+    });
+
+    test('its kit is freed in the second room of the next world', () async {
+      await start({2}, turned: TurnedStyle.made);
+      await draw(at(1, 6, 100));
+      final parts = renderer.slots.length;
+      await draw(at(2, 1, 50));
+      expect(kits.loaded, {1, 2});
+      await draw(at(2, 2, 1));
+      expect(kits.loaded, {2});
+      expect(renderer.slots.length, lessThan(parts));
+    });
+
+    test(
+      'a kit that is late leaves a well, without an end of the run',
+      () async {
+        await start(const {}, turned: TurnedStyle.made);
+        final state = at(1, 1, 0);
+        surroundings.draw(state, state.cameraDepth, now: 0);
+        expect(shown(SceneFinish.wall), isNotEmpty);
+        expect(surroundings.lookAt(1010).isDay, isFalse);
+        expect(renderer.veil, 0);
+      },
+    );
   });
 
   test('props give way first if there are too many triangles', () async {

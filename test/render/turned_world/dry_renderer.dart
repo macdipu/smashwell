@@ -7,6 +7,9 @@ import '../well/watched_renderer.dart';
 /// Real models and real places, without a GPU: nothing is sent there.
 class DryRenderer extends WatchedRenderer {
   @override
+  void upload(SceneModel model, {int copies = 1}) {}
+
+  @override
   SceneGroup addGroup(SceneModel model, SceneLook look, {required int copies}) {
     final parts = addBatched(model, look, copies: copies);
     final group = _DryGroup(parts.cast(), look);

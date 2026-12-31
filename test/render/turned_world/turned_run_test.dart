@@ -10,12 +10,13 @@ import 'package:smashwell/render/flame3d/well_camera.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_space.dart';
 import 'package:smashwell/render/turned_world/turned_kit.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
+import 'package:smashwell/render/turned_world/turned_place.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../app/runs/game_levels.dart';
+import '../open_world/kits.dart';
 import '../well/watched_renderer.dart';
 import 'dry_renderer.dart';
 
@@ -49,20 +50,22 @@ void main() {
   );
   const size = Size(393, 851);
 
-  Future<_Game> newGame(TurnedStyle? turned, Balance balance) async {
+  /// Without a [slope] it is the game as it was before.
+  Future<_Game> game(double? slope) async {
     final renderer = DryRenderer();
     final models = await WellModels.load(renderer);
     final scene = WellScene(
       renderer,
       models,
       balance,
-      kits: KitLibrary(AssetKits(const {})),
-      turned: turned,
+      kits: KitLibrary(
+        slope == null
+            ? AssetKits(const {})
+            : BorrowedKits.allTurned(slope: slope),
+      ),
     );
     return _Game(scene, renderer, size);
   }
-
-  Future<_Game> game(TurnedStyle? turned) => newGame(turned, balance);
 
   /// All that happens in a run of [seed]: aims, events, balls and the camera.
   Future<({List<Object> log, int throws, int crashes, int shaken})> play(
@@ -82,6 +85,7 @@ void main() {
     final random = SeededRandom(seed, stream: 99);
     final log = <Object>[];
     var (throws, crashes, shaken) = (0, 0, 0);
+    await game.scene.prepare(sim.state, limit: KitLibrary.loadLimit);
     game.scene
       ..restart()
       ..draw(sim.state, 0);
@@ -125,7 +129,7 @@ void main() {
     test('the same taps give the same run at a slope of $slope, over $_seeds '
         'seeds', () async {
       final before = await game(null);
-      final after = await game(TurnedStyle.standIn(slopeDegrees: slope));
+      final after = await game(slope);
       var (throws, crashes, shaken) = (0, 0, 0);
       for (var seed = 1; seed <= _seeds; seed++) {
         // Other seeds for each slope.
@@ -154,15 +158,23 @@ void main() {
   }
 
   // The budget in docs/architecture.md counts on this.
-  test('real rooms need few holders at once', () async {
+  test('real rooms need few holders at once, also in Endless', () async {
     // Never out of balls, so that every run goes on.
     final balance = gameBalance(startBalls: 1000000);
-    final game = await newGame(const TurnedStyle.standIn(), balance);
-    final gates = game.renderer.groups.sublist(game.renderer.groups.length - 3);
+    final renderer = DryRenderer();
+    final place = TurnedPlace(
+      renderer,
+      await readTurnedKit(renderer),
+      fogEnd: WellScene.fogEnd,
+      tooMany: (what, most) => fail('more than $most $what'),
+    );
+    final gates = renderer.groups.sublist(renderer.groups.length - 3);
     var (mostDrawn, mostOfOne, mostShown) = (0, 0, 0);
     var fullest = '';
-    for (var world = 1; world <= balance.worldCount; world++) {
-      for (var seed = 1; seed <= 3; seed++) {
+    // World 0 is Endless. It gets denser for a while, so its runs are longer.
+    final endless = <int>{};
+    for (var world = 0; world <= balance.worldCount; world++) {
+      for (var seed = 1; seed <= (world == 0 ? 12 : 3); seed++) {
         final sim = await Future.value(
           gameRuns(
             balance,
@@ -171,11 +183,13 @@ void main() {
             firstWorld: world,
           ).start(),
         );
-        game.scene.restart();
-        for (var step = 0; step < 90 * stepsPerSecond; step++) {
-          game.scene.afterStep(sim.state, sim.step());
+        place.restart();
+        final seconds = world == 0 ? 300 : 90;
+        for (var step = 0; step < seconds * stepsPerSecond; step++) {
+          sim.step();
           if (step % 15 != 0) continue;
-          game.scene.draw(sim.state, 1);
+          if (sim.state.world == 0) endless.add(sim.state.room);
+          place.draw(sim.state, sim.state.cameraDepth);
           var (drawn, shown) = (0, 0);
           for (final gate in gates) {
             var (solid, coming) = (0, 0);
@@ -195,13 +209,15 @@ void main() {
         }
       }
     }
+    debugPrint('rooms of Endless: $endless');
+    expect(endless.length, greaterThanOrEqualTo(10));
     debugPrint(
       'at most $mostShown holders in view, $mostOfOne of one kind, and '
       '$mostDrawn copies drawn, in $fullest',
     );
     expect(mostShown, greaterThan(3));
     // None is left out.
-    expect(mostOfOne, lessThan(TurnedKit.gatesTogether));
+    expect(mostOfOne, lessThanOrEqualTo(TurnedKit.gatesTogether));
     expect(mostDrawn, lessThanOrEqualTo(24));
   });
 }

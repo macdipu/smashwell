@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:smashwell/render/engine_test/engine_test_run.dart';
 import 'package:smashwell/render/engine_test/engine_test_screen.dart';
 import 'package:smashwell/render/engine_test/test_device.dart';
-import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 
 class _Part implements ScenePart {
@@ -49,7 +48,7 @@ class _Model implements SceneModel {
 
 class _Renderer implements SceneRenderer {
   @override
-  SceneModel landShape(LandMesh mesh) => throw UnimplementedError();
+  void setVeil(double share) => throw UnimplementedError();
   @override
   SceneModel sky() => throw UnimplementedError();
   @override

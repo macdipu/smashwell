@@ -2,7 +2,6 @@ import 'dart:typed_data' show Uint8List;
 import 'dart:ui' show Color, Offset;
 
 import 'package:flutter/widgets.dart' show Widget;
-import 'package:smashwell/render/land_mesh.dart';
 
 /// Draws the well. Nothing outside `lib/render/` may know which engine is
 /// behind it, and no engine type appears in this file.
@@ -36,12 +35,8 @@ abstract interface class SceneRenderer {
   /// done beside the app, so no frame waits for it. All shapes of a file become
   /// one part, with the paint of its corners. The renderer does not keep these
   /// models: they are gone when nobody holds them. Give them
-  /// [SceneFinish.land].
+  /// [SceneFinish.land], or [SceneFinish.scenery] for the turned world.
   Future<List<SceneModel>> readLand(List<Uint8List> files);
-
-  /// Makes one part from [mesh], for simple land that has no file. Give it
-  /// [SceneFinish.scenery]. Like those of [readLand], it is not kept.
-  SceneModel landShape(LandMesh mesh);
 
   /// Makes a surface that fills the picture behind everything else. Place it
   /// where the camera is and give it [SceneFinish.sky].
@@ -50,6 +45,11 @@ abstract interface class SceneRenderer {
   /// The light and the haze on [SceneFinish.scenery] and [SceneFinish.sky]. The
   /// colour of the haze is that of the fog.
   void setDaylight(Daylight light);
+
+  /// How much more haze lies over all surroundings, from 0 to 1. At 1 they are
+  /// all haze, so one place can be changed for another there. Glass, gems,
+  /// balls and obstacles do not get it.
+  void setVeil(double share);
 
   /// Sends the shape of [model] to the GPU now instead of when it is first
   /// drawn. With more than one of [copies], what [addGroup] needs for that many
@@ -249,9 +249,24 @@ enum SceneFinish {
   /// but no light of glowing things falls on it.
   scenery,
 
-  /// Goes from the colour of the fog at the horizon to [SceneLook.color] high
-  /// up. Only for [SceneRenderer.sky].
+  /// Goes from the colour of the fog at the horizon through the third and the
+  /// second of [SceneLook.land] to [SceneLook.color] high up. Only for
+  /// [SceneRenderer.sky].
   sky,
+
+  /// Glass that stands out by day. Around the pane go the two lines of
+  /// [SceneLook.rim], a bright one in [SceneLook.edgeColor] and a dark one in
+  /// [SceneLook.shadeColor]. The sides of holes and cracks are bright. For
+  /// panes in their place, whole or not.
+  rimmedGlass,
+
+  /// Polished, with a bright sky in [SceneLook.color] above a sharp line and
+  /// [SceneLook.shadeColor] below it and around the edge.
+  steel,
+
+  /// A dull middle in [SceneLook.color] with a thick ring in
+  /// [SceneLook.shadeColor] around it.
+  pearl,
 }
 
 /// The light of the turned world. See "The turned world" in
@@ -299,6 +314,7 @@ class SceneLook {
     this.edgeStrength = 0,
     this.rimWidth = 0,
     this.rimOnly = false,
+    this.rim,
     this.isFrosted = false,
     this.haloRing = 0,
     this.nearSideOnly = false,
@@ -315,7 +331,9 @@ class SceneLook {
   /// The walls around a metal thing. Only for [SceneFinish.metal].
   final Color mirrorColor;
 
-  /// Its colour where little light comes. Only for [SceneFinish.wall].
+  /// Its colour where little light comes, or its dark tone. Only for
+  /// [SceneFinish.wall], [SceneFinish.rimmedGlass], [SceneFinish.steel] and
+  /// [SceneFinish.pearl].
   final Color shadeColor;
 
   /// The edges of glass, the light on the edges of a wall, the glow of a spark
@@ -336,8 +354,13 @@ class SceneLook {
   /// The rim of anything else is gone as soon as the thing starts to fade.
   final bool rimOnly;
 
+  /// The lines around a pane. Only for [SceneFinish.rimmedGlass], and needed
+  /// there.
+  final RimLines? rim;
+
   /// Glass that is as hard to see through from afar as from close by. Other
-  /// glass gets clearer with depth. Only for [SceneFinish.glass].
+  /// glass gets clearer with depth. Only for [SceneFinish.glass] and
+  /// [SceneFinish.rimmedGlass].
   final bool isFrosted;
 
   /// Where a halo is brightest: 0 in its middle, or a ring at this share of its
@@ -349,10 +372,25 @@ class SceneLook {
   /// [SceneFinish.wall] and [SceneFinish.land] show their far side.
   final bool nearSideOnly;
 
-  /// The other colours of [SceneFinish.land]. [color] is the first.
+  /// The other colours of [SceneFinish.land], [SceneFinish.scenery] and
+  /// [SceneFinish.sky]. [color] is the first.
   final LandColours? land;
 
   bool get isSeeThrough => color.a < 1;
+}
+
+/// The two lines around a round pane, in metres: the dark one at its outer
+/// edge, [radius] from its middle, and the bright one inside that.
+class RimLines {
+  const RimLines({
+    required this.radius,
+    required this.darkWidth,
+    required this.brightWidth,
+  });
+
+  final double radius;
+  final double darkWidth;
+  final double brightWidth;
 }
 
 /// What the corners of an open world's models can choose from. See "Kits of

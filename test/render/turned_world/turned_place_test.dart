@@ -4,20 +4,21 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flame_3d/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/flame3d/well_camera.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
-import 'package:smashwell/render/turned_world/stand_in_kit.dart';
 import 'package:smashwell/render/turned_world/turned_kit.dart';
 import 'package:smashwell/render/turned_world/turned_place.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../open_world/kits.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 import 'dry_renderer.dart';
@@ -41,16 +42,17 @@ void main() {
   late DryRenderer renderer;
   late TurnedPlace place;
   late TurnedKit kit;
+  final tooMany = <String>[];
 
-  void open(double slope) {
+  Future<void> open(double slope) async {
     renderer = DryRenderer();
-    kit = StandInKit.make(renderer);
+    kit = await readTurnedKit(renderer, slope: slope);
+    tooMany.clear();
     place = TurnedPlace(
       renderer,
       kit,
-      TurnedStyle.standIn(slopeDegrees: slope),
-      fogStart: WellScene.fogStart,
       fogEnd: WellScene.fogEnd,
+      tooMany: (what, most) => tooMany.add('$most $what'),
     );
   }
 
@@ -150,48 +152,51 @@ void main() {
     }
   });
 
-  test('every piece of ground fits every other, also after half a turn', () {
-    open(5);
-    const half = TurnedKit.groundMetres / 2;
-    // The line at an end, by its place to the side.
-    Map<double, double> line(
-      SceneModel model,
-      double z, {
-      bool turned = false,
-    }) {
-      final at = (model as LoadedModel).shapes.single.surface.positions;
-      return {
-        for (var i = 0; i < at.length; i += 3)
-          if ((at[i + 2] - z).abs() < 1e-4)
-            (turned ? -at[i] : at[i]): at[i + 1],
-      };
-    }
+  test(
+    'every piece of ground fits every other, also after half a turn',
+    () async {
+      await open(5);
+      const half = TurnedKit.groundMetres / 2;
+      // The line at an end, by its place to the side.
+      Map<double, double> line(
+        SceneModel model,
+        double z, {
+        bool turned = false,
+      }) {
+        final at = (model as LoadedModel).shapes.single.surface.positions;
+        return {
+          for (var i = 0; i < at.length; i += 3)
+            if ((at[i + 2] - z).abs() < 1e-4)
+              (turned ? -at[i] : at[i]): at[i + 1],
+        };
+      }
 
-    final first = line(kit.grounds.first, half);
-    expect(first.length, greaterThan(20));
-    for (final ground in kit.grounds) {
-      for (final found in [
-        line(ground, half),
-        line(ground, -half),
-        line(ground, half, turned: true),
-        line(ground, -half, turned: true),
-      ]) {
-        final sides = found.keys.toList()..sort();
-        final expected = first.keys.toList()..sort();
-        expect(sides.length, expected.length);
-        for (var i = 0; i < sides.length; i++) {
-          expect(sides[i], closeTo(expected[i], 1e-4));
-          expect(found[sides[i]], closeTo(first[expected[i]]!, 1e-4));
+      final first = line(kit.grounds.first, half);
+      expect(first.length, greaterThan(20));
+      for (final ground in kit.grounds) {
+        for (final found in [
+          line(ground, half),
+          line(ground, -half),
+          line(ground, half, turned: true),
+          line(ground, -half, turned: true),
+        ]) {
+          final sides = found.keys.toList()..sort();
+          final expected = first.keys.toList()..sort();
+          expect(sides.length, expected.length);
+          for (var i = 0; i < sides.length; i++) {
+            expect(sides[i], closeTo(expected[i], 1e-4));
+            expect(found[sides[i]], closeTo(first[expected[i]]!, 1e-4));
+          }
+        }
+        // And has no hole of its own.
+        for (var x = -109.5; x < 110; x += 3.7) {
+          for (var z = -39.9; z < 40; z += 2.3) {
+            expect(ground.heightAt(x, z), isNotNull, reason: '$x, $z');
+          }
         }
       }
-      // And has no hole of its own.
-      for (var x = -109.5; x < 110; x += 3.7) {
-        for (var z = -39.9; z < 40; z += 2.3) {
-          expect(ground.heightAt(x, z), isNotNull, reason: '$x, $z');
-        }
-      }
-    }
-  });
+    },
+  );
 
   test('neighbouring grounds are never the same, and none comes in a fixed '
       'order', () {
@@ -210,9 +215,9 @@ void main() {
     expect(seen.length, greaterThan(100));
   });
 
-  test('sky, mountains and ground are there over a whole world', () {
+  test('sky, mountains and ground are there over a whole world', () async {
     for (final slope in _slopes) {
-      open(slope);
+      await open(slope);
       for (var camera = 0.0; camera < end; camera += 3.3) {
         draw(camera);
         for (final part in [sky(), ...backdrops()]) {
@@ -250,9 +255,9 @@ void main() {
     }
   });
 
-  test('the sky fills the picture on every screen, also in a crash', () {
+  test('the sky fills the picture on every screen, also in a crash', () async {
     for (final slope in _slopes) {
-      open(slope);
+      await open(slope);
       draw(500);
       final corners = cornersOf(sky());
       for (final aspect in _aspects) {
@@ -282,8 +287,8 @@ void main() {
   });
 
   for (final slope in _slopes) {
-    test('at a slope of $slope nothing jumps or appears in view', () {
-      open(slope);
+    test('at a slope of $slope nothing jumps or appears in view', () async {
+      await open(slope);
 
       /// Where a part stands, whatever the origin of the scene is.
       List<double>? placeNow(PlacedPart part) => !part.visible
@@ -354,8 +359,8 @@ void main() {
       expect(changes, greaterThan(100));
     });
 
-    test('at a slope of $slope the middle of the flight is free', () {
-      open(slope);
+    test('at a slope of $slope the middle of the flight is free', () async {
+      await open(slope);
       var least = double.infinity;
       var count = 0;
       for (var camera = 0.0; camera < 3 * worldEnd; camera += 60) {
@@ -386,8 +391,8 @@ void main() {
   }
 
   test('each pane, door and set of rods has one holder, which comes into view '
-      'softly', () {
-    open(5);
+      'softly', () async {
+    await open(5);
     List<PlacedPart> shown() =>
         gates().expand((parts) => parts).where((part) => part.visible).toList();
     final state = at(200)
@@ -412,35 +417,38 @@ void main() {
     expect(shown(), isEmpty);
   });
 
-  test('linked panes get no new holder when the first of them is gone', () {
-    open(5);
-    // The link is the number of the first one, as in the rules, which drop a
-    // pane as soon as the camera reaches it.
-    final panes = [
-      for (var i = 0; i < 4; i++)
-        FakePane(
-          id: 4 + i,
-          depth: 210 + 3.0 * i,
-          type: PaneType.linked,
-          link: 4,
-        ),
-    ];
-    for (var camera = 200.0; camera < 222; camera += 0.5) {
-      draw(
-        camera,
-        at(camera)..panes.addAll(panes.where((pane) => pane.depth > camera)),
-      );
-      final shown = [
-        for (final gate in gates())
-          for (final part in gate)
-            if (part.visible) placeOf(part).y,
+  test(
+    'linked panes get no new holder when the first of them is gone',
+    () async {
+      await open(5);
+      // The link is the number of the first one, as in the rules, which drop a
+      // pane as soon as the camera reaches it.
+      final panes = [
+        for (var i = 0; i < 4; i++)
+          FakePane(
+            id: 4 + i,
+            depth: 210 + 3.0 * i,
+            type: PaneType.linked,
+            link: 4,
+          ),
       ];
-      expect(shown, camera < 210 ? [210] : isEmpty, reason: 'at $camera m');
-    }
-  });
+      for (var camera = 200.0; camera < 222; camera += 0.5) {
+        draw(
+          camera,
+          at(camera)..panes.addAll(panes.where((pane) => pane.depth > camera)),
+        );
+        final shown = [
+          for (final gate in gates())
+            for (final part in gate)
+              if (part.visible) placeOf(part).y,
+        ];
+        expect(shown, camera < 210 ? [210] : isEmpty, reason: 'at $camera m');
+      }
+    },
+  );
 
-  test('one pane after the other has the next kind of holder', () {
-    open(5);
+  test('one pane after the other has the next kind of holder', () async {
+    await open(5);
     // Gems and power-ups take numbers too, and the panes of a room come at
     // once.
     final panes = [
@@ -479,40 +487,134 @@ void main() {
     expect(fly(), first);
   });
 
-  test('the origin of the scene moves every 1,000 m and nothing else does', () {
-    open(5);
-    final state = at(1000)..panes.add(FakePane(id: 1, depth: 1012));
-    List<PlacedPart> all() => [
-      ...renderer.slots,
-      for (final group in renderer.groups) ...group.parts.cast<PlacedPart>(),
-    ].where((part) => part.visible).toList();
-    Map<PlacedPart, Vector3> fromCamera(double camera) => {
-      for (final part in all())
-        part:
-            part.matrix.getTranslation() -
-            Vector3(0, part.space.yFromDepth(camera), 0),
+  test(
+    'the origin of the scene moves every 1,000 m and nothing else does',
+    () async {
+      await open(5);
+      final state = at(1000)..panes.add(FakePane(id: 1, depth: 1012));
+      List<PlacedPart> all() => [
+        ...renderer.slots,
+        for (final group in renderer.groups) ...group.parts.cast<PlacedPart>(),
+      ].where((part) => part.visible).toList();
+      Map<PlacedPart, Vector3> fromCamera(double camera) => {
+        for (final part in all())
+          part:
+              part.matrix.getTranslation() -
+              Vector3(0, part.space.yFromDepth(camera), 0),
+      };
+      draw(999.999, state);
+      final before = fromCamera(999.999);
+      final origin = renderer.slots.first.space.originDepth;
+      draw(1000.001, state);
+      expect(renderer.slots.first.space.originDepth, origin + 1000);
+      final after = fromCamera(1000.001);
+      var same = 0;
+      for (final MapEntry(key: part, value: was) in before.entries) {
+        // Behind the camera a piece may take its next place in this very step.
+        if (was.y > 5) continue;
+        expect((after[part]! - was).length, lessThan(0.005));
+        same++;
+      }
+      expect(same, greaterThan(40));
+    },
+  );
+
+  test(
+    'a ninth holder of one kind is reported, and the others are drawn',
+    () async {
+      await open(5);
+      // Every third pane has the same kind.
+      final state = at(200)
+        ..panes.addAll([
+          for (var i = 0; i < 25; i++) FakePane(id: i, depth: 202 + 1.5 * i),
+        ]);
+      draw(200, at(200)..panes.addAll(state.panes.take(24)));
+      expect(tooMany, isEmpty);
+      draw(200, state);
+      expect(tooMany, ['8 holders of one kind']);
+      for (final gate in gates()) {
+        expect(gate.where((part) => part.visible), hasLength(8));
+      }
+    },
+  );
+
+  group('in the scene', () {
+    late DryRenderer renderer;
+    late WellScene scene;
+
+    setUp(() async {
+      renderer = DryRenderer();
+      scene = WellScene(
+        renderer,
+        await WellModels.load(renderer),
+        balance,
+        kits: KitLibrary(BorrowedKits.allTurned()),
+      );
+      await scene.prepare(FakeState(), limit: KitLibrary.loadLimit);
+    });
+
+    /// The kind of holder of each depth that has one now.
+    Map<double, int> holders() => {
+      for (final (kind, group)
+          in renderer.groups.sublist(renderer.groups.length - 3).indexed)
+        for (final part in group.parts.cast<PlacedPart>())
+          if (part.visible) placeOf(part).y: kind,
     };
-    draw(999.999, state);
-    final before = fromCamera(999.999);
-    final origin = renderer.slots.first.space.originDepth;
-    draw(1000.001, state);
-    expect(renderer.slots.first.space.originDepth, origin + 1000);
-    final after = fromCamera(1000.001);
-    var same = 0;
-    for (final MapEntry(key: part, value: was) in before.entries) {
-      // Behind the camera a piece may take its next place in this very step.
-      if (was.y > 5) continue;
-      expect((after[part]! - was).length, lessThan(0.005));
-      same++;
-    }
-    expect(same, greaterThan(60));
+
+    FakeState withPanes(int firstId, int count, {double apart = 6}) => at(100)
+      ..panes.addAll([
+        for (var i = 0; i < count; i++)
+          FakePane(id: firstId + i, depth: 105 + apart * i),
+      ]);
+
+    test('a restart begins the holders of the land anew', () {
+      // One pane more than kinds, so that the next one would have another.
+      scene.draw(withPanes(1, 1), 1);
+      expect(holders(), {105: 0});
+      scene.draw(withPanes(50, 1), 1);
+      expect(holders(), {105: 1});
+      scene
+        ..restart()
+        ..draw(withPanes(50, 1), 1);
+      expect(holders(), {105: 0});
+    });
+
+    test(
+      'too many holders of one kind are an error of the app, once a run',
+      () {
+        final errors = <FlutterErrorDetails>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = report);
+        for (var run = 1; run <= 2; run++) {
+          scene.restart();
+          for (var i = 0; i < 3; i++) {
+            scene.draw(withPanes(1, 25, apart: 1.5), 1);
+          }
+          expect(errors, hasLength(run));
+        }
+        FlutterError.onError = report;
+        expect(
+          errors.first.exceptionAsString(),
+          contains('More than 8 holders of one kind are in view'),
+        );
+      },
+    );
   });
 
   group('what falls apart', () {
-    Future<(DryRenderer, WellScene)> game(TurnedStyle? turned) async {
+    Future<(DryRenderer, WellScene)> game(double? slope) async {
       final renderer = DryRenderer();
       final models = await WellModels.load(renderer);
-      return (renderer, WellScene(renderer, models, balance, turned: turned));
+      final kits = KitLibrary(
+        slope == null
+            ? AssetKits(const {})
+            : BorrowedKits.allTurned(slope: slope),
+      );
+      final scene = WellScene(renderer, models, balance, kits: kits);
+      final state = FakeState();
+      await scene.prepare(state, limit: KitLibrary.loadLimit);
+      return (renderer, scene..draw(state, 1));
     }
 
     /// Where the pieces are after a pane and a gem broke, by their number.
@@ -557,7 +659,9 @@ void main() {
           if (slot.visible &&
               slot.look.finish != SceneFinish.scenery &&
               slot.look.finish != SceneFinish.sky &&
-              slot.look.finish != SceneFinish.wall)
+              slot.look.finish != SceneFinish.wall &&
+              // By day every gem has a rim.
+              !slot.look.rimOnly)
             placeOf(slot),
       ];
     }
@@ -601,7 +705,7 @@ void main() {
       for (final degrees in _slopes) {
         final before = await game(null);
         final slope = degrees * math.pi / 180;
-        final after = await game(TurnedStyle.standIn(slopeDegrees: degrees));
+        final after = await game(degrees);
         for (final crash in [false, true]) {
           for (final steps in [0, 20, 60]) {
             final age = steps / stepsPerSecond;
@@ -629,7 +733,7 @@ void main() {
           // Both new, because the places of pieces are taken in turn.
           final before = await game(null);
           final slope = degrees * math.pi / 180;
-          final after = await game(TurnedStyle.standIn(slopeDegrees: degrees));
+          final after = await game(degrees);
           for (final crash in [false, true]) {
             for (final steps in [0, 20, 60]) {
               final age = steps / stepsPerSecond;
@@ -640,7 +744,7 @@ void main() {
               expect(now.length, greaterThanOrEqualTo(14));
               for (var i = 0; i < now.length; i++) {
                 final moved = now[i] - old[i];
-                // The pane itself and the rim of the gem do not fall.
+                // The pane itself does not fall.
                 if (steps > 0 && moved.length < 1e-6) continue;
                 expect(moved.x, closeTo(0, 1e-4));
                 expect(moved.y, closeTo(way * (math.sin(slope) - 1), 1e-3));

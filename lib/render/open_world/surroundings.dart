@@ -7,16 +7,15 @@ import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/open_place.dart';
 import 'package:smashwell/render/open_world/route.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/turned_world/stand_in_kit.dart';
 import 'package:smashwell/render/turned_world/turned_place.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
+import 'package:smashwell/render/well/picture_gravity.dart';
 import 'package:smashwell/render/well/shaft.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
-/// Everything around the play zone: open worlds from their kits, and the walled
-/// well for all worlds without one.
+/// Everything around the play zone: turned land and open worlds from their
+/// kits, and the walled well for all worlds without one.
 class Surroundings {
   Surroundings(
     this._renderer,
@@ -25,19 +24,8 @@ class Surroundings {
     this._kits, {
     required this.fogStart,
     required this.fogEnd,
-    TurnedStyle? turned,
+    required this.tooMany,
   }) : _route = Route(_balance.worldCount) {
-    if (turned != null) {
-      _turned = TurnedPlace(
-        _renderer,
-        StandInKit.make(_renderer),
-        turned,
-        fogStart: fogStart,
-        fogEnd: fogEnd,
-      );
-      _look = WorldLook.turned(turned);
-      return;
-    }
     _shaft = Shaft(_renderer, models, ItemLooks.ball);
     if (_kits.isEmpty) return;
     _halos = Halos(
@@ -62,14 +50,19 @@ class Surroundings {
   final KitLibrary _kits;
   final double fogStart;
   final double fogEnd;
+
+  /// Called with what there is too much of, and how much can be drawn.
+  final void Function(String what, int most) tooMany;
   late final Shaft _shaft;
   final Route _route;
   Halos? _halos;
 
-  /// Draws all worlds as open land that the flight goes forward over, if the
-  /// game has that view. Then nothing else here is used.
-  TurnedPlace? _turned;
   final Map<int, OpenPlace> _places = {};
+
+  /// The turned worlds near the camera. Only that of the camera is drawn.
+  final Map<int, TurnedPlace> _lands = {};
+  TurnedPlace? _daylightOf;
+  double _veil = 0;
   final Allowance _allowance = Allowance();
   Color? _fog;
 
@@ -82,16 +75,22 @@ class Surroundings {
   WorldLook get look => _look!;
   WorldLook? _look;
 
-  /// The gem that has a rim now, if any. Nothing has one before the first
-  /// [draw].
-  GemKind? get gemNeedingRim => _look?.gemNeedingRim;
+  /// What is left for a moment of the rim of a gem that broke, or null if it
+  /// had none. Nothing has one before the first [draw].
+  SceneLook? leavingRim(GemBroken gem) =>
+      _look == null ? null : lookAt(gem.depth).leavingRim(gem.kind);
+
+  /// The loose shards of a pane. Before the first [draw] they are as they
+  /// always were.
+  SceneLook shardOf(PaneState pane) => _look == null
+      ? ItemLooks.glass(pane.type)
+      : lookAt(pane.depth).shard(pane.type);
 
   /// What the last [draw] left of the triangles for open worlds.
   int get trianglesLeft => _allowance.triangles;
 
   /// Whether [depth] is in an open world.
-  bool isOpenAt(double depth) =>
-      _turned != null || _kits.has(_route.idAt(depth));
+  bool isOpenAt(double depth) => _kits.has(_route.idAt(depth));
 
   /// The halos on screen, for tests and pictures.
   List<String> get shownHalos => [
@@ -107,18 +106,67 @@ class Surroundings {
     required int seed,
   }) {
     final place = (world: state.world, room: state.room);
+    return _lookIn(place, kits, seed);
+  }
+
+  static WorldLook _lookIn(RoomPlace place, KitLibrary kits, int seed) {
     final id = place.idIn(seed);
+    if (kits.turnedStyle(id) case final style?) {
+      return _turnedLooks[style.haze] ??= WorldLook.turned(style.haze);
+    }
     return kits.has(id)
         ? WorldLook.open(id)
         : WorldLook.of(world: place.world, room: place.room, seed: seed);
   }
 
-  WorldLook _lookOf(RoomPlace place) {
-    final id = _idOf(place);
-    return _kits.has(id)
-        ? WorldLook.open(id)
-        : WorldLook.of(world: place.world, room: place.room, seed: seed);
+  static final Map<Color, WorldLook> _turnedLooks = {};
+
+  WorldLook _lookOf(RoomPlace place) => _lookIn(place, _kits, seed);
+
+  bool _isTurned(RoomPlace? place) =>
+      place != null && _kits.turnedStyle(_idOf(place)) != null;
+
+  /// How a thing at [depth] looks. It keeps the look with which it came into
+  /// view, or it would change before the eyes of the player. The first ones
+  /// after a turned world come into view while the haze is still pale, so they
+  /// look as in that one, whose two lines stand out from any colour.
+  WorldLook lookAt(double depth) => depth < _keepsLastUntil
+      ? _lastLook!
+      : (depth >= _changesFrom ? _nextLook! : look);
+  double _keepsLastUntil = double.negativeInfinity;
+  double _changesFrom = double.infinity;
+  WorldLook? _lastLook;
+  WorldLook? _nextLook;
+
+  void _followLooks(GameState state) {
+    _keepsLastUntil = double.negativeInfinity;
+    _changesFrom = double.infinity;
+    final (:here, :before, :after) = (
+      here: _route.here,
+      before: _route.before,
+      after: _route.after,
+    );
+    if (_isTurned(here)) return;
+    if (_isTurned(before)) {
+      _lastLook = _lookOf(before!);
+      _keepsLastUntil = state.roomStartDepth + _changeSeconds * _speed + fogEnd;
+    }
+    if (_isTurned(after)) {
+      _nextLook = _lookOf(after);
+      _changesFrom = state.roomEndDepth;
+    }
   }
+
+  /// Where things that come loose now fall to.
+  PictureGravity get gravity => _landHere == null
+      ? _down
+      : _aside[_landHere!.style.slope] ??= PictureGravity.inLand(
+          _balance.physics.ballGravity,
+          _landHere!.style.slope,
+        );
+  late final _down = PictureGravity.down(_balance.physics.ballGravity);
+  final Map<double, PictureGravity> _aside = {};
+  TurnedPlace? _landHere;
 
   int _idOf(RoomPlace place) => place.idIn(seed);
 
@@ -126,7 +174,7 @@ class Surroundings {
   /// ready already. Call it before each run: what failed in the last one is
   /// tried again.
   Future<void>? prepare(GameState state, {required Duration limit}) {
-    if (_kits.isEmpty || _turned != null) return null;
+    if (_kits.isEmpty) return null;
     _kits.forgetFailures();
     final id = _idOf((world: state.world, room: state.room));
     final ready = _kits.isReady(id);
@@ -135,13 +183,13 @@ class Surroundings {
   }
 
   /// Forgets everything about the last run that is not in the state.
-  void restart() => _turned?.restart();
+  void restart() {
+    for (final land in _lands.values) {
+      land.restart();
+    }
+  }
 
   void draw(GameState state, double camera, {required double now}) {
-    if (_turned case final turned?) {
-      turned.draw(state, camera);
-      return;
-    }
     _route.follow(state);
     _lookAhead(camera - state.roomStartDepth);
     if (_kits.isEmpty) {
@@ -152,19 +200,34 @@ class Surroundings {
     }
     _loadAndFree(state.roomEndDepth - camera);
     final look = _look = _lookOf(_route.here);
+    _followLooks(state);
     // From 0 to 1 at the beginning of a room.
     final change = _share(camera - state.roomStartDepth);
     _setFog(_fogNow(look, change));
+    _setVeil(_veilNow(state.roomEndDepth - camera, change));
+    final land = _landHere = _lands[_idOf(_route.here)];
+    for (final own in _lands.values) {
+      if (identical(own, land)) {
+        if (!identical(own, _daylightOf)) {
+          _renderer.setDaylight(own.kit.daylight);
+          _daylightOf = own;
+        }
+        own.draw(state, camera);
+      } else {
+        own.hide();
+      }
+    }
     _shaft.draw(
       camera,
       // From an open world, any walls in view are those of the next one.
       isOpenAt(camera) ? _lookOf(_route.after).wall : look.wall,
-      isWalled: (depth) => !isOpenAt(depth),
+      // Nothing of another world shows behind the end of turned land.
+      isWalled: (depth) => land == null && !isOpenAt(depth),
     );
     final halos = _halos!..begin();
     _allowance.triangles = Allowance.mostTriangles;
     final here = _places[_idOf(_route.here)];
-    final next = _places[_idOf(_route.after)];
+    final next = land == null ? _places[_idOf(_route.after)] : null;
     if (here != null) {
       final now = _route.here.light;
       final before = _route.before;
@@ -252,6 +315,32 @@ class Surroundings {
     _renderer.setFog(color: color, start: fogStart, end: fogEnd);
   }
 
+  /// Turned land has another "up" than all other worlds, so the two are never
+  /// in one picture. At the border both are all haze.
+  double _veilNow(double left, double change) {
+    var veil = 0.0;
+    final (:here, :before, :after) = (
+      here: _route.here,
+      before: _route.before,
+      after: _route.after,
+    );
+    if (_idOf(after) != _idOf(here) && (_isTurned(here) || _isTurned(after))) {
+      veil = 1 - _share(left);
+    }
+    if (before != null &&
+        _idOf(before) != _idOf(here) &&
+        (_isTurned(here) || _isTurned(before))) {
+      veil = math.max(veil, 1 - change);
+    }
+    return veil;
+  }
+
+  void _setVeil(double share) {
+    if (share == _veil) return;
+    _veil = share;
+    _renderer.setVeil(share);
+  }
+
   double _progress(GameState state, double camera) {
     final room = math.min(_route.here.room, roomsPerWorld);
     final share =
@@ -308,7 +397,22 @@ class Surroundings {
       if (gone) place.remove();
       return gone;
     });
+    _lands.removeWhere((world, land) {
+      final gone =
+          !_wanted.contains(world) || !identical(_kits.turned(world), land.kit);
+      if (gone) land.remove();
+      return gone;
+    });
     for (final world in _wanted) {
+      final turned = _kits.turned(world);
+      if (turned != null) {
+        _lands[world] ??= TurnedPlace(
+          _renderer,
+          turned,
+          fogEnd: fogEnd,
+          tooMany: tooMany,
+        );
+      }
       final kit = _kits[world];
       if (kit != null) {
         _places[world] ??= OpenPlace(_renderer, kit, _balance);

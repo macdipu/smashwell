@@ -178,8 +178,20 @@ class KitPiece {
   static const freeMetres = 4.0;
 }
 
+/// The models of one world, ready to be drawn.
+abstract interface class WorldKit {
+  /// From 1, or the `id` of an [EndlessWorld].
+  int get world;
+
+  /// Every model once.
+  List<SceneModel> get all;
+
+  /// How many copies of a model share a draw call.
+  int copiesOf(SceneModel model);
+}
+
 /// The kit of one open world, ready to be drawn.
-class OpenKit {
+class OpenKit implements WorldKit {
   OpenKit(this.world, this.plan, this.all, {int? kit})
     : assert(all.length == plan.models.length, 'one for each name'),
       ground = all[0],
@@ -205,12 +217,14 @@ class OpenKit {
   /// so groups that are not needed cost nothing, and small ones waste little.
   static const framesTogether = 6;
 
-  /// From 1, or the `id` of an [EndlessWorld]. Then [KitPlan.mixed] is its
-  /// plan, and `kit` in the constructor the kit that gives the ground.
+  /// Of an [EndlessWorld] this is its `id`, [KitPlan.mixed] its plan, and `kit`
+  /// in the constructor the kit that gives the ground.
+  @override
   final int world;
   final KitPlan plan;
 
   /// Every model once, in the order of [KitPlan.models].
+  @override
   final List<SceneModel> all;
   final SceneModel ground;
   final SceneModel frame;
@@ -218,4 +232,8 @@ class OpenKit {
   /// Landmark n is at n - 1.
   final List<KitPiece> marks;
   final List<KitPiece> things;
+
+  @override
+  int copiesOf(SceneModel model) =>
+      identical(model, frame) ? framesTogether : 1;
 }

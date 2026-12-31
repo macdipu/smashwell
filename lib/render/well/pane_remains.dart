@@ -6,10 +6,11 @@ import 'package:smashwell_core/smashwell_core.dart';
 
 /// The shards of one pane that are still in place.
 class _Remains {
-  _Remains(this.type, this.pattern, this.model, this.parts);
+  _Remains(this.type, this.pattern, this.look, this.model, this.parts);
 
   final PaneType type;
   final int pattern;
+  final SceneLook look;
   final SceneModel model;
   final List<ScenePart> parts;
 
@@ -50,7 +51,7 @@ class PaneRemains {
     for (final type in PaneType.values) {
       for (final pattern in _models.patterns(type)) {
         for (var i = 0; i < _setsAtStart(type); i++) {
-          _add(type, pattern);
+          _add(type, pattern, ItemLooks.glass(type));
         }
       }
     }
@@ -70,13 +71,14 @@ class PaneRemains {
   final IrisBlades _blades;
   final List<_Remains> _sets = [];
 
-  _Remains _add(PaneType type, int pattern) {
+  _Remains _add(PaneType type, int pattern, SceneLook look) {
     final model = _models.brokenPane(type, pattern);
     final set = _Remains(
       type,
       pattern,
+      look,
       model,
-      _renderer.addBatched(model, ItemLooks.glass(type)),
+      _renderer.addBatched(model, look),
     )..free();
     _sets.add(set);
     return set;
@@ -95,8 +97,9 @@ class PaneRemains {
     }
   }
 
-  void show(PaneState pane) {
-    final set = _setFor(pane)..seen = true;
+  /// Its [look] can change while it is shown.
+  void show(PaneState pane, SceneLook look) {
+    final set = _setFor(pane, look)..seen = true;
     for (var i = 0; i < set.parts.length; i++) {
       set.parts[i].visible = !pane.isReleased(i);
     }
@@ -109,9 +112,10 @@ class PaneRemains {
     }
   }
 
-  _Remains _setFor(PaneState pane) {
+  _Remains _setFor(PaneState pane, SceneLook look) {
     _Remains? free;
     for (final set in _sets) {
+      if (!identical(set.look, look)) continue;
       if (set.pane == pane.id) return set;
       if (set.pane == null &&
           set.type == pane.type &&
@@ -122,6 +126,6 @@ class PaneRemains {
     // Rarely more are needed. Adding one is better than losing glass that the
     // player can crash into, and it is cheap, because sets of the same model
     // share their shape.
-    return (free ?? _add(pane.type, pane.pattern))..take(pane, _blades);
+    return (free ?? _add(pane.type, pane.pattern, look))..take(pane, _blades);
   }
 }

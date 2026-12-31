@@ -4,7 +4,6 @@ import 'dart:ui' show Color;
 import 'package:flame_3d/core.dart';
 import 'package:flame_3d/resources.dart';
 import 'package:smashwell/render/flame3d/raw_surface.dart';
-import 'package:smashwell/render/land_mesh.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/scene_space.dart';
 
@@ -128,21 +127,6 @@ class ModelShape {
       restTransform: Matrix4.identity(),
     );
   }
-
-  /// Land without a file.
-  factory ModelShape.land(LandMesh mesh) => ModelShape(
-    name: 'land',
-    surface: RawSurface.of([
-      for (final (:x, :y, :z, :normal, :shade, :slot) in mesh.corners)
-        Vertex(
-          position: Vector3(x, y, z),
-          texCoord: Vector2.zero(),
-          normal: Vector3(normal.x, normal.y, normal.z),
-          color: Color.from(alpha: 1, red: shade, green: 0, blue: slot / 3),
-        ),
-    ]),
-    restTransform: Matrix4.identity(),
-  );
 
   /// One face across the view, just in front of the end of what the camera
   /// draws. Wide enough for a square picture, and more, for the shake.
@@ -297,6 +281,10 @@ class ModelShape {
   /// [restTransform] without its move.
   late final Matrix4 restTurn = restTransform.clone()
     ..setTranslationRaw(0, 0, 0);
+
+  /// The origin of the file, as a point of this shape.
+  late final Vector3 fileOrigin = Matrix4.inverted(restTransform)
+      .transform3(Vector3.zero());
 
   /// Where the light of a gem is, and how far it reaches. The pieces of a gem
   /// share the light of the whole one: see [LoadedModel].
@@ -542,6 +530,13 @@ class PlacedPart implements ScenePart {
 
   void writeCenter(Vector3 out) {
     out.setFrom(shape.center);
+    matrix.transform3(out);
+  }
+
+  /// Where the origin of the file is. For a shard in its place that is the
+  /// middle of its pane.
+  void writeMiddle(Vector3 out) {
+    out.setFrom(shape.fileOrigin);
     matrix.transform3(out);
   }
 
