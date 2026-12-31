@@ -31,8 +31,8 @@ const _screens = [
 
 /// The most that the land may cost with its sky, pieces and gates, and all of a
 /// picture. See "The turned world" in docs/architecture.md.
-const _mostLandCalls = 25;
-const _mostLandTriangles = 24000;
+const _mostLandCalls = 22;
+const _mostLandTriangles = 20000;
 
 void main() {
   if (!setUpGpuTests('the turned world')) return;

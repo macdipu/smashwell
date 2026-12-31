@@ -69,7 +69,12 @@ void main() {
 
         for (var more = 1; more < 600; more++) {
           final state = run.state;
-          if (state.balls.any((ball) => ball.active && isNear(ball.depth)) &&
+          if (state.balls.any(
+                (ball) =>
+                    ball.active &&
+                    isNear(ball.depth) &&
+                    ball.depth - state.cameraDepth < 7,
+              ) &&
               state.panes.any((pane) => pane.isWhole && isNear(pane.depth)) &&
               state.gems.any((gem) => !gem.isBroken && isNear(gem.depth))) {
             break;
