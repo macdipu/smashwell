@@ -13,8 +13,7 @@
 
 Apart from that chain:
 
-- **T029j (Endless music)** is on the branch `worktree-agent-af8bf66f6b64e9966`, which is only on the owner's other computer. It must be pushed from there. Then GPU tests, `qa-reviewer`, merge and tick.
-- **T067** needs one run on Windows, in `packages/smashwell_core`: `bash ../../tools/dart.sh test test/old_runs_test.dart`. Then tick it.
+- **T029j (Endless music)** is on the branch `worktree-agent-af8bf66f6b64e9966`, on the Windows PC and not pushed. Then GPU tests, `qa-reviewer`, merge (a conflict in `docs/decisions.md`) and tick.
 
 `/next-task` finds these in `TASKS.md`.
 

@@ -22,6 +22,7 @@ Agents use the default until the owner answers.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-31 | The land of w01 lies 12 m below the flight and its haze is full at 240 m, as in the code, `docs/architecture.md` and `docs/assets.md`. The 7 m and 520 m for w01 in `docs/style.md` are not used yet. T063 looks at both again when it takes over the look from `style.json` | The docs disagree. Placement, tests and the budget of T061 were made with 12 m and 240 m |
 | 2026-12-31 | In the turned world, ground and what holds the panes lie along the flight; houses, trees and mountains stand upright. Shards and gem pieces fall to the bottom of the picture as a picture only; balls keep the path of the rules. Haze ends at 240 m | The rules know no other "down" than the flight. Everything else would look tilted at a slope |
 | 2026-12-31 | Budget of the turned land: 22 draw calls and 20,000 triangles: sky 1 / 2, backdrops 2 / 1,000, ground 5 / 6,000, pieces 8 / 10,000, holders 6 / 3,000. Weather 4 / 2,000 and effects 12 / 3,000 are estimates | Measured with the stand-in land. The whole picture then has 178 calls and 53,000 triangles |
 | 2026-12-31 | Holders alternate by the order of panes; doors and rods always have the gate. A holder has at most 125 triangles, and a draw call stops at the last copy in use, in the default game too | At most 19 copies were drawn in 522,000 moments of play, 24 are planned for |
