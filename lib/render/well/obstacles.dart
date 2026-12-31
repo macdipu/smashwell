@@ -6,6 +6,7 @@ import 'package:smashwell/render/well/glass_place.dart';
 import 'package:smashwell/render/well/link_lines.dart';
 import 'package:smashwell/render/well/obstacle_looks.dart';
 import 'package:smashwell/render/well/obstacle_models.dart';
+import 'package:smashwell/render/well/picture_gravity.dart';
 import 'package:smashwell/render/well/wind_dust.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
@@ -19,6 +20,7 @@ class Obstacles {
     SceneRenderer renderer,
     this._models,
     this._balance, {
+    required PictureGravity gravity,
     required this.viewEnd,
     required this.tooMany,
   }) {
@@ -44,7 +46,7 @@ class Obstacles {
     );
     _flying = FlyingMetal(
       renderer.addSlots(FlyingMetal.capacity, _models.rods, _hidden),
-      gravity: _balance.physics.ballGravity,
+      gravity: gravity,
     );
   }
 

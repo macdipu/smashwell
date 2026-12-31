@@ -10,6 +10,7 @@ import 'package:smashwell/render/flame3d/scene_part.dart';
 import 'package:smashwell/render/open_world/colour_maths.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/route.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -47,14 +48,14 @@ class OpenStage {
   static const width = 360;
   static const height = 780;
 
-  Future<void> open() async {
+  Future<void> open({TurnedStyle? turned}) async {
     tester.view
       ..physicalSize = Size(width.toDouble(), height.toDouble())
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       models = await WellModels.load(renderer);
-      scene = WellScene(renderer, models, balance, kits: kits)
+      scene = WellScene(renderer, models, balance, kits: kits, turned: turned)
         ..draw(FakeState(), 0);
     });
     await tester.pumpWidget(

@@ -12,7 +12,7 @@ import 'package:flame_3d/resources.dart';
 /// `lib/src/resources/mesh/surface.dart` and `GraphicsDevice.bindGeometry`
 /// again.
 class RawSurface extends Surface {
-  RawSurface(this._corners, this._order)
+  RawSurface(this._corners, this._order, [this._ends = const []])
     : assert(_corners.length % floats == 0, 'whole corners only'),
       super(vertices: const [], indices: const []);
 
@@ -38,6 +38,7 @@ class RawSurface extends Surface {
     final order = Uint16List(
       surfaces.fold(0, (sum, surface) => sum + surface.indexCount),
     );
+    final ends = <int>[];
     var corner = 0;
     var place = 0;
     for (final (number, surface) in surfaces.indexed) {
@@ -49,8 +50,9 @@ class RawSurface extends Surface {
         order[place++] = corner + index;
       }
       corner += surface.vertexCount;
+      ends.add(place);
     }
-    return RawSurface(packed, order);
+    return RawSurface(packed, order, ends);
   }
 
   /// How many numbers a corner has: see `Vertex.storage` in flame_3d. Position,
@@ -62,6 +64,12 @@ class RawSurface extends Surface {
 
   final Float32List _corners;
   final Uint16List _order;
+
+  /// Where each part ends in [_order], if this was made by [RawSurface.merge].
+  final List<int> _ends;
+
+  /// Draws only the first [count] parts of a merged surface from now on.
+  void showParts(int count) => indexCount = _ends[count - 1];
 
   @override
   Float32List get positions => _positions;
@@ -98,8 +106,10 @@ class RawSurface extends Surface {
   int get vertexCount => _corners.length ~/ floats;
   @override
   int get indicesBytes => _order.lengthInBytes;
+
+  /// How many corners of faces the next draw call goes through.
   @override
-  int get indexCount => _order.length;
+  late int indexCount = _order.length;
 
   bool _made = false;
 

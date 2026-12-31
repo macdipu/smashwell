@@ -22,6 +22,11 @@ uniform SurfaceLook {
   vec4 detail;
   vec4 land_third;     // Land: rgb of the third colour
   vec4 land_received;  // Land: rgb of the light near parts that glow
+  // Only for scenery and sky, the turned world of docs/architecture.md:
+  vec4 sun;       // xyz direction towards the sun, metres to the full haze
+  vec4 sunlight;  // rgb, how much haze the middle of the picture gets
+  vec4 shade;     // rgb of the light in the shade
+  vec4 up;        // xyz up in the land, least haze over a backdrop or -1
 } look;
 
 // The same numbers as SceneFinish in lib/render/scene_renderer.dart, in its
@@ -34,7 +39,9 @@ uniform SurfaceLook {
 #define SPARK 5.0
 #define LAND 6.0
 #define HALO 7.0
-#define RIM 8.0
+#define SCENERY 8.0
+#define SKY 9.0
+#define RIM 10.0
 
 // Whether this draw is of one kind of surface. It is the same for every pixel
 // of a draw call, so a phone runs only the branch it needs.
@@ -76,6 +83,42 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     // Colours are richer close to the camera.
     rgb += (rgb - dot(rgb, vec3(0.333))) * (0.35 * near);
     return vec4(mix(look.fog_color.rgb, rgb, near) * fade, fade);
+  }
+
+  // Ground, pieces and backdrop of the turned world, by day. The corners say
+  // the same as those of land. In full sun a face shows its own colour.
+  if (isSurface(SCENERY)) {
+    float slot = paint.y * 3.0;
+    vec3 own = slot < 0.5 ? look.color.rgb
+      : slot < 1.5 ? look.detail.rgb : look.land_third.rgb;
+    float open = detail.w;
+    float direct = max(dot(normal, look.sun.xyz), 0.0);
+    float above = 0.7 + 0.3 * dot(normal, look.up.xyz);
+    vec3 rgb = own * open
+      * (look.shade.rgb * above + look.sunlight.rgb * direct);
+    rgb = mix(min(rgb, 1.0), look.edge_color.rgb, step(2.5, slot));
+    float haze;
+    if (look.up.w < 0.0) {
+      float way = min(distance_m / look.sun.w, 1.0);
+      haze = way * way * (3.0 - 2.0 * way);
+    } else {
+      // It is as far as the sky, so its height counts. Its foot is all haze,
+      // as the end of the ground is.
+      haze = mix(1.0, look.up.w,
+        smoothstep(0.05, 0.24, -dot(view_dir, look.up.xyz)));
+    }
+    // More in the middle, so that it is calm behind far panes and gems.
+    float beside = length(position.xz) / distance_m;
+    haze = 1.0 - (1.0 - haze)
+      * (1.0 - look.sunlight.w * exp(-beside * beside * 30.0));
+    return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
+  }
+
+  // From the haze at the horizon to the colour high up.
+  if (isSurface(SKY)) {
+    float height = max(-dot(view_dir, look.up.xyz), 0.0);
+    return vec4(mix(look.color.rgb, look.fog_color.rgb, exp(-4.0 * height)),
+      1.0);
   }
 
   // The ground and things of an open world. Blue says which of four colours a

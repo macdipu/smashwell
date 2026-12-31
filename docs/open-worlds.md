@@ -4,7 +4,7 @@ The owner's plan of 2026-12-31. It replaces "Light in the dark" as the look of t
 
 **Goal:** the player flies forward through open places with sky, a horizon and weather. Forward, not down: the owner said so on 2026-12-31. No world looks like a pipe, and no two look alike.
 
-**Status:** planned. Nothing of it is built. The look of each world, with its light, weather numbers, colours and contrast limits, is settled in `docs/style.md` (T060).
+**Status:** the turned world is built with plain stand-in land, behind a switch (T061, see "The turned world" in `docs/architecture.md`). The game still shows the old look by default, and no final art or effect is built. The look of each world, with its light, weather numbers, colours and contrast limits, is settled in `docs/style.md` (T060).
 
 ## What must not change
 
@@ -72,7 +72,7 @@ For each effect:
 ## Limits
 
 - 60 fps on the low phone and never below 45, 60,000 triangles, 200 draw calls, 300 MB memory, 60 MB download.
-- The fullest Calm room of w02 already uses 192 draw calls and 55,168 triangles. So scenery, weather and effects need a budget of their own, which T061 proposes from measurements.
+- The fullest Calm room of w02 already uses 192 draw calls and 54,568 triangles. So scenery, weather and effects need a budget of their own, which T061 proposes from measurements.
 - If it is too slow, effects go first, then props, never what the rules need to show.
 - Stylised, not photo detail.
 - The owner's reference picture shows a snowy valley with wooden houses, firs and high peaks under a blue sky. It comes from another game, so it is for the mood only. Do not copy its layout, houses or colours, and do not put it into the repository.

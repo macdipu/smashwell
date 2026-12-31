@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/flashes.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
@@ -12,6 +13,7 @@ import 'package:smashwell/render/well/iris_panes.dart';
 import 'package:smashwell/render/well/leaving_rims.dart';
 import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
+import 'package:smashwell/render/well/picture_gravity.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -22,7 +24,14 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// the state does not hold: flying shards of glass and gems, glints, flashes,
 /// the shake of a crash and which balls were free.
 class WellScene {
-  WellScene(this._renderer, this._models, this._balance, {KitLibrary? kits}) {
+  /// With [turned], all worlds are open land that the flight goes forward over.
+  WellScene(
+    this._renderer,
+    this._models,
+    this._balance, {
+    KitLibrary? kits,
+    TurnedStyle? turned,
+  }) {
     _renderer.clear();
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
@@ -34,7 +43,12 @@ class WellScene {
       kits ?? KitLibrary.shared,
       fogStart: fogStart,
       fogEnd: fogEnd,
+      turned: turned,
     );
+    // Of all that falls apart, and of nothing that the rules know.
+    final gravity = turned == null
+        ? PictureGravity.down(_balance.physics.ballGravity)
+        : PictureGravity.inLand(_balance.physics.ballGravity, turned.slope);
     _panes = slots(48);
     _irises = IrisPanes(
       _renderer,
@@ -49,13 +63,14 @@ class WellScene {
       _renderer,
       _models.obstacles,
       _balance,
+      gravity: gravity,
       viewEnd: fogEnd,
       tooMany: _reportTooMany,
     );
     _shards = FlyingShards(
       slots(FlyingShards.capacity),
       _balance.irisBlades,
-      gravity: _balance.physics.ballGravity,
+      gravity: gravity,
     );
     _rims = LeavingRims(slots(LeavingRims.capacity));
     _glints = Glints(
@@ -167,6 +182,7 @@ class WellScene {
     _flashes.clear();
     _remains.clear();
     _obstacles.clear();
+    surroundings.restart();
     _tooMany.clear();
   }
 
