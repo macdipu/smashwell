@@ -26,7 +26,7 @@ from preview_worlds import (HIGH, LABEL, WIDE, around, ball, fill, gem, rgb, rin
                             sheet)
 
 VIEW = 330  # The width of the part that shows play.
-LARGE = 23  # The same share of VIEW as 75 pixels of 1080. See "What glows" in docs/style.md.
+LARGE = 23  # The same share of VIEW as 75 pixels of 1080. See "What glows" in docs/style-old.md.
 
 
 def _lines(value, wide):

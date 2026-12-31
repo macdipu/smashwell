@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import colours  # noqa: E402
+import daylight  # noqa: E402
 import kits  # noqa: E402
 import looks  # noqa: E402
 
@@ -300,6 +301,7 @@ def check_style(style, file="style.json"):
     _check_endless(f)
     _check_ornaments(f)
     _check_open_worlds(f)
+    daylight.check(f, WORLDS)
 
     f.text("appIcon.description")
     f.positive("appIcon.readableAtPx")

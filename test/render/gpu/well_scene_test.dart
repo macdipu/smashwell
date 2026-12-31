@@ -199,7 +199,7 @@ bool _isWhite(List<int> p) => p.take(3).reduce(math.min) > 235;
 /// were cut, so that the cut never makes them harder to see. Those numbers came
 /// from the amber shape. Where the own shape of jade or star has less, it is a
 /// little under what that shape has. Worlds 13 to 24 are a little under what
-/// was measured when they came in. `docs/style.md` asks for 0.14.
+/// was measured when they came in. `docs/style-old.md` asks for 0.14.
 const List<({List<double> near, List<double> far, List<double> behind})>
 _gemLimits = [
   (
@@ -395,7 +395,7 @@ double _brightEdges(
 }
 
 /// How different two colours look: their distance in OKLab, as for the gems in
-/// docs/style.md. Under 0.02 is hard to see.
+/// docs/style-old.md. Under 0.02 is hard to see.
 double _distance(List<double> a, List<double> b) {
   List<double> lab(List<double> rgb) {
     num light(double v) =>

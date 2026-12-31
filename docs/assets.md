@@ -32,9 +32,9 @@ The kit of a world also has a list of facts for the renderer, such as `w07_kit.j
 
 ## Kit of an open world
 
-**Changing in stage R.** Kits for the forward view need other shapes and budgets, which T060 and T061 settle. See `docs/open-worlds.md`. This section describes the kit of w02 as it is.
+**Changing in stage R.** Kits for the forward view need other shapes and budgets, which T061 settles. What each world has is in `docs/style.md`. This section describes the kit of w02 as it is.
 
-What each world has is in `docs/style.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
+What each world has is in `docs/style-old.md`. The renderer shows a kit in layers, from far to near. The surroundings may use 30,000 triangles and 70 draw calls. The prototype of T026c reached 67 draw calls with 10 frames, halos and points, and no light around the frames. Halos cannot be batched.
 
 | Part | Triangles at most | In view | Size and place |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 - **One object, one material,** at most three colours of its own and one glowing colour. No textures.
 - **Seen from above:** leave out faces that the camera never sees. A landmark is seen from above and from the side as it goes past.
 - **Baked light:** `COLOR_0` holds the shadow in red, as before. Which colour a corner has, and how much light of a glowing thing falls on it, need two more channels. Their layout: green is the light received, blue the colour slot (0, 1/3, 2/3 for the own colours, 1 for the glowing one), alpha 1. Faces of different slots share no corner.
-- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
+- **Glowing parts** are their own faces, never a gradient over a dark face, so that their brightness can be limited. "What glows, and how large" in `docs/style-old.md` lists them for each world. A part up to 0.6 m wide is small and may be bright, a wider one is large and stays at 0.50. On a frame the limit is 0.15 m, on the far ground 7.5 m. Never let a small part grow past its limit: split it, with dark between.
 - **Picture of Home:** Blender renders the first landmark in the open place, without buttons, name or ball count. It is at most 300 KB. The calm part for the name is from 8% to 22% of the height, the one for buttons from 70% to 92%. Both are at most 0.35 light in OKLCH. Behind the buttons this holds for every pixel. Behind the name 0.2% of the pixels may be stars, up to 0.5. Nothing important is in the outer 12% at the left and right, because narrow phones cut it off.
 - **Limits that `check.py` adds:** the far ground is at most 20 m from its lowest to its highest point. The radius of a halo is at most 8 m. At most 5% of the area of a model may face down so steeply that no camera angle shows it.
 - **Checked by eye only:** that nothing important is in the outer 12% of Home, and that no single closed glowing shape in play is 0.6 to 1.2 m wide, because it would look like a gem.
@@ -62,7 +62,7 @@ What each world has is in `docs/style.md`. The renderer shows a kit in layers, f
 
 A kit needs one module, colours, and entries in the manifest. The scripts and rules stay as they are.
 
-1. Read the world's row in `docs/style.md` and its entry in `style.json`: landmarks, props, frame, `glowParts`.
+1. Read the world's row in `docs/style-old.md` and its entry in `style.json`: landmarks, props, frame, `glowParts`.
 2. Add `kitColours` to its entry in `style.json`, three colours for `ground` and three for `near`. The loader stops if a gem, power-up, the ball or glass does not stand out in front of one of them.
 3. Add a line to `KITS` in `tools/assets/lib/kits/__init__.py` with the numbers of landmarks and props. The names, the rules in `check.py` and the entries that the manifest needs all follow from it.
 4. Write `tools/assets/lib/kits/<world>.py`, like `w02.py`. It has:
@@ -189,7 +189,7 @@ blender --background --factory-startup --python-exit-code 1 \
   --python tools/assets/lib/asset_config.py
 ```
 
-Run `tools/assets/lib/test_asset_config.py` and `test_looks.py` the same way after changing the loader, `looks.py`, `style.json` or `docs/style.md`. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
+Run `tools/assets/lib/test_asset_config.py`, `test_looks.py` and `test_daylight.py` the same way after changing the loader, `looks.py`, `daylight.py`, `style.json`, `docs/style.md` or `docs/style-old.md`. `python3 tools/assets/lib/daylight.py` prints how clear each thing is in each new world. `python3 tools/assets/lib/looks.py --seeds 10000` tests that many endless runs. After changing `endless`, `openWorlds` or how `looks.py` makes endless worlds, run it with `--write-values`, and `endless_data_test.dart` with `--dart-define=WRITE_ENDLESS=true`. So the game makes the same worlds.
 
 ## Steps for one asset
 
