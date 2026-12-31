@@ -276,7 +276,7 @@
       "about": "How the things of play look in the new worlds, the same in all 24. The rim of a pane is a dark line outside and a bright line inside it. A ball has a bright and a dark part, darkShare is that of its disc. The rim of gems and power-ups is dark by day and white by night.",
       "glass": {"line": "#FFFFFF", "darkLine": "#021824", "lineM": 0.06, "darkLineM": 0.07, "bodies": {"glass": {"colour": "#8CCBE6", "opacity": 0.22}, "thick": {"colour": "#5FA9CC", "opacity": 0.4}, "frosted": {"colour": "#D3E4EC", "opacity": 0.9}}},
       "ball": {"bright": "#F4F8FC", "dark": "#1B2733", "darkShare": 0.45},
-      "freeBall": {"bright": "#F2ECFF", "dark": "#35208A", "darkShare": 0.35},
+      "freeBall": {"bright": "#F2ECFF", "dark": "#35208A", "darkShare": 0.5},
       "rim": {"day": "#06101A", "night": "#FFFFFF", "widthM": 0.04}
     },
     "weather": {"about": "The same for all weather. mostPieces is for high quality; low and medium show a share of it. Nothing of it is nearer to the way than freeAroundWayM or to the camera than freeBeforeCameraM. A piece over 1 m wide hides at most mostVeil. Light of a flash rises and falls over at least leastFlashSeconds. In a world: amount in pieces, speed in m/s, direction in degrees from straight down to the right, size in metres.", "mostPieces": 160, "lowShare": 0.25, "mediumShare": 0.6, "freeAroundWayM": 3.3, "freeBeforeCameraM": 2.5, "mostVeil": 0.14, "leastFlashSeconds": 1.0},

@@ -1,403 +1,284 @@
 # Style
 
-This is the art director's file. Every asset script reads its colours and shapes from `tools/assets/style.json`, which is made from the tables below. The look is "Light in the dark", chosen by the owner on 2026-12-24.
+This is the art director's file: how the open worlds of stage R look. The plan behind it is `docs/open-worlds.md`. The tables below are the block `daylight` in `tools/assets/style.json`. Edit both together. `tools/assets/lib/daylight.py` checks them, and a test compares them.
 
-**Being replaced.** The owner chose real open worlds with daylight and weather on 2026-12-31. `docs/open-worlds.md` wins where the two disagree, until T060 rewrites this file. Contrast limits and sizes still hold.
+The game still shows the old look until T063 and T083 replace each world. That look is in `docs/style-old.md`. In its walled well the fog starts beyond 30 m.
 
-## Look
+## What the player sees
 
-- Every world is an open place in the dark, seen from high above. No tube, no shaft and no closed wall.
-- What glows gives the light: one main light and one second light in each world. Everything else is dark and quiet.
-- Simple solid shapes with small bevels. No detailed textures, faces, logos or writing.
-- Glass is pale and see-through with bright edges. It must be the clearest thing on screen.
-- Gems, balls and glass are the clearest things in play. Large glowing areas stay much darker than they are, and only small lights are bright.
-- The middle of the view is calm: the haze is strongest there, and large shapes stand at the sides.
+- A real open place with sky, horizon and weather, seen while flying forward. Never a tube or a shaft.
+- The way goes down by 0 to 10 degrees. The land goes down with it, so it stays the same distance below, and its far end lies in the middle of the picture. Peaks and trees reach over the horizon.
+- Simple solid shapes with clear outlines, few colours and rich material. No photo detail, faces, logos or writing.
+- One sun, or one main light by night, always from the same side in a world. What it does not reach takes the colour of the shadow, never black or grey.
+- Three layers of depth: near things at the sides, the land with its things, and far land in the haze.
+- The middle is calm: haze lies there, and no landmark stands in it. An exception is the heart of w12, which is the aim of that world.
+- Glass, gems and balls are the clearest things in every light.
 
-The play zone stays as it was: a free column of 3 m radius with round panes, and a camera that falls straight down. Nothing of the world comes closer to its middle than 3.3 m, except the frames of panes.
+What stays as it was: a free way of 3 m radius with round panes, and nothing nearer to its middle than 3.3 m except what holds a pane.
 
-## Quality bar
+## The 24 places
 
-The owner wants the game to look rich and finished (2026-12-24). These are qualities to reach with our own shapes, colours and layouts:
+| Key | Place | Hour | Weather | View | Slope |
+| --- | --- | --- | --- | --- | --- |
+| w01 | Snow village in a mountain valley | Clear morning | Clear. Glitter on the snow and smoke from chimneys | Down the valley, over the roofs | 5° |
+| w02 | Forest of giant mushrooms | Deep night | Low mist between the stems, a few fireflies | Between the stems, under the caps | 3° |
+| w03 | Village on stilts in a lake | Warm evening | Still air. Smoke rises straight up | Low over the water, between the houses | 1° |
+| w04 | Sea cliffs | Early morning after a storm | Wind from the sea, spray over the rocks | Along the cliff, the sea on the left | 6° |
+| w05 | Lava plain with volcanoes | Dark noon under ash clouds | Slow grey flakes | Over a lava river, past volcanoes | 7° |
+| w06 | Field of rocks in space | Starlight, no day | No air and no weather | Between large rocks, towards a planet | 3° |
+| w07 | Frozen lake with ice needles | White day | Blizzard that opens for 6 s in every 20 s | Low over the ice | 1° |
+| w08 | Yard of great machines | Dusk | Slow banks of brown smoke, a few sparks | Between wheel towers | 5° |
+| w09 | Mirror lake with stone gates | Still dawn | Thin bands of mist on the water | Low over the water, through gates | 0° |
+| w10 | Narrow mountain pass | Stormy afternoon | Heavy rain and far lightning, one slow glow in 6 s | Through the pass, rock on both sides | 10° |
+| w11 | Coral reef | Midday under water | Bubbles rise in strings | Along the reef wall | 4° |
+| w12 | Crystal plain | Eclipse | No wind. The air stands still | Towards one giant crystal heart | 3° |
+| w13 | Terraced baths | Blue hour | Steam that rises from the pools | Down over the terraces | 9° |
+| w14 | Town of folded paper | Festival night | Paper snippets, and lanterns that rise slowly | Between folded towers, along the main street | 6° |
+| w15 | Willow marsh | Grey forenoon | Light rain, rings on the water | Under hanging branches | 2° |
+| w16 | City of cloth theatres | Sunset | A light breeze that only moves cloth | Between tents and banners | 5° |
+| w17 | Flower meadow with hives | Golden afternoon | Slow bright grains | Low over the flowers | 3° |
+| w18 | Canyon with old bones | Hot noon | No wind. Only the far air shimmers | Through the canyon | 8° |
+| w19 | High dunes | Late afternoon | Sand that blows over the crests | Along a crest | 6° |
+| w20 | Snow hills with a frozen river | Night with northern lights | A few slow flakes | Over a frozen river | 4° |
+| w21 | City of aerials | Rainy dusk | Steady rain with lit drops | Between the towers, high above streets | 9° |
+| w22 | Flower gardens | Spring morning | Petals that sail by | Over hedges and ponds | 5° |
+| w23 | Town of books | Midnight | Thick fog that lies in the alley | Through an alley of shelves | 2° |
+| w24 | Palace in the clouds | Sunrise | Slow clouds below and between the towers | Around the towers | 7° |
 
-- **Depth:** three layers move at different speeds: landmarks close by, single pieces further down, and the far ground. All of them fade into the haze.
-- **Metal:** balls look like polished metal, with a bright highlight, a dark band and a hint of the world's colours.
-- **Glass:** panes catch the light at flat angles and have crisp bright edges. Breaking glass throws small glints as well as shards.
-- **Glow:** gems have a soft light at their heart that is visible from far away.
-- **Restraint:** large calm surfaces, few colours, and one clear thing to look at.
+- Neighbours differ in kind of place, hour, kind of weather and kind of view. The loader checks it.
+- Three places changed from the first proposal, because neighbours were alike. w08 has banks of smoke, as smog looked like the mist of w09. w14 is seen between towers, as w13 is already seen from above. w21 is at dusk, as w20 is at night.
+- **Snow and ice:** w01 is warm sun on snow with houses. w07 is white and grey without shadows or houses. w20 is blue night with bare birches under green light.
 
-The owner saw the build of `33f720d` and found it cheap (2026-12-24). A new look must fix these causes:
+### Names that no longer fit
 
-- **Smooth edges:** no stair steps on edges, and nothing round shows its corners at game distance.
-- **Solid shapes:** corners and the places under things are darker than open surfaces, and near things are clearly richer than far ones. No large area is one flat tone.
-- **Thick glass:** an edge is a band of glass with a bright line, a darker inside and a tint, not a solid white bar. It stays easy to see.
-- **Cut gems:** facets differ in brightness and flash as the gem turns. The glow sits inside the crystal and does not hide the facets.
-- **Calm middle:** the haze is strongest in the middle of the view, so gems and glass stand out against it.
-- **Name:** the name on Home is our own drawn lettering in thin glowing strokes, not a font with a shadow. The app icon shows the same glass and ball as the game.
+A proposal. The names in the app stay until the owner decides.
 
-Reflections and glows are cheap formulas in our own shader. Edge smoothing may use multisampling. There are no other extra render passes, so no blur and no bloom, and the limits in `docs/architecture.md` still hold.
-
-## Worlds
-
-| Key | Name | Hour | Place | Far ground from above | Near landmarks | Silhouette |
-| --- | --- | --- | --- | --- | --- | --- |
-| w01 | Dawn Well | First light | A sea of clouds before sunrise | Long cloud banks with dark gaps | Cloud tower, Round stone arch | Round heaps |
-| w02 | Moss Valley | Deep forest night | A valley of giant mushrooms | A winding stream between moss cushions | Giant mushroom, Fallen trunk, Fern crown | Broad caps on tall stems |
-| w03 | Lantern Deep | Late evening, warm air | A village on stilts over a black lake | Boardwalks that cross over water | Stilt house, Rope bridge, Lamp mast | Steep roofs on thin legs |
-| w04 | Tide Lights | Full moon over the shore | Tidal flats with the sea far out | Curved lines of foam on wet sand | Leaning sea stack, Giant shell, Wreck ribs | Leaning blocks with flat tops |
-| w05 | Ember Core | Night lit by embers | A cracked lava plain | Cracks between black plates, and one lava river | Black spire, Small volcano, Core on chains | Sharp black spikes |
-| w06 | Star Floor | No air, only stars | Open space above a star spiral | One great spiral of stars | Planet with a ring, Broken moon, Crystal rock | Large balls and thin rings |
-| w07 | Frost Vault | Moonlight on ice | A frozen lake between ice needles | Straight cracks between large plates of ice | Ice needle, Ice arch, Frozen wave | Needles |
-| w08 | Clockwork Drop | Night shift | A yard of great machines | Wheels with teeth that lie side by side | Wheel tower, Pendulum mast, Coiled spring | Toothed discs |
-| w09 | Mirror Hall | Moon in still water | A lake that mirrors standing glass slabs | Rings that spread on still water | Tall mirror slab, Glass prism, Round gate | Tall flat slabs |
-| w10 | Storm Throat | Thunderstorm | Above a turning storm | Spiral arms of cloud around a dark eye | Flat-topped cloud, Bent mast, Twisted rock | Flat anvils and bent poles |
-| w11 | Coral Night | Deep sea | An open sea over a reef | Rings of coral on a dark floor | Giant jellyfish, Branching coral, Rock with tubes | Domes with long threads |
-| w12 | Glass Heart | Eclipse | A plain around a giant glass heart | Straight rays that meet below | Curved glass rib, Crystal flower, Half-open shell of ribs | Curved ribs |
-| w13 | Tile Bath | Blue hour after sunset | Open baths on terraces | Square pools with paths of round tiles | Dome on columns, Water stair, Tall jug | Domes on columns |
-| w14 | Paper Fold | Festival night | Paper roofs under floating lanterns | Rows of folded roofs and a paper river | Great lantern, Paper crane, Folded tower | Folded lanterns |
-| w15 | Willow Weave | Misty summer night | A willow marsh | Woven mats of reed on black water | Willow, Basket tower, Reed bundles | Hanging curtains of twigs |
-| w16 | Velvet Drop | Candlelight | An open theatre of cloth | Folds of cloth that fall to the middle | Tent of cloth, Tall candlestick, Giant tassel | Swags and points of cloth |
-| w17 | Honey Hollow | Dusk in late summer | A meadow of honeycomb | Six-sided cells, some lit | Hive tower, Leaning honey spoon, Closed flower | Stacked rings, small at the top |
-| w18 | Fossil Bed | Starlight | A desert of stone with old bones | Coils in the rock | Arch of ribs, Giant coil, Leaning bone slab | Rib arches |
-| w19 | Dune Drift | Last light of the day | High dunes | Wavy crests with dark sides | Rock arch, Tall cactus, Sundial | Long curves |
-| w20 | Northern Veil | Northern lights | Snow hills under moving light | A frozen river in many braids | Snow-covered fir, Bell frame, Standing stone | Snowy cones |
-| w21 | Signal Tower | City night without a moon | A field of masts and wires | Straight lines with right angles and dots | Lattice mast, Dish aerial, Glass valve | Lattice masts |
-| w22 | Lilac Arbour | Soft evening | A garden seen from the air | Crossed hedges with flower beds | Arbour, Tall bellflower, Fountain bowl | Bells on bent stems |
-| w23 | Quiet Library | Past midnight | A town of books | Open pages like fields, with lines | Tower of books, Reading lamp, Shelf with a ladder | Crooked stacks |
-| w24 | Sun Crown | Dawn behind a dark sun | Palace gardens in the sky | Rays and rings around a dark sun | Sun gate, Star globe, Crown tower | Rays and spires |
-
-Endless worlds get their look from a seed. See "Endless worlds" below.
-
-- Far ground, silhouette, glowing thing, hour, frame and button shape are each there only once in the 24 worlds. The lights of two neighbours are at least 0.14 apart in OKLab, and any two at least 0.045. The loader checks this.
-- Warm lights are the most alike, because there are few warm hues: w03, w08, w14, w17 and w24. Their ground, hour and silhouette tell them apart, so never judge one by colour alone.
-- w02 was "Moss Shaft" and w04 "Tide Pipe". The new names fit open places.
-
-### Light of each world
-
-`Light` and its second light are the full colours, for screens and Home. In play they are darker, and yellow turns a little towards orange: see "How things glow".
-
-| Key | What glows | Light | Second light | Its colour | Ground | Ground 2 | Haze |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| w01 | Edges of clouds lit from below | #FAC092 | Morning star points | #AED7F5 | #23344A | #172137 | #1F243F |
-| w02 | Gills and stems of mushrooms | #63E9C4 | Fireflies | #FCC270 | #002826 | #003839 | #001B1C |
-| w03 | Lit windows | #FFC75A | Their mirror in the water | #E08256 | #1F1A29 | #3E2815 | #140E1D |
-| w04 | Glowing foam | #7ADFF7 | Moonlit pools | #C6DFCA | #132C3A | #223C45 | #072232 |
-| w05 | Lava in the cracks | #FF824F | Sparks | #FED25F | #150A09 | #291412 | #1F0606 |
-| w06 | Bands of star dust | #B89EFF | Rim light on planets | #8CE9F4 | #0A081B | #20133C | #08061B |
-| w07 | Light inside the ice | #C2F2F8 | Blue depth under the cracks | #5AA3EC | #263B48 | #112B40 | #18313F |
-| w08 | Hot metal and dials | #E8B36A | Signal glass | #69D3C6 | #231B13 | #372C1D | #180F09 |
-| w09 | Edges of the mirrors | #FAB0D9 | The moon on the water | #D3E8F7 | #1A1220 | #322235 | #1F1725 |
-| w10 | Lightning inside the clouds | #F5F372 | Cold cloud rims | #92B3CB | #1F2730 | #2D3A44 | #0E141D |
-| w11 | Jellyfish | #DB8EF2 | Coral dots | #70F1DA | #0A143A | #162152 | #091235 |
-| w12 | The heart under the glass floor | #FFC2C3 | Light in the ribs | #F1E4BF | #240A0D | #39131B | #1B050B |
-| w13 | Pools lit from inside | #68A5FF | Lamps under arches | #FFC299 | #222741 | #4C3522 | #1F203E |
-| w14 | Paper lanterns | #FFA153 | Pink and teal lanterns | #FC93AC | #1F183B | #302853 | #20133C |
-| w15 | Fireflies and willow catkins | #CDEE77 | Mist lit by the moon | #99C9C5 | #162110 | #2D2D11 | #11241C |
-| w16 | Cloth lit from behind | #FA7090 | Candle flames | #FDD990 | #2B0A1C | #440F28 | #1E0514 |
-| w17 | Honey in the cells | #ECCD20 | Closed flowers | #D09ADD | #331F0A | #462D0B | #35190C |
-| w18 | Glowing coils in the stone | #64D1D7 | Warm crystal veins | #F2AB83 | #142A31 | #3C3423 | #021922 |
-| w19 | The last sun on the crests | #FF9B90 | First stars and cool shade | #72D0D0 | #4D1B1E | #360E24 | #501C2B |
-| w20 | Veils of light | #7CF5A2 | Pink hem of the veils | #E484D0 | #19273A | #1D373F | #0A182F |
-| w21 | Red signal lamps | #FF645F | Lit wires | #88D9A5 | #18130E | #25211A | #130B08 |
-| w22 | Bellflowers | #DBB4FF | Lamps in the grass | #D6EA83 | #102A1A | #3D2742 | #301E37 |
-| w23 | Green reading lamps | #68D7A1 | Gold on the spines | #DEB870 | #2C160C | #3C3423 | #051609 |
-| w24 | The ring of light around the dark sun | #F9E596 | Sky at the horizon | #6BCBF7 | #241E4B | #26365C | #242454 |
-
-### What glows, and how large
-
-Each part has its place, the width of its narrower side and what follows from it. A part is small up to 0.6 m on landmarks and props (`near`), 0.15 m on a `frame`, 7.5 m on the far `ground` and 0.1 m for `points`. That is a twentieth of its distance when it is closest in view: about 75 pixels on a screen 1080 wide, a third of a gem.
-
-| Key | Main light | Second light |
+| Key | Now | Proposal |
 | --- | --- | --- |
-| w01 | Lower rims of clouds (near, 0.5 m, small); Edges of cloud banks (ground, 6 m, small) | Morning star points (points, 0.08 m, small) |
-| w02 | Undersides of caps (near, 2.5 m, large); Rims and spots of caps (near, 0.5 m, small) | Fireflies (points, 0.08 m, small) |
-| w03 | Windows (near, 0.5 m, small); Rows of windows below (ground, 4 m, small) | Mirror in the water (ground, 20 m, large) |
-| w04 | Lines of foam (ground, 5 m, small); Foam on stones (near, 0.3 m, small) | Moonlit pools (ground, 30 m, large) |
-| w05 | Lava river (ground, 25 m, large); Cracks (ground, 4 m, small); Veins in the spires (near, 0.2 m, small) | Sparks (points, 0.08 m, small) |
-| w06 | Bands of star dust (ground, 40 m, large); Stars (points, 0.08 m, small) | Rims of planets (near, 0.3 m, small) |
-| w07 | Cracks in the ice (ground, 5 m, small); Cores of needles (near, 0.3 m, small) | Blue depth (ground, 30 m, large) |
-| w08 | Dials (near, 0.6 m, small); Hot rims of wheels (ground, 5 m, small) | Signal glass (near, 0.3 m, small) |
-| w09 | Edges of slabs (near, 0.15 m, small); Rings on the water (ground, 4 m, small) | The moon on the water (ground, 35 m, large) |
-| w10 | Clouds lit from inside (ground, 40 m, large); Bolts (ground, 4 m, small) | Cold cloud rims (ground, 7 m, small) |
-| w11 | Bells of jellyfish (near, 2 m, large); Rims and threads (near, 0.15 m, small) | Coral dots (ground, 3 m, small) |
-| w12 | The heart (ground, 40 m, large); Rays to the heart (ground, 6 m, small) | Light in the ribs (near, 0.2 m, small) |
-| w13 | Pools (ground, 14 m, large); Rims of basins (near, 0.3 m, small) | Lamps under arches (near, 0.5 m, small) |
-| w14 | Lanterns (near, 2.4 m, large); Lit rims of lanterns (near, 0.4 m, small) | Pink and teal lanterns (ground, 6 m, small) |
-| w15 | Fireflies (points, 0.08 m, small); Willow catkins (near, 0.2 m, small) | Lit mist (ground, 40 m, large) |
-| w16 | Cloth lit from behind (ground, 25 m, large); Hems (near, 0.3 m, small) | Candle flames (near, 0.3 m, small) |
-| w17 | Lit cells (ground, 20 m, large); Drops of honey (near, 0.4 m, small) | Closed flowers (near, 0.5 m, small) |
-| w18 | Coils in the ground (ground, 5 m, small); Coils in the stones (near, 0.3 m, small) | Crystal veins (near, 0.15 m, small) |
-| w19 | Crests (ground, 7 m, small); Edge of the arch (near, 0.3 m, small) | First stars (points, 0.08 m, small) |
-| w20 | Veils of light (ground, 40 m, large); Lines of frost (near, 0.2 m, small) | Pink hem (ground, 6 m, small) |
-| w21 | Signal lamps (near, 0.4 m, small); Lamps far below (ground, 4 m, small) | Lit wires (ground, 3 m, small) |
-| w22 | Bells (near, 0.6 m, small); Flower beds (ground, 6 m, small) | Lamps in the grass (points, 0.1 m, small) |
-| w23 | Lamp shades (near, 1.4 m, large); Lamps far below (ground, 5 m, small) | Gold lines (near, 0.1 m, small) |
-| w24 | Ring of light (ground, 25 m, large); Rays (ground, 6 m, small) | Sky at the horizon (ground, 60 m, large) |
+| w01 | Dawn Well | Pine Village |
+| w03 | Lantern Deep | Lantern Lake |
+| w04 | Tide Lights | Gull Cliffs |
+| w05 | Ember Core | Ember Fields |
+| w06 | Star Floor | Star Rocks |
+| w07 | Frost Vault | Needle Ice |
+| w08 | Clockwork Drop | Clockwork Yard |
+| w09 | Mirror Hall | Mirror Gates |
+| w10 | Storm Throat | Thunder Pass |
+| w11 | Coral Night | Coral Wall |
+| w13 | Tile Bath | Blue Terraces |
+| w14 | Paper Fold | Paper Town |
+| w15 | Willow Weave | Willow Marsh |
+| w16 | Velvet Drop | Velvet Fair |
+| w17 | Honey Hollow | Honey Meadow |
+| w18 | Fossil Bed | Fossil Canyon |
+| w21 | Signal Tower | Signal City |
 
-### Frames and props
+Moss Valley, Glass Heart, Dune Drift, Northern Veil, Lilac Arbour, Quiet Library and Sun Crown can stay.
 
-A pane is held by its frame, which is what a player sees of the world up close. Each frame has an open side of at least a third of the rim, so that rims behind each other never look like a tube. A frame may have a glowing line on its outer side, at most 0.15 m wide.
+### Sky, sun and haze
 
-| Key | Frame | How it hangs there | Props |
+| Key | Look | Sky: top, middle, horizon | Sun | Where it stands | Its colour | Strength | Haze | From, to | Shadow |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| w01 | day | #2F78C8, #69A8E3, #CFE4F4 | Morning sun | 130° left, 27° high | #FFE9C4 | 95% | #BCD6EE | 30 m, 520 m | #7D9CD3 |
+| w02 | night | #03141C, #06262D, #0D3A3E | Moon through the caps | 35° right, 48° high | #9FE8E0 | 55% | #0B3236 | 10 m, 150 m | #4A6E8C |
+| w03 | day | #5E6FA6, #B79DAE, #F5D9CC | Evening sun | 30° left, 8° high | #FFC27A | 90% | #E4CDC8 | 25 m, 380 m | #6D5F9A |
+| w04 | day | #5680AE, #9DBBD0, #E6E3D6 | Low sun over the sea | 55° left, 14° high | #FFE3B8 | 90% | #CDD9DC | 20 m, 420 m | #6F86AD |
+| w05 | day | #2B2327, #4C3634, #7A4A3A | Sun behind ash | 60° right, 40° high | #E8A078 | 60% | #5A3E39 | 15 m, 300 m | #5B4E66 |
+| w06 | night | #070616, #100C2A, #1E1745 | Far white sun | 75° right, 30° high | #F2F0FF | 100% | #17123A | 60 m, 600 m | #2C2A5E |
+| w07 | day | #8CA6C0, #B0C4D1, #D2DEE5 | Pale sun disc | 40° right, 22° high | #F4F6F2 | 45% | #C6D5DE | 12 m, 170 m | #7E9DBE |
+| w08 | day | #3C3546, #6C4F52, #B27A5C | Red sun in smoke | 48° right, 10° high | #FF9E63 | 70% | #8C6656 | 15 m, 260 m | #5A5070 |
+| w09 | day | #7E93C4, #C6B4CF, #F5DCD3 | Rising sun | 24° right, 5° high | #FFD9C2 | 80% | #E6D3D8 | 20 m, 320 m | #7F85B4 |
+| w10 | day | #2C3642, #4B5967, #9095A4 | Gap in the clouds | 20° left, 35° high | #D9E2D0 | 50% | #6E7887 | 12 m, 220 m | #4B5B7C |
+| w11 | day | #62B2E0, #22709F, #124F7E | Sun through the surface | 15° left, 72° high | #D4F7F2 | 75% | #17598A | 8 m, 130 m | #34608F |
+| w12 | night | #120A1C, #2B1230, #6A2C44 | Ring of the covered sun | ahead, 24° high | #FFE0C8 | 50% | #4A2038 | 20 m, 340 m | #3E2F5E |
+| w13 | night | #152A5E, #33508F, #8C86B0 | Afterglow | 15° right, 2° high | #FFB99A | 35% | #4F649A | 15 m, 280 m | #3F4E8C |
+| w14 | night | #16123A, #2A1F58, #5A3566 | Glow of the lanterns | 60° left, 25° high | #FFB070 | 60% | #3A2654 | 15 m, 260 m | #3A3474 |
+| w15 | day | #98A6B4, #B4BEC4, #D2D8D8 | Light behind cloud | 10° right, 50° high | #EEF1E6 | 35% | #C2CBD0 | 15 m, 210 m | #7288A0 |
+| w16 | day | #5A4C8C, #A5779F, #F0CCC4 | Setting sun | 27° right, 6° high | #FFB27A | 85% | #D0B2BA | 20 m, 330 m | #6A4A86 |
+| w17 | day | #5E97C8, #A5C6D8, #F0E8CC | Afternoon sun | 70° left, 30° high | #FFE2A0 | 90% | #E4E2D6 | 20 m, 360 m | #7A83A0 |
+| w18 | day | #2E7FC0, #7DB3D9, #E4DCCB | High sun | 150° right, 68° high | #FFF4DC | 100% | #DDD3CC | 30 m, 420 m | #8A6E8E |
+| w19 | day | #A98F86, #CFB9AA, #E8D6C4 | Veiled sun | 65° right, 20° high | #FFDFB0 | 65% | #DECBB8 | 10 m, 190 m | #8C6C84 |
+| w20 | night | #081430, #123050, #2C5A78 | Northern lights | 10° left, 55° high | #9FF0C8 | 50% | #1D4260 | 30 m, 380 m | #3C4E86 |
+| w21 | day | #232A40, #3F4560, #7D6A78 | Last light in the west | 40° left, 3° high | #F0A48C | 40% | #565670 | 15 m, 280 m | #454C78 |
+| w22 | day | #6FA3DC, #A9C8EA, #ECEAF2 | Mild sun | 130° left, 38° high | #FFF1D6 | 85% | #D9E0EE | 25 m, 380 m | #7C8CC0 |
+| w23 | night | #0B1418, #172427, #2F3D3C | Row of street lamps | 20° right, 40° high | #E8D9A8 | 50% | #2B3938 | 8 m, 120 m | #39466A |
+| w24 | day | #4A6FB4, #A9A5D0, #F7D3C4 | Rising sun | 26° left, 5° high | #FFD9A8 | 85% | #EBCBCB | 30 m, 460 m | #7A76B8 |
+
+- **Look** says which things of play a world uses: `day` or `night`. See "Things of play".
+- **Sky:** the middle colour is at 15 degrees over the horizon and the top colour from 45 degrees on. At the horizon itself lies the haze.
+- **Where the sun stands:** degrees from straight ahead, and over the horizon. It is at least 15 degrees from the middle of the picture, so it never shines behind the far gems. The covered sun of w12 is dark and may stand nearer.
+- **Strength:** how much brighter land in the sun is than land in the shadow.
+- **Haze** begins at the first distance and is full at the second. It gets thinner upwards: full at the height of the player, 30% of it from 17 degrees up. So valleys are soft and peaks are clear.
+
+### Land
+
+| Key | Colours in full sun | Below the way | Far land |
 | --- | --- | --- | --- |
-| w01 | Smooth pale stones, side by side | Rests on three small clouds | Small cloud, Stone ring, Pebble string |
-| w02 | A bent vine with leaves | Tied to two stems with vines | Small mushrooms, Curled fern, Moss stone, Seed pod |
-| w03 | Wooden planks with iron nails | On ropes from the masts | Oil lamp, Coil of rope, Barrel, Small boat |
-| w04 | Driftwood, bound with weed | On poles that stand in the sand | Shell, Starfish without a glow, Net, Buoy |
-| w05 | A ring of black iron | On four chains from the spires | Chain, Coal heap, Steam vent |
-| w06 | A thin metal hoop | Floats, turned by two small thrusters | Star rock, Small moon, Satellite with sails |
-| w07 | Clear ice with sharp corners | Frozen to two needles | Icicle, Snow heap, Frozen bubble |
-| w08 | Bolted steel plates | In three claws of a crane | Small wheel, Spring, Pressure clock, Oil can |
-| w09 | A thin silver band | Clamped between two slabs | Silver ball, Empty frame, Step stone |
-| w10 | Riveted strips, one torn loose | On cables that pull tight | Torn flag, Weather cock, Rain cloud |
-| w11 | A ring of coral | On threads of a jellyfish | Coral fan, Sea star without a glow, Tube sponge, Fish shoal |
-| w12 | Three glass ribs, grown together | Grows from two ribs | Glass petal, Ring of splinters, Small rib |
-| w13 | Glazed round tiles | On four slim columns | Jug, Basin, Lily flower, Stack of tiles |
-| w14 | Folded paper strip | Carried by three lanterns | Small lantern, Paper boat, Folded fan, Paper bird |
-| w15 | Woven willow | On braided cords from a branch | Basket, Ball of yarn, Reed boat, Spindle |
-| w16 | A cord wound with gold thread | On four tasselled cords | Cushion, Candle group, Tassel |
-| w17 | Six bars of wax | Hangs in drops of honey | Honey pot, Straw hive, Honey spoon |
-| w18 | A curved bone in two halves | Held between two ribs | Coil, Stone egg, Old bone |
-| w19 | Red clay with a cut pattern | On two poles in the sand | Clay jar, Cactus, Tent flag, Flat stone |
-| w20 | A wooden sled runner with fur | On a frame of birch poles | Hand bell, Snow lamp, unlit, Half moon sign, Fir branch |
-| w21 | Cable in a metal ring | On wires between masts | Small dish, Horn speaker, Fuse box, Insulator |
-| w22 | White garden wood | On two garden posts | Flower pot, Bird house, Watering can, Hedge ball |
-| w23 | A leather strap with a buckle | On two silk ribbons | Pile of books, Ink pot, Hourglass, Rolled map |
-| w24 | A gold band with rays | On four rays of the sun gate | Globe, Spyglass, Small crown, Flag |
+| w01 | Snow #F6F8FC, Firs #274351, Rock #77879F, Wood #8C4F2B | 7 m | High white peaks with blue sides, and dark fir woods at their feet |
+| w02 | Moss #14403A, Stems #3C5560, Caps #4A2F52, Stream #0B2A38 | 6 m | Rows of stems that get paler, with glowing gills far away |
+| w03 | Water #7C6F92, Boardwalks #694233, Roofs #4A3440, Reeds #5D5544 | 5 m | A flat far shore with low blue hills |
+| w04 | Sea #2F5A7C, Cliff #CEC9BE, Grass #8A8250, Foam #F1F6F6 | 18 m | One headland behind the other, each paler |
+| w05 | Ash ground #3A3032, Lava #B5391B, Black rock #1E191C, Dust slope #5C4A48 | 12 m | Three volcanoes with a red edge and a flat cloud above |
+| w06 | Rock #5B5672, Dark rock #2F2B45, Planet #6A4E9C, Ring #A68FC4 | 14 m | The curved edge of a planet with a ring, as a horizon |
+| w07 | Ice #B4D3E2, Snow drift #EDF3F7, Needles #6591B8, Deep ice #2C5078 | 5 m | Grey needles that show only when the storm opens |
+| w08 | Iron #54474A, Brass #8A6236, Yard #3B3236, Brick #6E4238 | 10 m | Chimneys in a row and the arms of cranes |
+| w09 | Water #A9A6C6, Stone gates #6E6B84, Wet rock #454862, Moss #63655A | 4 m | A pale mountain that stands twice, in the air and in the water |
+| w10 | Wet rock #4D535E, Scree #767C82, Dark cliff #2B3039, Pass road #8A8378 | 16 m | A bright slit of sky between two black walls |
+| w11 | Sand #608DA9, Purple coral #6B4B88, Red coral #94405A, Reef rock #28506B | 9 m | The reef wall that sinks into deep blue |
+| w12 | Crystal ground #3B2440, Light crystal #7C5674, Dark crystal #24142E, Heart #A14A5C | 8 m | The heart, as tall as a hill, with ribs around it |
+| w13 | Tiles #4E5F92, Pools #2E63A6, Walls #7A6C86, Gardens #223C4C | 9 m | A dark bay with a few lights below |
+| w14 | Paper roofs #4B3F7C, Paper walls #7A5A78, Street #2B2450, Paper river #36548A | 11 m | Roof after roof, with small lit windows |
+| w15 | Black water #4A5D62, Reed #A09868, Willow leaves #838042, Bark #4B4238 | 5 m | Grey rows of willows on a flat line of water |
+| w16 | Square #A58474, Red cloth #8E2A36, Violet cloth #553568, Cream cloth #E8D9C4 | 9 m | Points of tents against the light |
+| w17 | Grass #A3A052, White flowers #F1ECE0, Violet flowers #7A6AA8, Straw #D6C096 | 4 m | Round hills with single trees |
+| w18 | Red rock #B0634A, Pale rock #DEBFA6, Sand floor #D6BC9C, Bone #EFE6D3 | 14 m | Flat-topped rocks one behind the other |
+| w19 | Sunny sand #E3C6A2, Shaded sand #A67862, Rock #75534B, Cloth #4B5F86 | 7 m | Crest behind crest, lost in the sand |
+| w20 | Snow #6C8AB2, Frozen river #35608A, Bare birches #40485E, Dark hill #23365A | 10 m | Round hills under wide green and pink veils |
+| w21 | Roofs #3A3F50, Steel #5E6476, Streets #262A38, Lit fronts #6E5C58 | 24 m | Masts with red lamps, small and many |
+| w22 | Lawn #AEBB6E, Hedges #586A3C, Lilac #B49AD6, Gravel #E3DACB | 8 m | Rows of blossoming trees and a white garden house |
+| w23 | Paving #3D3A3A, Shelves #4A3026, Book spines #5B2E34, Pages #8E8574 | 7 m | Lamps in a row that get weaker in the fog |
+| w24 | Clouds #F3E4E4, White stone #DCD6E2, Gold roofs #A07C48, Shaded cloud #A99CC6 | 16 m | A sea of clouds with single towers |
 
-Notes for the modeller:
+- These are the colours in full sun. In the shadow a colour is multiplied by the shadow of its world.
+- Small things, such as shutters and flags, may have colours of their own if they are under 1 m wide.
 
-- Landmarks are numbered in the order of the table. The first one is the one on Home.
-- Seen from above a landmark must still be known by its outline. Lean it by 5 to 15 degrees, or give it side pieces at different heights.
-- **w06:** there is no ground. The spiral is flat, and dust between its arms is the second ground colour.
-- **w10:** lightning is a slow glow inside a cloud, over at least 1 s, at most once in 4 s and never over the whole picture. No flashes. Reduced motion keeps it at half brightness.
-- **w11:** jellyfish have a bright rim and a dark top, so that they do not look like a gem from above.
-- **w14:** lanterns are at least 2.4 m wide and have a dark lid. From above a player sees a dark disc with a lit rim, not an orange crystal.
-- **w18:** warm crystals are thin veins in the stone, never loose crystals.
-- **w20:** the veils of light are wide flat strips far below, solid and soft in colour, not see-through layers.
+### Weather in numbers
 
-### Buttons and letters
-
-| Key | Letters of the name | Button |
-| --- | --- | --- |
-| w01 | Soft, thick | Pill with a rising half sun |
-| w02 | Round | Circle of spores |
-| w03 | Square | Window with a round top |
-| w04 | Round | Pill with a wave below |
-| w05 | Square, broken | Broken stone plate |
-| w06 | Round, wide | Orbit |
-| w07 | Square, thin | Ice splinter |
-| w08 | Square, wide | Plate with teeth |
-| w09 | Thin, tall | Two frames, one shifted |
-| w10 | Slanted | Bolt |
-| w11 | Round | Jellyfish bell |
-| w12 | Pointed | Petal |
-| w13 | Round, wide | Tile with bowed ends |
-| w14 | Folded | Folded lantern |
-| w15 | Round, uneven | Woven band |
-| w16 | Thin with thick feet | Curtain |
-| w17 | Six-sided | Two cells |
-| w18 | Carved | Shell coil |
-| w19 | Wide, slanted ends | Dune |
-| w20 | Round, slanted | Veil |
-| w21 | Square with dots | Signal plate |
-| w22 | Round, curled | Blossom |
-| w23 | Thin with small feet | Open book |
-| w24 | Tall with rays | Sun |
-
-- `button` in `style.json` has the outline as points from -1 to 1, its width for a height of 1 (`aspect`), and thin extra strokes. The app draws them. No image is needed.
-- The main button has a line 2.5 dp thick in `line`, a soft painted glow outside it and the strokes in `secondLine`. Other buttons are a plain pill with a line of 1.5 dp in `quietLine` and no glow.
-- Inside every outline is a box for the text, 62% of its width and 34% of its height. The loader checks that it does not stick out.
-- Only the name SMASHWELL is drawn as thin glowing strokes. All other words are real text.
-
-### Six rooms of one world
-
-The rooms use the same models. Light, landmarks and small things change, and the far ground comes closer from 330 m to 150 m over the whole world.
-
-| Room | Light | Second light | Landmarks | Halos | Points | Places with a prop |
-| --- | --- | --- | --- | --- | --- | --- |
-| Meet | 85% | 40% | 1 | 6 | 32 | 75% |
-| Practise | 85% | 70% | 1, 2 | 6 | 32 | 75% |
-| Calm | 100% | 100% | 2 | 8 | 64 | 100% |
-| Mix | 90% | 90% | 1, 3 | 6 | 32 | 75% |
-| Push | 70% | 50% | 1, 2 | 4 | 24 | 50% |
-| Test | 50% | 100% | 1, 2, 3 | 4 | 16 | 25% |
-
-- The two lights are a share between the haze and the colour of play. In Test the second light leads, so the last room looks different at once. There halos and the light on things nearby have its colour instead of that of the main light. Surfaces take at most 50% of it and the far ground none, or the edges of glass would not stand out. Parts that glow keep their own light.
-- `Landmarks` are the numbers of the landmarks that appear. A world with two of them leaves out the third.
-- In rooms 1 to 5 landmarks and props are shown at 75% of their brightness, with the light on them and on the far ground, and halos at 60%. In full they were too light behind the edges of glass. Glowing parts, frames and the light around frames keep all of theirs. The renderer does this, so `style.json` holds the full colours.
-- The shares are for large areas and halos. Small lights stay as bright as they are, and only their number changes.
-- Change all of it slowly over the first 3 s of a room.
-- Glass, gems, power-ups and the ball stand out in every room. The loader checks it.
-
-## How things glow
-
-No blur, no bloom and no second picture. Each kind of glow has its own cheap way:
-
-| Kind | How it is done | Limit |
-| --- | --- | --- |
-| Large glowing area: rivers, caps, pools | Its own colour in the material, without shade and with half of the haze of other things. Solid | 0.50 light in OKLCH |
-| Small glowing thing: spots, lines, rims | The same | 0.80, or 0.50 if its colour is near a gem's |
-| Light on things nearby | Baked into the vertex colours (green), times the colour of the light. A light in a model does not move | As a large area |
-| Halo | A soft round disc that only adds light, bright in the middle and 0 at its edge, no texture. It lies below the glowing thing, never above it. One draw call each | It adds 0.5 to 0.8 of the small colour in its middle, but in rooms 1 to 5 only 0.36 if it is not around a frame. 8 in view, 12% of the picture each, 40% together |
-| Points: fireflies, sparks, stars | Solid shapes of 10 triangles at most, not see-through | 64, at most 0.1 m wide |
-| Air | The colour of the haze | One colour for the whole picture |
-| Glow on Home | Painted into the picture of Home by its script | None |
-| Glow of buttons and the name | Painted once into a picture by the app, then only shown | None while it does not change |
-
-- `glow_seen` in `looks.py` gives the colour of a light, large or small. Strength is at most 0.17 in both.
-- **Near a gem's colour** means less than 0.125 in OKLab from amber, jade or star, measured in the small form. `near_gem` tells which. The main light is near in w01, w03, w08, w10, w17, w21, w24, the second light in w02, w12, w13, w18, w22, and both in w05, w14, w16, w20, w23. In those five the look depends on many small lights and on halos.
-- **The middle of a halo is hidden.** The glowing thing covers at least 40% of its radius, so at most 0.29 of the light shows beside it. A thing that covers less gets a weaker halo.
-- **Halos do not add up.** Where the inner halves of two would lie on each other in the picture, the one further away fades.
-- **Halos around frames** only for panes 12 m away or further, coming in slowly up to 16 m. Nearer they would cover half of the picture. They count among the 8, and one may cover 20%.
-- A halo fades out before it would pass its share of the picture, and is gone at 4 m. No halo is around a gem, a ball or a power-up.
-- **Draw calls:** the engine cannot batch halos safely. So 8 halos cost 8.
-- On a phone that is too slow, halos go first, then points. What counts is the area that they cover, not their strength. The limits are first guesses and must be measured on the lowest-spec phone.
-
-**The opening of a gap pane** has a thin glowing ring, 0.05 m wide, just inside the edge of the glass. Its colour is that of the first of the two lights that is not near a gem, at 0.80. If both are near one, it is the main light mixed with 60% white: `gap_ring` in `looks.py`. The ring is always a full circle. No other thing in a world has a closed thin glowing ring between 1 and 3 m wide: rims of caps, bells and basins of that size have gaps. A frame has an open side, and its glowing line is on the outside.
-
-**Never like a gem.** In play, a glowing thing of the world:
-
-- is not a single closed shape between 0.6 and 1.2 m wide.
-- has no facets that flash, no white rim and no turning. Only gems and power-ups have those.
-- is not inside the play zone, except the ring of a gap pane and the lines and marks of linked panes.
-
-### What the renderer has and what is missing
-
-Checked against `lib/render` and the prototype of T026c (up to `ce2dafc`, branch `t026c-open-world`). Nothing of it is in the game yet.
-
-| Need | In the prototype |
-| --- | --- |
-| Far ground, single pieces, frames, points | Yes, with stand-in models made in code. With 10 frames, halos and points: at most 67 draw calls and 22,867 triangles, and 77 draw calls with light around all frames |
-| Glowing surfaces, halos, the ring of a gap pane | Yes |
-| Large and small lights with their own limits | **Missing.** It has one place with all lights bright and one with all at 0.50 |
-| Limits for halos: number, area, overlap, 12 m for frames | **Missing** |
-| Baked coloured light on things nearby | **Missing.** The layout of the vertex colours is settled in `docs/assets.md` |
-| Lights that change from room to room | **Missing.** They are colours of a material, so it needs no new shader |
-
-Fine texture on lava and see-through jellyfish bells, as in the pictures that the owner saw, are not planned. Both are plain glowing shapes.
-
-## Standing out
-
-`openWorlds.standOut` in `style.json` holds the smallest OKLab distance from every larger area that can be behind a thing: both ground colours, the haze, both lights as large areas, and ground under a halo. `standOutSmall` holds it for small lights. Those may be nearer in colour, because they never cover more than a part of a gem or ball.
-
-| Thing | At least | Smallest found | From small lights, at least | Smallest found |
-| --- | --- | --- | --- | --- |
-| Edges of glass | 0.4 | 0.463 (w04) | 0.17 | 0.202 (w09) |
-| Amber gem | 0.15 | 0.318 (w02) | 0.125 | 0.126 (w15) |
-| Jade gem | 0.15 | 0.181 (w20) | 0.125 | 0.127 (w02) |
-| Star gem | 0.15 | 0.216 (w16) | 0.125 | 0.138 (w19) |
-| Ball | 0.3 | 0.359 (w07) | 0.09 | 0.098 (w09) |
-| Power-ups | 0.15 | 0.171 (w06), Rain | No limit | 0.058 (w01), Feather |
-
-- The loader refuses a world, a room or a rule that breaks a limit. This compares the plain colours of the plan.
-- **Limits for small lights** were set just below what the 24 worlds have. The main light of w02 is only 0.127 from jade, so just outside "near a gem's colour". It stays bright because jade was readable beside such spots in the engine's picture. If the finished kit shows otherwise, raise `nearGem`.
-- **In pixels** the renderer's test measures it on the real picture at 7, 15 and 30 m: at least 0.14 for a gem or power-up, 0.22 for the ball and 0.25 for the edges of glass. It measures at 1080 pixels across, the size at which the app draws. In w02 the ball has at least 0.264 at the places measured, and flat glass 0.253 in all rooms for panes 6 m away or further. Nearer, where much of the edge is off the screen, a few places are under 0.25. They and all values are in `docs/architecture.md`.
-- **Power-ups** can be as bright as a small light of the same colour: Feather in w01, w04, w06, w07, w18, w19 and w24, and Burst in w03. Only size and shape tell them apart there. Judge it when their models are made.
-- **Amber on lava (w05):** in its full colour lava is only 0.124 from amber. As shown in play it is 0.327. So all lava stays at 0.50, also thin cracks.
-- **Jade on green (w02, w20, w23):** it differs by brightness, and by its white rim.
-
-## Endless worlds
-
-After w24 a seed makes each world, and each room of Endless is one. `openWorlds.endless` in `style.json` holds the numbers and `endless_open` in `tools/assets/lib/looks.py` the steps. The game does the same in `lib/render/open_world/endless_world.dart`. If the two ever differ, `looks.py` is right. Colours are in OKLCH.
-
-- **Same seed, same world:** the look depends only on the seed of the run and the number of the endless world, not on the world before it.
-- **Place:** one kit gives the ground, what glows, the frame and the buttons. In half of the worlds the third landmark comes from a second kit. Props come from three kits. The kits come in a mixed order that uses all 24 before one returns.
-- **Why it still looks like one place:** borrowed things take the colours of this world. Only the first kit's things glow. The borrowed landmark is a dark shape.
-- **Light:** the hue moves on by 137.5 degrees each world, give or take 12. The second light has a hue 120 to 240 degrees away.
-- **Ground and haze:** dark, with the hue of the light, one beside it, or the opposite one.
-- **Limits:** the same as in the designed worlds. If a colour breaks one, the seed tries again, up to 40 times. After that the world takes the colours of its first kit.
-- **Until its kits exist** a world is a walled well in the colours of `endless` in `style.json`, as `endless_world` makes them. It becomes open once all its kits are made.
-- **White rim:** one gem gets it. In a walled well this is a gem under 0.15 from the walls as the game shows them, or else one near the main colour. In an open world it is the nearest one under `openWorlds.rimBelow` (0.2), as in the others.
-- **Light in the room:** as in the six kinds of room, one after the other, with all three landmarks in each.
-- **Name:** a word for the light and one for the kit, such as "Azure Dunes". The light is that of the open place and of the screens, also while the world is a walled well. The hues are split evenly into the 8 words of `openWorlds.endless.names`, from `endless.nameHueStart`, and the word for the kit is its `endlessName` in `openWorlds.worlds`. The game has the words in its translation file, and tests compare them with the style file and whole names with `looks.py`.
-
-**Tested** with 10,000 seeds and 4 worlds each: no world broke a limit, 4 tries at most. The smallest distances from larger areas were 0.439 for glass, 0.150 for a gem (jade), 0.150 for a power-up and 0.334 for the ball. The lights of neighbours were at least 0.132 apart, and text had a contrast of at least 4.88. This tests colours, not how the places look together. `endless_world_test.dart` measures the same in the game, also for the walled wells. It takes 10,000 seeds with 4 worlds each in 10 s. In walled wells the lowest were 0.385 for glass, 0.140 for a gem (jade), 0.285 for the ball and 0.131 for a power-up. That one is Rain, which has a white rim in wells.
-
-The shapes are the weak point: after 24 endless worlds each ground has been seen, and only colours, landmarks and props change.
-
-## Glass and gems, same in every world
-
-| Item | Colour | Shape |
-| --- | --- | --- |
-| Glass | #E6F7FF at 25% opacity, edges #FFFFFF | 0.05 m thick |
-| Thick glass | #BFE0F2 at 40% opacity | 0.15 m thick |
-| Frosted glass | #F2F8FB at 85% opacity | 0.05 m thick |
-| Iris glass | #E6F7FF at 25% opacity | 0.05 m thick |
-| Linked glass | #E6F7FF at 25% opacity | 0.05 m thick |
-| Heart glass | #FFC2C3 at 40% opacity | 0.24 m thick, in 4 layers |
-| Amber gem | #FFB000 | Square crystal with cropped corners |
-| Jade gem | #00B37A | Eight-sided diamond |
-| Star gem | #FF5FA2 | Five-pointed 3D star |
-| Ball | #D9DDE2, metal | Sphere |
-| Feather / Burst / Rain | #9AD8FF / #FF7043 / #8C7BFF | Feather / spiked ball / drop |
-
-The edge of glass is a band of thick glass: a bright line where it meets the flat glass, a fainter one on its outer side, and a darker blue-green between them. More than about 10 m away the band is so thin that all of it is bright. Beyond 5 m a pane also gets clearer towards the middle, so that panes behind each other do not turn it milky. Near its rim it stays as strong as before.
-
-Iris and linked glass look like plain glass: the blades and the glowing line tell them apart. Each pane of a linked group also has four marks at its rim, 0.37 m by about 1 m, where the lines meet it. They and the lines have the colour of the ring of a gap pane. They are four separate pieces and never a closed ring, so they do not look like that ring or like the lines of thick and Heart glass. Frosted glass has 85% in `style.json`, which the previews use, and the shader of the game raises that to 98%, because lines behind it could be read at 85%. The Heart pane is only in world 12, so it has the main light of that world. Its bevel is as wide as one of its layers, 0.06 m, so its edges and cracks are the boldest of all glass. Over both ground colours it is about 0.23 or more (OKLab) from the ball and every gem and power-up, more than the 0.15 they need. Over the glowing areas of world 12 it is less: calculated, down to 0.133 for Burst and 0.148 for the star gem over the main light at full strength. Room 6 halves that light, so measure it there in T029c.
-
-Only the near side of glass is drawn, so each opacity is that of the whole pane seen straight on, and it rises at flat angles. It is not that of each of its two faces. A gem then stays easy to see behind three panes in a row, and a pane that fills the screen shows by its stripe without paling the world.
-
-Where glass breaks, up to 24 thin sparks (white in the middle, #FFF0C8 towards the tips, 0.25 to 0.55 m long) burst from the hit and fade within 0.3 s. They are warmer than the white edges of glass, to tell them apart. Reduced motion leaves them out.
-
-Gems glow softly from a small place inside, each facet has its own brightness, and a facet flashes when it mirrors one of three lamps around the play zone. Fog hides them later than other things. The ball mirrors the haze of its world, so its dark band stays dark.
-
-A ball thrown during Rain is a dull pearl (#F2ECFF) without mirrored walls or a dark band, so it is unlike a paid ball in every world. It has no facets and no rim, so it does not look like a gem or a power-up.
-
-An exploding ball shows a flat star with 12 points, white in the middle and #FF7043 at the tips, and soft light in the same colour. It grows to where the explosion breaks glass and fades within 0.3 s. Several at once share their light, so that they never light up a large part of the screen. Reduced motion leaves them out.
-
-In a walled well Rain has a white rim, because its violet is close to some walls. In open worlds it has none.
-
-In an open world the gem nearest to what can be behind it gets a white rim, if its OKLab distance is under 0.2. In the 24 worlds that is only ever jade. Which gem it is follows from the colours: `open_rim` in `looks.py`.
-
-## Door, button and rods, same in every world
-
-| Item | Colour | Shape |
-| --- | --- | --- |
-| Door | #717D8B, dull steel | Two halves of a round hatch with beams |
-| Button of a door | Glass, with a sign in #F2F5F8 | Glass ball with two arrows and an open ring in it |
-| Rods | #95A0AE, dull steel | Round bars with two grooves |
-
-**In front of a door.** A door is a large area behind glass, balls, gems and power-ups. So its colour keeps the distances of `openWorlds.standOut` from all of them, and the loader checks it: glass 0.416 (at least 0.4), ball 0.312 (0.3), and jade 0.178 as the nearest gem or power-up (0.15). The rods are thin and may be lighter. The door itself can be near a large light: 0.052 from the ground under a halo in w07. There its rim, beams and grooves show it, not its colour.
-
-## App icon
-
-A metal ball breaking a pale glass disc, seen from above, on a dark blue shaft, with warm light behind the ball. No text. It must read clearly at 48 px.
-
-## Walled well, until the open kits replace it
-
-The game still draws the old closed well of world 1, in the colours below. `fog`, `worlds.*.main`, `dark`, `accent`, `wallShape`, `props`, `mood`, `family`, `gemsNeedingRim` and `screen`, and `worldsApart`, `standOut`, `screens`, `endless` and `gemRim` outside `openWorlds` belong to it. `lib/`, the asset scripts and their tests read them. Remove them in the task that draws the last open kit. `ornaments` stay.
-
-| Key | Name | Main | Dark | Accent | Wall shape | Props | Mood |
+| Key | Kind | Pieces | Speed | Direction | Size | Opacity | Colour |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| w01 | Dawn Well | #A9D3EE | #35566E | #FFD9A0 | Smooth rounded blocks | Small clouds, rings, pebbles | Calm morning |
-| w02 | Moss Valley | #7FB069 | #23402B | #F2E8B6 | Uneven stone blocks | Leaves, vines, mushrooms | Quiet garden |
-| w03 | Lantern Deep | #8A5A3C | #1F1626 | #FFB347 | Wooden beams | Lanterns, ropes, brackets | Warm dark |
-| w04 | Tide Lights | #3FA7A3 | #0F3D4C | #F6F1D1 | Round pipes | Bubbles, valves, shells | Under water |
-| w05 | Ember Core | #C8402F | #1C0F12 | #FFC14D | Cracked rock | Coals, chains, vents | Heat |
-| w06 | Star Floor | #7C5CD6 | #170F35 | #F7E27C | Thin floating frames | Stars, rings, crystals | Open space |
-| w07 | Frost Vault | #DCEFF8 | #46718A | #7FE3FF | Sharp ice blocks | Icicles, snowflakes, frozen bubbles | Cold and still |
-| w08 | Clockwork Drop | #B98B4B | #33251A | #E8E3D5 | Metal plates with rivets | Gears, pendulums, springs | Busy machine |
-| w09 | Mirror Hall | #C3CAD3 | #2D3340 | #E68AB8 | Tall flat mirrors | Frames, spheres, prisms | Strange and clean |
-| w10 | Storm Throat | #5D6B7A | #14181F | #F4F06B | Twisted panels | Clouds, bolts, torn flags | Danger |
-| w11 | Coral Night | #F07C9B | #16204A | #66F2D5 | Branching coral | Coral fans, sea stars, glowing dots | Night glow |
-| w12 | Glass Heart | #F1D9A0 | #6B4A1E | #FFFFFF | Ribs around a core | Rings, sparks, petals | Grand finish |
-| w13 | Tile Bath | #285CC2 | #12193D | #FFB797 | Overlapping round scales | Water jugs, basins, lily flowers | Cool and bright |
-| w14 | Paper Fold | #FFC1CE | #5A3252 | #79E5EB | Zigzag paper folds | Paper birds, paper boats, folded fans | Light and playful |
-| w15 | Willow Weave | #7B8034 | #2E2210 | #FFC0AA | Woven bands | Baskets, spindles, balls of yarn | Homely |
-| w16 | Velvet Drop | #913474 | #210F2C | #F3D392 | Buttoned diamond cushions | Tassels, cushions, candlesticks | Rich and hushed |
-| w17 | Honey Hollow | #E6B700 | #4F2011 | #F6F0CA | Honeycomb cells | Honey pots, honey dippers, straw hives | Sweet and busy |
-| w18 | Fossil Bed | #115E77 | #071725 | #F0BC89 | Slabs with coiled fossils | Coiled fossils, old bones, stone eggs | Long ago |
-| w19 | Dune Drift | #F87724 | #4B1428 | #A0F0E5 | Wind-worn layers | Cacti, rock arches, sundials | Hot and wide |
-| w20 | Northern Veil | #BF51C7 | #0E2043 | #97FBBB | Hanging swags of cloth | Crescent moons, hand bells, wind chimes | Dreamlike |
-| w21 | Signal Tower | #584A43 | #140E0C | #FFA571 | Round stepped dishes | Dish aerials, radio valves, horn speakers | Dark and electric |
-| w22 | Lilac Arbour | #BEA1E8 | #4C2449 | #D1F492 | Crossed garden lattice | Flower pots, bird houses, watering cans | Soft evening |
-| w23 | Quiet Library | #007950 | #072018 | #F6C668 | Shelves of book spines | Stacks of books, inkwells, hourglasses | Hushed and old |
-| w24 | Sun Crown | #31CEF7 | #211D50 | #FDDB72 | Sunbursts of rays | Crowns, spyglasses, globes | Royal and open |
+| w01 | none |  |  |  |  |  |  |
+| w02 | mist | 24 | 0.3 m/s | 80° | 3.0 m | 10% | #2E6E6B |
+| w03 | none |  |  |  |  |  |  |
+| w04 | spray | 70 | 9.0 m/s | 62° | 0.05 m | 35% | #F3FAFC |
+| w05 | ash | 90 | 1.4 m/s | 20° | 0.05 m | 55% | #8B7F7C |
+| w06 | none |  |  |  |  |  |  |
+| w07 | snow | 160 | 8.0 m/s | 68° | 0.05 m | 60% | #FFFFFF |
+| w08 | clouds | 20 | 0.8 m/s | 75° | 5.0 m | 12% | #7D6A60 |
+| w09 | mist | 16 | 0.15 m/s | 90° | 6.0 m | 12% | #F3E6EA |
+| w10 | lightning | 140 | 14.0 m/s | 18° | 0.03 m | 35% | #B9C7D6 |
+| w11 | bubbles | 60 | 0.9 m/s | 180° | 0.1 m | 40% | #D7F6FF |
+| w12 | none |  |  |  |  |  |  |
+| w13 | mist | 26 | 0.5 m/s | 170° | 3.5 m | 12% | #A9BCDD |
+| w14 | petals | 50 | 0.7 m/s | 35° | 0.1 m | 80% | #E9C7C0 |
+| w15 | rain | 90 | 9.0 m/s | 8° | 0.02 m | 30% | #E3ECEC |
+| w16 | none |  |  |  |  |  |  |
+| w17 | pollen | 80 | 0.4 m/s | 60° | 0.04 m | 70% | #FFF6D8 |
+| w18 | none |  |  |  |  |  |  |
+| w19 | sand | 150 | 10.0 m/s | 80° | 0.03 m | 45% | #E9CDAA |
+| w20 | snow | 60 | 0.8 m/s | 15° | 0.05 m | 80% | #DDE9F6 |
+| w21 | rain | 130 | 13.0 m/s | 12° | 0.03 m | 35% | #C3CCE0 |
+| w22 | petals | 45 | 0.9 m/s | 50° | 0.09 m | 85% | #FBE9F0 |
+| w23 | mist | 22 | 0.2 m/s | 90° | 4.0 m | 12% | #6E7F78 |
+| w24 | clouds | 24 | 1.2 m/s | 85° | 8.0 m | 14% | #FFE9DC |
 
-- Fog has the dark colour at 40% of its brightness. It starts beyond 30 m for glass, gems and balls, and walls turn towards it from the camera on.
-- Close to the main colour means an OKLab distance under 0.15. Such a gem has a white rim, at most one in a world. A gem that is under 0.15 from the walls as the game shows them has the rim too: jade in w07 (`gemRim.also` in `style.json`).
-- No more walls are made. The sketches in `tools/assets/lib/wall_sketches.py` and `preview_worlds.py` show the old plan only.
+- **Pieces** are those in view at high quality, at most 160. Medium shows 60% and low 25%.
+- **Direction:** degrees from straight down, right is positive. 180 is up.
+- Weather is only a picture. Nothing of it comes nearer to the way than 3.3 m or to the camera than 2.5 m, so it is never in front of a gem close by. A piece over 1 m wide hides at most 14%.
+- The snow of w07 opens for 6 s in every 20 s. It never closes completely.
+- Lightning in w10 is a slow glow in a cloud: it takes at least 1 s to rise and fall. Reduced motion stops it.
+- Wind zones of the rules keep their own lines of dust inside the free way. Weather never goes there, so the two are told apart.
 
-## Not allowed
+### What stands there
 
-Copied layouts, characters, logos or colour schemes from another game, and any image or model from the internet.
+| Key | Landmarks | Props | What holds the panes |
+| --- | --- | --- | --- |
+| w01 | Wooden house with a deep snow roof, Tall fir group, Bell tower with an onion roof | Woodpile, Sledge, Snowy fence, Lamp post, unlit, Snowman without a face | Two masts with four ropes; One mast with a long arm; A rope between two firs |
+| w02 | Giant mushroom, Fallen trunk, Fern crown | Small mushrooms, Curled fern, Moss stone, Seed pod | Vines between two stems; A shelf of the tree fungus below; Roots that hang from a cap |
+| w03 | Stilt house, Rope bridge, Lamp mast | Oil lamp, Coil of rope, Barrel, Small boat | Two boat masts with ropes; Ropes from a balcony and a pole; Net poles in the water |
+| w04 | Leaning sea stack, Rock gate, Lighthouse, unlit | Net, Buoy, Driftwood, Wreck rib | Poles in the cliff and ropes; A ship's mast between rocks; Chains from a rock arch |
+| w05 | Black spire, Small volcano, Bridge of cooled lava | Steam vent, Basalt columns, Black glass boulder | Chains between two spires; An iron post with an arm; Basalt columns at both sides |
+| w06 | Large cracked rock, Broken moon, Crystal rock | Star rock, Small moon, Satellite with sails | Two small satellites with cables; A claw of a drifting arm; Cables between two rocks |
+| w07 | Ice needle group, Ice arch, Frozen wave | Icicle, Snow heap, Frozen bubble, Ice block | Frozen between two needles; Ropes on ice axes; A wind-bent pole with a cable |
+| w08 | Wheel tower, Pendulum mast, Coiled spring tower | Small wheel, Pressure clock, Oil can, Pipe bend | Three claws of a crane; Two hooks on chains; A clamp between two pistons |
+| w09 | Tall stone gate, Standing slab, Gate broken at the top | Step stone, Stone lantern, unlit, Reed clump | Silver cords between two slabs; A stone beam with two cords; Two thin steel poles in the water |
+| w10 | Overhanging rock, Bent mast, Broken bridge | Torn flag, Weather cock, Cairn, Rope rail | Cables between iron hooks in the rock; A bent mast with two cables; Two planks of a broken bridge |
+| w11 | Coral tower, Rock with tubes, Arch of coral | Coral fan, Sea star, Tube sponge, Fish shoal | Weed ropes with floats and weights; Two coral branches; An old anchor chain |
+| w12 | Curved crystal rib, Crystal flower, Half-open shell of ribs | Crystal petal, Splinter group, Small rib | Grown into two ribs; Three splinters from below; Threads between crystal flowers |
+| w13 | Dome on columns, Water stair, Tall jug | Jug, Basin, Lily flower, Stack of tiles | Two slim columns with cords; A curtain rail between walls; Copper pipes from below |
+| w14 | Folded tower, Great lantern with a dark lid, Paper crane | Paper boat, Folded fan, Paper bird, Small lantern | Strings between two roofs; A bamboo pole with an arm; Three kite strings |
+| w15 | Hanging willow, Basket tower, Reed bundles | Basket, Reed boat, Spindle, Water lily leaf | Braided cords from a branch; Two woven poles; A bent twig from one side |
+| w16 | Great tent, Tower of curtains, Stage with a cloth sky | Cushion, Tassel, Drum, Candlestick, unlit | Tasselled cords between tent poles; A banner pole with an arm; A curtain rail on two posts |
+| w17 | Hive tower, Leaning honey spoon, Giant closed flower | Honey pot, Straw hive, Beekeeper's cart, Large daisy | Two giant stalks with threads; A bent grass blade from below; A honey spoon and a cord |
+| w18 | Arch of ribs, Giant coil in the rock, Leaning bone slab | Coil, Stone egg, Old bone, Dry bush | Cords between two ribs; Pegs in both canyon walls; A tall bone with a hook |
+| w19 | Rock arch, Tall cactus, Sundial | Clay jar, Tent flag, Flat stone, Half-buried wheel | Two leaning poles in the sand; A tent mast with ropes; A rock arch and cords |
+| w20 | Bare birch group, Bell frame, Standing stone | Hand bell, Fir branch, Snow lamp, unlit, Sled runner | Two birch poles with bent ends; Reindeer straps on a frame; A bell frame with two cords |
+| w21 | Lattice mast, Dish aerial, Glass valve tower | Small dish, Horn speaker, Fuse box, Insulator | Wires with insulators between masts; An arm of a lattice mast; Two roof aerials |
+| w22 | Arbour, Tall bellflower, Fountain bowl | Flower pot, Bird house, Watering can, Hedge ball | White garden posts with cords; A rose arch cut in two halves; A branch in blossom |
+| w23 | Tower of books, Reading lamp, Shelf with a ladder | Pile of books, Ink pot, Hourglass, Rolled map | Silk ribbons between two shelves; A ladder with an arm; Two lamp posts with cords |
+| w24 | Sun gate, Crown tower, Hanging garden | Star globe, Spyglass, Small crown, Flag | Golden chains between two towers; A flag pole with an arm; Two garden pillars |
+
+- **What holds a pane** differs from pane to pane: use the three kinds in turn, never the same twice in a row. It touches the pane at 2 to 4 places. It is never a round frame, and never goes around the pane. So panes in a row do not look like a tube.
+- Panes further than 34 m away fade into the haze and are nearly gone at 62 m.
+- No landmark is made for one pane only. It stands on the land, or floats in w06, and passes at the side.
+
+## Things of play
+
+Colours of gems, power-ups and glass types and all shapes are those of `docs/style-old.md`. By day three things are added. They are the same in all worlds.
+
+**The problem:** white edges cannot be seen on snow, and a dark line cannot be seen before firs. So glass and balls always show **two tones side by side**, a bright one and a dark one. Whatever is behind them, one of the two is clear.
+
+| Thing | How it looks |
+| --- | --- |
+| Rim of a pane | A dark line #021824, 0.07 m wide, at the outside and a white line #FFFFFF, 0.06 m wide, inside it. Up to 40 m away both get wider by up to 55%, so that each keeps about 2 pixels |
+| Flat glass | #8CCBE6 at 22% opacity, stronger and bluer towards the rim, with two soft stripes of light. Thick glass #5FA9CC at 40%, frosted glass #D3E4EC at 90% |
+| Edges of a hole and of shards | White, as before |
+| Ball | Polished steel: #F4F8FC above, a sharp line, #1B2733 below and at its edge. 45% of the disc is dark |
+| Free ball, during Rain | A dull pearl, #F2ECFF, with a thick violet ring, #35208A, over 50% of the disc. No line across it, so it is unlike a paid ball |
+| Gems and power-ups | By day all have a thin dark rim, #06101A, 0.04 m wide. By night it is white, and only gems under 0.2 from something behind them have it, and all power-ups |
+
+In night worlds the same lines and balls are used, so there is only one kind of each.
+
+## Contrast limits
+
+Distances in OKLab. Black to white is 1. The loader compares each thing with the sky at 5 heights, with the haze, and with each colour of land in the sun, in the shadow, and under 0%, 25%, 50% and 75% haze. So it covers far things in front of the horizon as well as near ones over land.
+
+| Thing | At least | Smallest found |
+| --- | --- | --- |
+| Glass | 0.4 | 0.404 (w09, wet rock in shadow, 50% haze) |
+| Ball | 0.3 | 0.357 (w09, moss in shadow, 50% haze) |
+| Free ball | 0.3 | 0.315 (w13, sky, horizon) |
+| Amber | 0.15, or 0.1 with a rim | 0.110 (w17, straw) |
+| Jade | 0.15, or 0.1 with a rim | 0.124 (w17, grass) |
+| Star | 0.15, or 0.1 with a rim | 0.145 (w16, red cloth, 75% haze) |
+| Feather | 0.25 | 0.321 (w06, ring) |
+| Burst | 0.25 | 0.296 (w08, sky, middle) |
+| Rain | 0.25 | 0.270 (w11, reef rock, 50% haze) |
+
+- **A gem with a rim** may be nearer to what is behind it than the 0.15 of the old look, but never under 0.1. Then the rim has to be at least 0.35 away from it. This is needed in w04, w15 to w19, w22 and w24: without it, grass, sand and gold would have to be grey.
+- For glass, balls and power-ups the clearer of the two tones counts.
+- A paid and a free ball differ by at least 0.15 in their dark tones.
+- **In a finished picture:** at least 0.25 for the rim of glass up to 34 m away, 0.14 for gems and power-ups and 0.22 for balls. For a ball, gem or power-up this is the clearest third of its pixels against what is behind it. A gem without its rim must also pass, by the middle of its pixels. `preview_valley.py --measure` does it for w01.
+- If a world fails, change its colours in `style.json`, not one model.
+
+## Concept picture of w01
+
+`tools/assets/preview_valley.py` draws it twice, so that nobody expects too much too soon. `preview_places.py` draws the sheet with all 24 places.
+
+| In the picture | After T063 (`--look plain`) | With the effects (`--look effects`) |
+| --- | --- | --- |
+| Sky | Three colours | T074: thin clouds, more light on the side of the sun |
+| Light | One light that wraps around, no shadow | T075: soft shadows of houses, trees, masts and panes on the land |
+| Corners, eaves, under trees | Baked shade in the vertex colours | T073: the same, stronger and finer |
+| Snow | One smooth colour | T070 drifts, T071 dents and tracks of a sledge, T077 light in its edges, small sparkles |
+| Wood, rock, firs | One colour for each face | T070 and T071: grain, lumps, needles |
+| Ice and windows | A weak shine | T072 shine, T076 mirrored shapes in the pond |
+| Smoke | None | T078 |
+| Colours | As they are | T081: a gentle curve, warm light and cool shade |
+
+- T079 and T080 are not in the picture: a clear morning has no light beams, and streaks belong to faster worlds.
+- **Not exact:** Blender works out the shadows and the mirrored pond for each pixel. The engine will use baked shadows and only a few mirrored shapes, so both will be softer and simpler. The noise of Blender is not that of the later shader.
+- The land has 51,000 triangles. That is nearly the whole limit of 60,000, so T062 must need fewer: see the budget of T061. Draw calls were not counted.
+- The shapes in `tools/assets/lib/valley.py` are stand-ins. T062 makes the models.
+
+## Endless
+
+The seed picks the land of one place and the sky, light, haze, shadow, look and weather of another. Slope, view and what stands there come with the land. The land takes no new colours. A mix must pass "Contrast limits": 481 of the 552 mixes of two different worlds do. The seed goes on to the next one if a mix fails. Two rooms in a row share neither. How the numbers follow from the seed is settled when the kits exist. Until then Endless works as in `docs/style-old.md`.
+
+## Rules for the modeller
+
+- Everything is seen from the side and from above at a flat angle, while it passes. Leave out the backs and undersides that never show.
+- A landmark must be known by its outline in front of the sky. Things near the way are at least 3.3 m from its middle.
+- Colours come from the four of the land, lighter or darker by up to 40%, and the small colours named above.
+- Snow lies on everything flat in w01 and w20, as thick soft shapes with round edges.
+- Vertex colours: red is the baked shade, as before. See `docs/assets.md`.
+- Nothing may look like a thing of play: no closed bright ring between 1 and 3 m wide, no single bright crystal between 0.6 and 1.2 m wide, no steel ball.

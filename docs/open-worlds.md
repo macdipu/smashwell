@@ -4,7 +4,7 @@ The owner's plan of 2026-12-31. It replaces "Light in the dark" as the look of t
 
 **Goal:** the player flies forward through open places with sky, a horizon and weather. Forward, not down: the owner said so on 2026-12-31. No world looks like a pipe, and no two look alike.
 
-**Status:** planned. Nothing of it is built. Until T060 has rewritten `docs/style.md`, this file wins where the two disagree about look, light, places or weather. Contrast limits, sizes and the free middle in `docs/style.md` and `docs/assets.md` still hold.
+**Status:** planned. Nothing of it is built. The look of each world, with its light, weather numbers, colours and contrast limits, is settled in `docs/style.md` (T060).
 
 ## What must not change
 
@@ -31,34 +31,7 @@ The line of play, straight down until now, points forward over the land.
 
 ## The 24 worlds
 
-First proposal. T060 checks and settles it. Keys, depths and obstacles stay as in `docs/levels.md`. The names in the game stay until T060 proposes new ones and the owner agrees: "Dawn Well", for one, no longer fits.
-
-| Key | Place | Hour and weather | View |
-| --- | --- | --- | --- |
-| w01 | Snow village in a mountain valley | Clear morning, blue sky | Forward through the valley, over roofs |
-| w02 | Giant mushroom forest | Night, mist | Between the stems |
-| w03 | Stilt village on a lake | Warm evening, still air | Low over the water |
-| w04 | Sea cliffs | Low sun, wind and spray | Along the cliff |
-| w05 | Lava plain with volcanoes | Dark day, falling ash | Past volcanoes, along a lava river |
-| w06 | Asteroid field | Starlight, no weather | Between large rocks, a planet as horizon |
-| w07 | Ice lake with ice needles | Blizzard that opens up at times | Low over the ice |
-| w08 | Yard of great machines | Dusk, smog | Between wheel towers |
-| w09 | Mirror lake with stone gates | Still dawn, thin mist | Low over the water, through gates |
-| w10 | Mountain pass | Thunderstorm | Through a narrow pass |
-| w11 | Coral reef | Under water, sunbeams | Along a reef wall |
-| w12 | Crystal plain | Eclipse | Towards one giant crystal heart |
-| w13 | Terraced baths | Blue hour, steam | Over the terraces |
-| w14 | Paper town | Festival night, lanterns in the air | Over folded roofs |
-| w15 | Willow marsh | Light rain | Under hanging branches |
-| w16 | City of cloth theatres | Sunset, light breeze | Between tents and banners |
-| w17 | Honey meadow | Golden afternoon, pollen | Low over flowers |
-| w18 | Fossil canyon | Hot noon, shimmering air | Through the canyon |
-| w19 | High dunes | Sandstorm | Along a crest |
-| w20 | Snow hills | Northern lights, light snow | Over a frozen river |
-| w21 | City of aerials | Night, rain | Between towers |
-| w22 | Flower gardens | Spring morning, petals | Over hedges and ponds |
-| w23 | Town of books | Midnight, fog | Through an alley of shelves |
-| w24 | Palace in the clouds | Sunrise above the clouds | Around towers |
+`docs/style.md` has the settled table: place, hour, weather, view, slope, sky, sun, haze, land and what holds the panes. Keys, depths and obstacles stay as in `docs/levels.md`. The names in the game stay until the owner chooses from the proposals there.
 
 - Neighbours must differ in place, hour, weather and view.
 - w01 and w20 both have snow, and w07 has ice. They must differ clearly in light and shape.
@@ -107,7 +80,7 @@ For each effect:
 
 ## Risks
 
-- **Pale glass on bright snow.** T060 must show in a picture that glass, gems and balls pass their contrast limits in w01 by day. If not: later sun, blue shadows, or a darker line on glass edges.
+- **Pale glass on bright snow.** Solved in the concept picture: a dark line beside the white one on every rim, dark rims on gems, and a ball that is bright above and dark below. T063 has to measure it again in the game.
 - **Rain, fog and snow in front of gems.** Weather stays out of the play zone near the camera, or is thin enough to pass the same limits.
 - **The rim.** Six panes in a row may still read as a tube. Judge it in moving pictures, not in one still.
 

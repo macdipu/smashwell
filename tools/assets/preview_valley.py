@@ -43,6 +43,7 @@ GEMS = {1: ((17.5, -0.95, 1.15, "amber"), (33.0, 1.25, 0.75, "amber"), (47.0, -1
         2: ((22.0, 1.15, 0.80, "amber"), (47.0, -1.0, -0.6, "amber"), (61.0, 0.9, 1.0, "amber"))}
 BALLS = {1: (6.4, 0.62, -0.78), 2: (20.4, 0.55, 0.05)}  # Along the way, right, up.
 RINGS = 720
+CLEAR_M = 34.0  # levels.clearView in balance.json: from here on a pane has to be clear.
 
 
 def display(colour):
@@ -393,7 +394,9 @@ class Look:
         facing = s.dot(s.normal, s.to_camera)
         mirrored = s.normal * (2.0 * facing) - s.to_camera
         if name == "freeBall":
-            ring = s.step(0.60, 0.50, s.clamp(facing))
+            # The ring covers darkShare of the disc.
+            inner = own["darkShare"] ** 0.5
+            ring = 1.0 - s.step(inner - 0.04, inner + 0.04, s.clamp(facing))
             return s.emit(s.mix(ring, own["bright"], own["dark"]))
         up = s.dot(s.normal, tuple(self.way.up)) + 0.25 * s.split(mirrored)[2]
         sky = s.mix(s.step(0.05, 0.9, up), own["bright"], colours.between(own["bright"], "#8FB4DA", 0.55))
@@ -606,12 +609,12 @@ def save(path, pixels):
 def lab(pixels):
     p = np.asarray(pixels, float)
     line = np.where(p <= 0.04045, p / 12.92, ((np.maximum(p, 0) + 0.055) / 1.055) ** 2.4)
-    lms = np.cbrt(line @ np.array([[0.4122214708, 0.2119034982, 0.0883024619],
+    lms = np.cbrt(np.dot(line, np.array([[0.4122214708, 0.2119034982, 0.0883024619],
                                    [0.5363325363, 0.6806995451, 0.2817188376],
-                                   [0.0514459929, 0.1073969566, 0.6299787005]]))
-    return lms @ np.array([[0.2104542553, 1.9779984951, 0.0259040371],
+                                   [0.0514459929, 0.1073969566, 0.6299787005]])))
+    return np.dot(lms, np.array([[0.2104542553, 1.9779984951, 0.0259040371],
                            [0.7936177850, -2.4285922050, 0.7827717662],
-                           [-0.0040720468, 0.4505937099, -0.8086757660]])
+                           [-0.0040720468, 0.4505937099, -0.8086757660]]))
 
 
 def on_screen(camera, point):
@@ -640,14 +643,17 @@ def rim_contrast(pixels, camera, way, s):
     return np.array(found)
 
 
-def spot_contrast(with_it, without, faint=0.012):
-    """For a thing: its pixels are those that differ from the picture without it. Gives the distance of
-    its own mean colour, and of its clearer half, from what was behind it."""
+def spot_contrast(with_it, without, middle, reach, faint=0.012):
+    """How far a thing is from what was behind it. Its pixels are those that differ from the picture
+    without it. Gives the middle of all its pixels inside the rim, and the mean of the clearest third of
+    all: a dark or bright part that covers a third is enough to see a thing by."""
     there = np.abs(with_it - without).max(-1) > faint
-    own, behind = lab(with_it[there]), lab(without[there])
-    away = np.linalg.norm(own - behind.mean(0), axis=1)
-    return (int(there.sum()), float(np.linalg.norm(own.mean(0) - behind.mean(0))),
-            float(np.percentile(away, 60)), behind.mean(0))
+    behind = lab(without[there]).mean(0)
+    away = np.linalg.norm(lab(with_it) - behind, axis=-1)
+    y, x = np.mgrid[:there.shape[0], :there.shape[1]]
+    inside = there & (np.hypot(x - middle[0], y - middle[1]) < reach)
+    clear = np.sort(away[there])[-max(1, int(there.sum()) // 3):]
+    return float(np.median(away[inside])), float(clear.mean())
 
 
 # --- Main ------------------------------------------------------------------------------
@@ -732,10 +738,11 @@ def smoke(look, chimneys, here):
 def measure(style, look, camera, way, here, pixels, args):
     """Glass in the picture itself. Gems, balls and power-ups one by one in front of the empty view, at
     the places where they can be, so that all kinds are measured and not only those of the picture."""
+    np.seterr(invalid="ignore", divide="ignore", over="ignore")  # False alarms of numpy on a Mac.
     limits, result = style["daylight"]["limits"]["pixels"], {}
     for s in PANES:
         away = s - here
-        if away < 6 or (args.moment == 2 and s == PANES[1]):
+        if not 6 < away < CLEAR_M or (args.moment == 2 and s == PANES[1]):
             continue
         found = rim_contrast(pixels, camera, way, s)
         result[f"glass at {away:.1f} m"] = (len(found), float(found.min()),
@@ -767,10 +774,12 @@ def measure(style, look, camera, way, here, pixels, args):
                 half = int(0.62 / away * SIZE[1] / 2 / math.tan(camera.data.angle_y / 2)) + 3
                 box = (slice(max(0, int(cy) - half), int(cy) + half),
                        slice(max(0, int(cx) - half), int(cx) + half))
-                values.append(spot_contrast(shown[box], empty[box])[1:3])
+                values.append(spot_contrast(
+                    shown[box], empty[box], (cx - box[1].start, cy - box[0].start),
+                    0.75 * (0.15 if group == "ball" else 0.42) / 0.62 * (half - 3)))
             whole, clear = np.array(values).T
             result[f"{name} at {away:.0f} m"] = (float(whole.min()), float(clear.min()))
-            print(f"{name:10} at {away:4.0f} m: mean colour {whole.min():.3f}, clearer half "
+            print(f"{name:10} at {away:4.0f} m: middle {whole.min():.3f}, clearest third "
                   f"{clear.min():.3f}, limit {limits[group]}")
     (args.out / f"w01_{args.look}_{args.moment}.json").write_text(json.dumps(result, indent=1))
 

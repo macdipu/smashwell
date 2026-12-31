@@ -74,7 +74,7 @@ A first-time player reaches the first throw in one tap. There are no tutorial te
 
 ## Look of the screens
 
-The look is "Light in the dark" (`docs/style.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
+The look is "Light in the dark" (`docs/style-old.md`): thin glowing shapes on dark fills, in the colours and shapes of the world last reached. The colours come from `openWorlds.screens` in `style.json`, and `open_screen` in `tools/assets/lib/looks.py` shows how. The app has a copy of them in `lib/app/screens/screen_look_data.dart`, and a test fails if it differs from `style.json`.
 
 - **World last reached:** the world in which the last finished run ended, also if an earlier run got deeper. It is in the save as `worldReached`; before the first run, and in a save without it, it is 1. Home, Settings and its pages use it. The counters use the world that the run is in. Game over uses the world where its run ended and shows its name. A run that broke down does not change the saved world.
 - **Picture of Home:** `assets/home/wNN_home_01.webp`. A world has one only if it is in `ScreenLook.worldsWithHomePicture`. Without one, or if it cannot be loaded, the app draws the first landmark flat, in the colours of the style file.
