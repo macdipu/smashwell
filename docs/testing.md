@@ -9,9 +9,12 @@
 | Room builder | 10,000 rooms per world | No fairness rule broken, under 1% safe rooms used |
 | Ball budget | Simulated player hitting 70% of gems and all needed panes, 1,000 runs | Average net per room within 2 balls of the table |
 | Replay | Same seed and same inputs, run twice | Identical event list |
+| Old runs | Play fixed seeds and compare with runs written down before (`old_runs_test.dart`) | Events and whole numbers equal, sum of decimals within the tolerance |
 | Level files | Load every segment | No errors |
 | Screens | Widget tests for each screen at 130% font size | No overflow |
 | Assets | `tools/assets/check.py` | No failures |
+
+Sine, cosine and arctangent differ in the last digit from one computer to the next. A test must not compare decimal numbers with ones from another computer to the last digit: use a tolerance, as in `packages/smashwell_core/test/support/run_record.dart`. Two runs on the same computer must be equal to the last digit.
 
 ## Phone tests
 

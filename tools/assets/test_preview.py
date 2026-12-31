@@ -398,9 +398,10 @@ class SameAsTheGame(unittest.TestCase):
     def test_near_side_only(self):
         batch = (asset_config.REPO / "lib" / "render" / "flame3d" / "scene_batch.dart")
         text = " ".join(batch.read_text(encoding="utf-8").split())
-        self.assertIn("if (!_nearSideOnly(entry.unit.look.finish)) { _drawUnit(context, "
+        self.assertIn("if (!_nearSideOnly(entry.unit.look)) { _drawUnit(context, "
                       "entry.unit, CullMode.frontFace, seeThrough: true); }", text)
-        self.assertIn("_nearSideOnly(SceneFinish finish) => finish == SceneFinish.glass ||", text)
+        self.assertIn("_nearSideOnly(SceneLook look) => look.nearSideOnly || "
+                      "look.finish == SceneFinish.glass ||", text)
 
     def test_formula(self):
         surface = self.shader("surface_color.glsl")
