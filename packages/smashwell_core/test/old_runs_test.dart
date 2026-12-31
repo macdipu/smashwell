@@ -5,27 +5,34 @@ import 'support/balance_file.dart';
 import 'support/obstacles.dart';
 import 'support/old_obstacle_runs.dart';
 import 'support/old_runs.dart';
+import 'support/run_record.dart';
 import 'support/well.dart';
 
 void main() {
   final balance = Balance.parse(balanceText());
 
-  test('rooms with flat, gap and thick panes, gems and Feathers play to the '
-      'last bit as they did before the obstacles of worlds 3 to 6', () {
+  test('rooms with flat, gap and thick panes, gems and Feathers play as they '
+      'did before the obstacles of worlds 3 to 6', () {
     final glass = oldGlass();
-    expect([
-      for (var seed = 0; seed < _before.length; seed++)
-        digestOfOldRun(balance, glass, seed),
-    ], _before);
+    for (var seed = 0; seed < _before.length; seed++) {
+      expect(
+        resultOfOldRun(balance, glass, seed),
+        sameRunAs(_before[seed]),
+        reason: 'seed $seed',
+      );
+    }
   });
 
-  test('rooms with everything from worlds 1 to 6 play to the last bit as they '
-      'did before the obstacles of worlds 7 to 12', () {
+  test('rooms with everything from worlds 1 to 6 play as they did before '
+      'the obstacles of worlds 7 to 12', () {
     final glass = oldObstacleGlass();
-    expect([
-      for (var seed = 0; seed < _beforeWorld7.length; seed++)
-        digestOfObstacleRun(balance, glass, seed),
-    ], _beforeWorld7);
+    for (var seed = 0; seed < _beforeWorld7.length; seed++) {
+      expect(
+        resultOfObstacleRun(balance, glass, seed),
+        sameRunAs(_beforeWorld7[seed]),
+        reason: 'seed $seed',
+      );
+    }
   });
 
   test('the same seed and throws give the same run with rotating panes, doors '
@@ -120,60 +127,62 @@ void main() {
   });
 }
 
-/// Written down at commit 2c5d034, before those obstacles were added, with
-/// `dart run test/support/old_runs.dart 0 24` and a copy of that file.
+/// What commit 2c5d034 gives, before those obstacles were added, with
+/// `dart run test/support/old_runs.dart 0 24` and copies of that file and of
+/// `run_record.dart`.
 const _before = [
-  71767811586851,
-  94572418583501,
-  45117699316654,
-  125765463958244,
-  58816567921721,
-  154716448218158,
-  190461900861859,
-  238741268450278,
-  3401236182236,
-  226031278730714,
-  9608148650827,
-  3385035964423,
-  133127553988786,
-  244703822915697,
-  106060967144530,
-  67940784012184,
-  164525431389299,
-  246965393576566,
-  235339945276391,
-  88236948473731,
-  131472225585352,
-  17318068554888,
-  270131125020404,
-  206194178960367,
+  (194512990534647, 25962242.562098734),
+  (266167593588114, 25601502.89597131),
+  (74007968029387, 34588963.031800725),
+  (109007892834185, 18499327.124630727),
+  (152322154119932, 16584562.74630791),
+  (94852090940836, 12681041.242758455),
+  (28703574117347, 22106918.789075483),
+  (55741057351838, 44898080.79057423),
+  (193141968393158, 23909417.201001585),
+  (253293518751631, 29088104.276756093),
+  (48695393338311, 26475784.755739674),
+  (187127818960719, 31673319.95579356),
+  (112858006665833, 74613005.9327912),
+  (73451805106691, 69157209.55733536),
+  (236899414799531, 21312337.03276846),
+  (36997136214596, 26464327.251787245),
+  (202826775844483, 28522875.048829332),
+  (34296216898554, 44407803.82602808),
+  (177169940715432, 25673454.320685267),
+  (243009046837805, 36222480.192755185),
+  (61366925343443, 39242897.988424174),
+  (222702851340417, 24655228.751019277),
+  (244468722675837, 21627843.37555115),
+  (210813634042371, 26439860.05819175),
 ];
 
-/// Written down at commit 7f922ca, before the obstacles of worlds 7 to 12, with
-/// `dart run test/support/old_obstacle_runs.dart 0 24`.
+/// What commit 7f922ca gives, before the obstacles of worlds 7 to 12, with
+/// `dart run test/support/old_obstacle_runs.dart 0 24` and copies of that file
+/// and of `run_record.dart`.
 const _beforeWorld7 = [
-  197607422863149,
-  10337760567644,
-  112014244126451,
-  186529624093984,
-  255196708529350,
-  248554677538398,
-  252365265486417,
-  83886071783145,
-  216769757266632,
-  34192703883228,
-  48032894130450,
-  130573076516490,
-  157015085360880,
-  109200859499831,
-  252327252094855,
-  108991679793463,
-  42262976174206,
-  181788395059500,
-  13025623562081,
-  10792302516924,
-  59825309760641,
-  259161197108993,
-  255753931535536,
-  52423630731427,
+  (37405131266588, 17467725.705625303),
+  (151050657286229, 21687955.899014056),
+  (130176197635353, 25906286.332046863),
+  (179154030518191, 43725828.84776098),
+  (127861236029355, 34268018.503451936),
+  (130911591800245, 22880058.325649314),
+  (128660611188718, 41459278.91441685),
+  (263363264237042, 35847946.74996307),
+  (102556715206741, 36690676.40207884),
+  (160917698725248, 18838181.577481203),
+  (165341125963371, 29452360.082065884),
+  (194038253482672, 27401321.36100771),
+  (246786140573978, 26298331.046896007),
+  (164967544837194, 13578207.54620249),
+  (187433160770412, 16248366.643682186),
+  (144867708565903, 44096188.666561365),
+  (6490232549797, 21665317.281348117),
+  (121069536010756, 23908618.09979797),
+  (35250673634213, 11919923.47539186),
+  (78606974264142, 35647878.01484296),
+  (226613043179081, 19834064.426832803),
+  (92202019345782, 52980239.02247976),
+  (150071368428374, 16736154.861867353),
+  (213948740359708, 18627207.24048817),
 ];
