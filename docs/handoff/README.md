@@ -1,15 +1,10 @@
-# Handoff, 2026-12-31
+# Handoff, 2027-01-01
 
 ## Start with this
 
-1. **Finish T062, the snow village models** (modeller). All work so far is in `main`; `pictures/snow_village_so_far.jpg` shows it at 40, 245, 330 and 580 m. `asset-checker` rejected the first version, and the repair was stopped before its end so that the owner could change computers. Open:
-   - Go through the faults: houses on ponds and through fences, hovering on slopes, the hole in the snowman, the loose rope of hold_02, plain mountains, vanishing fence rails, grey shade, masts inside houses, path, footprints. Most look repaired, but only the tests and four small pictures were looked at. The last build shows nearly empty snow at the sides close to the camera, and the path fence looks like a chain of brown blocks.
-   - Measure contrast again (`preview_land.py --measure`), as the shade changed. The ball had only 0.319 against 0.3.
-   - Build twice for the same bytes, make the final pictures (three moments, the parts, and 12 moments, 8 of them within 0 to 720 m), then `asset-checker` again and tick.
-   - Make the models first: they are not in git. `blender --background --factory-startup --python-exit-code 1 --python tools/assets/make_land.py -- --world w01 --part all --out build/assets`
-2. **T063 Snow village in the game** (renderer). Build the kit from `w01_place.json` and its GLBs, with the kit's own light and the haze, sky and day look of `daylight` in `style.json`. The row in `TASKS.md` lists what else T061 left for it.
-3. **T065 Test build**, then **stop at gate R1**: the owner tries the valley on the phone and the fps is measured there.
-4. After the gate, in the owner's order: T068 glass break and ball, T069 gems and combo, T064b in-game screen, T064c menus, T066 quality setting, then the 12 effects one by one. **Stop after each** with a test build, the fps on the phone and how to check it.
+1. **T063 Snow village in the game** (renderer). Build the kit from `w01_place.json` and its GLBs, with the kit's own light and the haze, sky and day look of `daylight` in `style.json`. The row in `TASKS.md` lists what else T061 left for it. The models are in `assets/models/`, and `pictures/snow_village_models.jpg` shows them at 12 moments in Blender. The kit has no room left: 1,076 bytes and 121 triangles. Ground slot 3 is the green of the young firs. The ball has only 0.318 against 0.3, so watch it.
+2. **T065 Test build**, then **stop at gate R1**: the owner tries the valley on the phone and the fps is measured there.
+3. After the gate, in the owner's order: T068 glass break and ball, T069 gems and combo, T064b in-game screen, T064c menus, T066 quality setting, then the 12 effects one by one. **Stop after each** with a test build, the fps on the phone and how to check it.
 
 
 `/next-task` finds these in `TASKS.md`.

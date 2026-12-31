@@ -17,7 +17,8 @@ SNOW, FIRS, ROCK, WOOD = (("Snow", 0), ("Firs", 0), ("Rock", 0), ("Wood", 0))
 RED, TEAL, GOLD, ROPE = "#8E3140", "#3E6473", "#C79A3C", "#54423A"
 HOUSE = [WOOD, SNOW, ROCK]
 PAINTS = {
-    "ground": [SNOW, ("Snow", 0, 0.12), WOOD, SNOW],  # Snow, the path, and fences, lamps and stumps.
+    # Snow, the path and steps, then fences, lamps and stumps, and young firs.
+    "ground": [SNOW, ("Snow", 0, 0.28), WOOD, FIRS],
     "far_01": [SNOW, ("Snow", 0, 0.62), ("Rock", 0.3), SNOW],
     "far_02": [SNOW, FIRS, ROCK, SNOW],
     "piece_01": [*HOUSE, TEAL],
@@ -34,7 +35,7 @@ PAINTS = {
 # --- Where things stand ------------------------------------------------------------------
 # The fields of TurnedPiece in lib/render/turned_world/turned_kit.dart, in this order. Those that
 # need the most room come first. The game does not look at what is on the ground, so each has its own
-# strip: the path, its fences, lamps and stumps stay within OWN_STRIP of the middle, what holds the
+# strip: the path, its fence, lamp, stump and young firs stay within OWN_STRIP of the middle, what holds the
 # panes stands from there on to PIECE_STRIP, and no foot of a piece is nearer than that. Numbers and
 # `room` were searched so that over 5,200 m no two things touch and no side is empty for long:
 # check.py says what is wrong after a change.
@@ -42,21 +43,21 @@ PAINTS = {
 OWN_STRIP, PIECE_STRIP = 4.0, 5.7
 
 PIECES = {
-    "piece_01": dict(name="chalet", copies=9, metresApart=39, **{"from": 12.2, "to": 14.7},
-                     smallest=0.92, largest=1.0, sink=0.2, room=12, turns=False),
-    "piece_02": dict(name="cabin", copies=8, metresApart=48, **{"from": 12.9, "to": 15.5},
+    "piece_01": dict(name="chalet", copies=8, metresApart=42, **{"from": 12.7, "to": 13.1},
                      smallest=0.92, largest=1.0, sink=0.2, room=11, turns=False),
-    "piece_03": dict(name="tower", copies=5, metresApart=124, **{"from": 15, "to": 18.0},
-                     smallest=0.95, largest=1.05, sink=0.4, room=16, turns=False),
-    "piece_04": dict(name="hamlet", copies=8, metresApart=42, **{"from": 31.5, "to": 46},
-                     smallest=0.95, largest=1.2, sink=0.4, room=17, turns=False),
-    "piece_05": dict(name="firs", copies=16, metresApart=18, **{"from": 11.7, "to": 20.5},
-                     smallest=0.85, largest=1.2, sink=0.3, room=9, turns=True),
-    "piece_06": dict(name="wood", copies=8, metresApart=46, **{"from": 35.5, "to": 60.5},
+    "piece_02": dict(name="cabin", copies=6, metresApart=64, **{"from": 13.8, "to": 15.8},
+                     smallest=0.92, largest=0.98, sink=0.2, room=11, turns=False),
+    "piece_03": dict(name="tower", copies=4, metresApart=125, **{"from": 15.7, "to": 18.1},
+                     smallest=0.95, largest=1.05, sink=0.4, room=15, turns=False),
+    "piece_04": dict(name="hamlet", copies=7, metresApart=50, **{"from": 32.2, "to": 41.8},
+                     smallest=0.95, largest=1.2, sink=0.4, room=16.5, turns=False),
+    "piece_05": dict(name="firs", copies=13, metresApart=23, **{"from": 12.7, "to": 19.7},
+                     smallest=0.85, largest=1.2, sink=0.3, room=7.5, turns=True),
+    "piece_06": dict(name="wood", copies=8, metresApart=47, **{"from": 36.7, "to": 60.1},
                      smallest=0.95, largest=1.4, sink=0.4, room=0, turns=False),
-    "piece_07": dict(name="snowman and sledge", copies=6, metresApart=77, **{"from": 8.6, "to": 10.1},
+    "piece_07": dict(name="snowman", copies=9, metresApart=36, **{"from": 7.9, "to": 9.7},
                      smallest=0.95, largest=1.1, sink=0.18, room=7, turns=False),
-    "piece_08": dict(name="pond", copies=7, metresApart=52, **{"from": 13.5, "to": 14.5},
+    "piece_08": dict(name="pond", copies=8, metresApart=46, **{"from": 13.5, "to": 17.5},
                      smallest=0.95, largest=1.1, sink=0.0, room=0, turns=False),
 }
 BACKDROPS = {"far_01": dict(leastHaze=0.22, sway=0.05), "far_02": dict(leastHaze=0.40, sway=0.1)}
@@ -86,15 +87,19 @@ RUT = {0.45: -0.11, 0.85: -0.13, 1.35: 0.0, 2.4: 0.10}  # The trodden path lies 
 RUT_SHADE = {0.45: 1.0, 0.85: 0.94, 1.35: 1.0}
 
 # How far the path swings, how often and from where; the fence as its side, and from where to where
-# along z; and lamps and stumps as how far from the path and z. All stand on the side from which the
-# path swings away, so that they stay in their strip.
+# along z; lamps and stumps as how far from the path and z; young firs as x, z and height; and where
+# steps lead away from the path: their side, z and direction. All but the steps stand on the side from
+# which the path swings away, so that they stay in their strip.
 GROUNDS = {
-    1: dict(swing=2.4, waves=1.0, start=0.0, fence=(1, -7, -27), lamps=((-3.3, 14.0),),
-            stumps=((-3.0, 24.0), (3.1, -31.0))),
-    2: dict(swing=2.2, waves=0.5, start=0.5, fence=(1, 16, -6), lamps=((-3.4, -17.0),),
-            stumps=((3.2, 22.0), (3.0, 25.0))),
-    3: dict(swing=-2.5, waves=1.0, start=0.3, fence=(1, -4, -24), lamps=((3.3, 13.0),),
-            stumps=((-3.1, -29.0),)),
+    1: dict(swing=2.4, waves=1.0, start=0.0, fence=(1, -9, -25), lamps=((-3.3, 14.0),),
+            stumps=((3.1, -31.0),), steps=((-1, 3.0, 0.5), (1, 27.0, -0.5)),
+            firs=((-3.15, 20.5, 2.5), (-3.3, 22.6, 1.7), (3.2, 35.0, 2.3), (-3.2, -36.0, 2.0))),
+    2: dict(swing=2.2, waves=0.5, start=0.5, fence=(1, 15, -1), lamps=((-3.4, -17.0),),
+            stumps=((3.2, 22.0),), steps=((1, -14.0, 0.6), (-1, 30.0, -0.4)),
+            firs=((-3.2, -27.0, 2.4), (-3.3, -8.5, 1.8), (3.15, 29.0, 2.5), (3.3, 31.2, 1.7))),
+    3: dict(swing=-2.5, waves=1.0, start=0.3, fence=(1, -5, -21), lamps=((3.3, 13.0),),
+            stumps=((-3.1, -29.0),), steps=((-1, 12.0, 0.4), (1, -29.0, -0.6)),
+            firs=((3.2, 3.2, 2.3), (3.3, 0.9, 1.7), (-3.2, 25.0, 2.5), (-3.2, -36.5, 1.9))),
 }
 
 
@@ -121,13 +126,13 @@ class Ground:
     def place(self, own, z):
         """Where a column goes: those by the path swing with it."""
         x = own + self.path(z) * max(0.0, 1 - abs(own) / 26)
-        return x + math.copysign(0.30, own) * self.loose(own, z) if 0.5 < abs(own) < 3 else x
+        return x + math.copysign(0.14, own) * self.loose(own, z) if 0.5 < abs(own) < 3 else x
 
     def height(self, own, z):
         x, away = self.place(own, z), abs(own)
         out = max(0.0, away - 15)
         high, n = 0.24 * out + 0.0024 * out * out, self.number
-        wide = 0.10 + 0.22 * rise(1, 8, away) + 1.9 * rise(14, 36, away)  # Quiet where houses stand.
+        wide = 0.10 + 0.24 * rise(1, 5, away) + 1.9 * rise(14, 36, away)  # Quiet where houses stand.
         high += self.window(z) * wide * (
             0.42 * math.sin(x * 0.23 + 2.1 * n) * math.sin(z * 0.19 + n)
             + 0.34 * math.sin(x * 0.41 - z * 0.27 + 1.3 * n)
@@ -198,49 +203,89 @@ def ground(land, number):
         land.poly([points[r][k] for r, k in triangle], 1 if is_path else 0, shades, out=(0, 1, 0),
                   normals=[unit(sums[corner]) for corner in triangle])
     side, start, end = own.fence
-    count = 8
     posts = []
-    for n in range(count):
-        z = start + (end - start) * n / (count - 1)
-        x = side * 3.3 + own.path(z) * 0.87 + land.random.uniform(-0.10, 0.10)
+    for n in range(5):
+        z = start + (end - start) * n / 4
+        x = side * 3.7 + land.random.uniform(-0.08, 0.08)
         posts.append((x, own.ground(x, z), z))
     fence(land, posts, 2, 0)
-    for x, y, z in posts:  # Snow has drifted against them.
-        land.cone((x, y - 0.12, z), 0.42, 0.42, 4, 0, (1.0, 0.8), turn=0.4)
     for things, build in ((own.lamps, lamp), (own.stumps, stump)):
         for c, z in things:
             x = c + own.path(z) * 0.87
             build(land, (x, own.ground(x, z), z), 2, 0)
+    for x, z, high in own.firs:
+        young_fir(land, (x, own.ground(x, z), z), high)
+    for side, z, way in own.steps:
+        steps(land, own, side, z, way)
 
 
-def fence(land, posts, wood, snow, high=1.35):
-    """Posts with caps of snow and two rails, from all sides."""
+# Low and across the way of the sun, so blue shade falls there, also when a ground has half a turn.
+SHADED = unit((0.643, 0.58, 0.766))
+
+
+def young_fir(land, at, high, green=3, snow=0):
+    """Each tier is green with snow on it. The snow of the ground cuts through the lowest one all around,
+    in a soft drift that is darker at the tree."""
+    x, y, z = at
+    rim = land.ring((x, y - 0.12, z), 0.48 * high, 5, land.random.uniform(0, math.tau), 0.08)
+    for k in range(5):
+        land.poly([rim[k], rim[(k + 1) % 5], (x, y + 0.12 * high, z)], snow, (1.0, 1.0, 0.72),
+                  away=(x, y - 1, z), normals=[(0.0, 1.0, 0.0), (0.0, 1.0, 0.0), SHADED])
+    start = land.random.uniform(0, math.tau)
+    for n, (low, wide, tall, bare) in enumerate(((-0.12, 0.31, 0.74, 0.27), (0.40, 0.21, 0.60, 0.11))):
+        middle, tip = (x, y + low * high, z), (x, y + (low + tall) * high, z)
+        tips = land.ring(middle, wide * high, 6, start + n, 0.06, 0.05 * high, 0.25)
+        for slot, up, size in ((green, 0.0, 1.0), (snow, bare, 0.85)):  # The same star, a little smaller.
+            foot = middle[1] + up * high
+            ring = [(x + size * (a - x), b + up * high, z + size * (c - z)) for a, b, c in tips]
+            for k in range(6):  # The green takes no light: with one normal its corners need less room.
+                land.poly([ring[k], ring[(k + 1) % 6], tip], slot, 1.0, away=(x, foot - 1, z),
+                          normals=[(0.0, 1.0, 0.0)] * 3 if slot == green else None)
+
+
+def steps(land, own, side, z, way, count=8):
+    """Somebody left the path here: dents one after the other, left and right in turn."""
+    ahead = unit((side, 0.0, way))
+    across = (ahead[2], 0.0, -ahead[0])
+    start = (own.path(z) + side * 1.7, 0.0, z)
+    for n in range(count):
+        middle = add(add(start, ahead, 0.95 * n), across, 0.24 if n % 2 else -0.24)
+        corners = []
+        for a, b in ((0.34, 0.0), (0.18, 0.17), (-0.26, 0.13), (-0.34, 0.0), (-0.26, -0.13), (0.18, -0.17)):
+            x, _, v = add(add(middle, ahead, a), across, b)
+            corners.append((x, own.ground(x, v) + 0.03, v))
+        land.poly(corners, 1, (0.92, 0.88, 0.80, 0.76, 0.80, 0.88), out=(0, 1, 0),
+                  normals=[(0.0, 1.0, 0.0)] * 6)
+
+
+def fence(land, posts, wood, snow, high=1.45):
+    """Posts with caps of snow and two thin rails, from all sides. One looks almost along it from far
+    above, so only wide gaps between posts, rails and snow keep these apart."""
     for x, y, z in posts:
-        land.box((x - 0.12, y - 0.8, z - 0.12), (x + 0.12, y + high, z + 0.12), wood, (0.6, 0.85),
+        land.box((x - 0.10, y - 0.8, z - 0.10), (x + 0.10, y + high, z + 0.10), wood, (0.6, 0.85),
                  "fblr")
-        land.cone((x, y + high - 0.04, z), 0.27, 0.34, 4, snow, (0.85, 1.0), turn=0.4)
+        land.cone((x, y + high - 0.04, z), 0.22, 0.26, 4, snow, (0.85, 1.0), turn=0.4)
     for (x, y, z), (u, v, w) in zip(posts, posts[1:]):
-        for up, shade in ((0.45, 0.7), (0.95, 0.85)):
-            corners = [(x, y + up, z), (u, v + up, w), (u, v + up + 0.17, w), (x, y + up + 0.17, z)]
+        for up, shade in ((0.50, 0.72), (1.12, 0.85)):
             across = unit((z - w, 0, u - x))
-            for face in (1, -1):
-                land.poly([add(p, across, 0.06 * face) for p in corners], wood, shade,
-                          out=(across[0] * face, 0, across[2] * face))
-            land.poly([add(corners[2], across, 0.06), add(corners[3], across, 0.06),  # Seen along it.
-                       add(corners[3], across, -0.06), add(corners[2], across, -0.06)], wood,
-                      shade + 0.15, out=(0, 1, 0))
+            tip = [(x, y + up + 0.11, z), (u, v + up + 0.11, w)]
+            for face in (1, -1):  # Three-sided, the edge up: from above both sides show.
+                land.poly([add((x, y + up, z), across, 0.05 * face), add((u, v + up, w), across, 0.05 * face),
+                           tip[1], tip[0]], wood, shade, out=(across[0] * face, 0.3, across[2] * face))
 
 
 # --- Far land ------------------------------------------------------------------------------
 
-# Degrees to the right of straight ahead, metres away, degrees over the horizon, steepness.
-PEAKS = ((8.0, 850, 21.0, 1.75), (-15.5, 860, 19.5, 1.7), (-8.6, 900, 14.0, 1.4),
-         (17.5, 830, 14.4, 1.4), (0.6, 930, 10.2, 1.0), (26.0, 860, 18.5, 1.5),
-         (-25.5, 850, 15.5, 1.35), (36.0, 850, 16.0, 1.4), (-36.0, 860, 19.0, 1.5))
-# Shoulders and tops of the ridges that come down from the two main ones.
-SHOULDERS = ((5.4, 838, 16.6, 1.5), (10.9, 832, 17.0, 1.55), (13.4, 815, 12.2, 1.3), (3.2, 815, 11.6, 1.2),
-             (7.2, 795, 13.0, 1.5), (-18.4, 842, 15.8, 1.5), (-12.9, 840, 15.4, 1.5),
-             (-15.0, 800, 12.2, 1.45), (-20.8, 822, 12.4, 1.3))
+# Degrees to the right of straight ahead, metres away, degrees over the horizon, steepness: wide
+# mountains whose sides meet, high to the left and the right and low where the way goes on.
+PEAKS = ((8.0, 850, 21.0, 1.32), (-15.2, 860, 19.8, 1.28), (-8.8, 880, 15.4, 1.25),
+         (17.0, 850, 15.6, 1.2), (0.4, 900, 11.6, 0.95), (25.5, 860, 18.5, 1.3),
+         (-24.5, 850, 16.5, 1.3), (35.0, 850, 16.0, 1.3), (-35.0, 860, 19.0, 1.35))
+# Shoulders and tops of the ridges that come down from them, so that no outline is straight.
+SHOULDERS = ((5.9, 846, 17.6, 1.5), (10.2, 842, 17.4, 1.5), (12.6, 838, 14.6, 1.35), (3.4, 850, 13.6, 1.35),
+             (7.4, 790, 13.4, 1.5), (14.8, 850, 14.4, 1.4), (-17.6, 850, 17.0, 1.45),
+             (-13.0, 850, 16.6, 1.45), (-11.0, 850, 13.6, 1.35), (-15.4, 795, 13.0, 1.45),
+             (-6.4, 850, 12.6, 1.35), (-20.4, 840, 15.0, 1.3), (20.6, 845, 14.6, 1.35))
 SPREAD = 41.0  # Degrees to each side: a wide screen, and how far a backdrop turns.
 
 
@@ -289,22 +334,22 @@ def peaks(land):
             a, _, b = at_angle(px, far, 0)
             dx, dz = x - a, z - b
             angle = math.atan2(dz, dx)
-            ridges = 1 + 0.42 * abs(math.sin(1.5 * angle + px)) + 0.05 * math.sin(4 * angle + px)
+            ridges = 1 + 0.30 * abs(math.sin(2.5 * angle + px)) + 0.10 * math.sin(5 * angle + px)
             high = max(high, top - steep * math.hypot(dx, dz) * ridges)
-        return high
+        return high + 5 * rise(0, 90, high) * math.sin(x * 0.11 + z * 0.07) * math.sin(z * 0.13 - x * 0.05)
     # Finer where a phone looks.
-    columns = [-41, -37, -33.5, -30, -27, *[-24 + 1.5 * n for n in range(32)], 24.5, 27, 30, 33.5, 37, 41]
-    for face, normal, middle in far_land(land, columns, (600, 660, 715, 760, 795, 820, 840, 860, 900, 940),
+    columns = [-41, -37, -33, -29.5, -26.5, -23.5, *[-21.5 + 1.05 * n for n in range(42)], 23.5, 26.5, 29.5,
+               33, 37, 41]
+    for face, normal, middle in far_land(land, columns, (585, 685, 745, 785, 815, 838, 852, 880, 920),
                                          height, (*SHOULDERS, *PEAKS)):
         if max(p[1] for p in face) < -25:
             continue
-        # Blue where it turns away from the sun and in broken bands down the sides, rock where it is steep.
-        band = math.sin(middle[0] * 0.05 + middle[1] * 0.021) + 0.8 * math.sin(middle[0] * 0.023 - middle[1]
-                                                                             * 0.047)
+        # Blue where it turns away from the sun, and large patches of rock where it is steep.
+        patch = math.sin(middle[0] * 0.043 + 0.6) * math.sin(middle[1] * 0.031 + middle[0] * 0.017)
         sunny = -0.68 * normal[0] + 0.57 * normal[2] + 0.45 * normal[1]
-        slot = 2 if normal[1] < 0.45 and band > 0.9 else 1 if sunny < 0.35 or band < -1.0 else 0
+        slot = 2 if normal[1] < 0.60 and patch > 0.45 else 1 if sunny < 0.42 else 0
         # Steep snow takes light from the snow around it, so its normals lean up.
-        land.poly(face, slot, land.vary(0.95, 0.05), normals=[unit(add(normal, (0, 0.5, 0)))] * 3)
+        land.poly(face, slot, land.vary(0.94, 0.06), normals=[unit(add(normal, (0, 0.4, 0)))] * 3)
 
 
 def woods(land):
@@ -315,19 +360,25 @@ def woods(land):
 
     def height(turn, away):
         return away * math.tan(math.radians(-2.0 + (crest(turn) + 2.0) * rise(380, 600, away)))
-    for face, _, _ in far_land(land, 30, (400, 470, 530, 580), height):
-        land.poly(face, 0, land.vary(0.93, 0.07))
+    hills, sums = [face for face, _, _ in far_land(land, 30, (400, 470, 530, 580), height)], {}
+    for face in hills:  # Soft snow, and corners that faces share need less room in the file.
+        normal = cross(add(face[1], face[0], -1), add(face[2], face[0], -1))
+        for p in face:
+            sums[p] = add(sums.get(p, (0, 0, 0)), normal)
+    for face in hills:
+        land.poly(face, 0, 0.95, normals=[unit(sums[p]) for p in face])
     trees = []
-    for n in range(120):
-        turn = -SPREAD + 2 * SPREAD * (n + land.random.uniform(0.1, 0.9)) / 120
+    for n in range(114):
+        turn = -SPREAD + 2 * SPREAD * (n + land.random.uniform(0.1, 0.9)) / 114
         trees.append((land.random.uniform(455, 525), turn, land.random.uniform(15, 24)))
     for away, turn, high in sorted(trees):  # Each has a side in the sun and one in the shade.
+        light = [unit(at_angle(turn, -1, 0.8))] * 3  # One for both sides, so that they share corners.
         foot = height(turn, away) - 2
         half = math.degrees(high * 0.22 / away)
         tip, low = at_angle(turn, away - 4, foot + high), at_angle(turn, away - 9, foot)
-        for side, shade in ((-1, 1.0), (1, 0.8)):
-            land.poly([at_angle(turn + side * half, away - 4, foot + 1), low, tip], 1, shade,
-                      away=at_angle(turn, away + 50, foot))
+        for side, shade in ((-1, 1.0), (1, 0.6)):
+            land.poly([at_angle(turn + side * half, away - 4, foot + 1), low, tip], 1, (shade, 0.85, 0.85),
+                      away=at_angle(turn, away + 50, foot), normals=light)
 
 
 # --- Houses -------------------------------------------------------------------------------
@@ -442,6 +493,11 @@ def woodpile(land, at, wide=2.6, rows=3, wood=0):
              (0.8, 1.0), "flrt", 0.16)
 
 
+def uphill(z):
+    """The height of the snow in front of a house, which stands upright where the land goes down ahead."""
+    return 0.07 * z
+
+
 def chalet(land):
     """The large house: a balcony under its gable and logs by the wall."""
     wide, deep, wall, ridge = 7.4, 7.6, 3.5, 2.9
@@ -465,6 +521,10 @@ def chalet(land):
     icicles(land, wide, deep, wall, ridge, 3)
     bank(land, wide, deep)
     woodpile(land, (-wide / 2 - 1.5, -0.1, 1.2), 2.6, 2)
+    fence(land, [(x, uphill(v), v) for x, v in ((-3.5, 6.0), (-1.4, 6.4), (0.5, 6.5))], 0, 1)
+
+
+SLEDGE = ((1.4, 1.0, 5.0), 0.9)  # In front of the cabin. See SHOWN and HIDDEN.
 
 
 def cabin(land):
@@ -491,6 +551,7 @@ def cabin(land):
     woodpile(land, (4.4, -0.1, front + 0.55), 2.1, 2)
     icicles(land, wide, deep, wall, ridge, 3)
     bank(land, wide, deep)
+    sledge(land, *SLEDGE)
 
 
 def tower(land):
@@ -520,10 +581,12 @@ def tower(land):
     bank(land, 3.8, 3.8, 1.3, 0.4)
 
 
-def hut(land, wide, deep, wall, ridge, side=1):
-    """A house for further away: only what shows from there."""
+def hut(land, wide, deep, wall, ridge, side=1, loft=True):
+    """A house for further away: only what shows from there. It has no door, as the snow in front of it
+    may be 3 m lower or higher from place to place. `loft`: with a window under its gable."""
     w, d = wide / 2, deep / 2
-    land.box((-w, -4.8, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
+    land.box((-w, -4.8, -d), (w, 0.3, d), 2, (0.7, 0.9), "flr")  # Of stone where the snow falls away.
+    land.box((-w, 0.3, -d), (w, wall, d), 0, (0.8, 0.62), "flr")
     land.poly([(-w, wall, d), (w, wall, d), (0, wall + ridge, d)], 0, 0.75, out=(0, 0, 1))
     half, run, top, thick = w + 0.8, ridge / w, wall + ridge, 0.55
     low, front, back = top - run * half, d + 0.7, -d - 0.3
@@ -535,7 +598,8 @@ def hut(land, wide, deep, wall, ridge, side=1):
         land.poly([(s * half, low, front), (s * half, low, back), (s * half, low + thick, back),
                    (s * half, low + thick, front)], 1, 0.75, out=(s, 0, 0))
         window(land, s * w * 0.48, 1.1, d, 0.85, 1.1, shutters=False, panes=1)
-    land.box((-0.47, 0, d), (0.47, 1.9, d + 0.08), 3, 1.0, "f")
+    if loft:
+        window(land, 0, wall + 0.25, d, 0.75, 0.95, shutters=False, panes=1)
     x = side * w * 0.45
     land.box((x - 0.45, wall, -0.9), (x + 0.45, top + 0.8, 0), 2, 0.8, "fr" if side < 0 else "fl")
     land.box((x - 0.55, top + 0.8, -1.0), (x + 0.55, top + 1.15, 0.1), 1, (0.85, 1), "flrt", 0.12)
@@ -543,7 +607,7 @@ def hut(land, wide, deep, wall, ridge, side=1):
 
 def hamlet(land):
     """Three houses one behind the other, not beside each other: that would be up the slope."""
-    for at, turn, size in (((-3.4, 0.0, -8.0), 0.25, (6.0, 6.5, 2.9, 2.7, 1)),
+    for at, turn, size in (((-3.4, 0.0, -8.0), 0.25, (6.0, 6.5, 2.9, 2.7, 1, False)),
                            ((2.9, 0.0, -1.0), -0.15, (5.2, 6.0, 2.6, 2.9, -1)),
                            ((-3.0, 0.0, 6.5), 0.1, (6.4, 6.5, 3.3, 2.8, 1))):
         one = Land(land.random)
@@ -626,8 +690,27 @@ def snowman(land, at):
         land.bar((x + side * 0.6, y + 2.2, z), (x + side * 1.55, y + 2.85, z + 0.2), 0.06, 0, 3, 0.04, 0.6)
 
 
+DRIFT = ((0.62, -1.75), (1.02, -1.0), (1.02, 1.0), (0.62, 1.95), (-0.62, 1.95), (-1.02, 1.0), (-1.02, -1.0),
+         (-0.62, -1.75))  # Around the runners. Its foot is 1.4 m lower and 1 m further out.
+RUNNER = 0.04  # The underside of the runners, a little in the drift.
+
+
+def drift_foot():
+    return [(x * (1 + 1 / math.hypot(x, z)), RUNNER - 1.4, z * (1 + 1 / math.hypot(x, z))) for x, z in DRIFT]
+
+
+def on_slope(x, y, z):
+    return x, y + 0.08 * z, z
+
+
 def sledge(land, at, turn):
+    """On a drift of its own, whose top is higher than the snow of the ground at any place."""
     own = Land(land.random)
+    top, foot = [(x, RUNNER + 0.02, z) for x, z in DRIFT], drift_foot()
+    own.poly(top, 1, 1.0, out=(0, 1, 0))
+    for k in range(len(top)):
+        m = (k + 1) % len(top)
+        own.poly([foot[k], foot[m], top[m], top[k]], 1, 1.0, away=(0, -2, 0))
     for x in (-0.5, 0.5):  # The runners bend up in front.
         for (a, b), (c, d) in zip(((-1.4, 0.1), (1.2, 0.1)), ((1.2, 0.1), (1.85, 0.75))):
             own.bar((x, b, a), (x, d, c), 0.08, 0, 3, shade=0.55)
@@ -637,13 +720,8 @@ def sledge(land, at, turn):
         own.box((x - 0.18, 0.58, -1.45), (x + 0.18, 0.7, 1.2), 0, (0.7, 1.0), "ft")
     own.box((-0.48, 0.7, -1.0), (0.48, 1.02, 0.1), 3, 1.0, "blrt", 0.1)
     for n, (points, *rest) in enumerate(own.faces):  # It lies on ground that goes down ahead.
-        own.faces[n] = (tuple((x, y + 0.08 * z, z) for x, y, z in points), *rest)
+        own.faces[n] = (tuple(on_slope(*p) for p in points), *rest)
     land.join(own, at, turn)
-
-
-def snowman_and_sledge(land):
-    snowman(land, (1.3, 0, -0.6))
-    sledge(land, (-1.5, -0.08, 0.9), 0.4)
 
 
 def pond(land):
@@ -752,10 +830,22 @@ def long_rope(land):
                   3 if n % 5 == 0 else 1, sway=(0, 0, 1.0), out=(0, 0, 1))
 
 
+def by_the_cabin(points):
+    """Points of the sledge as points of the cabin."""
+    (x, y, z), turn = SLEDGE
+    c, s = math.cos(turn), math.sin(turn)
+    return [(x + c * a + s * b, y + up, z - s * a + c * b) for a, up, b in (on_slope(*p) for p in points)]
+
+
+# Of a piece, wherever it stands: points that the snow of the ground never covers, and points that it
+# always covers. check.py looks at all places.
+SHOWN = {"piece_02": by_the_cabin([(x, RUNNER, z) for x in (-0.5, 0.5) for z in (-1.4, -0.5, 0.4, 1.2)])}
+HIDDEN = {"piece_02": by_the_cabin(drift_foot())}
+
 PARTS = {
     **{f"ground_{n:02d}": lambda land, n=n: ground(land, n) for n in GROUNDS},
     "far_01": peaks, "far_02": woods,
     "piece_01": chalet, "piece_02": cabin, "piece_03": tower, "piece_04": hamlet, "piece_05": firs,
-    "piece_06": wood, "piece_07": snowman_and_sledge, "piece_08": pond,
+    "piece_06": wood, "piece_07": lambda land: snowman(land, (0, 0, 0)), "piece_08": pond,
     "hold_01": two_masts, "hold_02": one_mast, "hold_03": long_rope,
 }

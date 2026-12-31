@@ -204,6 +204,10 @@ class LandTest(unittest.TestCase):
         few = self.changed(lambda facts: facts["pieces"][0].update(copies=5))
         self.expect(land_rules.budget_problems(few, models), "before the haze")
 
+    def test_too_many_bytes(self):
+        """The limit is that of docs/assets.md. It was once raised here without a word there."""
+        self.assertEqual(land_rules.LAND_BYTES, 330_000)
+
     def test_colours(self):
         models = self.models()
         self.assertEqual(land_rules.paint_problems(STYLE, "w01", self.facts, models), [])
@@ -249,8 +253,35 @@ class LandTest(unittest.TestCase):
 
         def loose_post(land):
             land.box((2.9, 0.6, 0), (3.1, 2.0, 0.2), 2)
+        def far_fir(land):
+            w01.young_fir(land, (6.5, 0, 0), 2.0)
+        def fir_on_the_snow(land):  # As it was: its tips over the snow, with snow of its own above.
+            x, y, z = -3.2, 0.0, 0.0
+            y = w01.Ground(1).ground(x, z)
+            for slot, up in ((3, 0.05), (0, 0.25)):
+                land.cone((x, y + up, z), 0.7, 1.4, 6, slot, wave=0.12, star=0.25)
         self.expect(self.problems("ground_01", far_lamp), "from the middle, at most 4")
+        self.expect(self.problems("ground_01", far_fir), "from the middle, at most 4")
+        self.expect(self.problems("ground_01", fir_on_the_snow), "over the snow, not in it")
         self.expect(self.problems("ground_01", loose_post), "over the snow, not in it")
+
+    def test_a_sledge_in_the_snow(self):
+        places = self.places()
+        self.assertEqual(land_rules.shown_and_hidden(places, w01.SHOWN, w01.HIDDEN), [])
+
+        def lower(points, by):
+            return {"piece_02": [(x, y - by, z) for x, y, z in points["piece_02"]]}
+        self.expect(land_rules.shown_and_hidden(places, lower(w01.SHOWN, 0.4), {}), "piece_02", "under the snow")
+        self.expect(land_rules.shown_and_hidden(places, {}, lower(w01.HIDDEN, -0.6)), "piece_02", "over the snow")
+
+    def test_a_sledge_lies_on_its_drift(self):
+        """The points that are looked at are those of the model: the drift is just under the runners."""
+        model = self.models()["piece_02"].parts[0]
+        snow = [t for t in model.triangles if round(model.colours[t[0]][2] * 3) == 1
+                and max(model.points[i][1] for i in t) < 1.6]  # Not the roof.
+        drift = land_place.Mesh(model.points, snow)
+        for x, y, z in w01.SHOWN["piece_02"]:
+            self.assertAlmostEqual(drift.height_at(x, z) - y, 0.02, delta=0.01)
 
     def test_a_hole(self):
         def no_top(land):  # The lowest ball without its top.
@@ -279,14 +310,14 @@ class LandTest(unittest.TestCase):
                          [(0, False), (1, True), (2, True), (0, False), (1, False), (0, True), (2, True),
                           (0, True)])
         known = [
-            (0, -14.095, 1769.23, 12.117),
-            (1, 13.437, 1569.467, 12.169),
-            (2, 15.595, 1957.1, 12.21),
-            (3, 34.701, 1694.186, 6.808),
-            (4, -15.038, 1478.567, 12.084),
-            (5, 58.588, 1508.17, -2.597),
-            (6, 9.96, 1477.088, 12.062),
-            (7, -13.531, 1634.472, 11.912),
+            (0, 12.86, 1712.164, 12.305),
+            (1, 14.208, 1607.97, 12.104),
+            (2, 17.254, 1545.904, 11.881),
+            (3, -39.589, 1764.443, 5.074),
+            (4, -17.433, 1537.223, 11.69),
+            (5, 58.311, 1540.956, -2.493),
+            (6, -7.942, 1632.026, 12.253),
+            (7, 16.57, 1488.948, 11.794),
         ]
         models = self.models()
         meshes = {part: land_place.Mesh(m.parts[0].points, m.parts[0].triangles)

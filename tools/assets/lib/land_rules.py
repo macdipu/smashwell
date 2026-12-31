@@ -21,7 +21,7 @@ import lands
 TRIANGLES = {"ground": 1200, "far": 600, "piece": 300, "hold": 125}  # Of one model.
 FAR_TRIANGLES, PIECE_TRIANGLES, KINDS = 1000, 10_000, 8  # All backdrops, and all copies of all pieces.
 MOST_COPIES = 32  # In one draw call.
-LAND_BYTES = 380_000  # All models of a world together.
+LAND_BYTES = 330_000  # All models of a world together.
 FACT_KEYS = ["grounds", "holders", "light", "paints", "backdrops", "pieces"]
 PIECE_KEYS = ["model", "name", "copies", "metresApart", "from", "to", "smallest", "largest", "sink",
               "room", "turns"]
@@ -44,7 +44,7 @@ HOVER_M = 0.05  # So far over the snow may a foot be.
 INTO_M = 0.05  # So far may two things reach into each other.
 APART_M = 40.0  # Things further from each other than this cannot touch.
 HOLES = 0.02  # The share of a model that one may look through, such as under the edge of a roof.
-WOOD, ROPE = 2, 2  # Slots of what stands on a ground, and of the ropes of a holder.
+WOOD, GREEN, ROPE = 2, 3, 2  # Slots of what stands on a ground, and of the ropes of a holder.
 
 
 def part_of(asset):
@@ -136,18 +136,21 @@ def ground_strip(asset):
     """What stands on a ground stays in the strip of the path, where no piece and no mast stands."""
     part = asset.model.parts[0]
     world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
-    wide = max((abs(p[0]) for p, c in zip(part.points, part.colours) if round(c[2] * 3) == WOOD), default=0)
+    wide = max((abs(p[0]) for p, c in zip(part.points, part.colours) if round(c[2] * 3) in (WOOD, GREEN)),
+               default=0)
     if wide > world.OWN_STRIP:
         return [f"has things {wide:.2f} m from the middle, at most {world.OWN_STRIP:g}, or houses stand on them"]
     return []
 
 
 def ground_feet(asset):
-    """Fences, lamps and stumps of a ground go down into its snow."""
+    """Fences, lamps, stumps and young firs of a ground go down into its snow."""
     part, problems = asset.model.parts[0], []
     slots = [round(c[2] * 3) for c in part.colours]
-    snow = land_place.Mesh(part.points, [t for t in part.triangles if slots[t[0]] != WOOD])
-    things = [t for t in part.triangles if slots[t[0]] == WOOD]
+    # The snow is the largest part. Snow on a post or a fir is above its foot and would hide a fault.
+    net = max(land_stand.bodies(part.points, part.triangles), key=lambda body: len(body[1]))[1]
+    snow = land_place.Mesh(part.points, net)
+    things = [t for t in part.triangles if slots[t[0]] in (WOOD, GREEN)]
     over = [p[1] - (snow.height_at(p[0], p[2]) or 0) for p in land_stand.feet(part.points, things)]
     if not over or max(over) > -HOVER_M:
         problems.append(f"a foot of its things is {max(over, default=0):.2f} m over the snow, not in it")
@@ -326,6 +329,22 @@ def free_middle(places):
     return problems
 
 
+def shown_and_hidden(places, shown, hidden):
+    """{model: points} that the snow never covers, such as a sledge, and that it always covers."""
+    problems, worst = [], {}
+    for kind, number, site in places.all_until(WAY_M):
+        model = places.kinds[kind]["model"]
+        for points, sign, what in ((shown, -1, "under"), (hidden, 1, "over")):
+            for right, along, over in (places.where(site, p) for p in points.get(model, ())):
+                wrong = sign * (over - places.ground_height(right, along))
+                worst[model, what] = max(worst.get((model, what), (-math.inf, 0)), (wrong, number))
+    for (model, what), (wrong, number) in worst.items():
+        if wrong > 0:
+            problems.append(f"{model} number {number} has a point {wrong:.2f} m {what} the snow that should "
+                            f"be {'over' if what == 'under' else 'under'} it")
+    return problems
+
+
 def standing(places, strip):
     """Every piece the game shows stands in the snow, out of the strip of path and masts, and not in
     another one. Ponds, houses, trees and small things all count."""
@@ -389,4 +408,5 @@ def facts_problems(folder, world, style):
             problems.append(f"ground_{n:02d} does not join ground_01")
     places = places_of(style, world, facts, models)
     return [*problems, *paint_problems(style, world, facts, models), *budget_problems(facts, models),
-            *free_middle(places), *standing(places, module.PIECE_STRIP)]
+            *free_middle(places), *standing(places, module.PIECE_STRIP),
+            *shown_and_hidden(places, module.SHOWN, module.HIDDEN)]

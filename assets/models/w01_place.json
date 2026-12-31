@@ -1,0 +1,200 @@
+{
+ "grounds": 3,
+ "holders": 3,
+ "light": {
+  "sunlight": "#FFBD56",
+  "shade": "#88A8E0"
+ },
+ "paints": {
+  "ground": [
+   "#F6F8FC",
+   "#D3DDF0",
+   "#8C4F2B",
+   "#274351"
+  ],
+  "far_01": [
+   "#F6F8FC",
+   "#A8BDE1",
+   "#9BB0CF",
+   "#F6F8FC"
+  ],
+  "far_02": [
+   "#F6F8FC",
+   "#274351",
+   "#77879F",
+   "#F6F8FC"
+  ],
+  "piece_01": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#77879F",
+   "#3E6473"
+  ],
+  "piece_02": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#77879F",
+   "#8E3140"
+  ],
+  "piece_03": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#A1B6D7",
+   "#C79A3C"
+  ],
+  "piece_04": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#77879F",
+   "#3E6473"
+  ],
+  "piece_05": [
+   "#274351",
+   "#F6F8FC",
+   "#8C4F2B",
+   "#F6F8FC"
+  ],
+  "piece_06": [
+   "#274351",
+   "#F6F8FC",
+   "#8C4F2B",
+   "#F6F8FC"
+  ],
+  "piece_07": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#274351",
+   "#8E3140"
+  ],
+  "piece_08": [
+   "#274351",
+   "#F6F8FC",
+   "#8C4F2B",
+   "#A7BDDF"
+  ],
+  "hold": [
+   "#8C4F2B",
+   "#F6F8FC",
+   "#54423A",
+   "#8E3140"
+  ]
+ },
+ "backdrops": [
+  {
+   "model": "far_01",
+   "leastHaze": 0.22,
+   "sway": 0.05
+  },
+  {
+   "model": "far_02",
+   "leastHaze": 0.4,
+   "sway": 0.1
+  }
+ ],
+ "pieces": [
+  {
+   "model": "piece_01",
+   "name": "chalet",
+   "copies": 8,
+   "metresApart": 42,
+   "from": 12.7,
+   "to": 13.1,
+   "smallest": 0.92,
+   "largest": 1.0,
+   "sink": 0.2,
+   "room": 11,
+   "turns": false
+  },
+  {
+   "model": "piece_02",
+   "name": "cabin",
+   "copies": 6,
+   "metresApart": 64,
+   "from": 13.8,
+   "to": 15.8,
+   "smallest": 0.92,
+   "largest": 0.98,
+   "sink": 0.2,
+   "room": 11,
+   "turns": false
+  },
+  {
+   "model": "piece_03",
+   "name": "tower",
+   "copies": 4,
+   "metresApart": 125,
+   "from": 15.7,
+   "to": 18.1,
+   "smallest": 0.95,
+   "largest": 1.05,
+   "sink": 0.4,
+   "room": 15,
+   "turns": false
+  },
+  {
+   "model": "piece_04",
+   "name": "hamlet",
+   "copies": 7,
+   "metresApart": 50,
+   "from": 32.2,
+   "to": 41.8,
+   "smallest": 0.95,
+   "largest": 1.2,
+   "sink": 0.4,
+   "room": 16.5,
+   "turns": false
+  },
+  {
+   "model": "piece_05",
+   "name": "firs",
+   "copies": 13,
+   "metresApart": 23,
+   "from": 12.7,
+   "to": 19.7,
+   "smallest": 0.85,
+   "largest": 1.2,
+   "sink": 0.3,
+   "room": 7.5,
+   "turns": true
+  },
+  {
+   "model": "piece_06",
+   "name": "wood",
+   "copies": 8,
+   "metresApart": 47,
+   "from": 36.7,
+   "to": 60.1,
+   "smallest": 0.95,
+   "largest": 1.4,
+   "sink": 0.4,
+   "room": 0,
+   "turns": false
+  },
+  {
+   "model": "piece_07",
+   "name": "snowman",
+   "copies": 9,
+   "metresApart": 36,
+   "from": 7.9,
+   "to": 9.7,
+   "smallest": 0.95,
+   "largest": 1.1,
+   "sink": 0.18,
+   "room": 7,
+   "turns": false
+  },
+  {
+   "model": "piece_08",
+   "name": "pond",
+   "copies": 8,
+   "metresApart": 46,
+   "from": 13.5,
+   "to": 17.5,
+   "smallest": 0.95,
+   "largest": 1.1,
+   "sink": 0.0,
+   "room": 0,
+   "turns": false
+  }
+ ]
+}

@@ -105,6 +105,7 @@ What the forward view flies over, one land for each world. Only w01, the snow vi
 
 - **Axes:** y up, the way ahead along -z, in metres. All models of a land have at most 330 KB together.
 - **Free middle:** no ground and no piece comes nearer than 4 m to the flight, wherever the game puts it.
+- **Own strips:** the game does not know what stands on a ground. So its fence, lamp, stump and young firs stay within 4 m of the middle, the masts stand between that and 5.7 m, and no foot of a piece is nearer than 5.7 m. Footprints lie on the snow and may go anywhere. Over 5,200 m no two pieces touch and none hovers: `check.py` tries every place.
 - **Nothing pops up:** `(copies - 2) * metresApart - 10` is at least 240 m, where the haze ends.
 - **`COLOR_0`:** red is the baked shade, 0.2 to 1. Blue is the colour slot: 0, 1/3 and 2/3 for lit colours, 1 for one that is shown as it is, such as ice or a lit window. Alpha is 1. Green is how far a corner may sway: 1 at the free end of a flag or scarf, 0.5 on the bell, 0 elsewhere. The shader does not read green yet.
 - **Flat shades** come from corner normals. `glb.pack_colours` keeps the colours in bytes, which saves 4 bytes a corner.
