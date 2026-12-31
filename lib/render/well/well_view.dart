@@ -8,6 +8,7 @@ import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/frame_clock.dart';
 import 'package:smashwell/render/well/run_log.dart';
 import 'package:smashwell/render/well/throw_area.dart';
@@ -32,6 +33,7 @@ class WellView extends StatefulWidget {
     this.onFailed,
     this.renderer,
     this.kits,
+    this.turned,
     this.onFrame,
     this.log,
     super.key,
@@ -79,6 +81,10 @@ class WellView extends StatefulWidget {
   /// Only read once. Those of the app if this is null.
   final KitLibrary? kits;
 
+  /// Shows open land that the flight goes forward over. Only read once. If this
+  /// is null, the build decides: see [TurnedStyle.ofBuild].
+  final TurnedStyle? turned;
+
   /// Called after each frame is placed, with the number of flying shards.
   final void Function(int liveShards)? onFrame;
 
@@ -92,6 +98,7 @@ class _WellViewState extends State<WellView>
   late final AppLifecycleListener _lifecycle;
   late final SceneRenderer _renderer =
       widget.renderer ?? Flame3dSceneRenderer();
+  late final TurnedStyle? _turned = widget.turned ?? TurnedStyle.ofBuild;
   late final KitLibrary _kits = widget.kits ?? KitLibrary.shared;
   final FrameClock _clock = FrameClock();
 
@@ -144,8 +151,13 @@ class _WellViewState extends State<WellView>
           .timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
-        _scene = WellScene(_renderer, models, balance, kits: _kits)
-          ..reducedMotion = MediaQuery.disableAnimationsOf(context);
+        _scene = WellScene(
+          _renderer,
+          models,
+          balance,
+          kits: _kits,
+          turned: _turned,
+        )..reducedMotion = MediaQuery.disableAnimationsOf(context);
       });
       _begin(limit: _firstLimit);
     } on Object catch (error, stack) {
@@ -313,11 +325,13 @@ class _WellViewState extends State<WellView>
   Widget build(BuildContext context) {
     final haze = _scene == null || _waiting
         ? ColoredBox(
-            color: Surroundings.lookOf(
-              widget.sim.state,
-              _kits,
-              seed: widget.seed,
-            ).fog,
+            color:
+                _turned?.haze ??
+                Surroundings.lookOf(
+                  widget.sim.state,
+                  _kits,
+                  seed: widget.seed,
+                ).fog,
             child: const SizedBox.expand(),
           )
         : null;

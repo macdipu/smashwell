@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Colours that are the same in every world. Copied from
@@ -139,6 +140,16 @@ class WorldLook {
         )!,
         fog: colours.haze,
         gemNeedingRim: colours.gemNeedingRim,
+        powerUps: ItemLooks.powerUps,
+      );
+
+  /// The look of what is in the play zone of the turned world.
+  WorldLook.turned(TurnedStyle style)
+    : this._(
+        wall: SceneLook(color: style.haze),
+        mirror: style.mirror,
+        fog: style.haze,
+        gemNeedingRim: null,
         powerUps: ItemLooks.powerUps,
       );
 

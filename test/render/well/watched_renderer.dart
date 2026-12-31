@@ -13,6 +13,7 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   final List<SceneGroup> groups = [];
 
   double cameraDepth = 0;
+  double fieldOfView = 0;
   double tiltX = 0;
   double tiltZ = 0;
 
@@ -67,6 +68,7 @@ class WatchedRenderer extends Flame3dSceneRenderer {
   @override
   void placeCamera({required double depth, double fieldOfView = 60}) {
     cameraDepth = depth;
+    this.fieldOfView = fieldOfView;
     super.placeCamera(depth: depth, fieldOfView: fieldOfView);
   }
 
