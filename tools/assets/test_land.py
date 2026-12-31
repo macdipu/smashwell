@@ -181,7 +181,7 @@ class LandTest(unittest.TestCase):
 
     def test_an_old_list_of_facts(self):
         with tempfile.TemporaryDirectory() as folder:
-            write_facts(Path(folder), lambda facts: facts["pieces"][0].update(copies=9))
+            write_facts(Path(folder), lambda facts: facts["pieces"][0].update(copies=33))
             self.expect(land_rules.facts_problems(Path(folder), "w01", STYLE), "Make it again")
             (Path(folder) / "w01_place.json").write_text("{", encoding="utf-8")
             self.expect(land_rules.facts_problems(Path(folder), "w01", STYLE), "not valid JSON")
