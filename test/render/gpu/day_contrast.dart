@@ -95,6 +95,11 @@ class DayContrast {
   final Map<String, ({double value, String where})> _least = {};
   final List<String> _faults = [];
 
+  /// By how many whole panes are before them: how many panes of runs were
+  /// measured, and how many of them had less than the limit somewhere.
+  final Map<int, int> panes = {};
+  final Map<int, int> fainter = {};
+
   void _keep(String what, double value, String where) {
     final before = _least[what];
     if (before == null || value < before.value) {
@@ -145,8 +150,9 @@ class DayContrast {
       return _Picture(await stage.draw(now));
     }
 
-    // Three panes behind each other, as in the picture of the style.
-    const panes = [9.0, 20.0, 32.0];
+    // Two panes, as far apart as in the picture of the style. What real rooms
+    // have is measured by [measureRun].
+    const panes = [12.5, 27.5];
     stage.scene.restart();
     final glass = await draw((state) {
       for (final (i, away) in panes.indexed) {
@@ -222,6 +228,56 @@ class DayContrast {
         }
       }
     }
+  }
+
+  /// Whole panes that are 6 to 34 m away in a [state] of a real run, seen
+  /// through all the glass before them, without what flies in front of them.
+  /// The limit holds for those with at most [mostBefore] others before them. All
+  /// others are only written down. Gives how many there were.
+  Future<int> measureRun(GameState state, {required int mostBefore}) async {
+    final whole = [
+      for (final pane in state.panes)
+        if (pane.isWhole)
+          if (pane.depth - state.cameraDepth case final away
+              when away > 0 && away < 34)
+            away,
+    ];
+    if (!whole.any((away) => away > 6)) return 0;
+    // Broken glass before a pane hides parts of its rim, which is no matter of
+    // colours.
+    final only = openState(
+      world: state.world,
+      room: state.room,
+      start: state.roomStartDepth,
+      depth: state.roomEndDepth - state.roomStartDepth,
+      into: state.cameraDepth - state.roomStartDepth,
+    );
+    only.panes.addAll([
+      for (final pane in state.panes)
+        if (pane.isWhole) FakePane(id: pane.id, depth: pane.depth),
+    ]);
+    stage.lookClosely();
+    final image = _Picture(await stage.draw(only));
+    for (final away in whole) {
+      if (away <= 6) continue;
+      final before = whole.where((other) => other < away).length;
+      final least = _rim(image, away).least;
+      panes[before] = (panes[before] ?? 0) + 1;
+      if (least < _limit('glassInPicture')) {
+        fainter[before] = (fainter[before] ?? 0) + 1;
+      }
+      final what = 'glass in a run behind $before panes';
+      final where =
+          'world ${state.world}, room ${state.room}, step ${state.step}, '
+          '${away.toStringAsFixed(1)} m away of '
+          '${whole.map((away) => away.toStringAsFixed(1)).join(', ')}';
+      if (before <= mostBefore) {
+        _need(what, least, 'glassInPicture', where);
+      } else {
+        _keep(what, least, where);
+      }
+    }
+    return whole.where((away) => away > 6).length;
   }
 
   /// Nine balls that were thrown for free or not. The scene knows that from the

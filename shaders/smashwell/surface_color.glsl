@@ -213,9 +213,9 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     rgb = mix(rgb, look.edge_color.rgb, detail.y);
     alpha = mix(alpha, 0.95, detail.y);
     // The lines get wider far away, so that each keeps about two pixels, and
-    // they end softly over one.
+    // they end softly over less than one, or they would be too faint far away.
     float wider = 1.0 + 0.55 * smoothstep(14.0, 40.0, distance_m);
-    float soft = max(0.006, 0.0007 * distance_m);
+    float soft = max(0.006, 0.0003 * distance_m);
     float dark = look.edge_color.a - look.land_third.x * wider;
     float bright = dark - look.land_third.y * wider;
     float line = smoothstep(bright - soft, bright + soft, r);

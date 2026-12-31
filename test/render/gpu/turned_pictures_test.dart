@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../app/runs/game_levels.dart';
+import '../open_world/kits.dart';
 import '../well/fake_sim.dart';
 import 'harness.dart';
 import 'turned_stage.dart';
@@ -15,6 +16,10 @@ const _seed = int.fromEnvironment('SEED', defaultValue: 7);
 
 /// Steps of the run to draw.
 const _steps = String.fromEnvironment('STEPS', defaultValue: '330,1500,3300');
+
+/// The world after world 1 is Moss Valley, as in the game. If not, it is the
+/// same land again.
+const _game = bool.fromEnvironment('GAME');
 
 /// Frames of a film, 30 a second, from the first of [_steps] on.
 const _film = int.fromEnvironment('FILM');
@@ -30,7 +35,11 @@ void main() {
 
   for (final slope in _slopes.split(',')) {
     testWidgets('pictures at a slope of $slope', (tester) async {
-      final stage = TurnedStage(tester, slope: double.parse(slope));
+      final stage = TurnedStage(
+        tester,
+        slope: double.parse(slope),
+        source: _game ? BorrowedKits.ofGame() : null,
+      );
       await stage.open(density: _density);
       final sim = gameRuns(
         // So that a player who misses does not end the run.
@@ -43,10 +52,15 @@ void main() {
       final run = await Future.value(sim);
       final player = SelfPlayer();
       stage.scene.restart();
-      void playTo(int step) {
+      Future<void> playTo(int step) async {
         while (run.state.step < step) {
           player.play(run);
           stage.scene.afterStep(run.state, run.step());
+          if (run.state.step % 60 != 0) continue;
+          // The next kit loads beside the frames.
+          stage.scene.draw(run.state, 1);
+          await tester.runAsync(stage.kits.allSettled);
+          stage.kits.uploadOne(stage.renderer);
         }
         stage.scene.draw(run.state, 1);
       }
@@ -54,13 +68,13 @@ void main() {
       final steps = _steps.split(',').map(int.parse).toList();
       if (_film > 0) {
         for (var i = 0; i < _film; i++) {
-          playTo(steps.first + 2 * i);
+          await playTo(steps.first + 2 * i);
           await stage.picture('$_pictures/${'$i'.padLeft(4, '0')}.png');
         }
         return;
       }
       for (final step in steps) {
-        playTo(step);
+        await playTo(step);
         // On to the next moment with a ball, a pane and a gem in view.
         bool isNear(double depth) {
           final down = depth - run.state.cameraDepth;
@@ -79,7 +93,7 @@ void main() {
               state.gems.any((gem) => !gem.isBroken && isNear(gem.depth))) {
             break;
           }
-          playTo(step + more);
+          await playTo(step + more);
         }
         await stage.picture('$_pictures/slope${slope}_$step.png');
         debugPrint(

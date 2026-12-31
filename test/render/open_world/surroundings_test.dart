@@ -476,8 +476,8 @@ void main() {
       expect(shown(SceneFinish.land), isNotEmpty);
       await draw(at(2, 1, way(2) / 2));
       expect(renderer.veil, closeTo(0.5, 1e-9));
-      await draw(at(2, 1, way(2)));
-      expect(renderer.veil, closeTo(0, 1e-9));
+      await draw(at(2, 1, way(2) + 0.01));
+      expect(renderer.veil, 0);
       expect(renderer.fog, OpenColours.of(2).haze);
     });
 

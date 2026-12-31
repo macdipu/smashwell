@@ -111,7 +111,7 @@ What the forward view flies over, one land for each world. Only w01, the snow vi
 - **Flat shades** come from corner normals. `glb.pack_colours` keeps the colours in bytes, which saves 4 bytes a corner.
 - **Colours** are those of the world in `daylight` of `style.json`, in tones that it allows. Another colour is only for things less than 1 m wide, such as a scarf.
 
-`w01_place.json` has the number of `grounds` and `holders`, `light` (`sunlight` and `shade`), `paints` (four colours for `ground`, `hold` and each other model), `backdrops` (`leastHaze`, `sway`) and `pieces` (the fields of `TurnedPiece`). `lib/land_facts.py` writes it from `style.json` and `lib/lands/w01.py`, so change it there.
+`w01_place.json` has the number of `grounds` and `holders`, `light` (`sunlight` and `shade`), `paints` (four colours for `ground`, `hold` and each other model), `backdrops` (`leastHaze`, `sway`) and `pieces` (the fields of `TurnedPiece`). The game reads all of it. Its sky, haze, sun and slope are in `turned_style.dart`, and a test compares them with `style.json`. `lib/land_facts.py` writes it from `style.json` and `lib/lands/w01.py`, so change it there.
 
 To add a world, add a line to `LANDS` in `lib/lands/__init__.py`, write `lib/lands/<world>.py` like `w01.py`, add the entries to `manifest.json`, and correct the count in `test_asset_config.py`. Then build, check and look:
 

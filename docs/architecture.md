@@ -239,22 +239,23 @@ When the view of a run goes, all kits are freed except that of the world where r
 
 ## The turned world
 
-Built in T061 from "The turned world" in `docs/open-worlds.md`, behind a switch. The default game does not use it, and its pictures stayed the same byte for byte.
+Built in T061 from "The turned world" in `docs/open-worlds.md`. Since T063 world 1 is the snow village, from its own kit. It is still behind a switch, and the default game does not use it.
 
 ```
-flutter run --enable-flutter-gpu --dart-define=TURNED=true --dart-define=SLOPE=5
+flutter run --enable-flutter-gpu --dart-define=TURNED=true
 ```
 
-`SLOPE` goes from 0 to 10 degrees. `SEED` and `WORLD` work with it. The switch also works in a release build, for a phone. In tests, give `turned` to `WellView` or `WellScene`. All worlds have the same plain land until T063.
+With the switch, the worlds in `TurnedStyle.made` are turned land. So far that is only world 1. All others look as they do without it. To turn another world, add its files and its style there. `SEED` and `WORLD` work with it, and `SLOPE`, from 0 to 10 degrees, takes the place of the world's own slope. The switch also works in a release build, for a phone. In tests, give `WellView` or `WellScene` a `KitLibrary`: `BorrowedKits.ofGame()` is the game with the switch, and `BorrowedKits.allTurned()` gives all worlds the land of world 1.
 
 The code is in `lib/render/turned_world/`:
 
 | File | Holds |
 | --- | --- |
-| `turned_style.dart` | All colours, the slope, the sun and the haze of a place, as data. The values of T060 go here |
-| `turned_kit.dart` | What a kit has: grounds, backdrops, pieces, holders of panes |
-| `stand_in_kit.dart` | Plain shapes made in code. They go when T062 is in the game |
+| `turned_style.dart` | The slope, sky, sun and haze of each turned world. Copied from `daylight` in `style.json`, and a test compares them |
+| `turned_kit.dart` | `TurnedPlan` reads `wNN_place.json`, which has the light and the paints. `TurnedKit` holds the models |
 | `turned_place.dart` | Where everything stands |
+
+`KitLibrary` loads, frees and gives up a turned kit just as a kit of an open world, see "Loading a kit" above. `Surroundings` draws it, and `DayLooks` in `world_look.dart` has the glass, balls and rims by day.
 
 ### What is turned
 
@@ -263,56 +264,64 @@ The code is in `lib/render/turned_world/`:
 
 ### Where things stand
 
-- **Sky:** one face, 960 m ahead, with the finish `sky`. It is drawn last of all solid things, so it costs a pixel only where it is seen. At the horizon it has the colour of the haze.
+- **Sky:** one face, 960 m ahead, with the finish `sky`. It is drawn last of all solid things, so it costs a pixel only where it is seen. From the haze at the horizon it goes through three colours: just over it, at 15 degrees and high up.
 - **Backdrops:** rows of mountains around the eye. They move with the camera and turn slowly to the sides by up to 6 degrees, so that they do not stand still. Haze lies over their foot by their height above the horizon, not by distance. It also hides where the ground ends.
 - **Ground:** pieces of 80 m, 5 at a time, which reach at least 320 m. They lie along the flight, 12 m below it, at any slope. So they always join, and only what stands on them is upright. None is the same as the one before it, and half of them have half a turn.
 - **Pieces:** by number, as in "Where things stand" above. Each kind is one group with one draw call. A new one appears further away than the end of the haze, and an old one goes when it is behind the camera. The renderer reads the height of the ground from its model.
 - **Free middle:** nothing but a holder is nearer to the axis than 4 m. Tall pieces go further out by themselves.
-- **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one, and the others get none when it is gone. One pane after the other has the next of three kinds: a gate, a mast on the left and a mast on the right. Each run begins with the first, so the same run has the same ones. Doors and rods always have the gate and do not count. They come into view over 14 m, just before the pane.
+- **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one, and the others get none when it is gone. One pane after the other has the next of three kinds: a gate, a mast on the left and a mast on the right. Each run begins with the first, so the same run has the same ones. A ninth one of a kind is not drawn, and the app reports it once a run. Doors and rods always have the gate and do not count. They come into view over 14 m, just before the pane.
 - **Haze:** all of it at 240 m, and 60% more in the middle of the picture, behind far panes. Glass, gems and balls keep their own fog from 34 to 64 m, in the same colour.
 - **Finish `scenery`:** the four slots and the baked shadow of `land`, lit by a sun and by a light in the shade. Green of `COLOR_0` is not used.
 
+### The border to another world
+
+Turned land has another "up" than all other worlds, so the two are never in one picture. Over the last 3 seconds of a world a veil of haze closes over its land, and over the first 3 seconds of the next it opens again, while the haze takes the new colour. `Surroundings` works it out and `SceneRenderer.setVeil` draws it. It lies over sky, land, walls and halos only: glass, gems, balls and obstacles stay as clear as they are. Holders of panes are land, so at the border panes hang free in the haze for a moment.
+
+- **Nothing waits.** The next kit loads in room 5. In a run on a PC it was ready 60 seconds before the border.
+- **Looks:** a thing keeps the look with which it came into view. So the first 64 m of world 2, and what comes into view in its first 3 seconds, have the glass and rims of day.
+- **Loose pieces** keep the direction in which they began to fall.
+
+### Things of play by day
+
+`daylight.play` in `style.json`, drawn with three finishes that only turned worlds use. All others kept their looks.
+
+| Finish | What it does |
+| --- | --- |
+| `rimmedGlass` | Whole panes, and what is left of a broken one. Two lines go around the pane: a dark one of 0.07 m outside and a white one of 0.06 m inside it, both up to 55% wider between 14 and 40 m. One of them stands out from any land. The sides of holes and cracks are white. From 34 m on the pane goes into the haze, and over the last 10 m before 64 m it comes in from nothing, so that far rims do not line up into a tube |
+| `steel` | The ball: bright above, a sharp line, dark below and around the edge |
+| `pearl` | The free ball: a dark ring around half of the disc |
+
+Loose shards keep the finish `glass`. Every gem and power-up has a dark rim of 0.04 m, which costs one more draw call each. An iris pane keeps its old glass, because its edge is not round.
+
 ### Cost and budget
 
-Measured in the fullest Calm room, with all pools full and four explosions. This is a count and says nothing about frames per second:
+Counted in the fullest Calm room over the snow village, with all pools full and four explosions. This is a count and says nothing about frames per second:
 
-| Part | Draw calls | Triangles |
-| --- | --- | --- |
-| Sky | 1 | 2 |
-| Backdrops | 2 | 378 |
-| Ground | 5 | 3,360 |
-| Pieces | 4 | 3,956 |
-| Holders, some of them fading in | 5 | 1,136 |
-| **All land at once** | **17** | **8,832** |
-| **All of the picture** | **157** | **36,768** |
-| The same room in w02 as it is now | 192 | 54,568 |
-| Only its land | 46 | 26,190 |
-
-So the play zone needs about 140 calls and 28,000 triangles by itself. Proposed limits for the rest:
-
-| Part | Draw calls | Triangles | See-through layers over a pixel |
+| Part | Draw calls | Triangles | Limit |
 | --- | --- | --- | --- |
-| Sky | 1 | 2 | 0 |
-| Backdrops | 2 | 1,000 | 0 |
-| Ground, 5 pieces | 5 | 6,000 (1,200 each) | 0 |
-| Pieces, up to 8 kinds with all their copies | 8 | 10,000 | 0 |
-| Holders, 3 kinds, at most 24 copies drawn | 6 | 3,000 (125 each) | 1 while fading in |
-| **Land** | **22** | **20,000** | |
-| Weather | 4 | 2,000 | 2 |
-| Effects of T070 to T081 | 12 | 3,000 | 2 |
-| **All with the play zone** | **178** | **53,000** | |
+| Sky | 1 | 2 | 1 and 2 |
+| Backdrops | 2 | 989 | 2 and 1,000 |
+| Ground, 5 pieces | 5 | 5,900 | 5 and 6,000 |
+| Pieces, 8 kinds with all their copies | 8 | 9,860 | 8 and 10,000 |
+| Holders, 3 kinds, some of them fading in | 5 | 2,227 | 6 and 3,000 |
+| **All land at once** | **21** | **18,978** | **22 and 20,000** |
+| **All of the picture**, with glass flying | **184** | **48,986** | **200 and 60,000** |
+| **All of the picture**, with gems breaking too | **192** | **47,952** | **200 and 60,000** |
 
-This leaves 22 calls and 7,000 triangles. The halos, points and large landmarks of the old open worlds give way for it: they cannot be added to this land. A group draws its copies up to the last one in use, also hidden ones before it. Pieces take their places in turn, so count all of their copies.
+So the play zone needs up to 171 calls and 30,000 triangles by itself. That is about 30 calls more than T061 counted, because every gem and power-up now has a rim, which is a draw call of its own.
 
-**Holders, for T062:** at most 125 triangles each, in three kinds. A kind is drawn twice while one of its copies fades in, so what counts is copies drawn, not holders in view. In 72 runs through all 24 worlds there were at most 15 holders in view, 6 of one kind and 19 copies drawn (2,375 triangles at 125 each). A test allows 24, which is the 3,000 of the table. Holders should be thinner than those that stand in now, which have 48 and 64 triangles and look heavy near the camera.
+**Not enough is left for weather and effects.** T061 planned 4 calls and 2,000 triangles for weather, and 12 calls and 3,000 triangles for the effects of T070 to T081. With 192 calls only 8 are left in the fullest room, which no real level reaches. Before T070, save calls: for example draw the rims of all gems of a kind together, as holders are.
+
+The halos, points and large landmarks of the old open worlds give way for it: they cannot be added to this land. A group draws its copies up to the last one in use, also hidden ones before it. Pieces take their places in turn, so count all of their copies.
+
+**Holders:** at most 125 triangles each, in three kinds. A kind is drawn twice while one of its copies fades in, so what counts is copies drawn, not holders in view. In 72 runs through all 24 worlds and 12 runs of ten rooms of Endless there were at most 15 holders in view, 6 of one kind and 19 copies drawn (2,375 triangles at 125 each). A test allows 24, which is the 3,000 of the table.
 
 If a phone is too slow, effects go first, then weather, then pieces far up the slopes. Holders and ground stay. Pixels may matter more than calls, because land and sky now fill the picture. Only a phone can show that.
 
 ### Known problems
 
-- **Pale glass by day.** With the plain colours in this file, the edge of flat glass has 0.08 to 0.09 at 7, 15 and 30 m, and needs 0.25. The ball has 0.14 to 0.16 and needs 0.22. Feather has 0.04 to 0.09 and a free ball 0.09. Amber, jade, star, Burst and Rain have at least 0.19 and need 0.14. Those were limits of the older looks. The new ones are in `limits` under `daylight` in `tools/assets/style.json`: glass 0.25 in a picture (`glassInPicture`), ball and free ball 0.3, power-ups 0.25, and a gem 0.1, with a rim of 0.35 where it is under 0.15. `turned_world_test.dart` only prints what it measures, because it calls `expectStandsOut` with `hasLimits: false`. T063 must turn the limits on, with these new numbers, before the switch goes.
+- **Glass behind glass.** Glass, gems, balls and power-ups pass the limits of `daylight` in all rooms of world 1, alone and with two panes as far apart as in the picture of the style. The pane that comes next always has 0.392 or more, where 0.25 is needed. But levels also have whole panes only 5 m apart, and the bodies and white stripes of near ones lie over the rims behind them. In a played run, 2 of 48 panes had 0.246 and just under 0.250, both behind two others. In a run in which nobody throws, 77 of 128 panes behind others have too little somewhere, and the least is 0.124. Blender shows the same for the same panes (0.164 to 0.202 where a whole pane is 3 m away), so the engine draws the approved look, and the look needs a decision. `day_contrast_test.dart` holds the limit for panes behind none or one, and prints the rest. `--dart-define=DAY_SCAN=true` measures more.
 - **Six panes in a row** no longer look like a tube, because land and sky are around them. But their round rims still lie inside each other, and that comes from the rules.
-- **Borders of worlds.** The land goes on without a change. Another slope, kit or colour behind a border needs the haze or cloud of `docs/open-worlds.md`. Draw only one land at a time there, or the budget does not hold.
 - At a slope of 10 degrees a wide empty band of haze lies between the ground and the mountains.
 
 ## flame_3d
@@ -339,7 +348,7 @@ Known from its [package page](https://pub.dev/packages/flame_3d): it is experime
 | `metal` | Mirrors a made-up sky that is brightest at the horizon, a dark line, `mirrorColor` below it and one lamp, with a light rim |
 | `gem` | Two lamps give each facet its own brightness, three more make facets flash as it turns, and a line cuts each facet in two. The line of sight bends at each facet, so the small glow at its middle shows in another place in each. All facets get brighter with depth, by 0.005 of the way to the full colour for each metre and at most 0.2, so that a far gem stands out while its facets still differ. Fog takes the square of its usual share, so a gem half way into the fog keeps 75% of its colour. Not for batched parts |
 | `land`, `halo` | Only in open worlds, see "Kits of open worlds" |
-| `scenery`, `sky` | Only in the turned world, see there |
+| `scenery`, `sky`, `rimmedGlass`, `steel`, `pearl` | Only in the turned world, see there |
 
 **Walls and props (T019b).** `loadModel` leaves out the flat ends of wall sections (`openEnds`), because the light on them showed as thin rings where two sections meet. `Shaft` in `lib/render/well/shaft.dart` draws 10 wall sections and the props of the nearest 6, so a prop is there for at least 30 m. Three of four sections have one prop. Each part is one draw call. Sections are counted from depth 0 through all rooms, and the wall, its turn, the prop and its place follow from that number alone through `SeededRandom`. A slot is set again only when its section changes. All other worlds, also 13 to 24, use the shapes of world 1 in their own colours until they have an open kit. Each room of Endless has the colours that its seed gives, see "Endless worlds" above. The wall texture is not used.
 

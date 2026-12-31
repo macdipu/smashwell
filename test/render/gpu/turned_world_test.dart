@@ -6,15 +6,16 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/turned_world/turned_place.dart';
 import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../../app/runs/game_levels.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
-import 'day_contrast.dart';
 import 'harness.dart';
 import 'open_stage.dart';
 import 'stands_out.dart';
@@ -117,23 +118,32 @@ void main() {
       );
       await stage.open();
       var most = (share: 0.0, camera: 0.0);
-      ByteData? before;
+      var shimmer = 0.0;
+      Future<ByteData> from(double camera) async {
+        stage.scene.draw(at(camera), 1);
+        return await stage.picture();
+      }
+
       // Two pictures 1 cm apart, all over the world. Every border of a ground
       // and the move of the scene at 1,000 m lie between such a pair.
       for (var n = 1; n * 2 < end; n++) {
-        for (final camera in [n * 2 - 0.005, n * 2 + 0.005]) {
-          stage.scene.draw(at(camera), 1);
-          final image = await stage.picture();
-          if (camera > n * 2) {
-            final share = _changed(before!, image);
-            if (share > most.share) most = (share: share, camera: camera);
-          }
-          before = image;
+        final before = await from(n * 2 - 0.005);
+        final own = _changed(before, await from(n * 2 + 0.005));
+        if (own < 0.002) {
+          if (own > most.share) most = (share: own, camera: n * 2.0);
+          continue;
         }
+        // Edges of houses and firs near the camera shimmer in every step, in a
+        // picture as small as this. A jump changes more than the step before.
+        final usual = _changed(await from(n * 2 - 0.015), before);
+        shimmer = math.max(shimmer, usual);
+        final jump = own - usual;
+        if (jump > most.share) most = (share: jump, camera: n * 2.0);
       }
       debugPrint(
         'slope $slope: at most ${(most.share * 100).toStringAsFixed(3)}% of '
-        'the pixels change at once, at ${most.camera} m',
+        'the pixels jump, at ${most.camera} m; edges shimmer by at most '
+        '${(shimmer * 100).toStringAsFixed(3)}%',
       );
       expect(most.share, lessThan(0.002));
     });
@@ -249,39 +259,81 @@ void main() {
     ));
   });
 
-  /// Places in every room of world 1, and how many metres into it.
-  final calmPlaces = [
-    for (var room = 1; room <= roomsPerWorld; room++)
-      for (final into in [8.0, 38.0, 68.0, 98.0]) (room: room, into: into),
-  ];
-
-  // The limits of the style file, measured as preview_valley.py does.
-  testWidgets('things of play stand out in all rooms of world 1', (
+  testWidgets('a run goes from world 1 into world 2 while its kit loads', (
     tester,
   ) async {
-    final day = DayContrast(OpenStage.turned(tester));
-    await day.stage.open();
-    for (final (:room, :into) in calmPlaces) {
-      await day.measure(world: 1, room: room, into: into);
+    final stage = OpenStage.turned(tester);
+    await stage.open();
+    final (:scene, :kits) = (scene: stage.scene, kits: stage.kits);
+    final sim = await Future.value(
+      gameRuns(gameBalance(startBalls: 1000000), firstSeed: 7).start(),
+    );
+    final state = sim.state;
+    await tester.runAsync(
+      () async => await scene.prepare(state, limit: KitLibrary.loadLimit),
+    );
+    scene.restart();
+    final player = SelfPlayer();
+    final watch = Stopwatch();
+    // Milliseconds of the longest frame, and of its part that places things.
+    final frames = <String, ({double all, double placing, int count})>{};
+    var wait = Duration.zero;
+    int? readyAt;
+    int? borderAt;
+    while (state.world == 1 || state.room == 1) {
+      player.play(sim);
+      watch
+        ..reset()
+        ..start();
+      scene
+        ..afterStep(state, sim.step())
+        ..draw(state, 1);
+      final placing = watch.elapsedMicroseconds / 1000;
+      // Sends all to the GPU.
+      await tester.pump(const Duration(microseconds: 16667));
+      final all = watch.elapsedMicroseconds / 1000;
+      final isLoading = state.world == 1 && state.room >= 5 && readyAt == null;
+      if (isLoading && kits.isReady(2)) readyAt = state.step;
+      if (state.world == 2) borderAt ??= state.step;
+      // The first ones run code that was never used before.
+      final name = state.step < 60
+          ? 'first second'
+          : isLoading
+          ? 'while world 2 loads'
+          : 'world ${state.world}, room ${state.room}';
+      final before = frames[name] ?? (all: 0.0, placing: 0.0, count: 0);
+      frames[name] = (
+        all: math.max(before.all, all),
+        placing: math.max(before.placing, placing),
+        count: before.count + 1,
+      );
+      if (!isLoading) continue;
+      // What holds this up would hold up the next frame.
+      await tester.runAsync(() async {
+        watch.reset();
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        if (watch.elapsed > wait) wait = watch.elapsed;
+      });
     }
-    day.expectNoFaults();
-  }, timeout: const Timeout(Duration(minutes: 10)));
-
-  testWidgets('things of play stand out across the change to world 2', (
-    tester,
-  ) async {
-    final day = DayContrast(OpenStage.turned(tester));
-    await day.stage.open();
-    final length = day.stage.balance.roomDepth(1);
-    // The haze closes over the last three seconds and opens over the next.
-    for (final left in [30.0, 22.0, 16.0, 11.0, 5.0, 0.5]) {
-      await day.measure(world: 1, room: 6, into: length - left);
+    String ms(double time) => time.toStringAsFixed(1);
+    for (final MapEntry(:key, value: (:all, :placing, :count))
+        in frames.entries) {
+      debugPrint(
+        '$key: $count frames, at most ${ms(all)} ms, of that ${ms(placing)} '
+        'ms to place things',
+      );
     }
-    for (final into in [0.5, 5.0, 11.0, 16.0, 22.0, 26.0, 40.0]) {
-      await day.measure(world: 2, room: 1, into: into);
-    }
-    day.expectNoFaults();
-  }, timeout: const Timeout(Duration(minutes: 10)));
+    debugPrint(
+      'the kit of world 2 was ready ${(borderAt! - readyAt!) / 60} s before '
+      'the border; the longest wait between frames was '
+      '${ms(wait.inMicroseconds / 1000)} ms',
+    );
+    // Long before anyone could wait for it. The well behind a lost kit would
+    // show here too.
+    expect(borderAt - readyAt, greaterThan(20 * stepsPerSecond));
+    expect(kits[2], isNotNull);
+    expect(stage.renderer.walls(stage.models), isEmpty);
+  });
 }
 
 /// The sky, the two rows of mountains and the grounds, in this order.
