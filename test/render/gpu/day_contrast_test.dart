@@ -47,7 +47,8 @@ void main() {
   // docs/architecture.md. So the test holds the limit only where it is met now.
   for (final plays in [true, if (_scan) false]) {
     testWidgets(
-      'real panes of world 1 stand out in ${plays ? 'a played' : 'an idle'} run',
+      'real panes of world 1 stand out in ${plays ? 'a played' : 'an idle'} '
+      'run',
       (tester) async {
         final day = DayContrast(OpenStage.turned(tester));
         await day.stage.open();

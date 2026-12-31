@@ -57,10 +57,12 @@ void main() {
           player.play(run);
           stage.scene.afterStep(run.state, run.step());
           if (run.state.step % 60 != 0) continue;
-          // The next kit loads beside the frames.
-          stage.scene.draw(run.state, 1);
-          await tester.runAsync(stage.kits.allSettled);
-          stage.kits.uploadOne(stage.renderer);
+          // The next kit loads beside the frames. Reading begins in the draw,
+          // and must not wait for the clock of the test.
+          await tester.runAsync(() async {
+            stage.scene.draw(run.state, 1);
+            await stage.kits.allSettled();
+          });
         }
         stage.scene.draw(run.state, 1);
       }

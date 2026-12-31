@@ -232,8 +232,8 @@ class DayContrast {
 
   /// Whole panes that are 6 to 34 m away in a [state] of a real run, seen
   /// through all the glass before them, without what flies in front of them.
-  /// The limit holds for those with at most [mostBefore] others before them. All
-  /// others are only written down. Gives how many there were.
+  /// The limit holds for those with at most [mostBefore] others before them.
+  /// All others are only written down. Gives how many there were.
   Future<int> measureRun(GameState state, {required int mostBefore}) async {
     final whole = [
       for (final pane in state.panes)
