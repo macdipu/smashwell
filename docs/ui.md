@@ -56,6 +56,91 @@ Open until the owner answers: slow motion at a perfect combo, and the order of t
 - A sign is cut into ends and a middle, so that it grows with its text and its ends keep their shape.
 - Button pictures of all worlds share the limits of `docs/assets.md`. T064a proposes their size and the total for 24 worlds.
 
+## Proposal: parts and measures of the new screens (T064a)
+
+**Waits for the owner's yes.** The pictures show it: Home, Playing, World select, Paused, Game over and Settings in w01, Home in w14, and a sheet of the parts. `tools/assets/preview_screens.py` draws them, with parts from `preview_screen_parts.py` and places from `preview_screen_places.py`. They are drafts, not assets. All sizes are in dp, for a screen of 360 x 780.
+
+**One idea:** every button is a clean plate with something of its world lying on top. In the snow village that is snow, in the paper town a folded paper awning. The main button is a thing of the place: a wooden sign, a long paper lantern. Shapes, places and icons are the same in all worlds.
+
+| Part | Look | Size |
+| --- | --- | --- |
+| Main button | w01: wood with a golden edge, deep snow on top, cream text. w14: a lit paper lantern with dark lids and gold, dark text. One on each screen | 262 to 290 wide, 86 high without its snow. Never under 170 wide. Text 29 to 34 |
+| Quiet button | Pale plate, corners of 18, a darker lower lip of 5, an icon of 24 and a word, a cap on the upper edge | At least 140 x 50, text 16 to 17 |
+| Round button | The same as a circle. The power-up one is gold | 52, power-up 72 |
+| Plate | Solid pale frost, nothing shows through: light above, a little bluer below, a white edge of 2 inside, two pale stripes, corners of 22 to 28. A cap on large plates only | Screen width less 16 on each side |
+| Switch | Gold with the knob at the right when on, grey-blue with it at the left when off, always with the word On or Off | 56 x 32, the whole row of 56 can be touched |
+| Choice of three | One bar with three fields, the chosen one gold | 48 high |
+| Counters | Ball picture and count (30), and the distance (22), each on a pill. With 5 balls or fewer: red number and a red ring around the ball | 52 high |
+| Combo | A gold pill under the distance: "Combo ×2" and 8 dots to the next level. Only while there is a streak | 34 high |
+| Name | Two rows of thick letters with a dark line. Ice with snow on it in w01, lit amber in w14 | 322 wide, 250 on a small phone |
+
+**Colours**
+
+| | w01 | w14 |
+| --- | --- | --- |
+| Plate, above and below | #F6FAFE, #DCE9F6 | #F3E9F7, #D5C6EA |
+| Lower lip | #A9C3DD | #9C86C4 |
+| Text, quiet text | #10263B, #38506A | #26123F, #4B3569 |
+| Text on the main button | #FFF6E3 | #3A1238 |
+| Switch off | #B4C6D8 | #B4A6CE |
+| Dark line, 2.5 wide | #0E2233 | #150C2E |
+| Veil over the world behind a menu | #BCD6EE | #3A2654 |
+
+The same in all worlds: gold #F5B52E with its lip #B97A10, and red #B3122A for few balls. The other 22 worlds get their colours in `style.json` after the yes, with a check of the contrast.
+
+**Where things are**
+
+- Safe area in the pictures: 34 at the top, 24 at the bottom. The app takes the real one of the phone.
+- Home: name, best distance, open view, main button with its middle at 80% of the height, then Worlds and Settings side by side. The small round buttons of the plan became wide ones, because their words need a plate.
+- Playing: counters and combo end at 135 from the top. The way in the middle stays free. The distance is in the middle of the screen as long as it fits there. Beside three-digit balls a long distance moves to the right. With large text the count grows by at most 15%, and the distance as far as there is room.
+- World select: a snowy path from the first world, at the bottom, up into the fog. A locked world is pale and has a lock and the word "Locked". A gold ring and a ball mark the world where the last run ended.
+- Paused: 42% veil over the still game. Game over: the same veil, the distance at 72, and smaller if it is long. Settings: 55% veil over the picture of Home, and "Single effects" opens a page of its own (T066), which is not drawn yet.
+
+**Movement**
+
+- Tap: the button gets 8% lower and 4% wider, sinks by 3 and gets 7% darker, in 0.08 s, and springs back in 0.15 s. This is a transform of the same picture.
+- Plates slide in from below in 0.25 s. Numbers count up in 0.6 s.
+- A gem flies to the ball counter in 0.45 s, on a curve around the middle and beside the combo, with 2 sparkles at a time. The count is already right when it starts.
+- Reduced motion turns all of it off.
+
+**Picture or drawn by Flutter**
+
+| Part | How | Size in pixels | Measured |
+| --- | --- | --- | --- |
+| Main button of a world | Picture, cut into two ends of 252 and a middle. Its shadow is in it | 900 x 408 | 20 to 23 KB |
+| Cap for quiet buttons, for large plates, for round buttons | 3 pictures. The first two are cut into ends and a middle | 516 x 120, 1050 x 156, 216 x 120 | 27 to 34 KB together |
+| Name of a world | Picture | 990 x 570 | 66 to 74 KB |
+| Small picture for World select | Picture | 400 x 400 | About 10 KB, estimated for real pictures. The flat sketches have 3 to 4 KB |
+| Picture of Home | Picture, with the effects baked in | 1080 x 2340 | 121 to 197 KB |
+| Gem and ball | Pictures, one each for all worlds | 120 x 120 | 7 KB together |
+| Plates, pills, switches, choice, path, dots, veil, sparkles, all text | Drawn by Flutter and painted once into a picture where they are above the game | | 0 |
+
+- As WebP with quality 82, this is about 0.14 MB for each world beside its picture of Home, so **about 3.4 MB for 24 worlds**. The pictures of Home stay under the 7.2 MB that `docs/assets.md` already plans for them. All assets together then have about 40 MB of the 45 MB.
+- Only the parts of the world on the screen are in memory. The largest are the picture of Home with 10 MB and the name with 2.3 MB.
+- The limits for calm, dark parts in the picture of Home in `docs/assets.md` are no longer needed, because all text has its own plate. T064b changes that rule.
+
+**Font:** the pictures use Roboto Black from the Flutter SDK (Apache licence 2.0, its file lies beside it), with a line of the same colour and round joins around each letter. Flutter can draw that too. No font of macOS is in any picture. A truly round font would suit better, but has to be downloaded, which the owner must allow. Candidates, licences from memory and **not checked**: Nunito Black and Baloo 2 ExtraBold, both SIL Open Font License 1.1. After a change of font all widths have to be checked again, and the name rendered again.
+
+**Icons** are those of the game, shown with thicker lines to go with the letters: about 20 instead of 14 of their 192 pixels. They have to be made again that way.
+
+**Measured in the finished pictures:** each text against the least favourable pixel behind it, with 4.5 to 1 as the limit.
+
+| Screen | Least contrast | Where |
+| --- | --- | --- |
+| Home w01 | 5.4 | Play |
+| Playing | 9.1 | Combo |
+| World select | 6.9 | The note below the title |
+| Paused | 5.4 | Resume |
+| Game over | 5.4 | Play again |
+| Settings | 6.8 | The word Off |
+| Home w14 | 7.5 | Play |
+| Home w14 with text of 130% | 6.7 | Play |
+
+- Smallest thing to touch: 52 x 52, and 96 x 48 in the choice of three. Smallest text: 13.
+- Home and Playing also pass on 720 x 1280 and with text of 130%. Playing passes with 104 balls and 38,124 m. "Clockwork Drop" fits in World select and "Lagoon Lanterns" in Game over.
+- Not checked: the other screens with text of 130% or on a small phone, where they have to scroll, the 22 other worlds, and anything on a phone.
+- **Names of worlds** in the pictures are the proposals of `docs/style.md`. The names in the app are still the old ones.
+
 ## Flow
 
 - Home -> Playing, World select, Settings

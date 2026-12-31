@@ -72,7 +72,7 @@ body { font-family: Bold; color: var(--ink); -webkit-font-smoothing: antialiased
 .sign { position: absolute; border-style: solid; border-color: transparent; border-width: 0 84px; height: 136px; }
 .sign > div { position: absolute; left: -44px; right: -44px; top: 42px; height: 68px; display: flex; align-items: center;
      justify-content: center; gap: 10px; color: var(--sign); }
-.row { display: flex; align-items: center; min-height: 52px; padding: 0 14px; gap: 12px; }
+.row { display: flex; align-items: center; min-height: 56px; padding: 0 14px; gap: 12px; }
 .row + .row { border-top: 1.5px solid #7d9cd355; }
 .row .grow { flex: 1; }
 .switch { position: relative; width: 56px; height: 32px; border-radius: 16px; border: 2.5px solid var(--line); flex: none;
@@ -189,11 +189,16 @@ class Draw:
     def switch(self, on):
         return f'<span class="switch{" on" if on else ""}"><i></i></span>'
 
-    def balls(self, x, y, count):
+    def balls(self, x, y, count, size=30):
         """The counter: a ball and a number. It grows with the number."""
         return (f'<div class="plate fits" style="left:{x}px;top:{y}px;height:52px;border-radius:26px;display:flex;'
                 f'align-items:center;padding:0 14px 0 47px">{self.picture("parts", "ball.png", 4, 3.5, 40)}'
-                f'{self.text(count, 30)}</div>')
+                f'{self.text(count, size)}</div>')
+
+
+def ems(number):
+    """About how wide a number is, as a share of its size."""
+    return sum({",": 0.3, " ": 0.27, "m": 0.93}.get(c, 0.6) + 0.025 for c in number)
 
 
 def home(d, wide, high, grow, best):
@@ -220,13 +225,17 @@ def playing(d, wide, high, grow, balls="37", distance="386 m"):
     dots = "".join(f'<span class="dot{" on" if n < 5 else ""}"></span>' for n in range(8))
     parts = [f'<img class="behind" src="{d.file("daylight", "w01_plain_2.png")}">']
     parts.append(flight(d, 0.60 * wide, 0.325 * high, 34, top + 34))
-    # The distance is in the middle of the screen as long as it fits there. If not, it moves over.
+    # The distance is in the middle of the screen as long as it fits there. If not, it moves over. Large
+    # text makes the two counters grow by 15% at most, and a long distance only as far as there is room.
+    count = 30 * min(grow, 1.15)
+    room = wide - 24 - 52 - 12 - 29 - (66 + count * 0.625 * len(balls))
+    away = min(22 * grow, room / ems(distance))
     parts += [
         f'<div class="at" style="left:12px;right:12px;top:{top}px;display:grid;grid-template-columns:minmax(max-content,1fr) auto '
         f'minmax(52px,1fr);gap:6px;height:52px"><div style="justify-self:start;position:relative">'
-        + d.balls(0, 0, balls).replace('class="plate fits" style="left:0px;top:0px;', 'class="plate fits" style="position:relative;')
+        + d.balls(0, 0, balls, count / grow).replace('class="plate fits" style="left:0px;top:0px;', 'class="plate fits" style="position:relative;')
         + f'</div><div class="plate fits" style="position:relative;display:flex;align-items:center;padding:0 12px;height:52px;'
-        f'border-radius:26px">{d.text(distance, 22)}</div></div>',
+        f'border-radius:26px">{d.text(distance, away / grow)}</div></div>',
         f'<div class="at" style="left:0;right:0;top:{top + 59}px;display:flex;justify-content:center">'
         f'<div class="plate gold fits" style="position:relative;display:flex;align-items:center;gap:8px;padding:2px 13px 6px;'
         f'min-height:34px;border-radius:17px">{d.text("Combo ×2", 16)}<span style="display:flex;gap:3px">{dots}</span>'
@@ -261,7 +270,7 @@ WORLDS = (("w01", "Pine Village", "from 0 m", True), ("w02", "Moss Valley", "fro
           ("w05", "Ember Fields", "from 3,528 m", False))
 
 
-def world_select(d, wide, high, grow):
+def world_select(d, wide, high, grow, worlds=None):
     size, gap = 104, 124
     first = high - SAFE_BOTTOM - 18 - size / 2
     middles = [(20 + size / 2 if n % 2 == 0 else wide - 20 - size / 2, first - n * gap) for n in range(len(WORLDS))]
@@ -277,7 +286,7 @@ def world_select(d, wide, high, grow):
         f'<path d="{way}" stroke="#FFFFFF" stroke-width="37"/>'
         f'<path d="{way}" stroke="#C9D9EE" stroke-width="21"/>'
         f'<path d="{way}" stroke="#8FA9D6" stroke-width="5" stroke-dasharray="1 13"/></svg>']
-    for n, ((key, name, start, is_open), (x, y)) in enumerate(zip(WORLDS, middles)):
+    for n, ((key, name, start, is_open), (x, y)) in enumerate(zip(worlds or WORLDS, middles)):
         picture = d.file("places", "w01_home.png" if key == "w01" else f"{key}_small.png")
         here = key == "w01"
         ring = "0 0 0 4px var(--gold), 0 0 0 6.5px var(--line)" if here else "0 0 0 3.5px #fff, 0 0 0 6px var(--line)"
@@ -338,7 +347,7 @@ def paused(d, wide, high, grow):
         d.plate(x, y, inner, tall, inside, "border-radius:28px"), d.cap(x, y + 3, inner, "cap_wide")))
 
 
-def game_over(d, wide, high, grow):
+def game_over(d, wide, high, grow, distance="612 m", best="1,684 m", world="Pine Village"):
     x, y, tall = 16, 124, 316
     inner = wide - 2 * x
 
@@ -349,11 +358,11 @@ def game_over(d, wide, high, grow):
     inside = "".join((
         f'<div style="text-align:center;margin-top:34px">{d.text("Game over", 26)}</div>',
         f'<div style="text-align:center;margin-top:14px">{d.text("Distance", 15, "", True)}</div>',
-        f'<div style="text-align:center;margin-top:-2px">{d.text("612 m", 72)}</div>',
+        f'<div style="text-align:center;margin-top:-2px">{d.text(distance, min(72, (inner - 36) / ems(distance)))}</div>',
         '<div class="at" style="left:18px;right:18px;top:196px;height:2px;background:#7d9cd366"></div>',
-        line(200, "best", "Best distance", "1,684 m"),
+        line(200, "best", "Best distance", best),
         '<div class="at" style="left:18px;right:18px;top:251px;height:2px;background:#7d9cd366"></div>',
-        line(254, "worlds", "World reached", "Pine Village")))
+        line(254, "worlds", "World", world)))
     foot, side = high - SAFE_BOTTOM - 10, (wide - 32 - 14) / 2
     return "".join((
         f'<img class="behind" src="{d.file("daylight", "w01_plain_1.png")}">', '<div class="veil" style="opacity:.42"></div>',
@@ -377,8 +386,8 @@ def settings(d, wide, high, grow):
               f'{d.text("Single effects", 17)}<span class="grow"></span>{d.icon("back", 22, "transform:scaleX(-1)")}</div>'
               + row("Shake", True) + row("Flashes", True) + row("Reduced motion", False))
     side = (inner - 14) / 2
-    y1, y2 = top + 78, top + 78 + 177 + 25
-    y3 = y2 + 330 + 12
+    y1, y2 = top + 76, top + 76 + 189 + 25
+    y3 = y2 + 346 + 10
     return "".join((
         f'<img class="behind" src="{d.file("places", "w01_home.png")}">', '<div class="veil" style="opacity:.55"></div>',
         d.round(12, top, 52, "back", "Back"),
@@ -394,6 +403,9 @@ SCREENS = {
     "w01_world_select": ("w01", world_select), "w01_paused": ("w01", paused),
     "w01_game_over": ("w01", game_over), "w01_settings": ("w01", settings),
     "w01_playing_longest": ("w01", lambda d, *a: playing(d, *a, "104", "38,124 m")),
+    "w01_game_over_longest": ("w01", lambda d, *a: game_over(d, *a, "38,124 m", "38,124 m", "Lagoon Lanterns")),
+    "w01_world_select_longest": ("w01", lambda d, *a: world_select(d, *a, [
+        (key, "Clockwork Drop", "from 38,124 m", is_open) for key, _, _, is_open in WORLDS])),
     "w14_home": ("w14", lambda d, *a: home(d, *a, "17,240 m"))}
 
 
@@ -409,43 +421,42 @@ def parts_sheet(d, night):
         behind = "#2A1F58" if one.world == "w14" else "linear-gradient(#8FBEE9,#DCE9F6)"
         colours = "".join(f"--{k}:{v};" for k, v in flat(THEMES[one.world]).items())
         return "".join((
-            f'<div class="at" style="left:{x}px;top:0;width:480px;height:1130px;background:{behind}"></div>'
+            f'<div class="at" style="left:{x}px;top:0;width:620px;height:1150px;background:{behind}"></div>'
             f'<div style="{colours}color:var(--ink)">',
             f'<div class="at" style="left:{x + 24}px;top:20px;color:{ink};font-size:22px">{name}</div>',
             tag(62, "Main button: normal"), one.sign(x + 162, 76, 262, "Play", "play", 34),
-            tag(62, "pressed", 300), f'<div class="at" style="left:{x + 306}px;top:76px;width:180px;height:136px;zoom:1">'
-            + one.sign(70, 0, 130, "Play", None, 30, True) + "</div>",
+            tag(62, "pressed", 300), one.sign(x + 458, 76, 262, "Play", "play", 34, True),
             tag(222, "Quiet button: normal"), one.quiet(x + 24, 260, 150, 54, "settings", "Settings"),
             tag(222, "pressed", 180), f'<div class="at pressed" style="left:{x + 204}px;top:260px;width:150px;height:54px">'
             + one.quiet(0, 0, 150, 54, "settings", "Settings") + "</div>",
-            tag(334, "Round button, pressed, power-up held"), one.round(x + 30, 368, 52, "pause", "Pause"),
-            f'<div class="at pressed" style="left:{x + 112}px;top:368px;width:52px;height:52px">'
+            tag(326, "Round button, pressed, power-up held"), one.round(x + 30, 374, 52, "pause", "Pause"),
+            f'<div class="at pressed" style="left:{x + 112}px;top:374px;width:52px;height:52px">'
             + one.round(0, 0, 52, "pause", "Pause") + "</div>",
-            one.round(x + 200, 362, 72, "feather", "Feather", True),
+            one.round(x + 200, 370, 72, "feather", "Feather", True),
             tag(456, "Plate, with switches on and off"),
             one.plate(x + 24, 494, 328, 0, "".join(
                 f'<div class="row">{one.text(n, 17)}<span class="grow"></span>{one.text(s, 14, "", True)}{one.switch(o)}</div>'
-                for n, s, o in (("Sound", "On", True), ("Shake", "Off", False)))), one.cap(x + 24, 497, 328, "cap_wide"),
-            tag(626, "Ball counter: normal, 5 balls or fewer, distance"),
-            one.balls(x + 24, 650, "37"),
-            one.plate(x + 146, 650, 104, 52, one.picture("parts", "ball.png", 4, 3.5, 40)
+                for n, s, o in (("Sound", "On", True), ("Shake", "Off", False))), "padding-top:12px"), one.cap(x + 24, 497, 328, "cap_wide"),
+            tag(644, "Ball counter: normal, 5 balls or fewer, distance"),
+            one.balls(x + 24, 668, "37"),
+            one.plate(x + 146, 668, 104, 52, one.picture("parts", "ball.png", 4, 3.5, 40)
                       + f'<div class="at" style="left:3px;top:2.5px;width:42px;height:42px;border:3px solid #C22234;border-radius:50%"></div>'
                       + one.text("4", 30, "position:absolute;left:52px;top:7px;color:#B3122A"), "border-radius:26px"),
-            one.plate(x + 268, 650, 112, 52, one.text("386 m", 22), "border-radius:26px;padding:11px 0;text-align:center"),
-            tag(726, "Combo, and a gem that flies to the counter"),
-            one.plate(x + 24, 750, 200, 34, f'{one.text("Combo ×2", 16)}<span style="display:flex;gap:3px">'
+            one.plate(x + 268, 668, 112, 52, one.text("386 m", 22), "border-radius:26px;padding:11px 0;text-align:center"),
+            tag(744, "Combo, and a gem that flies to the counter"),
+            one.plate(x + 24, 768, 200, 34, f'{one.text("Combo ×2", 16)}<span style="display:flex;gap:3px">'
                       + "".join(f'<span class="dot{" on" if n < 5 else ""}"></span>' for n in range(8)) + "</span>",
                       "display:flex;align-items:center;justify-content:center;gap:8px;border-radius:17px;padding-bottom:3px", "gold"),
-            one.balls(x + 24, 806, "38"), flight(one, x + 330, 930, x + 60, 834),
-            tag(960, "One choice of three"),
-            f'<div class="at" style="left:{x + 24}px;top:984px;width:328px"><div class="choice">'
+            one.balls(x + 24, 824, "38"), flight(one, x + 330, 948, x + 60, 852),
+            tag(978, "One choice of three"),
+            f'<div class="at" style="left:{x + 24}px;top:1002px;width:328px"><div class="choice">'
             + "".join(f'<div class="{"on" if n == 1 else ""}">{one.text(t, 15)}</div>'
                       for n, t in enumerate(("Low", "Medium", "High"))) + "</div></div>",
-            tag(1056, "Icons are those of the game now"), "".join(
-                f'<div class="at" style="left:{x + 24 + 42 * n}px;top:1080px;color:{ink}">{one.icon(i, 28)}</div>'
+            tag(1074, "Icons of the game now, with thicker lines"), "".join(
+                f'<div class="at" style="left:{x + 24 + 42 * n}px;top:1098px;color:{ink}">{one.icon(i, 28)}</div>'
                 for n, i in enumerate(("play", "restart", "home", "best", "worlds", "lock", "music", "vibration", "burst", "rain"))),
             "</div>"))
-    return column(d, 0, "Snow village (w01)") + column(night, 480, "Paper town (w14)")
+    return column(d, 0, "Snow village (w01)") + column(night, 620, "Paper town (w14)")
 
 
 def flat(theme):
@@ -519,7 +530,7 @@ def draw(chrome, font, folders, name, size, grow, out, key):
             faults.append(f"outside the safe area: {tap['name']} {b:.0f} to {y:.0f}")
     least = min(texts, key=lambda t: t["least"])
     small = min(found["taps"], key=lambda t: min(t["box"][2] - t["box"][0], t["box"][3] - t["box"][1]))["box"]
-    print(f"{name:26} least contrast {least['least']:5.2f} ({least['text']}), smallest text "
+    print(f"{name:32} least contrast {least['least']:5.2f} ({least['text']}), smallest text "
           f"{min(t['size'] for t in texts):.0f} dp, smallest touch {small[2] - small[0]:.0f} x {small[3] - small[1]:.0f} dp")
     for fault in faults:
         print(f"  FAULT {fault}")
@@ -557,14 +568,17 @@ def main():
     chrome = Chrome(args.chrome, folder)
     wanted = args.only.split(",") if args.only else [*SCREENS, "sheets"]
     for key in SCREENS:
-        if key in wanted and key != "w01_playing_longest":
+        if key in wanted and not key.endswith("longest"):
             measured[key], more = draw(chrome, args.font, folders, key, PHONE, 1.0, args.out, key)
             faults += more
     if args.check:
         args.check.mkdir(parents=True, exist_ok=True)
-        for key in ("w01_home", "w14_home", "w01_playing", "w01_playing_longest"):
+        for key in ("w01_home", "w14_home", "w01_playing", "w01_playing_longest", "w01_game_over_longest",
+                    "w01_world_select_longest"):
             for size, tag in ((PHONE, "phone"), (SMALL, "small")):
                 for grow in (1.0, 1.3):
+                    if key in ("w01_game_over_longest", "w01_world_select_longest") and (size is SMALL or grow > 1):
+                        continue  # These scroll there, which a picture does not show.
                     if size is SMALL or grow > 1 or key.endswith("longest"):
                         name = f"{key}_{tag}_{round(grow * 100)}"
                         measured[name], more = draw(chrome, args.font, folders, name, size, grow, args.check, key)
@@ -574,7 +588,7 @@ def main():
         path = args.out / "parts_sheet.png"
         path.unlink(missing_ok=True)
         body = parts_sheet(Draw(folders, "w01"), Draw(folders, "w14"))
-        chrome.run("parts", page(args.font, "w01", body, 960, 1130), 960, 1130, 2, path)
+        chrome.run("parts", page(args.font, "w01", body, 1240, 1150), 1240, 1150, 2, path)
     if args.check:
         (args.check / "measured.json").write_text(json.dumps(measured, indent=1, ensure_ascii=False))
     shutil.rmtree(folder, ignore_errors=True)

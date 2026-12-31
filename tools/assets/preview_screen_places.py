@@ -179,11 +179,11 @@ def make_town(paint, way, rng):
         y = rising.uniform(30, 150)
         x, z = rising.uniform(-0.42, 0.42) * y, rising.uniform(0.10, 0.62) * y + 2
         # None before the town, and none behind the name.
-        if abs(x) < 0.17 * y and z < 0.15 * y or abs(x) < 0.30 * y and z > 0.36 * y:
+        if abs(x) < 0.17 * y and z < 0.15 * y or abs(x) < 0.27 * y and z > 0.24 * y:
             continue
         hung.join(town.lantern(rising.uniform(0.55, 0.85), rising.choice((town.LAMP, (1.0, 0.62, 0.42)))),
                   rising.uniform(0, 6), (x, y, z))
-    for x, y, z, turn, size in ((-3.4, 13.0, 2.9, 0.35, 0.95), (3.9, 17.0, 4.6, 2.7, 0.9), (4.6, 26.0, 7.4, 2.9, 1.0)):
+    for x, y, z, turn, size in ((-3.4, 13.0, 2.9, 0.35, 0.95), (4.9, 17.0, 1.5, 2.7, 0.9), (4.6, 26.0, 7.4, 2.9, 1.0)):
         hung.join(town.bird((0.95, 0.87, 0.90)), turn, (x, y, z), size)
     for _ in range(90):  # Snippets of paper in the air.
         y = rising.uniform(5, 40)
