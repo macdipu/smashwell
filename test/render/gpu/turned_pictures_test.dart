@@ -1,0 +1,82 @@
+// Pictures of the turned world as a phone shows it, 1080x2340, and the frames
+// of a film. Runs only with --dart-define=PICTURES=<folder>.
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../app/runs/game_levels.dart';
+import '../well/fake_sim.dart';
+import 'harness.dart';
+import 'turned_stage.dart';
+
+const _pictures = String.fromEnvironment('PICTURES');
+const _slopes = String.fromEnvironment('SLOPES', defaultValue: '0,5,10');
+const _world = int.fromEnvironment('WORLD', defaultValue: 1);
+const _seed = int.fromEnvironment('SEED', defaultValue: 7);
+
+/// Steps of the run to draw.
+const _steps = String.fromEnvironment('STEPS', defaultValue: '330,1500,3300');
+
+/// Frames of a film, 30 a second, from the first of [_steps] on.
+const _film = int.fromEnvironment('FILM');
+
+/// 3 for the pixels of a phone.
+const _density = int.fromEnvironment('DENSITY', defaultValue: 3);
+
+void main() {
+  if (_pictures == '' || !setUpGpuTests('turned pictures')) {
+    test('turned', () {}, skip: 'Draws pictures for people to look at.');
+    return;
+  }
+
+  for (final slope in _slopes.split(',')) {
+    testWidgets('pictures at a slope of $slope', (tester) async {
+      final stage = TurnedStage(tester, slope: double.parse(slope));
+      await stage.open(density: _density);
+      final sim = gameRuns(
+        // So that a player who misses does not end the run.
+        gameBalance(startBalls: 500),
+        firstSeed: _seed,
+        firstWorld: _world,
+      ).start();
+      final run = await Future.value(sim);
+      final player = SelfPlayer();
+      stage.scene.restart();
+      void playTo(int step) {
+        while (run.state.step < step) {
+          player.play(run);
+          stage.scene.afterStep(run.state, run.step());
+        }
+        stage.scene.draw(run.state, 1);
+      }
+
+      final steps = _steps.split(',').map(int.parse).toList();
+      if (_film > 0) {
+        for (var i = 0; i < _film; i++) {
+          playTo(steps.first + 2 * i);
+          await stage.picture('$_pictures/${'$i'.padLeft(4, '0')}.png');
+        }
+        return;
+      }
+      for (final step in steps) {
+        playTo(step);
+        await stage.picture('$_pictures/slope${slope}_$step.png');
+        debugPrint(
+          'slope $slope, step $step: ${stage.calls} calls, '
+          '${stage.triangles} triangles',
+        );
+      }
+      // The hardest case for "not a tube": six panes, one behind the other.
+      final row = FakeState()
+        ..cameraDepth = 500
+        ..previousCameraDepth = 500;
+      for (var i = 0; i < 6; i++) {
+        row.panes.add(FakePane(id: i, depth: 508 + 6.0 * i));
+      }
+      row.gems.add(FakeGem(id: 1, depth: 511, x: -1.2, z: 0.8));
+      stage.scene
+        ..restart()
+        ..draw(row, 1);
+      await stage.picture('$_pictures/slope${slope}_six_in_a_row.png');
+    }, timeout: const Timeout(Duration(minutes: 10)));
+  }
+}

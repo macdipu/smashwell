@@ -153,7 +153,6 @@ class ModelShape {
       position: Vector3(x * wide, y * wide, -ahead),
       texCoord: Vector2.zero(),
       normal: Vector3(0, 0, 1),
-      color: const Color(0xFFFFFFFF),
     );
     return ModelShape(
       name: 'sky',
