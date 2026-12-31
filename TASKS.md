@@ -244,9 +244,10 @@ The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the ope
   - Accept: `docs/style.md` and `style.json` have sky, sun, haze, shadow, weather, slope and view for all 24 worlds. Neighbours differ in all of place, hour, weather and view. One concept picture of w01 at the size of a phone shows glass, gems and ball over their contrast limits by day.
   - Propose new names for worlds that no longer fit, such as Dawn Well. The owner decides.
   - Result: `docs/style.md` and `style.json` have all 24 places, the old look is in `docs/style-old.md`, and the loader checks contrast for every allowed tone of land. All four concept views of w01 pass the limits; the other places are colour sketches only. New names are proposed and wait for the owner. Passed `qa-reviewer`; its findings are fixed and were checked by the main session, not reviewed again.
-- [~] **T061 Turned world** · renderer · needs none · open-worlds, architecture
+- [x] **T061 Turned world** · renderer · needs none · open-worlds, architecture
   - Accept: with simple stand-in land, the view flies forward, with horizon and sky at slopes of 0 to 10 degrees. A test proves that the same taps give the same throws and the same run as before. Tests cover shards, crash shake and the move of the scene every 1,000 m.
   - Turn the scenery only, not the camera or the play. Propose a budget of triangles and draw calls for land, weather and effects from measurements.
+  - Result: `--dart-define=TURNED=true` with `SLOPE` 0 to 10 shows it over stand-in land; without it the default pictures are byte-identical. The same taps give the same run at three slopes. Fullest Calm room: 157 calls, 36,768 triangles, of which land 17 and 8,832. Budget for land: 22 and 20,000, of the 200 and 60,000 for the whole picture. Passed `qa-reviewer` at the second try. No phone has run it.
 - [~] **T067 The same tests on every computer** · game-core · needs none · testing, architecture
   - Accept: `old_runs_test.dart` passes on Mac and Windows and still notices a changed rule, and `test_near_side_only` checks the code as it is now. The recorded numbers come from another computer, whose sine and cosine differ in the last digit: on this Mac the commits where they were recorded give the same numbers as today's main, and not the recorded ones.
   - So far: passes on this Mac and in review. Whole numbers and events must be equal, decimals within 1e-5; 0.1% more gravity or ball speed is noticed in all seeds. **Open:** one run on Windows, in `packages/smashwell_core`: `bash ../../tools/dart.sh test test/old_runs_test.dart`. Nothing waits for it.
@@ -254,6 +255,7 @@ The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the ope
   - Accept: far peaks, snow slopes, firs, wooden houses, masts and what holds the panes come from scripts, pass `check.py` and `asset-checker`, and fit the budget of T061.
 - [ ] **T063 Snow village in the game** · renderer · needs T061, T062 · open-worlds, architecture, style
   - Accept: w01 plays from room 1 to 6 in the open valley with a plain sky and haze, goes on into w02 without a loading screen, and passes the contrast limits. Panes in a row do not read as a tube in a moving picture.
+  - Also: turn on the contrast limits in `turned_world_test.dart` (`hasLimits`), report a ninth holder of one kind through `_reportTooMany`, cover Endless in the count of holders, and test that `WellScene.restart` restarts the land.
 - [x] **T064a Pictures of the new screens** · art-director · needs T060 · open-worlds, ui, style
   - Accept: pictures at phone size of Home, Playing, World select and Game over in the snow village, and of Home in one night world, follow the plan in `docs/ui.md`. Then the owner chooses or asks for changes.
   - Result: pictures of six screens in w01 and Home in w14, measured at 5.4 to 1 or better. The owner said yes on 2026-12-31. The scripts are `tools/assets/preview_screen*.py`.
