@@ -9,6 +9,7 @@ import math
 
 GROUND_M, GROUNDS_IN_VIEW = 80.0, 5
 FREE_M, BEHIND_M = 4.0, 10.0
+HAZE_END_M = 240.0  # TurnedStyle.hazeEnd. No piece may come into view nearer than this.
 GROUND_STREAM, PIECE_STREAM = 0x3E11, 0x3E20
 SWAY_M = 5200.0
 MASK = 0xFFFFFFFF
@@ -110,6 +111,18 @@ class Places:
             foot = self.ground_height(side * away, depth) - own["sink"]
         return {"x": side * away, "depth": depth, "foot": foot, "size": size,
                 "turn": turn * math.tau if own["turns"] else -side * (0.2 + 0.7 * turn)}
+
+    def nearest(self, kind, site):
+        """How near a piece comes to the flight, along which the camera and the balls go."""
+        c, s = math.cos(site["turn"]), math.sin(site["turn"])
+        least = math.inf
+        for x, y, z in self.pieces[kind].points:
+            right = site["x"] + site["size"] * (c * x + s * z)
+            ahead, up = site["size"] * (s * x - c * z), site["size"] * y
+            # It stands upright on ground that lies along the flight.
+            over = site["foot"] - self.above + up * math.cos(self.slope) + ahead * math.sin(self.slope)
+            least = min(least, math.hypot(right, over))
+        return least
 
     def is_free(self, kind, site):
         for other in range(kind):

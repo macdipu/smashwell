@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import blender_tools as tools  # noqa: E402
+import glb  # noqa: E402
 import land_facts  # noqa: E402
 import lands  # noqa: E402
 from land_shapes import Land  # noqa: E402
@@ -34,6 +35,7 @@ def make(job, module):
     obj = land.build(job.name, **module.SHADOW[part.split("_")[0]])
     tools.set_material(obj, tools.style_material(job))
     tools.export_glb([obj], job.output(".glb"))
+    glb.pack_colours(job.output(".glb"))
 
 
 def add_args(parser):

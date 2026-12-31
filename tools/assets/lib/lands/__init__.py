@@ -5,7 +5,7 @@ docs/assets.md.
 """
 
 # World: how many models of each part.
-LANDS = {"w01": {"ground": 4, "far": 2, "piece": 8, "hold": 3}}
+LANDS = {"w01": {"ground": 3, "far": 2, "piece": 8, "hold": 3}}
 
 FACTS = "place"  # The list of facts, w01_place.json.
 

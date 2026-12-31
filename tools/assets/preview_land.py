@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import bpy
@@ -34,7 +35,7 @@ import preview_valley as view  # noqa: E402
 from nodes import Shader  # noqa: E402
 
 ABOVE_M = 12.0  # From the flight down to the snow: TurnedStyle.metresAbove.
-HAZE_END_M, CALM = 240.0, 0.6
+CALM = 0.6  # TurnedStyle.calm.
 PANES = (12.5, 27.5, 42.5, 57.5)  # Metres ahead of the camera.
 THINGS = ((17.5, -0.95, 1.15, "amber"), (33.0, 1.25, 0.75, "jade"), (47.0, -1.0, -0.6, "star"))
 BALL = (6.4, 0.62, -0.78)
@@ -81,7 +82,7 @@ class Kit:
         if not plain:
             back = next((b for b in self.facts["backdrops"] if b["model"] == part), None)
             if back is None:
-                haze = s.step(0.0, HAZE_END_M, s.far)
+                haze = s.step(0.0, land_place.HAZE_END_M, s.far)
             else:
                 haze = s.mix(s.step(0.05, 0.24, -s.split(s.to_camera)[2]), 1.0, back["leastHaze"])
             ahead = s.dot(s.to_camera, tuple(way.ahead))
@@ -173,13 +174,19 @@ def sheet(kit, way, path):
     scene.world = world
     copies = {own["model"]: own["copies"] for own in kit.facts["pieces"]}
     for n, part in enumerate(parts):
-        points = [Vector((x, -z, y)) for x, y, z in kit.meshes[part].points]
+        lean = Matrix()
+        if part.startswith("ground"):  # Only the middle, from higher up, or its things are too small.
+            model, lean = kit.meshes[part], Matrix.Rotation(math.radians(25), 4, "X")
+            kit.meshes[part] = replace(model, triangles=[
+                t for t in model.triangles if all(abs(model.points[i][0]) < 24 for i in t)])
+        used = {i for t in kit.meshes[part].triangles for i in t}
+        points = [lean @ Vector((x, -z, y)) for x, y, z in (kit.meshes[part].points[i] for i in used)]
         flat = [(p.dot(right), p.dot(up)) for p in points]
         low, high = ([f(p[k] for p in flat) for k in (0, 1)] for f in (min, max))
         size = min(0.92 / (high[0] - low[0]), 0.80 / (high[1] - low[1]))
         x, y = (n % across) - across / 2 + 0.5, rows / 2 - (n // across) - 0.44
         at = right * (x - size * (low[0] + high[0]) / 2) + up * (y - size * (low[1] + high[1]) / 2)
-        kit.put(part, Matrix.Translation(at) @ Matrix.Scale(size, 4), way, plain=True)
+        kit.put(part, Matrix.Translation(at) @ Matrix.Scale(size, 4) @ lean, way, plain=True)
         name = next((o["name"] for o in kit.facts["pieces"] if o["model"] == part), "")
         many = f" x {copies[part]} = {copies[part] * kit.counts[part]}" if part in copies else ""
         label(f"{part} {name}", right * x + up * (y - 0.475) - look * 200, 0.055, camera)

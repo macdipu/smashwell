@@ -82,20 +82,21 @@ class Land:
         if "t" in sides:
             self.poly([p[i] for i in (7, 6, 5, 4)], slot if top is None else top, light, out=(0, 1, 0))
 
-    def ring(self, middle, radius, sides, turn=0.0, rough=0.0, wave=0.0):
-        """Level points around `middle`, from +x towards +z. Every second one is `wave` higher."""
+    def ring(self, middle, radius, sides, turn=0.0, rough=0.0, wave=0.0, star=0.0):
+        """Points around `middle`, from +x towards +z. Every second one is `wave` higher and by the
+        share `star` nearer, like the tips of branches and what is between them."""
         points = []
         for k in range(sides):
             r, angle = self.vary(radius, rough) if rough else radius, turn + math.tau * k / sides
+            r *= 1 - star if k % 2 else 1
             points.append((middle[0] + r * math.cos(angle), middle[1] + (wave if k % 2 else 0),
                            middle[2] + r * math.sin(angle)))
         return points
 
     def cone(self, foot, radius, high, sides, slot, shade=(0.7, 1.0), turn=0.0, rough=0.0, wave=0.0,
-             lean=(0, 0)):
-        ring = self.ring(foot, radius, sides, turn, rough, wave)
-        tip = (foot[0] + lean[0], foot[1] + high, foot[2] + lean[1])
-        self.fan(tip, ring, slot, shade)
+             star=0.0):
+        ring = self.ring(foot, radius, sides, turn, rough, wave, star)
+        self.fan((foot[0], foot[1] + high, foot[2]), ring, slot, shade)
 
     def fan(self, tip, ring, slot, shade=(1.0, 1.0)):
         inside = (tip[0], min(p[1] for p in ring) - 1.0, tip[2])
