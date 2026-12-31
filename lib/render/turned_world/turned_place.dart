@@ -36,7 +36,10 @@ class TurnedPlace {
     this.style, {
     required double fogStart,
     required this.fogEnd,
-  }) {
+  }) : assert(
+         kit.pieces.every((piece) => piece.reach >= style.hazeEnd),
+         'new pieces would appear in front of the haze',
+       ) {
     SceneSlot slot(SceneModel model, SceneLook look, {required double slope}) =>
         _renderer.addSlots(1, model, look).single
           ..slope = slope
@@ -105,7 +108,7 @@ class TurnedPlace {
 
   /// Pieces are drawn until they are this far behind the camera, because wide
   /// ones still show at the edge of the picture.
-  static const _behind = 10.0;
+  static const behind = 10.0;
 
   /// The holder of a pane comes into view over the last of these metres before
   /// the pane does.
@@ -202,7 +205,7 @@ class TurnedPlace {
   void _drawPieces(int kind, double camera) {
     final piece = kit.pieces[kind];
     final parts = _pieces[kind].parts;
-    final first = math.max(0, ((camera - _behind) / piece.metresApart).ceil());
+    final first = math.max(0, ((camera - behind) / piece.metresApart).floor());
     for (var number = first; number < first + piece.copies; number++) {
       final at = number % piece.copies;
       final site = _sites[kind][at];

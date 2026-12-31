@@ -1,4 +1,5 @@
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_place.dart';
 
 /// The models of one place of the turned world. Lengths are metres. In all of
 /// them y is up and -z is ahead.
@@ -77,9 +78,12 @@ class TurnedPiece {
   /// How many share the one draw call of this kind, up to 32.
   final int copies;
 
-  /// From one to the next along the way. It is seen as far as [copies] of them
-  /// reach.
+  /// From one to the next along the way. All [copies] together must reach
+  /// further than the haze, or new ones appear at once: see [reach].
   final double metresApart;
+
+  /// How near a new one can appear.
+  double get reach => (copies - 2) * metresApart - TurnedPlace.behind;
 
   /// How far to the side its middle is, at least and at most. It goes further
   /// out where it would come too close to the flight.

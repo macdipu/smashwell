@@ -36,6 +36,8 @@ void main() {
         // So that a player who misses does not end the run.
         gameBalance(startBalls: 500),
         firstSeed: _seed,
+        // It is another one with --dart-define=WORLD.
+        // ignore: avoid_redundant_argument_values
         firstWorld: _world,
       ).start();
       final run = await Future.value(sim);
@@ -59,6 +61,21 @@ void main() {
       }
       for (final step in steps) {
         playTo(step);
+        // On to the next moment with a ball, a pane and a gem in view.
+        bool isNear(double depth) {
+          final down = depth - run.state.cameraDepth;
+          return down > 4 && down < 14;
+        }
+
+        for (var more = 1; more < 600; more++) {
+          final state = run.state;
+          if (state.balls.any((ball) => ball.active && isNear(ball.depth)) &&
+              state.panes.any((pane) => pane.isWhole && isNear(pane.depth)) &&
+              state.gems.any((gem) => !gem.isBroken && isNear(gem.depth))) {
+            break;
+          }
+          playTo(step + more);
+        }
         await stage.picture('$_pictures/slope${slope}_$step.png');
         debugPrint(
           'slope $slope, step $step: ${stage.calls} calls, '
