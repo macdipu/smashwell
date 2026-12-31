@@ -23,6 +23,25 @@ The owner said yes on 2026-12-31. It replaces thin glowing lines on dark fills. 
 - No heavy effect runs behind a menu. Weather there is a few points, and reduced motion stops it.
 - What the player reads is distance, not depth, with the same numbers.
 
+**The 12 effects of `docs/open-worlds.md` on screens** (the owner asked on 2026-12-31 to keep them in mind here). Buttons, signs and Home are pictures rendered by our scripts, so most effects are baked in there and cost nothing while a screen is shown. T064a shows them in its pictures.
+
+| Effect | On screens |
+| --- | --- |
+| 1 Noise, 2 normal maps | Baked: grain, dents and carved edges on signs and plates. Never behind small text |
+| 3 Roughness | Baked: ice and glass shine, wood and cloth do not |
+| 4 Ambient occlusion, 6 soft shadows | Baked: soft shade under signs and in their corners, so that they stand in the place |
+| 5 Sky light | Baked: signs have the sun and sky colour of their world. Warm evening only in evening worlds |
+| 7 Reflections | Baked in the pictures of Home, only in worlds with water or ice |
+| 8 Inner glow | Baked: snow on a sign, paper, wax, leaves |
+| 9 Particles | Live, a few points: weather above Home, and a small puff in the material of the sign when Play is tapped |
+| 10 Light beams | Baked in the pictures of Home, where the place has a lamp or low sun |
+| 11 Motion blur | None. Menus are still |
+| 12 Colour grading | The same colours as the world. Text and its plate are left out, so their contrast stays as measured |
+
+- The switches and the quality setting (T066) act on the running game and on the live points of screens. Baked pictures stay the same in all settings.
+- A sign is cut into ends and a middle, so that it grows with its text and its ends keep their shape.
+- Button pictures of all worlds share the limits of `docs/assets.md`. T064a proposes their size and the total for 24 worlds.
+
 ## Flow
 
 - Home -> Playing, World select, Settings
