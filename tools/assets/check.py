@@ -1922,8 +1922,11 @@ def kit_model_rules(name):
 def land_model_rules(part):
     """The rules for a model of the land of a turned world, such as piece_01."""
     kind = part.split("_")[0]
-    own = {"ground": [land_rules.ground_size, land_rules.ground_ends], "far": [land_rules.far_place],
-           "piece": [land_rules.piece_size], "hold": [land_rules.holder_place]}[kind]
+    own = {"ground": [land_rules.ground_size, land_rules.ground_ends, land_rules.ground_strip,
+                      land_rules.ground_feet],
+           "far": [land_rules.far_place],
+           "piece": [land_rules.piece_size, land_rules.no_holes],
+           "hold": [land_rules.holder_place, land_rules.no_holes, land_rules.ropes_hold]}[kind]
     return [one_object, triangles(land_rules.TRIANGLES[kind]), kit_rules.open_surface, moved(),
             one_material, style_material, allow("COLOR_0"), land_rules.corner_colours, *own]
 

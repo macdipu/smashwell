@@ -15,12 +15,13 @@ import glb
 import kit_rules
 import land_facts
 import land_place
+import land_stand
 import lands
 
 TRIANGLES = {"ground": 1200, "far": 600, "piece": 300, "hold": 125}  # Of one model.
 FAR_TRIANGLES, PIECE_TRIANGLES, KINDS = 1000, 10_000, 8  # All backdrops, and all copies of all pieces.
 MOST_COPIES = 32  # In one draw call.
-LAND_BYTES = 330_000  # All models of a world together.
+LAND_BYTES = 380_000  # All models of a world together.
 FACT_KEYS = ["grounds", "holders", "light", "paints", "backdrops", "pieces"]
 PIECE_KEYS = ["model", "name", "copies", "metresApart", "from", "to", "smallest", "largest", "sink",
               "room", "turns"]
@@ -33,16 +34,25 @@ SPREAD_DEGREES = 38.0  # To each side: a tablet of 3 : 4 shows 30, and a backdro
 FOOT_DEGREES = 2.8  # Up to here a backdrop is all haze, so its lower edge does not show.
 RIM_M, TOUCH_M = 3.0, 3.12  # A pane, and how near to it something has to come to hold it.
 HOLDER_DEEP_M, HOLDER_THICK_M = 17.0, 1.5
-PIECE_HIGH_M, PIECE_LOW_M = 22.0, 2.5
+PIECE_HIGH_M, PIECE_LOW_M = 22.0, 4.5  # Walls and trunks go down far, for a slope.
 SMALL_M = 1.0  # A colour that is not one of the land belongs to things narrower than this.
 DARKEST, LIGHTEST = 0.2, 0.9
 SLOT = 0.005
 TONE = 0.02  # In OKLab. Colours are rounded to whole numbers.
-WAY_M = 5200.0  # So far along the way the free middle is looked at: a backdrop then repeats.
+WAY_M = 5200.0  # So far along the way all places are looked at: a backdrop then repeats.
+HOVER_M = 0.05  # So far over the snow may a foot be.
+INTO_M = 0.05  # So far may two things reach into each other.
+APART_M = 40.0  # Things further from each other than this cannot touch.
+HOLES = 0.002  # The share of a model that may show the inside of a face, for rays between two faces.
+WOOD, ROPE = 2, 2  # Slots of what stands on a ground, and of the ropes of a holder.
 
 
 def part_of(asset):
     return asset.name.split("_")[1]
+
+
+def part_name(asset):
+    return asset.name.partition("_")[2]
 
 
 def corners(asset):
@@ -122,6 +132,28 @@ def ground_size(asset):
     return problems
 
 
+def ground_strip(asset):
+    """What stands on a ground stays in the strip of the path, where no piece and no mast stands."""
+    part = asset.model.parts[0]
+    world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
+    wide = max((abs(p[0]) for p, c in zip(part.points, part.colours) if round(c[2] * 3) == WOOD), default=0)
+    if wide > world.OWN_STRIP:
+        return [f"has things {wide:.2f} m from the middle, at most {world.OWN_STRIP:g}, or houses stand on them"]
+    return []
+
+
+def ground_feet(asset):
+    """Fences, lamps and stumps of a ground go down into its snow."""
+    part, problems = asset.model.parts[0], []
+    slots = [round(c[2] * 3) for c in part.colours]
+    snow = land_place.Mesh(part.points, [t for t in part.triangles if slots[t[0]] != WOOD])
+    things = [t for t in part.triangles if slots[t[0]] == WOOD]
+    over = [p[1] - (snow.height_at(p[0], p[2]) or 0) for p in land_stand.feet(part.points, things)]
+    if not over or max(over) > -HOVER_M:
+        problems.append(f"a foot of its things is {max(over, default=0):.2f} m over the snow, not in it")
+    return problems
+
+
 # --- The others -----------------------------------------------------------------------------
 
 def far_place(asset):
@@ -152,6 +184,22 @@ def piece_size(asset):
     if high[1] > PIECE_HIGH_M:
         problems.append(f"is {high[1]:.1f} m high, at most {PIECE_HIGH_M:g}")
     return problems
+
+
+def no_holes(asset):
+    """No view of the camera shows the inside of a model. Pieces that turn are seen from all sides."""
+    points, triangles, _ = corners(asset)
+    world = importlib.import_module(f"lands.{asset.name.split('_')[0]}")
+    own = world.PIECES.get(part_name(asset))
+    turns = range(0, 360, 30) if own and own["turns"] else range(-90, 91, 30) if own else (-20, 0, 20)
+    share = land_stand.seen_from_behind(points, triangles, turns)
+    return [f"is open: {share:.1%} of it shows the inside of a face"] if share > HOLES else []
+
+
+def ropes_hold(asset):
+    points, triangles, found = corners(asset)
+    return [f"a rope ends {gap:.2f} m from what holds it, at {end}" for gap, end in
+            land_stand.loose_ropes(points, triangles, [round(c[2] * 3) for c in found], ROPE, RIM_M)]
 
 
 def holder_place(asset):
@@ -247,24 +295,61 @@ def budget_problems(facts, models):
     return problems
 
 
-def free_middle(style, world, facts, models):
-    """No piece that the game puts anywhere, and nothing on the ground, is near the flight."""
+def places_of(style, world, facts, models):
     slope = math.radians(style["daylight"]["worlds"][world]["slope"])
     meshes = {part: land_place.Mesh(m.parts[0].points, m.parts[0].triangles) for part, m in models.items()}
-    places = land_place.Places([meshes[f"ground_{n:02d}"] for n in range(1, facts["grounds"] + 1)],
-                               [meshes[own["model"]] for own in facts["pieces"]], facts["pieces"], slope,
-                               ABOVE_M)
+    return land_place.Places([meshes[f"ground_{n:02d}"] for n in range(1, facts["grounds"] + 1)],
+                             [meshes[own["model"]] for own in facts["pieces"]], facts["pieces"], slope,
+                             ABOVE_M)
+
+
+def free_middle(places):
+    """No piece that the game puts anywhere, and nothing on the ground, is near the flight."""
     problems = []
-    for n in range(1, facts["grounds"] + 1):
-        nearest = min(math.hypot(x, y - ABOVE_M) for x, y, _ in meshes[f"ground_{n:02d}"].points)
+    for n, ground in enumerate(places.grounds, 1):
+        nearest = min(math.hypot(x, y - ABOVE_M) for x, y, _ in ground.points)
         if nearest < land_place.FREE_M:
             problems.append(f"ground_{n:02d} is {nearest:.2f} m from the flight")
-    for kind, own in enumerate(facts["pieces"]):
-        nearest = min((places.nearest(kind, places.place(kind, number)), number)
-                      for number in range(int(WAY_M / own["metresApart"])))
-        if nearest[0] < land_place.FREE_M:
-            problems.append(f"{own['model']} number {nearest[1]} is {nearest[0]:.2f} m from the flight, at "
-                            f"least {land_place.FREE_M:g}")
+    worst = {}
+    for kind, number, site in places.all_until(WAY_M):
+        worst[kind] = min(worst.get(kind, (math.inf, 0)), (places.nearest(kind, site), number))
+    for kind, (nearest, number) in worst.items():
+        if nearest < land_place.FREE_M:
+            problems.append(f"{places.kinds[kind]['model']} number {number} is {nearest:.2f} m from the "
+                            f"flight, at least {land_place.FREE_M:g}")
+    return problems
+
+
+def standing(places, strip):
+    """Every piece the game shows stands in the snow, out of the strip of path and masts, and not in
+    another one. Ponds, houses, trees and small things all count."""
+    problems, kinds = [], places.kinds
+    feet = [land_stand.feet(m.points, m.triangles) for m in places.pieces]
+    outlines = [land_stand.outlines(m.points, m.triangles) for m in places.pieces]
+    hover, near, sites = {}, {}, []
+    for kind, number, site in places.all_until(WAY_M):
+        rings = [[places.where(site, p)[:2] for p in ring] for ring in outlines[kind]]
+        for right, along, over in (places.where(site, p) for p in feet[kind]):
+            over -= places.ground_height(right, along)
+            hover[kind] = max(hover.get(kind, (-math.inf, 0)), (over, number))
+        near[kind] = min(near.get(kind, (math.inf, 0)),
+                         (min(abs(x) for ring in rings for x, _ in ring), number))
+        sites.append((kind, number, site, rings))
+    for kind, (over, number) in hover.items():
+        if over > HOVER_M:
+            problems.append(f"{kinds[kind]['model']} number {number} hovers {over:.2f} m over the snow")
+    for kind, (away, number) in near.items():
+        if away < strip:
+            problems.append(f"{kinds[kind]['model']} number {number} is {away:.2f} m from the middle, at "
+                            f"least {strip:g}, or it stands on the path or in a mast")
+    for n, (kind, number, site, rings) in enumerate(sites):
+        for other, second, there, others in sites[n + 1:]:
+            if math.hypot(site["x"] - there["x"], site["depth"] - there["depth"]) > APART_M:
+                continue
+            into = max(land_stand.overlap(a, b) for a in rings for b in others)
+            if into > INTO_M:
+                problems.append(f"{kinds[kind]['model']} number {number} and {kinds[other]['model']} number "
+                                f"{second} reach {into:.1f} m into each other, at {site['depth']:.0f} m")
     return problems
 
 
@@ -277,7 +362,8 @@ def facts_problems(folder, world, style):
         return [f"is not valid JSON: {error}"]
     if not isinstance(facts, dict) or list(facts) != FACT_KEYS:
         return [f"needs exactly the keys {', '.join(FACT_KEYS)}"]
-    made = land_facts.facts(style, world, importlib.import_module(f"lands.{world}"))
+    module = importlib.import_module(f"lands.{world}")
+    made = land_facts.facts(style, world, module)
     if facts != made:
         return ["is not what lib/lands and style.json say now. Make it again"]
     wrong = [own["model"] for own in facts["pieces"] if list(own) != PIECE_KEYS]
@@ -295,5 +381,6 @@ def facts_problems(folder, world, style):
     for n in range(2, facts["grounds"] + 1):
         if not same_line(first, end_line(models[f"ground_{n:02d}"].parts[0], LONG_M / 2)):
             problems.append(f"ground_{n:02d} does not join ground_01")
+    places = places_of(style, world, facts, models)
     return [*problems, *paint_problems(style, world, facts, models), *budget_problems(facts, models),
-            *free_middle(style, world, facts, models)]
+            *free_middle(places), *standing(places, module.PIECE_STRIP)]

@@ -212,14 +212,60 @@ class LandTest(unittest.TestCase):
         less = self.changed(lambda facts: facts["paints"].pop("hold"))
         self.expect(land_rules.paint_problems(STYLE, "w01", less, models), "needs 4 colours for hold")
 
+    def places(self, facts=None, models=None):
+        return land_rules.places_of(STYLE, "w01", facts or self.facts, models or self.models())
+
     def test_free_middle(self):
+        self.assertEqual(land_rules.free_middle(self.places()), [])
         models = self.models()
-        self.assertEqual(land_rules.free_middle(STYLE, "w01", self.facts, models), [])
-        models["piece_01"] = models["piece_03"]  # The tower, at the places and sizes of the chalet.
-        self.assertEqual(land_rules.free_middle(STYLE, "w01", self.facts, models), [])
-        for part in models["ground_02"].parts:
-            part.points[0] = (0.0, 9.0, 0.0)
-        self.expect(land_rules.free_middle(STYLE, "w01", self.facts, models), "ground_02 is 3.00 m")
+        models["ground_02"].parts[0].points[0] = (0.0, 9.0, 0.0)
+        self.expect(land_rules.free_middle(self.places(models=models)), "ground_02 is 3.00 m")
+
+    # --- How things stand -----------------------------------------------------------------------
+
+    def standing(self, model, **change):
+        facts = self.changed(lambda facts: next(
+            own for own in facts["pieces"] if own["model"] == model).update(change))
+        return land_rules.standing(self.places(facts), w01.PIECE_STRIP)
+
+    def test_all_things_stand_well(self):
+        self.assertEqual(land_rules.standing(self.places(), w01.PIECE_STRIP), [])
+
+    def test_a_house_on_a_pond(self):
+        for model in ("piece_01", "piece_02"):  # Without room, ponds come beside and into houses.
+            found = "; ".join(self.standing(model, room=0))
+            self.assertRegex(found, f"{model} number \\d+ and piece_08 number \\d+ reach")
+
+    def test_a_house_on_the_path(self):
+        self.expect(self.standing("piece_01", **{"from": 7, "to": 9}), "piece_01", "on the path or in a mast")
+
+    def test_things_that_hover(self):
+        self.expect(self.standing("piece_07", sink=-0.4), "piece_07", "hovers")
+        self.expect(self.standing("piece_06", to=108), "piece_06", "hovers")
+
+    def test_things_of_a_ground_where_houses_stand(self):
+        def far_lamp(land):
+            w01.lamp(land, (6.5, 0, 0), 2, 0)
+
+        def loose_post(land):
+            land.box((2.9, 1.0, 0), (3.1, 2.0, 0.2), 2)
+        self.expect(self.problems("ground_01", far_lamp), "from the middle, at most 4")
+        self.expect(self.problems("ground_01", loose_post), "over the snow, not in it")
+
+    def test_a_hole(self):
+        def no_top(land):  # The lowest ball without its top.
+            land.faces = [f for f in land.faces if not (1.0 < min(p[1] for p in f[0])
+                                                        and max(p[1] for p in f[0]) < 1.8)]
+        self.expect(self.problems("piece_07", no_top), "shows the inside of a face")
+
+    def test_ropes_that_hold_nothing(self):
+        def short(land):  # As it was: from 10 cm under the beam.
+            w01.rope(land, (0.6, 4.75, 0), w01.on_rim(10))
+
+        def in_the_air(land):
+            w01.rope(land, (0.6, 5.0, 0), (0.6, 3.6, 0))
+        self.expect(self.problems("hold_02", short), "a rope ends")
+        self.expect(self.problems("hold_02", in_the_air), "a rope ends")
 
     # --- Places -----------------------------------------------------------------------------------
 

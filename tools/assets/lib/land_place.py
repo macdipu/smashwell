@@ -59,13 +59,25 @@ class Mesh:
     """What the placing needs to know of a model: (points, triangles) in the axes of the game."""
 
     def __init__(self, points, triangles):
-        self.points, self.triangles = points, triangles
+        self.points, self.triangles, self.cells = points, triangles, None
         self.height = max(p[1] for p in points)
         self.radius = max(math.hypot(p[0], p[2]) for p in points)
 
+    CELL = 5.0  # Triangles are kept by the squares that they touch, to look only at those near a place.
+
+    def near(self, x, z):
+        if self.cells is None:
+            self.cells = {}
+            for triangle in self.triangles:
+                xs, zs = ([self.points[i][k] for i in triangle] for k in (0, 2))
+                for a in range(int(min(xs) // self.CELL), int(max(xs) // self.CELL) + 1):
+                    for b in range(int(min(zs) // self.CELL), int(max(zs) // self.CELL) + 1):
+                        self.cells.setdefault((a, b), []).append(triangle)
+        return self.cells.get((int(x // self.CELL), int(z // self.CELL)), ())
+
     def height_at(self, x, z):
         highest = None
-        for i, j, k in self.triangles:
+        for i, j, k in self.near(x, z):
             a, b, c = self.points[i], self.points[j], self.points[k]
             ax, az, bx, bz, cx, cz = (a[0] - x, a[2] - z, b[0] - x, b[2] - z, c[0] - x, c[2] - z)
             to_a, to_b, to_c = bx * cz - cx * bz, cx * az - ax * cz, ax * bz - bx * az
@@ -112,17 +124,29 @@ class Places:
         return {"x": side * away, "depth": depth, "foot": foot, "size": size,
                 "turn": turn * math.tau if own["turns"] else -side * (0.2 + 0.7 * turn)}
 
+    def where(self, site, point):
+        """(metres right, metres along the way, metres over the usual ground) of a point of a piece. It
+        stands upright, on ground that lies along the flight."""
+        c, s = math.cos(site["turn"]), math.sin(site["turn"])
+        x, y, z = (site["size"] * v for v in point)
+        ahead = s * x - c * z
+        return (site["x"] + c * x + s * z, site["depth"] + ahead * math.cos(self.slope) - y * math.sin(self.slope),
+                site["foot"] + y * math.cos(self.slope) + ahead * math.sin(self.slope))
+
     def nearest(self, kind, site):
         """How near a piece comes to the flight, along which the camera and the balls go."""
-        c, s = math.cos(site["turn"]), math.sin(site["turn"])
-        least = math.inf
-        for x, y, z in self.pieces[kind].points:
-            right = site["x"] + site["size"] * (c * x + s * z)
-            ahead, up = site["size"] * (s * x - c * z), site["size"] * y
-            # It stands upright on ground that lies along the flight.
-            over = site["foot"] - self.above + up * math.cos(self.slope) + ahead * math.sin(self.slope)
-            least = min(least, math.hypot(right, over))
-        return least
+        return min(math.hypot(right, over - self.above) for right, _, over in
+                   (self.where(site, point) for point in self.pieces[kind].points))
+
+    def all_until(self, end):
+        """[(kind, number, site)] of all pieces that the game shows up to a place on the way."""
+        found = []
+        for kind, own in enumerate(self.kinds):
+            for number in range(int(end / own["metresApart"])):
+                site = self.place(kind, number)
+                if self.is_free(kind, site):
+                    found.append((kind, number, site))
+        return found
 
     def is_free(self, kind, site):
         for other in range(kind):
