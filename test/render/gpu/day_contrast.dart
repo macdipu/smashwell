@@ -126,6 +126,11 @@ class DayContrast {
     expect(_faults, isEmpty);
   }
 
+  /// Metres from the middle of the picture to its upper edge, for each metre
+  /// ahead.
+  double get _halfView =>
+      math.tan(stage.balance.physics.verticalFovDegrees * math.pi / 360);
+
   double _scale(double away) => stage.scaleAt(away) * 3;
 
   /// All things one by one, with the camera at a place in a room.
@@ -271,13 +276,30 @@ class DayContrast {
         }
       }
     }
+    final world = state().world;
     for (final isFree in [false, true]) {
-      final thrown = _withBalls(state(), away, isFree: isFree);
-      final image = _Picture(await stage.draw(thrown));
-      for (final ball in thrown.balls.where((ball) => ball.active)) {
-        final spot = _spot(image, empty, ball.x, ball.z, away, radius: 0.15)!;
-        final name = isFree ? 'free ball' : 'ball';
-        judge('$name $at', spot.clear, isFree ? 'freeBall' : 'ball');
+      // Near the axis, where real paths are, and all over the picture, where
+      // arcs lead: over the sky, and down to the snow. Only over turned land,
+      // because no arc begins anywhere else.
+      final hasArcs = behind == 0 && stage.source.turned.containsKey(world);
+      for (final isHigh in [false, if (hasArcs) true]) {
+        final reach = isHigh ? away * _halfView : 1.4;
+        final thrown = _withBalls(
+          state(),
+          away,
+          isFree: isFree,
+          across: isHigh ? 0.3 * reach : reach,
+          rows: isHigh
+              ? [-0.75 * reach, -0.4 * reach, math.min(0.6 * reach, 11)]
+              : [-reach, 0, reach],
+        );
+        final image = _Picture(await stage.draw(thrown));
+        for (final ball in thrown.balls.where((ball) => ball.active)) {
+          final spot = _spot(image, empty, ball.x, ball.z, away, radius: 0.15)!;
+          final name =
+              '${isFree ? 'free ball' : 'ball'}${isHigh ? ' on an arc' : ''}';
+          judge('$name $at', spot.clear, isFree ? 'freeBall' : 'ball');
+        }
       }
     }
   }
@@ -334,9 +356,15 @@ class DayContrast {
 
   /// Nine balls that were thrown for free or not. The scene knows that from the
   /// events alone.
-  FakeState _withBalls(FakeState state, double away, {required bool isFree}) {
+  FakeState _withBalls(
+    FakeState state,
+    double away, {
+    required bool isFree,
+    required double across,
+    required List<double> rows,
+  }) {
     for (var i = 0; i < 9; i++) {
-      final (x, z) = ((i % 3 - 1) * 1.4, (i ~/ 3 - 1) * 1.4);
+      final (x, z) = ((i % 3 - 1) * across, rows[i ~/ 3]);
       final depth = state.cameraDepth + away;
       state.balls[i]
         ..active = true

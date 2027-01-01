@@ -91,6 +91,9 @@ class Surroundings {
   /// What the last [draw] left of the triangles for open worlds.
   int get trianglesLeft => _allowance.triangles;
 
+  /// Whether any world is turned land.
+  bool get canTurn => _kits.hasTurned;
+
   /// Whether [depth] is in an open world.
   bool isOpenAt(double depth) => _kits.has(_route.idAt(depth));
 
@@ -169,6 +172,9 @@ class Surroundings {
   late final _down = PictureGravity.down(_balance.physics.ballGravity);
   final Map<double, PictureGravity> _aside = {};
   TurnedPlace? _landHere;
+
+  /// The turned land that the camera was in at the last [draw], or null.
+  TurnedPlace? get land => _landHere;
 
   int _idOf(RoomPlace place) => place.idIn(seed);
 

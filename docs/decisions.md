@@ -19,11 +19,14 @@ Agents use the default until the owner answers.
 | Q9 | Should the minimum be Android 10 (API 29)? Release builds cannot run flame_3d below it | Answered 2026-12-23: yes |
 | Q10 | In world 1 by day, panes seen through other whole panes can be too faint (rule: 0.25 up to 34 m). Change the look of the glass, or ask the rule only of the nearest panes? | The approved look stays, the rule stays, T063 is not ticked |
 | Q11 | The fullest room uses 192 of 200 draw calls, and weather and effects need 16. Join the dark rims of the gems into fewer calls before T070? | Yes, before the first effect |
+| Q12 | In turned worlds a ball that misses still bounces off the invisible wall of the old well, and seems to turn in mid-air: about 3% of aimed throws and 39% of throws far from the glass, nearer than 34 m. Should such a ball be lost instead? That changes the rules and costs careless players more balls | No, the rules stay |
 
 ## Log
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2027-01-01 | Thrown balls fall in turned worlds, in the picture only (`BallArcs`). A ball chooses its way on its real path and is back on it at every hit. If a smooth curve and a hit conflict, the hit comes first. Aim, rooms and balance stay as they are (T063) | The owner found that the ball has no gravity. Gravity in the rules would change where a tap lands, and all segments would have to be checked again |
+| 2027-01-01 | With swinging rods a drawn ball can still jump several metres. Two skipped tests in `ball_arcs_runs_test.dart` say NOT MET. Solve it before a world with rods is turned, w06 first | No simple, safe fix was found, and w01 has no rods |
 | 2027-01-01 | Worlds become turned land one by one, listed in `TurnedStyle.made`. The normal game does not show them yet, only `TURNED=true` does | No doc says that the normal game switches with T063 |
 | 2027-01-01 | A veil of haze closes over the last 3 s of a turned world and opens over the first 3 s of the next | The two lands have different "up" directions and cannot be in one picture |
 | 2027-01-01 | w01 keeps 12 m and 240 m. 7 m works too, but was not measured. At 520 m new pieces would appear in front of the haze, so the kit is refused | Tried in the engine in T063 |

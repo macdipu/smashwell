@@ -23,11 +23,15 @@ class TurnedStage {
     double slope = 5,
     this.size = const Size(360, 780),
     KitSource? source,
+    this.arcs = true,
   }) : kits = KitLibrary(source ?? BorrowedKits.allTurned(slope: slope));
 
   final WidgetTester tester;
   final KitLibrary kits;
   final Size size;
+
+  /// Whether balls fall to the land. If not, they are drawn as by the rules.
+  final bool arcs;
   final GlobalKey _key = GlobalKey();
   final WatchedRenderer renderer = WatchedRenderer();
   final Balance balance = gameBalance();
@@ -48,7 +52,7 @@ class TurnedStage {
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await renderer.initialize();
-      models = await WellModels.load(renderer);
+      models = await WellModels.load(renderer, withBreaks: arcs);
       scene = WellScene(renderer, models, balance, kits: kits);
       final state = FakeState();
       await scene.prepare(state, limit: KitLibrary.loadLimit);

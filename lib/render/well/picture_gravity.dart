@@ -3,7 +3,8 @@ import 'package:smashwell/render/scene_space.dart';
 /// How fast what is only a picture falls, such as shards: in metres a second
 /// each second, [along] the flight and [aside] to the bottom of the picture.
 ///
-/// Balls do not use it. Their path is that of the rules.
+/// Balls fly by the rules. Over turned land `BallArcs` draws them beside that
+/// path, towards the same ground but faster.
 class PictureGravity {
   /// Straight down the well.
   const PictureGravity.down(this.along) : aside = 0;

@@ -40,9 +40,15 @@ class WellView extends StatefulWidget {
   /// Loads the models and shaders that a run needs, and draws each once. Call
   /// it before the first run, or that run starts late. It is quick after the
   /// first time.
-  static Future<WellModels> prepare(SceneRenderer renderer) async {
+  static Future<WellModels> prepare(
+    SceneRenderer renderer, {
+    KitLibrary? kits,
+  }) async {
     await renderer.initialize();
-    final models = await WellModels.load(renderer);
+    final models = await WellModels.load(
+      renderer,
+      withBreaks: (kits ?? KitLibrary.shared).hasTurned,
+    );
     renderer.warmUp();
     return models;
   }
@@ -140,8 +146,10 @@ class _WellViewState extends State<WellView>
           cache: false,
         ),
       );
-      final models = await WellView.prepare(_renderer)
-          .timeout(WellView.loadLimit);
+      final models = await WellView.prepare(
+        _renderer,
+        kits: _kits,
+      ).timeout(WellView.loadLimit);
       if (!mounted) return;
       setState(() {
         _scene = WellScene(_renderer, models, balance, kits: _kits)

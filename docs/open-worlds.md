@@ -27,7 +27,7 @@ The line of play, straight down until now, points forward over the land.
 - **Panes** stand across the path like gates, held by something of the place: posts, ropes, branches, rock. Never by round frames that line up into a tube.
 - **Free middle:** as now, nothing nearer to the axis than 3.3 m, except what holds a pane.
 - **Moving scenery:** pieces come from the haze, pass at the sides and below, and repeat without a visible order. The land follows the path, so its distance below stays about the same.
-- **Shards and gem pieces** fall towards the new "down", the bottom of the picture. They are only a picture, so this changes no rule. Balls keep the path of the rules, where gravity makes them a little faster along the flight line.
+- **Shards and gem pieces** fall towards the new "down", the bottom of the picture. They are only a picture, so this changes no rule. By the rules balls fly straight on, and gravity only makes them a little faster along the flight line. Over turned land they are drawn in an arc beside that path, so they fall too: see "Balls" in `docs/architecture.md`.
 
 ## The 24 worlds
 

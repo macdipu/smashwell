@@ -30,9 +30,15 @@ class WellModels {
     required this._gems,
     required this._brokenGems,
     required this._powerUps,
+    this.breaks,
   });
 
-  static Future<WellModels> load(SceneRenderer renderer) async {
+  /// [withBreaks] also reads how glass breaks, for the arcs of balls over
+  /// turned land.
+  static Future<WellModels> load(
+    SceneRenderer renderer, {
+    bool withBreaks = false,
+  }) async {
     Future<SceneModel> model(String name) =>
         renderer.loadModel('assets/models/$name.glb');
     Future<Map<int, SceneModel>> broken(
@@ -95,6 +101,7 @@ class WellModels {
         for (final kind in PowerUpKind.values)
           await model('item_${kind.name}_01'),
       ],
+      breaks: withBreaks ? await loadShards(rootBundle) : null,
     );
   }
 
@@ -175,6 +182,10 @@ class WellModels {
 
   /// Doors, their buttons and rods, lines and dust.
   final ObstacleModels obstacles;
+
+  /// How each pattern breaks, or null if it was not asked for. Without it balls
+  /// have no arcs.
+  final List<ShardLayout>? breaks;
   final Map<PaneType, SceneModel> _panes;
   final Map<PaneType, Map<int, SceneModel>> _brokenPanes;
 
