@@ -262,8 +262,9 @@ The owner's plan of 2026-12-31, in `docs/open-worlds.md`. It goes before the ope
 - [x] **T064a Pictures of the new screens** · art-director · needs T060 · open-worlds, ui, style
   - Accept: pictures at phone size of Home, Playing, World select and Game over in the snow village, and of Home in one night world, follow the plan in `docs/ui.md`. Then the owner chooses or asks for changes.
   - Result: pictures of six screens in w01 and Home in w14, measured at 5.4 to 1 or better. The owner said yes on 2026-12-31. The scripts are `tools/assets/preview_screen*.py`.
-- [ ] **T065 Test build of the valley** · app-ui · needs T063 · testing, open-worlds
+- [x] **T065 Test build of the valley** · app-ui · needs T063 · testing, open-worlds
   - Accept: `tools/check.sh` passes, a release build is ready for the owner's phone, and pictures and a short film are made.
+  - Result: release build of `7a32242` with `TURNED=true`, 58 MB, debug key. The full check passed on the same code (`cca978f`). Films, pictures and the APK are in `build/t065/`, not in git. On an Android 11 emulator the village loads and plays to Game over without an error: one run of 64 m, 56.3 fps on average, lowest 41, while it was filmed and the PC was busy. That is not a phone result. T063 is still open for the glass (Q10).
 - [ ] **GATE R1** · owner · needs T065 · open-worlds
   - Pass: the owner likes the valley on the phone, and it holds 60 fps there, never below 45.
 

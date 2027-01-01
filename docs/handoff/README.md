@@ -3,7 +3,7 @@
 ## Start with this
 
 1. **T063 Snow village in the game** is in `main`, but not ticked. It shows with `TURNED=true` (`pictures/village_in_engine.png`, `village_to_world_2.png`). Open: panes behind other whole panes can be too faint, question Q10 in `docs/decisions.md`. Everything else passed `qa-reviewer`.
-2. **T065 Test build**, then **stop at gate R1**: the owner tries the valley on the phone and the fps is measured there.
+2. **Gate R1, stop here:** the test build of T065 is ready. The owner tries the valley on the phone, answers Q10, and the fps is measured there. Build it again with `flutter build apk --release --dart-define=TURNED=true --dart-define=COMMIT=$(git rev-parse --short HEAD)`. For T068: on snow, the white lines of a pane look very thick in the moment of a crash.
 3. After the gate, in the owner's order: T068 glass break and ball, T069 gems and combo, T064b in-game screen, T064c menus, T066 quality setting, then the 12 effects one by one. **Stop after each** with a test build, the fps on the phone and how to check it.
 
 
