@@ -53,17 +53,14 @@ void main() {
   /// Without a [slope] it is the game as it was before.
   Future<_Game> game(double? slope) async {
     final renderer = DryRenderer();
-    final models = await WellModels.load(renderer);
-    final scene = WellScene(
-      renderer,
-      models,
-      balance,
-      kits: KitLibrary(
-        slope == null
-            ? AssetKits(const {})
-            : BorrowedKits.allTurned(slope: slope),
-      ),
+    final kits = KitLibrary(
+      slope == null
+          ? AssetKits(const {})
+          : BorrowedKits.allTurned(slope: slope),
     );
+    // With the arcs of balls, as in the game.
+    final models = await WellModels.load(renderer, withBreaks: kits.hasTurned);
+    final scene = WellScene(renderer, models, balance, kits: kits);
     return _Game(scene, renderer, size);
   }
 
@@ -154,7 +151,8 @@ void main() {
       expect(throws, greaterThan(20 * _seeds));
       expect(crashes, greaterThan(math.min(5, _seeds)));
       expect(shaken, greaterThan(50));
-    });
+      // 160 runs take more than the usual 30 seconds while the PC is busy.
+    }, timeout: const Timeout(Duration(minutes: 3)));
   }
 
   // The budget in docs/architecture.md counts on this.

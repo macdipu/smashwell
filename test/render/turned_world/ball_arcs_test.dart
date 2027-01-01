@@ -472,8 +472,9 @@ void main() {
       return (scene, renderer, models);
     }
 
-    /// Where the only ball is drawn after each step, over a run with so many
-    /// pictures for each.
+    /// Where the only ball is drawn after each second step and in the middle of
+    /// it, over a run with so many pictures for each step. With 0 or 1 there is
+    /// none in the middle.
     Future<List<String>> drawn(KitSource source, int pictures) async {
       final (scene, renderer, models) = await sceneOf(source);
       final sim = simWith(
@@ -489,24 +490,31 @@ void main() {
         scene.afterStep(sim.state, sim.step());
         // Some phones draw one picture for two steps.
         if (pictures == 0 && step.isOdd) continue;
-        for (var i = 1; i <= pictures; i++) {
-          scene.draw(sim.state, i / math.max(1, pictures));
-        }
-        if (pictures == 0) scene.draw(sim.state, 1);
-        if (step.isOdd) continue;
-        for (final part in renderer.showing(models.ball)) {
-          final at = placeOf(part);
-          places.add('$step ${at.x} ${at.y} ${at.z} ${part.fade}');
+        for (var i = 1; i <= math.max(1, pictures); i++) {
+          final mix = i / math.max(1, pictures);
+          scene.draw(sim.state, mix);
+          if (step.isOdd || mix != 0.5 && mix != 1) continue;
+          for (final part in renderer.showing(models.ball)) {
+            final at = placeOf(part);
+            places.add('$step $mix ${at.x} ${at.y} ${at.z} ${part.fade}');
+          }
         }
       }
       return places;
     }
 
     test('the way is the same at any frame rate', () async {
-      final usual = await drawn(BorrowedKits.allTurned(), 1);
-      expect(usual, hasLength(greaterThan(20)));
-      expect(await drawn(BorrowedKits.allTurned(), 3), usual);
-      expect(await drawn(BorrowedKits.allTurned(), 0), usual);
+      final usual = await drawn(BorrowedKits.allTurned(), 2);
+      expect(usual, hasLength(greaterThan(40)));
+      expect(await drawn(BorrowedKits.allTurned(), 8), usual);
+      final whole = [
+        for (final place in usual)
+          if (place.split(' ')[1] == '1.0') place,
+      ];
+      expect(whole, hasLength(greaterThan(20)));
+      for (final pictures in [0, 1, 3]) {
+        expect(await drawn(BorrowedKits.allTurned(), pictures), whole);
+      }
     });
 
     test('worlds that are not turned keep the old way', () async {

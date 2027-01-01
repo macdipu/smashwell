@@ -223,7 +223,16 @@ void main() {
             math.tan(75 * math.pi / 360) *
             size.height /
             2;
-        expect((ball.dx - tap.dx).abs(), lessThan(8), reason: reason);
+        // A tap far out meets the wall of the shaft before any glass. Instead
+        // of that bounce the ball bends inwards all the way, so it is a little
+        // nearer to the middle by now, and never further out.
+        final isFarOut = (tap.dx / size.width - 0.5).abs() > 0.25;
+        final inwards = (ball.dx - tap.dx) * (size.width / 2 - tap.dx).sign;
+        expect(
+          isFarOut ? inwards : (ball.dx - tap.dx).abs(),
+          isFarOut ? inInclusiveRange(-2, 12) : lessThan(8),
+          reason: reason,
+        );
         expect(
           tap.dy - ball.dy,
           inInclusiveRange(-8, most + 8),
