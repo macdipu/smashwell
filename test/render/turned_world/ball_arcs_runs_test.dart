@@ -76,6 +76,10 @@ class _Worst {
     if (oneIn > 0) expect(most, lessThan(atMost), reason: '$what\n$_places');
   }
 
+  /// None of them may be over [atMost].
+  void checkMost(double atMost) =>
+      expect(most, lessThanOrEqualTo(atMost), reason: '$what\n$_places');
+
   String get _places => ['worst: $worst', ...where].join('\n');
 
   void say() {
@@ -151,9 +155,16 @@ void main() {
     );
   }
 
-  /// Plays [seeds] runs of 25 seconds and checks every ball. [hasLand] says in
-  /// which steps the camera is over land.
-  Future<void> play(int seeds, {bool Function(int step)? hasLand}) async {
+  /// Plays [seeds] runs of 25 seconds, all in world [only] if it is not 0, and
+  /// checks every ball. [hasLand] says in which steps the camera is over land.
+  /// If it [isStrict] there are no rare exceptions.
+  Future<void> play(
+    int seeds, {
+    int first = _first,
+    int only = _onlyWorld,
+    bool isStrict = false,
+    bool Function(int step)? hasLand,
+  }) async {
     final renderer = DryRenderer();
     final land = TurnedPlace(
       renderer,
@@ -186,8 +197,8 @@ void main() {
     final throughDoors = _Worst('through doors', 0);
     final used = <PowerUpKind, int>{};
     var (balls, steps, crossings) = (0, 0, 0);
-    for (var seed = _first; seed < _first + seeds; seed++) {
-      final world = _onlyWorld > 0 ? _onlyWorld : 1 + seed % 24;
+    for (var seed = first; seed < first + seeds; seed++) {
+      final world = only > 0 ? only : 1 + seed % 24;
       final arcs = BallArcs(balance, gameGlass, viewEnd: WellScene.fogEnd);
       final sim =
           gameRuns(
@@ -391,9 +402,10 @@ void main() {
       worst.say();
     }
     // Or this would say nothing.
-    expect(hits.count, greaterThan(50 * seeds));
-    expect(crossings, greaterThan(300 * seeds));
-    if (hasLand == null) {
+    expect(hits.count, greaterThan(seeds > 1 ? 50 * seeds : 20));
+    expect(crossings, greaterThan(seeds > 1 ? 300 * seeds : 100));
+    // The first worlds have no power-ups.
+    if (hasLand == null && only == 0 && seeds > 1) {
       expect(used.keys, containsAll(PowerUpKind.values));
     }
 
@@ -401,6 +413,19 @@ void main() {
     throughGems.check();
     throughDoors.check();
     explosions.check();
+    if (isStrict) {
+      hits.check();
+      expect(fallen.count, 0, reason: fallen._places);
+      sizes.check();
+      // If no way back is clear, a ball is put on its path at once, but only
+      // from this near: what it flies in a step. In 528 runs the worst was
+      // 0.40 m, and 7 of 9.9 million steps were over 0.25 m.
+      bends.checkMost(atHits.limit);
+      // The turn of the arc itself can come on top of that. The worst was
+      // 0.54 m, and 3 of 136,000 steps were over 0.5 m.
+      atHits.checkMost(0.6);
+      return;
+    }
     hits.check(oneIn: 5000, atMost: 2);
     // Rods can begin to swing into the way of a ball that hits nothing by what
     // was known, and has fallen far already.
@@ -414,9 +439,43 @@ void main() {
       lessThanOrEqualTo(2 + hits.count ~/ 1000),
       reason: atHits._places,
     );
+    // No more than any other bend. Runs of some other seeds are over it.
+    atHits.checkMost(1.5);
   }
 
   test('in $_seeds runs', () => play(_seeds), timeout: _patience);
+
+  // The only world that is turned. Nothing in it moves by surprise.
+  test(
+    'in $_seeds runs of world 1, without exceptions',
+    () => play(_seeds, only: 1, isStrict: true),
+    timeout: _patience,
+  );
+
+  test(
+    'in world 1 while land comes and goes, without exceptions',
+    () => play(
+      _seeds ~/ 2,
+      only: 1,
+      isStrict: true,
+      hasLand: (step) => (step ~/ 200).isEven,
+    ),
+    timeout: _patience,
+  );
+
+  // Rods begin to swing when they are hit. A ball that was to fly past them can
+  // then be far beside its path, with no time to come back.
+  // Solve these before a world with rods is turned. World 6 is the first.
+  for (final (seed, world, what) in [
+    (9014, 15, 'jumps 6.4 m in the step before it hits rods'),
+    (40413, 22, 'flies through glass on its way back to hit rods'),
+  ]) {
+    test(
+      'in world $world with seed $seed',
+      () => play(1, first: seed, only: world, isStrict: true),
+      skip: 'NOT MET: a ball $what',
+    );
+  }
 
   test(
     'while land comes and goes, as at the border to another world',

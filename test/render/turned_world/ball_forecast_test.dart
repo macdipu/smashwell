@@ -4,7 +4,9 @@
 // Only one ball is in the air at a time, and what the camera breaks ends a
 // comparison. So nothing changes on its way.
 //
-// --dart-define=RUN_SEEDS=480 plays more runs.
+// --dart-define=RUN_SEEDS=480 plays more runs, and FIRST_SEED other ones.
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/well/ball_forecast.dart';
@@ -13,6 +15,27 @@ import 'package:smashwell_core/smashwell_core.dart';
 import '../../app/runs/game_levels.dart';
 
 const _seeds = int.fromEnvironment('RUN_SEEDS', defaultValue: 96);
+const _first = int.fromEnvironment('FIRST_SEED', defaultValue: 1);
+
+/// How many of a hundred things that are forecast may not be hit then, by
+/// kind, and one more. All others must always be. The forecast makes a ball
+/// 1 cm larger, so this happens where it nearly touches an edge.
+const _mostNotThere = {
+  'flat, broken': 4.0,
+  'gap, broken': 4.0,
+  'rotating': 3.0,
+  'rotating, broken': 4.0,
+  'thick, broken': 4.0,
+  'frosted, broken': 4.0,
+  'iris': 1.5,
+  'gap': 1.0,
+  'gem': 0.5,
+  'circling gem': 0.5,
+  'power-up': 0.5,
+  'iris, broken': 4.0,
+  'door': 1.0,
+  'rods': 12.0,
+};
 
 /// What the forecasts said about one kind of thing.
 class _Tally {
@@ -34,7 +57,13 @@ void main() {
     final builder = gameBuilder(balance);
     final tallies = <String, _Tally>{};
     final wrong = <String>[];
-    for (var seed = 1; seed <= _seeds; seed++) {
+    // How far iris panes were seen open in each step of their rhythm.
+    final rhythm =
+        (balance.beatSeconds(balance.irisOpenBeats + balance.irisClosedBeats) *
+                stepsPerSecond)
+            .round();
+    final openings = List<double?>.filled(rhythm, null);
+    for (var seed = _first; seed < _first + _seeds; seed++) {
       final world = 1 + seed % 24;
       final sim =
           gameRuns(
@@ -99,6 +128,34 @@ void main() {
         return Aim(x: x * more, depth: 1, z: z * more);
       }
 
+      // At the edge of an iris pane that opens or closes when the ball comes
+      // there. Null if none does now, and false if none is near.
+      (bool, Aim?) aimAtIris() {
+        for (final pane in state.panes) {
+          final away = pane.depth - state.cameraDepth;
+          if (pane.type != PaneType.iris || !pane.isWhole || away < 4) continue;
+          if (away > 30) break;
+          final steps =
+              away / physics.ballSpeedRelativeToCamera * stepsPerSecond;
+          double? openIn(int steps) => openings[(state.step + steps) % rhythm];
+          final open = openIn(steps.round());
+          if (open == null || openIn(steps.round() + 1) == open) {
+            return (true, null);
+          }
+          final edge = open + 0.5 * side();
+          final turn = 2 * math.pi * random.nextDouble();
+          return (
+            true,
+            at(
+              pane.x + edge * math.cos(turn),
+              pane.depth,
+              pane.z + edge * math.sin(turn),
+            ),
+          );
+        }
+        return (false, null);
+      }
+
       // Mostly anywhere, and often at doors and iris panes, or there would be
       // too few balls near their edges while they open.
       Aim aim() {
@@ -133,12 +190,25 @@ void main() {
       }
 
       var start = -1;
+      var waited = 0;
       var lastLeft = 0;
       var name = '';
       ({double x, double depth, double z})? move;
       for (var step = 1; step <= 60 * stepsPerSecond; step++) {
+        for (final pane in state.panes) {
+          if (pane.type == PaneType.iris && pane.isWhole) {
+            openings[state.step % rhythm] = pane.opening;
+          }
+        }
         if (!ball.active) {
-          sim.throwBall(aim());
+          final (isNear, atIris) = aimAtIris();
+          // For a while it waits for the right moment.
+          if (isNear && atIris == null && waited++ < rhythm ~/ 2) {
+            sim.step();
+            continue;
+          }
+          waited = 0;
+          sim.throwBall(atIris ?? aim());
           start = -1;
           lastLeft = stepsIn(physics.ballLifeSeconds);
           move = null;
@@ -214,15 +284,11 @@ void main() {
         name = nameOf(forecast.contactId);
       }
     }
-    var (met, missed, notThere) = (0, 0, 0);
     for (final MapEntry(key: name, value: tally) in tallies.entries) {
       debugPrint(
         '$name: ${tally.met} forecast, ${tally.notThere} of them not there, '
         '${tally.missed} missed',
       );
-      met += tally.met;
-      missed += tally.missed;
-      notThere += tally.notThere;
     }
     final all = [
       // No room has one with a heart.
@@ -244,11 +310,16 @@ void main() {
           .fold(0, (sum, one) => sum + one.value.met);
       expect(count, greaterThan(5), reason: kind);
     }
-    // A ball that is not told of something flies through it in the picture. In
-    // 480 runs that was one rod that swung into a ball, of 27,000 things.
-    expect(missed, lessThanOrEqualTo(met ~/ 10000), reason: wrong.join('\n'));
-    // One that is told too much only looks again. The forecast makes a ball a
-    // little larger, so that happens where it nearly touches something.
-    expect(notThere / met, lessThan(0.01), reason: wrong.join('\n'));
+    for (final MapEntry(key: name, value: tally) in tallies.entries) {
+      final reason = '$name\n${wrong.join('\n')}';
+      // A ball that is not told of something flies through it in the picture.
+      // One rod in some hundred swings into a ball from the side.
+      final missed = name == 'rods' ? tally.met ~/ 300 : 0;
+      expect(tally.missed, lessThanOrEqualTo(missed), reason: reason);
+      // One that is told too much only looks again.
+      final share = _mostNotThere[name];
+      final notThere = share == null ? 0 : 1 + tally.met * share ~/ 100;
+      expect(tally.notThere, lessThanOrEqualTo(notThere), reason: reason);
+    }
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
