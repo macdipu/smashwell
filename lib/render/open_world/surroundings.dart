@@ -61,6 +61,8 @@ class Surroundings {
 
   /// The turned worlds near the camera. Only that of the camera is drawn.
   final Map<int, TurnedPlace> _lands = {};
+
+  /// The one whose sun the renderer has now.
   TurnedPlace? _daylightOf;
   double _veil = 0;
   final Allowance _allowance = Allowance();
@@ -400,7 +402,11 @@ class Surroundings {
     _lands.removeWhere((world, land) {
       final gone =
           !_wanted.contains(world) || !identical(_kits.turned(world), land.kit);
-      if (gone) land.remove();
+      if (gone) {
+        land.remove();
+        // Or its kit would stay in memory for the rest of the run.
+        if (identical(land, _daylightOf)) _daylightOf = null;
+      }
       return gone;
     });
     for (final world in _wanted) {

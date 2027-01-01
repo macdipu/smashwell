@@ -40,11 +40,23 @@ void main() {
     day.expectNoFaults();
   }, timeout: const Timeout(Duration(minutes: 10)));
 
+  testWidgets('things behind whole panes in world 1', (tester) async {
+    final day = DayContrast(OpenStage.turned(tester));
+    await day.stage.open();
+    for (final (:room, :into) in calmPlaces) {
+      if (into != 38 && !_scan) continue;
+      await day.measureBehindGlass(world: 1, room: room, into: into);
+    }
+    // Only says what it found.
+    day.expectNoFaults();
+  }, timeout: const Timeout(Duration(minutes: 10)));
+
   // One run that is played, and one in which nobody throws, so that all panes
-  // stay. NOT ALL OF THEM PASS: a pane behind two whole ones can have less than
-  // the limit, and without a throw also one behind a single near one. It is the
-  // same in the approved picture of Blender. See "Known problems" in
-  // docs/architecture.md. So the test holds the limit only where it is met now.
+  // stay. NOT ALL OF THEM PASS, which is an open breach of docs/style.md: a pane
+  // behind one that is near can have less than the limit, and most behind two
+  // or three have. It is the same in the approved picture of Blender. See
+  // "Known problems" in docs/architecture.md. So the test holds the limit only
+  // where it is met now, and prints the rest.
   for (final plays in [true, if (_scan) false]) {
     testWidgets(
       'real panes of world 1 stand out in ${plays ? 'a played' : 'an idle'} '

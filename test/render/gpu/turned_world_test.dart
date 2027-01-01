@@ -14,6 +14,7 @@ import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../app/runs/game_levels.dart';
+import '../open_world/kits.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 import 'harness.dart';
@@ -146,6 +147,8 @@ void main() {
         '${(shimmer * 100).toStringAsFixed(3)}%',
       );
       expect(most.share, lessThan(0.002));
+      // What goes on and off in every step is no jump, but far more than edges.
+      expect(shimmer, lessThan(0.006));
     });
   }
 
@@ -258,6 +261,86 @@ void main() {
       triangles: 3 * faces(0) + faces(1) + faces(2),
     ));
   });
+
+  // The veil that Surroundings asks for, in real pixels: over sky, land, walls
+  // and halos, but not over things of play.
+  for (final (name, source) in [
+    ('an open world', BorrowedKits.ofGame()),
+    ('a walled one', BorrowedKits(const {}, turned: TurnedStyle.made)),
+  ]) {
+    testWidgets('a veil hides the change to $name', (tester) async {
+      final stage = TurnedStage(
+        tester,
+        size: const Size(180, 390),
+        source: source,
+      );
+      await stage.open();
+      final speed = stage.balance.worldSpeed(1);
+      final next = stage.balance.worldSpeed(2);
+      FakeState place(int world, int room, double into) => at(1000 + into)
+        ..world = world
+        ..room = room
+        ..roomStartDepth = 1000
+        ..roomEndDepth = 1138;
+      Future<ByteData> show(FakeState state, {bool gem = false}) async {
+        if (gem) {
+          state.gems.add(FakeGem(id: 1, depth: state.cameraDepth + 9));
+        }
+        await tester.runAsync(() async {
+          stage.scene.draw(state, 1);
+          await stage.kits.allSettled();
+          for (var i = 0; i < 40; i++) {
+            stage.kits.uploadOne(stage.renderer);
+          }
+          stage.kits.forgetFailures();
+          stage.scene.draw(state, 1);
+        });
+        return await stage.picture();
+      }
+
+      final haze = TurnedStyle.snowVillage.haze;
+      final wanted = [
+        for (final part in [haze.r, haze.g, haze.b]) (part * 255).round(),
+      ];
+      // How far the picture is from the haze: on average, and at the worst
+      // pixel.
+      ({double mean, int most}) far(ByteData image) {
+        var (sum, most) = (0, 0);
+        for (var y = 0; y < stage.height; y++) {
+          for (var x = 0; x < stage.width; x++) {
+            final p = pixel(image, x, y, stage.width);
+            var far = 0;
+            for (var c = 0; c < 3; c++) {
+              far = math.max(far, (p[c] - wanted[c]).abs());
+            }
+            sum += far;
+            most = math.max(most, far);
+          }
+        }
+        return (mean: sum / stage.width / stage.height, most: most);
+      }
+
+      final clear = far(await show(place(1, 6, 138 - 3.5 * speed)));
+      final half = far(await show(place(1, 6, 138 - 1.5 * speed)));
+      final last = far(await show(place(1, 6, 138 - 0.001)));
+      final first = far(await show(place(2, 1, 0.001)));
+      final after = far(await show(place(2, 1, 3.5 * next)));
+      debugPrint(
+        'far from the haze: $clear, half closed $half, at the border $last and '
+        '$first, open again $after',
+      );
+      expect(clear.mean, greaterThan(30));
+      expect(half.mean, inInclusiveRange(0.3 * clear.mean, 0.7 * clear.mean));
+      expect(last.most, lessThan(4));
+      expect(first.most, lessThan(4));
+      expect(after.mean, greaterThan(30));
+      // A gem is as clear as ever.
+      expect(
+        far(await show(place(1, 6, 138 - 0.001), gem: true)).most,
+        greaterThan(100),
+      );
+    });
+  }
 
   testWidgets('a run goes from world 1 into world 2 while its kit loads', (
     tester,

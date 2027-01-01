@@ -165,67 +165,119 @@ class DayContrast {
       _need('glass at ${away.round()} m', least, 'glassInPicture', where);
     }
 
+    for (final away in [7.0, 15.0, 30.0]) {
+      await _measureThings(state, away, where);
+    }
+  }
+
+  /// Things behind whole panes: one 2 m before them, or that and others 5 m
+  /// apart, as in real rooms. NO RULE SAYS HOW WELL THEY MUST STAND OUT THERE,
+  /// so they are only written down.
+  Future<void> measureBehindGlass({
+    required int world,
+    required int room,
+    required double into,
+  }) async {
+    stage.lookClosely();
+    final (:start, :length) = roomOf(stage, world, room);
+    final where = 'world $world, room $room, ${into.toStringAsFixed(1)} m in';
+    for (final (away, panes) in [
+      (7.0, [5.0]),
+      (15.0, [5.0, 10.0]),
+      (30.0, [5.0, 10.0, 15.0]),
+    ]) {
+      FakeState state() {
+        final state = openState(
+          world: world,
+          room: room,
+          start: start,
+          depth: length,
+          into: into,
+        );
+        for (final (i, pane) in panes.indexed) {
+          state.panes.add(FakePane(id: 1 + i, depth: state.cameraDepth + pane));
+        }
+        return state;
+      }
+
+      await _measureThings(state, away, where, behind: panes.length);
+    }
+  }
+
+  /// All things [away] metres from the camera. Those [behind] panes, which the
+  /// [state] has, need to reach no limit.
+  Future<void> _measureThings(
+    FakeState Function() state,
+    double away,
+    String where, {
+    int behind = 0,
+  }) async {
+    Future<_Picture> draw(void Function(FakeState state) put) async {
+      final now = state();
+      put(now);
+      return _Picture(await stage.draw(now));
+    }
+
+    final at = behind == 0
+        ? 'at ${away.round()} m'
+        : 'at ${away.round()} m behind $behind panes';
+    void judge(String what, double value, String limit) => behind == 0
+        ? _need(what, value, limit, where)
+        : _keep(what, value, where);
     final empty = await draw((_) {});
     const names = [...GemKind.values, ...PowerUpKind.values];
-    for (final away in [7.0, 15.0, 30.0]) {
-      // Nine places. All kinds together, each three times over the turns, or
-      // it would take hours.
-      for (var turn = 0; turn < 3; turn++) {
-        final kinds = <(double, double, Object)>[
-          for (var i = 0; i < 9; i++)
-            (
-              (i % 3 - 1) * 1.4,
-              (i ~/ 3 - 1) * 1.4,
-              names[(i + 2 * turn + i ~/ 3) % names.length],
-            ),
-        ];
-        final image = await draw((state) {
-          for (final (i, (x, z, kind)) in kinds.indexed) {
-            final depth = state.cameraDepth + away;
-            if (kind is GemKind) {
-              state.gems.add(
-                FakeGem(id: 1 + i, depth: depth, x: x, z: z, kind: kind),
-              );
-            } else if (state.powerUps.length < 4) {
-              state.powerUps.add(
-                FakePowerUp(
-                  id: 1 + i,
-                  depth: depth,
-                  x: x,
-                  z: z,
-                  kind: kind as PowerUpKind,
-                ),
-              );
-            }
-          }
-        });
-        for (final (x, z, kind) in kinds) {
-          final spot = _spot(image, empty, x, z, away, radius: 0.42);
-          if (spot == null) continue;
-          final name = '${(kind as Enum).name} at ${away.round()} m';
+    // Nine places. All kinds together, each three times over the turns, or
+    // it would take hours.
+    for (var turn = 0; turn < 3; turn++) {
+      final kinds = <(double, double, Object)>[
+        for (var i = 0; i < 9; i++)
+          (
+            (i % 3 - 1) * 1.4,
+            (i ~/ 3 - 1) * 1.4,
+            names[(i + 2 * turn + i ~/ 3) % names.length],
+          ),
+      ];
+      final image = await draw((state) {
+        for (final (i, (x, z, kind)) in kinds.indexed) {
+          final depth = state.cameraDepth + away;
           if (kind is GemKind) {
-            _need('$name, body', spot.body, 'gems', where);
-            if (spot.body < _limit('rimBelow')) {
-              _need('$name, rim', spot.rim, 'rim', where);
-            }
-          } else {
-            _need(name, spot.clear, 'powerUps', where);
+            state.gems.add(
+              FakeGem(id: 1 + i, depth: depth, x: x, z: z, kind: kind),
+            );
+          } else if (state.powerUps.length < 4) {
+            state.powerUps.add(
+              FakePowerUp(
+                id: 1 + i,
+                depth: depth,
+                x: x,
+                z: z,
+                kind: kind as PowerUpKind,
+              ),
+            );
           }
+        }
+      });
+      for (final (x, z, kind) in kinds) {
+        final spot = _spot(image, empty, x, z, away, radius: 0.42);
+        if (spot == null) continue;
+        final name = '${(kind as Enum).name} $at';
+        if (kind is GemKind) {
+          judge('$name, body', spot.body, 'gems');
+          if (spot.body < _limit('rimBelow')) {
+            judge('$name, rim', spot.rim, 'rim');
+          }
+        } else {
+          judge(name, spot.clear, 'powerUps');
         }
       }
-      for (final isFree in [false, true]) {
-        final thrown = _withBalls(state(), away, isFree: isFree);
-        final image = _Picture(await stage.draw(thrown));
-        for (final ball in thrown.balls.where((ball) => ball.active)) {
-          final spot = _spot(image, empty, ball.x, ball.z, away, radius: 0.15)!;
-          final name = isFree ? 'free ball' : 'ball';
-          _need(
-            '$name at ${away.round()} m',
-            spot.clear,
-            isFree ? 'freeBall' : 'ball',
-            where,
-          );
-        }
+    }
+    for (final isFree in [false, true]) {
+      final thrown = _withBalls(state(), away, isFree: isFree);
+      final image = _Picture(await stage.draw(thrown));
+      for (final ball in thrown.balls.where((ball) => ball.active)) {
+        final spot = _spot(image, empty, ball.x, ball.z, away, radius: 0.15)!;
+        final name = isFree ? 'free ball' : 'ball';
+        judge('$name $at', spot.clear, isFree ? 'freeBall' : 'ball');
       }
     }
   }

@@ -94,11 +94,11 @@ void main() {
     if (kits == null) return;
     // On a busy PC a kit takes longer. Until then only haze is shown.
     final watch = Stopwatch()..start();
-    while (!kits.isReady(sim.state.world) &&
-        watch.elapsed < KitLibrary.loadLimit) {
+    bool isHere() => kits.turned(sim.state.world) != null;
+    while (!isHere() && watch.elapsed < KitLibrary.loadLimit) {
       await wait(20);
     }
-    expect(kits.isReady(sim.state.world), isTrue);
+    expect(isHere(), isTrue);
     // Lets the view hear of it.
     await wait(20);
   }

@@ -320,7 +320,27 @@ If a phone is too slow, effects go first, then weather, then pieces far up the s
 
 ### Known problems
 
-- **Glass behind glass.** Glass, gems, balls and power-ups pass the limits of `daylight` in all rooms of world 1, alone and with two panes as far apart as in the picture of the style. The pane that comes next always has 0.392 or more, where 0.25 is needed. But levels also have whole panes only 5 m apart, and the bodies and white stripes of near ones lie over the rims behind them. In a played run, 2 of 48 panes had 0.246 and just under 0.250, both behind two others. In a run in which nobody throws, 77 of 128 panes behind others have too little somewhere, and the least is 0.124. Blender shows the same for the same panes (0.164 to 0.202 where a whole pane is 3 m away), so the engine draws the approved look, and the look needs a decision. `day_contrast_test.dart` holds the limit for panes behind none or one, and prints the rest. `--dart-define=DAY_SCAN=true` measures more.
+- **Glass behind glass is an open breach of the style.** "In a finished picture" in `docs/style.md` asks 0.25 of the rim of every pane up to 34 m away. World 1 does not keep that for panes behind other whole panes. The rule stands, and the owner decides what changes. Measured in a run with the seed 7:
+
+  | Whole panes before it | Played run: too faint, least | Nobody throws: too faint, least |
+  | --- | --- | --- |
+  | None | 0 of 37, 0.392 | 0 of 64, 0.392 |
+  | 1 | 0 of 9, 0.291 | 32 of 74, 0.191 (8.1 m away, the pane before it 2.6 m) |
+  | 2 | 2 of 2, 0.246 | 33 of 42, 0.135 |
+  | 3 | none seen | 12 of 12, 0.124 |
+
+  One pane before it is enough if that one is near. Levels have whole panes only 5 m apart, and the bodies and white stripes of the near ones lie over the rims behind them. Blender shows the same for such panes (0.164 to 0.202 behind one that is 3 m away), so the engine draws the approved look. `day_contrast_test.dart` holds the limit for the next pane, and in the played run also for panes behind one. It prints the rest. `--dart-define=DAY_SCAN=true` measures more places and the run in which nobody throws.
+- **Gems, balls and power-ups behind glass.** In all rooms of world 1 they pass the limits of `daylight` with nothing before them. Behind whole panes they have less, and no rule says how much they need there. The test prints it. The least in six places, one in each room:
+
+  | | 7 m away, pane at 5 m | 15 m, panes at 5 and 10 m | 30 m, panes at 5, 10 and 15 m | Limit in the open |
+  | --- | --- | --- | --- | --- |
+  | Ball | 0.242 | 0.163 | 0.214 | 0.3 |
+  | Free ball | 0.260 | 0.195 | 0.235 | 0.3 |
+  | Burst | 0.218 | 0.214 | 0.231 | 0.25 |
+  | Rain | 0.385 | 0.320 | 0.238 | 0.25 |
+  | Feather | 0.376 | 0.300 | 0.214 | 0.25 |
+  | Gem, faintest body | 0.147 | 0.120 | 0.132 | 0.1 |
+  | Gem, faintest rim where the body is under 0.15 | 0.345 | 0.304 | 0.301 | 0.35 |
 - **Six panes in a row** no longer look like a tube, because land and sky are around them. But their round rims still lie inside each other, and that comes from the rules.
 - **Haze at 520 m**, as in the table of `docs/style.md`, does not work with this land. Its pieces repeat too soon, so new copies would appear in front of the haze. `TurnedKit` refuses such a kit, and the world is walled. 240 m is in use.
 - At a slope of 10 degrees a wide empty band of haze lies between the ground and the mountains.

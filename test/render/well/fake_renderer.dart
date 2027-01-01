@@ -150,11 +150,18 @@ class FakeRenderer implements SceneRenderer {
     SceneModel model,
     SceneLook look, {
     int copies = 1,
-  }) => List.generate(
-    // Every broken pane here has 22 shards.
-    model.partNames.isEmpty ? 22 : model.partNames.length,
-    (_) => FakePart(),
-  );
+  }) {
+    final added = List.generate(
+      // Every broken pane here has 22 shards.
+      model.partNames.isEmpty ? 22 : model.partNames.length,
+      (_) => FakePart()..show(model, look),
+    );
+    batched.addAll(added);
+    return added;
+  }
+
+  /// The parts that share a draw call, each with its look.
+  final List<FakePart> batched = [];
   @override
   List<SceneSlot> addSlots(int count, SceneModel model, SceneLook look) =>
       _keep(List.generate(count, (_) => FakePart()..show(model, look)));
