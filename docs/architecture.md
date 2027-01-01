@@ -277,7 +277,7 @@ The code is in `lib/render/turned_world/`:
 
 By the rules a ball flies straight to where the player tapped. Over turned land it is drawn beside that path, so that it falls to the ground. `BallArcs` in `lib/render/well/` works out the offset. It reads the game state and changes nothing, so aim, hits and rooms are those of the rules.
 
-`BallForecast` looks ahead along the real path once a throw, and again after each hit and when something breaks that changes the way of a ball. It knows panes with their holes and their turning, gems, power-ups, doors, rods, wind and the wall of the shaft. What it finds decides how the ball is drawn:
+`BallForecast` looks ahead along the real path when a way is chosen. It knows panes with their holes and their turning, gems, power-ups, doors, rods, wind and the wall of the shaft. It has its own copy of these rules, so `ball_forecast_test.dart` compares it with what the rules then do. What it finds decides how the ball is drawn:
 
 | The ball | In the picture |
 | --- | --- |
@@ -286,8 +286,10 @@ By the rules a ball flies straight to where the player tapped. Over turned land 
 | hits nothing in view | falls until it touches the ground, and is gone. If it flies through a hole first, it falls after that |
 
 - **Numbers:** `ballGravity` 18 m/s² and `mostRise` 0.2 in `TurnedStyle`. A far target would need a high throw, so the arc is flatter there: a ball is thrown at most 0.2 m higher for each metre ahead. These are values of the picture, not of the balance.
-- **Near glass:** an arc gets lower, down to none, if the drawn ball would touch something that the real one does not. Balls of one throw all rise by the same.
-- **A wrong forecast** is made up for over at most 24 steps and by no more than 0.25 m a step, half of what the ball flies. So no ball jumps.
+- **Nodes:** a way is chosen where the ball is on its real path, and comes back to it just before the next hit. So most of what other balls break changes nothing: a hole for the real ball is one for the drawn ball too.
+- **Nothing in the way:** each way is tested against all glass that stands, gems, doors and rods. If an arc would touch something, it gets lower, down to none. On its real path a ball is always clear. Balls of one throw all rise by the same.
+- **Changes on the way:** a ball looks again in the middle of its way only if glass stops turning or opening there, rods begin to swing or break, a door opens, or another ball hits what it flies to. At most two balls do so in one step. The others wait their turn, unless the thing is nearer than 10 m or the way ends within 12 steps.
+- **No jumps:** a ball comes back to its path by no more than 0.25 m a step, half of what it flies. Only if something new is too near for that does it turn harder, because the hit comes first. A ball that has fallen far goes on falling then. `ball_arcs_runs_test.dart` has the limits and how often they may be passed.
 - **Frames:** the offset is worked out once a step and mixed between steps like the ball itself. Memory is used only when a way is chosen, not in every frame.
 - **Borders:** a new arc needs land around the camera. One that began over land ends as it began.
 - Worlds that are not turned draw balls on their real path, as before. Without `TURNED=true` there is no `BallArcs`.

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:smashwell/render/turned_world/turned_place.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/ball_forecast.dart';
 
 import 'package:smashwell_core/smashwell_core.dart';
@@ -18,14 +19,23 @@ import 'package:smashwell_core/smashwell_core.dart';
 ///   see here, flies in one high arc instead, if that bends down.
 /// - One that hits nothing in view falls until it reaches the ground.
 ///
-/// If the forecast was wrong, the offset goes back to nothing in a few steps.
-/// An arc ends as it began, also if the camera leaves the land. Only new ones
+/// A way is chosen only where the ball is on its real path, and it comes back
+/// to it just before the next hit. So nothing has to change when others break
+/// things: a hole that the real ball flies through is a hole for the drawn one
+/// too. Each way is tested against all glass, gems and the rest, and if none is
+/// clear the ball stays on its real path. Only glass that stops to turn or
+/// open, rods that begin to swing and doors that open can change a way in the
+/// middle.
+///
+/// A way ends as it began, also if the camera leaves the land. Only new ones
 /// need land.
 class BallArcs {
   BallArcs(Balance balance, List<ShardLayout> glass, {required this._viewEnd})
     : _radius = balance.physics.ballRadius,
       _ballGravity = balance.physics.ballGravity,
+      _windPush = balance.windPush,
       _ahead = BallForecast(balance, glass),
+      _spare = _Arc(BallForecast(balance, const [])),
       _arcs = [
         for (var i = 0; i < maxLiveBalls; i++)
           _Arc(BallForecast(balance, glass)),
@@ -37,19 +47,30 @@ class BallArcs {
 
   /// That of the rules, along the flight.
   final double _ballGravity;
+  final double _windPush;
 
   /// A second look ahead, for when something broke. It changes places with that
   /// of a ball if it finds another end.
   BallForecast _ahead;
   final List<_Arc> _arcs;
+
+  /// Keeps a way while another one is tried.
+  final _Arc _spare;
   int _step = -1;
 
-  /// The offset moves by no more than this in one step to make up for a wrong
-  /// forecast: half of what the ball itself flies.
-  static const mostCatchUp = 0.25;
+  /// How deep rods are that were hit in the last step, and in the one before.
+  final List<double> _hitRods = [];
+  final List<double> _swinging = [];
 
-  /// Steps in which it is made up for, if there is time.
-  static const _blendSteps = 24;
+  /// Steps over which the speed of the way before is made up for. The first
+  /// that leads past everything is taken. What is left at a hit is no more.
+  static const _blends = [24, 12, 6, 3, 1];
+
+  /// The same for one that is far beside its path. It may also take longer.
+  static const _farBlends = [24, 36, 48, 72, 12];
+
+  /// Steps on the real path before a fall is tried again that was not clear.
+  static const _staySteps = 12;
 
   /// Steps over which a ball fades that ends before it reaches the ground.
   static const _fadeSteps = 12;
@@ -60,6 +81,7 @@ class BallArcs {
 
   void clear() {
     _step = -1;
+    _hitRods.clear();
     for (final arc in _arcs) {
       arc.id = -1;
     }
@@ -82,13 +104,19 @@ class BallArcs {
   void afterStep(GameState state, List<GameEvent> events, TurnedPlace? land) {
     if (state.step == _step) return;
     _step = state.step;
-    var changed = false;
-    for (var i = 0; i < events.length && !changed; i++) {
-      changed = switch (events[i]) {
-        PaneBroken() || GemBroken() || PowerUpCollected() => true,
-        PaneCracked(:final type) => type == null,
-        _ => false,
-      };
+    // Rods begin to swing in the step after they were hit.
+    _looks = 0;
+    _swinging
+      ..clear()
+      ..addAll(_hitRods);
+    _hitRods.clear();
+    var moved = _swinging.isNotEmpty;
+    for (var i = 0; i < events.length; i++) {
+      final event = events[i];
+      if (_movesGlass(event)) moved = true;
+      if (event is PaneCracked && event.type == null) {
+        _hitRods.add(event.depth);
+      }
     }
     for (var i = 0; i < maxLiveBalls; i++) {
       final ball = state.balls[i];
@@ -98,11 +126,32 @@ class BallArcs {
       } else if (ball.id != arc.id) {
         arc.begin(ball, _step);
       } else {
-        _follow(state, ball, arc, land, changed: changed);
+        _follow(state, ball, arc, land, events, moved: moved);
         arc.note(ball);
       }
     }
     _keepTogether(state);
+  }
+
+  /// Whether something will not be where it was expected, since this happened.
+  static bool _movesGlass(GameEvent event) => switch (event) {
+    PaneBroken(:final type) =>
+      type == null || type == PaneType.rotating || type == PaneType.iris,
+    _ => false,
+  };
+
+  /// Whether something happened to what has this number.
+  static bool _isHit(List<GameEvent> events, int id) {
+    for (var i = 0; i < events.length; i++) {
+      final hit = switch (events[i]) {
+        PaneBroken(:final paneId) || PaneCracked(:final paneId) => paneId,
+        GemBroken(:final gemId) => gemId,
+        PowerUpCollected(:final powerUpId) => powerUpId,
+        _ => -1,
+      };
+      if (hit == id) return true;
+    }
+    return false;
   }
 
   /// Balls of one throw can have different ends, if one of them goes through a
@@ -128,7 +177,8 @@ class BallArcs {
       arc.id >= 0 &&
       arc.born == _step - 1 &&
       arc.start == _step &&
-      arc.hits &&
+      !arc.falls &&
+      !arc.endsAtWall &&
       !arc.isStraight &&
       arc.strength * arc.rising > 0;
 
@@ -136,17 +186,23 @@ class BallArcs {
     GameState state,
     BallState ball,
     _Arc arc,
-    TurnedPlace? land, {
-    required bool changed,
+    TurnedPlace? land,
+    List<GameEvent> events, {
+    required bool moved,
   }) {
     final path = arc.path;
     final n = _step - arc.start;
     arc.keep();
     if (arc.isGone) return;
     if (arc.isWaiting) {
-      // It flew freely since the last step, so now its speed is known.
-      arc.isWaiting = false;
-      _plan(state, ball, arc, land, isNew: arc.isOnPath);
+      // On its path nothing can be in its way, so it can stay there longer.
+      final canStay = arc.isOnPath && _step > arc.born + 1 && _isBusy;
+      if (arc.knowsSpeed(ball, _ballGravity, _windPush) && !canStay) {
+        arc.isWaiting = false;
+        _plan(state, ball, arc, land, isNew: arc.isOnPath);
+      } else {
+        arc.isOnPath ? arc.setTo(0, 0, 0) : arc.flyOn(ball);
+      }
       return;
     }
     if (arc.falls && n >= arc.end) {
@@ -159,75 +215,153 @@ class BallArcs {
         (ball.x - path.x(n)).abs() < _same &&
         (ball.depth - path.depth(n)).abs() < _same &&
         (ball.z - path.z(n)).abs() < _same;
-    if (arc.hits && n == arc.end + 1) {
-      // The step of the hit. Glass may have been touched only in the forecast.
-      if (isAsForecast) {
-        // At a wall it may leave its path another way than it came.
-        final isNew = arc.endsAtWall && arc.isOnPath;
-        _ahead.look(
-          state,
-          ball,
-          arc.born + path.most - _step,
-          before: path,
-          gone: n,
-        );
-        arc.path = _ahead;
-        _ahead = path;
-        _plan(state, ball, arc, land, isNew: isNew, looked: true);
-      } else {
-        // Anything left over from a wrong forecast is made up for after it.
-        final isOnPath = arc.isOnPath;
-        arc.isWaiting = true;
-        isOnPath ? arc.setTo(0, 0, 0) : arc.flyOn(ball);
-      }
+    final isAtEnd = n == arc.end + 1;
+    // A hit late in a step changes the place only in the next one.
+    final isHit =
+        !isAsForecast ||
+        isAtEnd && n == path.contactStep && _isHit(events, path.contactId);
+    // What the real one does is mostly no matter any more if it falls.
+    if (isHit && !arc.falls) {
+      // Not expected if it is not at the end. Then it flies on as it did.
+      isAtEnd || arc.isOnPath ? arc.setTo(0, 0, 0) : arc.flyOn(ball);
+      arc.wait(ball);
       return;
     }
-    if (!isAsForecast) {
-      // Flies on as it did for one step, until its speed is known.
-      arc
-        ..isWaiting = true
-        ..flyOn(ball);
+    if (isAtEnd) {
+      _lookAgain(state, ball, arc, n);
+      // At a wall it leaves its path another way than it came.
+      _plan(state, ball, arc, land, isNew: arc.endsAtWall, looked: true);
       return;
     }
-    if (changed) {
-      _ahead.look(
-        state,
-        ball,
-        arc.born + path.most - _step,
-        before: path,
-        gone: n,
-      );
-      if (!_endsAlike(path, n, _ahead)) {
-        arc.path = _ahead;
-        _ahead = path;
-        _plan(state, ball, arc, land, isNew: false, looked: true);
+    if (arc.isStraight && !arc.falls && _isHit(events, path.contactId)) {
+      // Another ball was there first. The way of the real one is so different
+      // that it is better not to wait for the end.
+      arc.isTargetHit = arc.mustLook = true;
+    }
+    final away = moved ? _awayFrom(state, arc, events, n) : double.infinity;
+    if (away < double.infinity) arc.mustLook = true;
+    if (arc.mustLook && isAsForecast) {
+      final isSoon = away < _soonAway || arc.end - n < _soonSteps;
+      if (isSoon || !_isBusy) {
+        _reconsider(state, ball, arc, land, n);
         return;
       }
     }
     _place(arc, ball, n);
   }
 
+  /// A ball that is in the middle of its way chooses another one, if something
+  /// changed and the old one is not as good any more.
+  void _reconsider(
+    GameState state,
+    BallState ball,
+    _Arc arc,
+    TurnedPlace? land,
+    int n,
+  ) {
+    final path = arc.path;
+    final isClear = _isClearAfter(state, arc, path, n);
+    _lookAgain(state, ball, arc, n);
+    final now = arc.path;
+    final isSame = _endsAlike(path, n, now) && !arc.isTargetHit;
+    arc.isTargetHit = arc.mustLook = false;
+    if (arc.falls || !isClear || !isSame) {
+      _spare.takeWay(arc);
+      final left = arc.end - n;
+      // It would hit something before, or not live so long.
+      final isWrong =
+          !arc.falls &&
+          (now.contactStep > 0 && now.contactStep <= left || left >= now.steps);
+      final isBetter = _plan(
+        state,
+        ball,
+        arc,
+        land,
+        isNew: false,
+        looked: true,
+      );
+      // One that fell far already goes on falling, if there is not enough time
+      // for it to come back before a hit.
+      final canTake =
+          !_spare.falls || (arc.falls ? !isClear : arc.comesBackInTime);
+      if (canTake && (isBetter || !isClear) || isWrong) return;
+      // The old way is better, and ends where nothing is any more.
+      arc.takeWay(_spare);
+    }
+    _ahead = now;
+    arc.path = path;
+    _place(arc, ball, n);
+  }
+
+  /// Ways that are chosen in one step, but for those that cannot wait. With
+  /// many balls in the air, one pane that breaks can change the way of all.
+  static const _mostLooks = 2;
+  int _looks = 0;
+  bool get _isBusy => _looks >= _mostLooks;
+
+  /// What is nearer than this, in metres or steps, cannot wait.
+  static const _soonAway = 10.0;
+  static const _soonSteps = 12;
+
+  /// Looks ahead from step [n] of the path, on which nothing was hit.
+  void _lookAgain(GameState state, BallState ball, _Arc arc, int n) {
+    final path = arc.path;
+    final left = arc.born + path.most - _step;
+    _ahead.look(state, ball, left, before: path, gone: n);
+    arc.path = _ahead;
+    _ahead = path;
+  }
+
   static const _same = 1e-6;
+
+  /// How far away the next thing is that one of the [events] moved and that is
+  /// on the way after step [n]. Infinite if there is none.
+  double _awayFrom(GameState state, _Arc arc, List<GameEvent> events, int n) {
+    final path = arc.path;
+    final now = path.depth(n);
+    var end = path.depth(math.min(path.steps, arc.end + 1));
+    if (arc.falls) {
+      end = math.max(
+        end,
+        arc.drawnDepth(arc.groundStep > 0 ? arc.groundStep : arc.end),
+      );
+    }
+    final (from, to) = (math.min(now, end) - 2, math.max(now, end) + 2);
+    var least = double.infinity;
+    void offer(double depth) {
+      if (depth > from && depth < to) {
+        least = math.min(least, (depth - now).abs());
+      }
+    }
+
+    _swinging.forEach(offer);
+    for (var i = 0; i < events.length; i++) {
+      if (events[i] case PaneBroken(:final paneId, :final type, :final depth)
+          when _movesGlass(events[i])) {
+        offer(depth);
+        if (type != null) continue;
+        // A door is behind its button.
+        for (final door in state.doors) {
+          if (door.id == paneId) offer(door.depth);
+        }
+      }
+    }
+    return least;
+  }
 
   /// Whether [now] says the same about the rest of a path as what was known
   /// [gone] steps ago.
   static bool _endsAlike(BallForecast before, int gone, BallForecast now) {
-    if (before.contactId != now.contactId) return false;
-    if (now.contactStep >= 0 && before.contactStep != now.contactStep + gone) {
-      return false;
-    }
-    final wall = now.wallStep < 0 ? -1 : now.wallStep + gone;
-    if ((before.wallStep <= gone ? -1 : before.wallStep) != wall) return false;
-    var left = 0;
-    for (var i = 0; i < before.passes.length; i++) {
-      if (before.passes[i] > gone) left++;
-    }
-    return left == now.passes.length;
+    int left(int step) => step <= gone ? -1 : step - gone;
+    return left(before.contactStep) == now.contactStep &&
+        before.contactId == now.contactId &&
+        left(before.wallStep) == now.wallStep;
   }
 
   /// Chooses the way from here. A ball that [isNew] is on its path and may
-  /// leave it in any direction. Any other goes on as it flew.
-  void _plan(
+  /// leave it in any direction. Any other goes on as it flew. False if that
+  /// leads through something.
+  bool _plan(
     GameState state,
     BallState ball,
     _Arc arc,
@@ -236,12 +370,15 @@ class BallArcs {
     bool looked = false,
   }) {
     final path = arc.path;
+    _looks++;
+    arc.isTargetHit = arc.mustLook = false;
     if (!looked) path.look(state, ball, arc.born + path.most - _step);
+    final contact = path.contactStep;
     arc
       ..start = _step
-      ..hits = false
+      ..falls = false
       ..endsAtWall = false
-      ..end = path.steps
+      ..end = contact > 0 ? contact - 1 : path.steps
       ..isStraight = false
       ..isOnRules = false
       ..strength = 0
@@ -251,14 +388,9 @@ class BallArcs {
     if (land == null) {
       arc
         ..isOnRules = isNew
-        ..blendOver(_blendSteps);
-      if (path.contactStep > 0) {
-        arc
-          ..hits = true
-          ..end = path.contactStep - 1;
-      }
+        ..blendOver(math.min(_blends.first, arc.end));
       _place(arc, ball, 0);
-      return;
+      return true;
     }
     arc
       ..downAlong = land.down.along
@@ -266,20 +398,45 @@ class BallArcs {
       ..ax = 0
       ..az = 0
       ..aDepth = 0;
-    final style = land.style;
-    final contact = path.contactStep;
+    final TurnedStyle(:ballGravity, :mostRise) = land.style;
     final camera =
         state.cameraDepth + state.fallSpeed * contact / stepsPerSecond;
     final isSeen = contact > 0 && path.contactDepth - camera < _viewEnd;
+    var isClear = true;
     if (!isSeen) {
-      _planFall(state, arc, land);
+      isClear = _planFall(state, arc, land) || _stay(state, arc);
+    } else if (!isNew && _planLob(state, arc, ballGravity, mostRise)) {
+      // Goes on to there as it flew.
+    } else if (!isNew && !arc.isNear) {
+      // Too far beside its path to follow every bounce of it.
+      isClear = _planArc(state, arc, contact, 0, 0);
     } else if (path.wallStep < 0) {
-      _planArc(state, arc, contact, style.ballGravity, style.mostRise);
-    } else if (!_planLob(state, arc, style.ballGravity, style.mostRise)) {
+      isClear = _planArc(state, arc, contact, ballGravity, mostRise);
+    } else if (!isNew || !_planLob(state, arc, ballGravity, mostRise)) {
       arc.endsAtWall = true;
-      _planArc(state, arc, path.wallStep, style.ballGravity, style.mostRise);
+      isClear = _planArc(state, arc, path.wallStep, ballGravity, mostRise);
     }
     _place(arc, ball, 0);
+    return isClear;
+  }
+
+  /// For a few steps on its real path, where nothing can be in its way.
+  bool _stay(GameState state, _Arc arc) {
+    final path = arc.path;
+    arc
+      ..isStraight = false
+      ..falls = false
+      ..rising = 0
+      ..end = math.min(
+        arc.isNear ? _staySteps : _blends.first,
+        path.contactStep > 0 ? path.contactStep - 1 : path.steps,
+      );
+    if (arc.isNear && path.wallStep > 0 && path.wallStep <= arc.end) {
+      arc
+        ..end = path.wallStep - 1
+        ..endsAtWall = true;
+    }
+    return _bend(state, arc, 0);
   }
 
   /// How strongly it falls in an arc of so many steps: with [gravity], or less
@@ -302,7 +459,7 @@ class BallArcs {
   static const _shares = [1.0, 0.75, 0.5, 0.25, 0.0];
 
   /// An arc to the last step before a hit in step [hit].
-  void _planArc(
+  bool _planArc(
     GameState state,
     _Arc arc,
     int hit,
@@ -310,62 +467,102 @@ class BallArcs {
     double mostRise,
   ) {
     arc
-      ..hits = true
       ..isStraight = false
       ..end = hit - 1
       ..rising = hit - 1;
-    _bend(state, arc, _strength(state, arc, arc.end, gravity, mostRise));
+    return _bend(state, arc, _strength(state, arc, arc.end, gravity, mostRise));
   }
 
-  /// Gives an arc the strength [most], or less if it would touch something.
-  void _bend(GameState state, _Arc arc, double most) {
-    for (final share in _shares) {
-      arc
-        ..strength = most * share
-        ..blendOver(math.min(_blendSteps, arc.end));
-      if (_isClear(state, arc, arc.end)) return;
+  /// Gives an arc the strength [most], or less if it would touch something. At
+  /// its end it is always on its path, and with nothing left over from the way
+  /// before it can also be there all the time. False if nothing is clear.
+  bool _bend(GameState state, _Arc arc, double most) {
+    // No curve is softer in so few steps than one bend.
+    if (arc.end < 6 && arc.isNear) arc.dropRest();
+    var longest = 0;
+    final blends = arc.isNear ? _blends : _farBlends;
+    for (var i = 0; i < blends.length; i++) {
+      final least = math.max(blends[i], arc.isNear ? 0 : arc.stepsToComeBack);
+      final steps = math.min(least, arc.end);
+      if (i > 0 && steps == longest) continue;
+      longest = math.max(longest, steps);
+      for (final share in _shares) {
+        arc
+          ..strength = most * share
+          ..blendOver(steps);
+        if (arc.isNew && share == 0 || _isClear(state, arc, arc.end)) {
+          return true;
+        }
+        if (most == 0) break;
+      }
     }
+    // Nothing is clear. If it is beside its path by no more than it flies in a
+    // step, it is better to be on it at once than to be in glass.
+    if (arc.canComeBackIn(3)) {
+      arc
+        ..dropRest()
+        ..strength = 0;
+      return true;
+    }
+    // Then at least it does not jump.
+    arc
+      ..strength = 0
+      ..blendOver(longest);
+    return false;
   }
 
-  /// One arc to a hit behind a bounce off the wall. False if there is none that
-  /// bends down.
+  /// One even curve to the next hit, also if the real ball bounces off the wall
+  /// on its way there. It goes on from a way before without a bend. False if
+  /// there is none that bends down.
   bool _planLob(GameState state, _Arc arc, double gravity, double mostRise) {
     final path = arc.path;
     final end = path.contactStep - 1;
     final seconds = end / stepsPerSecond;
     if (end < 2) return false;
-    double bend(double way, double speed) =>
-        2 * (way - speed * seconds) / (seconds * seconds);
     arc
-      ..hits = true
       ..isStraight = true
       ..end = end
       ..rising = end
-      ..ax = bend(path.x(end) - path.x(0), path.vx)
-      ..aDepth = bend(path.depth(end) - path.depth(0), path.vDepth)
-      ..az = bend(path.z(end) - path.z(0), path.vz);
+      ..goOn();
+    double bend(int axis, double to) =>
+        2 *
+        (to - arc.startAt(axis) - arc.startSpeed(axis) * seconds) /
+        (seconds * seconds);
+    arc
+      ..ax = bend(0, path.x(end))
+      ..aDepth = bend(1, path.depth(end))
+      ..az = bend(2, path.z(end));
     // Thrown at the sky it bends down enough by itself. So it begins exactly at
     // the place that was tapped.
     final pull = arc.az * arc.downAside;
-    final most = math.min(
-      _strength(state, arc, end, gravity, mostRise),
-      math.max<double>(0, gravity - pull),
-    );
+    final most = arc.isNew
+        ? math.min(
+            _strength(state, arc, end, gravity, mostRise),
+            math.max<double>(0, gravity - pull),
+          )
+        : 0.0;
     for (final share in _shares) {
       arc.strength = most * share;
-      if (pull + arc.strength < 0) return false;
-      arc.blendOver(math.min(_blendSteps, end));
+      if (pull + arc.strength < 0) break;
       if (_isClear(state, arc, end)) return true;
+      if (most == 0) break;
     }
+    arc
+      ..isStraight = false
+      ..strength = 0
+      ..ax = 0
+      ..aDepth = 0
+      ..az = 0;
     return false;
   }
 
   /// Nothing more to hit: down to the ground. If there is a hole in glass on
-  /// the way, it flies through that first.
-  void _planFall(GameState state, _Arc arc, TurnedPlace land) {
+  /// the way, it flies through that first. False if something is in the way.
+  bool _planFall(GameState state, _Arc arc, TurnedPlace land) {
     final path = arc.path;
     final gravity = land.style.ballGravity;
     arc
+      ..falls = true
       ..isStraight = path.wallStep >= 0
       ..aDepth = _ballGravity
       ..end = path.steps;
@@ -373,7 +570,8 @@ class BallArcs {
     var last = 0;
     var found = false;
     for (var i = 1; i <= _holesTried + 1 && !found; i++) {
-      final isLast = i > passes.length || i > _holesTried;
+      final isLast = i > passes.length || i > _holesTried || !arc.isNear;
+      if (isLast) i = _holesTried + 1;
       final rising = isLast ? 0 : passes[passes.length - i];
       arc
         ..rising = rising
@@ -384,16 +582,28 @@ class BallArcs {
           gravity,
           land.style.mostRise,
         );
-      rising == 0 ? arc.goOn() : arc.blendOver(math.min(_blendSteps, rising));
-      last = 1;
-      while (last < arc.end && arc.drawnZ(last) < land.style.metresAbove) {
-        last++;
-      }
+      rising == 0 ? arc.goOn() : arc.blendOver(math.min(_blends.first, rising));
       // One that is thrown at the top of the picture could not rise first.
-      found = arc.strength > gravity / 2 && _isClear(state, arc, last);
+      if (arc.strength <= gravity / 2) continue;
+      final most = arc.strength;
+      for (final share in isLast ? _falls : _asItIs) {
+        arc.strength = most * share;
+        last = 1;
+        while (last < arc.end && arc.drawnZ(last) < land.style.metresAbove) {
+          last++;
+        }
+        found = _isClear(state, arc, last);
+        if (found) break;
+      }
     }
-    _findGround(arc, land);
+    if (found) _findGround(arc, land);
+    return found;
   }
+
+  /// If something is in the way of a fall, it can fall a little slower or
+  /// faster past it.
+  static const _falls = [1.0, 0.7, 1.4];
+  static const _asItIs = [1.0];
 
   /// A ball that falls flies through one of this many last holes first.
   static const _holesTried = 3;
@@ -433,26 +643,40 @@ class BallArcs {
     return arc.between(arc.drawnZ, n, share) + _radius < ground;
   }
 
-  /// Whether the ball touches nothing in the picture up to step [last] that it
-  /// does not touch by the rules.
+  /// Whether the ball touches nothing in the picture up to step [last].
   bool _isClear(GameState state, _Arc arc, int last) {
-    final path = arc.path;
     for (var n = 1; n <= last; n++) {
-      final met = path.meets(
+      if (_touches(state, arc, n, n)) return false;
+    }
+    return true;
+  }
+
+  /// The same for the steps of its way after [gone], which began on [path].
+  bool _isClearAfter(GameState state, _Arc arc, BallForecast path, int gone) {
+    final now = arc.path;
+    arc.path = path;
+    var isClear = true;
+    for (var n = gone + 1; n <= arc.end && isClear; n++) {
+      isClear = !_touches(state, arc, n, n - gone);
+    }
+    arc.path = now;
+    return isClear;
+  }
+
+  /// Whether it touches something in step [n] of its way, [ahead] steps from
+  /// now.
+  bool _touches(GameState state, _Arc arc, int n, int ahead) =>
+      arc.path.meets(
         state,
-        n,
+        ahead,
         x: arc.drawnX(n - 1),
         depth: arc.drawnDepth(n - 1),
         z: arc.drawnZ(n - 1),
         toX: arc.drawnX(n),
         toDepth: arc.drawnDepth(n),
         toZ: arc.drawnZ(n),
-        except: path.contactId,
-      );
-      if (met >= 0) return false;
-    }
-    return true;
-  }
+      ) >=
+      0;
 
   void _place(_Arc arc, BallState ball, int n) {
     if (arc.isOnRules) {
@@ -507,10 +731,10 @@ class _Arc {
   /// It is drawn just where the rules have it.
   bool isOnRules = false;
 
-  /// Whether it ends with a hit, in the step after [end].
-  bool hits = false;
-  bool endsAtWall = false;
+  /// The last step of this way. In the one after it, it is on its path, and
+  /// either hits something, or the wall, or chooses a new way.
   int end = 0;
+  bool endsAtWall = false;
 
   /// It flies from its start with an even pull, and not along its path.
   bool isStraight = false;
@@ -518,8 +742,13 @@ class _Arc {
   double aDepth = 0;
   double az = 0;
 
-  /// Whether it goes down to the ground.
-  bool get falls => !hits && strength > 0;
+  /// Something changed on its way, so it must look again soon. Or another ball
+  /// has hit what it was on its way to.
+  bool mustLook = false;
+  bool isTargetHit = false;
+
+  /// It goes down to the ground and does not come back to its path.
+  bool falls = false;
 
   /// It is not drawn any more.
   void leave() {
@@ -566,16 +795,76 @@ class _Arc {
   final Float64List _drawn = Float64List(3);
   final Float64List _flown = Float64List(3);
 
+  /// Takes the way of [other], but not its path.
+  void takeWay(_Arc other) {
+    this
+      ..start = other.start
+      ..end = other.end
+      ..endsAtWall = other.endsAtWall
+      ..isStraight = other.isStraight
+      ..isOnRules = other.isOnRules
+      ..falls = other.falls
+      ..ax = other.ax
+      ..aDepth = other.aDepth
+      ..az = other.az
+      ..strength = other.strength
+      ..rising = other.rising
+      ..groundStep = other.groundStep
+      ..groundShare = other.groundShare
+      ..isNew = other.isNew
+      .._isPut = false
+      .._blend = other._blend;
+    _rest.setAll(0, other._rest);
+    _restMoves.setAll(0, other._restMoves);
+  }
+
   void begin(BallState ball, int step) {
     this
       ..id = ball.id
       ..born = step
       ..isWaiting = true
+      ..mustLook = false
+      ..isTargetHit = false
+      .._knowsMove = false
+      .._isThrown = true
       ..isGone = false
       ..fade = 1
       ..setTo(0, 0, 0)
       ..keep()
       ..note(ball);
+  }
+
+  /// Its last move in a step, while its speed is not known.
+  final Float64List _move = Float64List(3);
+  bool _knowsMove = false;
+  bool _isThrown = false;
+
+  /// Waits until the speed of [ball] is known, which hit something.
+  void wait(BallState ball) {
+    isWaiting = true;
+    _knowsMove = _isThrown = false;
+  }
+
+  /// Whether the last move of [ball] says how fast it is now. It does if it was
+  /// the same in the step before, but for gravity and wind. A thrown ball has
+  /// only one.
+  bool knowsSpeed(BallState ball, double gravity, double wind) {
+    final x = ball.x - ball.previousX;
+    final depth = ball.depth - ball.previousDepth;
+    final z = ball.z - ball.previousZ;
+    final most = wind * _seconds * _seconds + 1e-7;
+    final isSame =
+        _knowsMove &&
+        (x - _move[0]).abs() <= most &&
+        (z - _move[2]).abs() <= most &&
+        (depth - _move[1] - gravity * _seconds * _seconds).abs() <= 1e-7;
+    _move[0] = x;
+    _move[1] = depth;
+    _move[2] = z;
+    final isKnown = isSame || _isThrown;
+    _knowsMove = true;
+    _isThrown = false;
+    return isKnown;
   }
 
   void keep() {
@@ -597,9 +886,12 @@ class _Arc {
 
   /// Call at the end of each step.
   void note(BallState ball) {
+    // One that has no more steps of its way is put on its path too.
+    final isPut = _isPut || !isNew && !falls && end == 0;
+    _isPut = false;
     for (var axis = 0; axis < 3; axis++) {
       final at = _of(ball, axis) + _now[axis];
-      _flown[axis] = at - _drawn[axis];
+      _flown[axis] = isPut ? _pathMove(axis) : at - _drawn[axis];
       _drawn[axis] = at;
     }
   }
@@ -616,11 +908,21 @@ class _Arc {
     for (var axis = 0; axis < 3; axis++) {
       _rest[axis] = isNew ? 0 : _drawn[axis] + _flown[axis] - _of(ball, axis);
     }
-    _isNew = isNew;
+    this.isNew = isNew;
     _blend = 0;
   }
 
-  bool _isNew = true;
+  /// Nothing is left over from a way before.
+  bool isNew = true;
+
+  /// Begins on the path whatever is left over. That step is not one that it
+  /// goes on with.
+  void dropRest() {
+    isNew = true;
+    _isPut = true;
+  }
+
+  bool _isPut = false;
 
   double get _seconds => 1 / stepsPerSecond;
 
@@ -643,30 +945,49 @@ class _Arc {
     };
   }
 
-  /// Comes from the way before to this one within [steps], or more if it would
-  /// have to jump or to turn sharply.
+  /// Comes from the way before to this one within [steps].
   void blendOver(int steps) {
-    if (_isNew) return;
+    if (isNew) return;
     for (var axis = 0; axis < 3; axis++) {
       _restMoves[axis] = _flown[axis] - _pathMove(axis) - _ownMove(axis);
     }
-    // The most that the curve of [_left] can ask for in one step.
-    final rest = _length(_rest);
-    final most = math.max(1.5 * rest, 4 * _length(_restMoves) + rest);
-    _blend = math.max(math.max(1, steps), (most / BallArcs.mostCatchUp).ceil());
+    _blend = steps;
   }
 
   /// Flies on from the way before, and never comes to this one.
   void goOn() {
-    if (_isNew) return;
+    if (isNew) return;
     for (var axis = 0; axis < 3; axis++) {
       _restMoves[axis] = _flown[axis] - _pathMove(axis);
     }
     _blend = -1;
   }
 
+  /// Where this way begins, and how fast it goes on from the way before.
+  double startAt(int axis) => _pathAt(axis) + (isNew ? 0 : _rest[axis]);
+  double startSpeed(int axis) =>
+      (_pathMove(axis) + (isNew ? 0 : _restMoves[axis])) * stepsPerSecond;
+
+  double _pathAt(int axis) => switch (axis) {
+    0 => path.x(0),
+    1 => path.depth(0),
+    _ => path.z(0),
+  };
+
+  /// Whether it can be on its path at the end of this way with no more than
+  /// twice the usual haste.
+  bool get comesBackInTime => isStraight || isNear || canComeBackIn(2 * _blend);
+
+  /// Whether it can be on its path again in so few steps without a jump: by no
+  /// more than a quarter of a metre a step, half of what a ball flies.
+  bool canComeBackIn(int steps) => stepsToComeBack <= steps;
+  int get stepsToComeBack => (1.5 * _length(_rest) / 0.25).ceil();
+
+  /// Whether it begins on the path, but for what nobody sees.
+  bool get isNear => isNew || _length(_rest) < 0.01;
+
   double _left(int axis, int n) {
-    if (_isNew) return 0;
+    if (isNew) return 0;
     if (_blend < 0) return _rest[axis] + _restMoves[axis] * n;
     if (n >= _blend) return 0;
     final s = n / _blend;

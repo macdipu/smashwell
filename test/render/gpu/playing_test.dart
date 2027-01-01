@@ -61,6 +61,9 @@ void main() {
   // A file cached in one test never arrives in the next one.
   setUp(rootBundle.clear);
 
+  /// What happened in the run that is shown.
+  final events = <GameEvent>[];
+
   Future<void> show(
     WidgetTester tester, {
     SceneRenderer? renderer,
@@ -68,6 +71,7 @@ void main() {
     KitLibrary? kits,
   }) async {
     final sim = runs.start(3);
+    events.clear();
     await tester.pumpWidget(
       RepaintBoundary(
         key: key,
@@ -77,7 +81,7 @@ void main() {
           seed: 3,
           renderer: renderer,
           kits: kits,
-          onEvents: (_, _) {},
+          onEvents: (now, _) => events.addAll(now),
           onFailed: onFailed,
         ),
       ),
@@ -149,6 +153,12 @@ void main() {
     });
   });
 
+  bool isHit(GameEvent event) => switch (event) {
+    PaneBroken(:final cause) => cause == BreakCause.ball,
+    PaneCracked() || GemBroken() || PowerUpCollected() => true,
+    _ => false,
+  };
+
   /// A notch and a bar for gestures, and two kinds of screen.
   /// The turned world is one too.
   for (final (size, ratio, slope) in const [
@@ -170,7 +180,7 @@ void main() {
       final width = size.width.round();
       final height = size.height.round();
 
-      Future<ByteData> after(Offset? tap) async {
+      Future<void> showAndTap(Offset? tap) async {
         await show(
           tester,
           kits: slope == null
@@ -179,18 +189,16 @@ void main() {
         );
         await frames(tester, 5);
         if (tap != null) await tester.tapAt(tap);
-        await frames(tester, 16);
+      }
+
+      Future<ByteData> after(Offset? tap, [int count = 16]) async {
+        await showAndTap(tap);
+        await frames(tester, count);
         return await picture(tester);
       }
 
-      final without = await after(null);
-      for (final tap in [
-        Offset(size.width * 0.5, size.height * 0.5),
-        Offset(size.width * 0.8, size.height * 0.4),
-        Offset(size.width * 0.35, size.height * 0.7),
-      ]) {
-        // The same run, but for the ball.
-        final image = await after(tap);
+      /// Where the only ball is, by what it changes in the picture.
+      (Offset, int) ballIn(ByteData image, ByteData without) {
         var count = 0;
         var x = 0.0;
         var y = 0.0;
@@ -208,16 +216,26 @@ void main() {
             y += py + 0.5;
           }
         }
+        return (Offset(x / count, y / count), count);
+      }
+
+      final without = await after(null);
+      for (final tap in [
+        Offset(size.width * 0.5, size.height * 0.5),
+        Offset(size.width * 0.8, size.height * 0.4),
+        Offset(size.width * 0.35, size.height * 0.7),
+      ]) {
+        // The same run, but for the ball.
+        final image = await after(tap);
+        final (ball, count) = ballIn(image, without);
         expect(count, inInclusiveRange(100, 1500), reason: 'one ball');
-        final ball = Offset(x / count, y / count);
         final reason = 'tapped $tap, the ball is at $ball';
         if (slope == null) {
           expect((ball - tap).distance, lessThan(8), reason: reason);
           continue;
         }
         // Over land it is on its way in an arc, straight over the place that
-        // was tapped. That it comes down there is tested in
-        // ball_arcs_test.dart.
+        // was tapped.
         final most =
             BorrowedKits.allTurned(slope: slope).turned[1]!.mostRise /
             math.tan(75 * math.pi / 360) *
@@ -238,6 +256,29 @@ void main() {
           inInclusiveRange(-8, most + 8),
           reason: reason,
         );
+      }
+      if (slope == null) return;
+      // It comes down where the tap was: there it is in the last picture before
+      // it hits the glass. These taps meet no wall, and no gem hides the ball.
+      for (final tap in [
+        Offset(size.width * 0.5, size.height * 0.5),
+        Offset(size.width * 0.52, size.height * 0.53),
+      ]) {
+        await showAndTap(tap);
+        var steps = 0;
+        while (!events.any(isHit)) {
+          expect(steps, lessThan(150), reason: 'tapped $tap');
+          await frames(tester, 1);
+          steps++;
+        }
+        final (ball, pixels) = ballIn(
+          await after(tap, steps - 1),
+          await after(null, steps - 1),
+        );
+        final reason = 'tapped $tap, hits after $steps steps at $ball';
+        debugPrint(reason);
+        expect(pixels, greaterThan(5), reason: reason);
+        expect((ball - tap).distance, lessThan(4), reason: reason);
       }
     });
   }

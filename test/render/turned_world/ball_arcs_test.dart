@@ -2,7 +2,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/turned_world/turned_place.dart';
@@ -38,7 +37,6 @@ void main() {
   final balance = Balance.parse(
     File('assets/config/balance.json').readAsStringSync(),
   );
-  final builder = gameBuilder(balance);
   final radius = balance.physics.ballRadius;
   late TurnedPlace land;
   late BallArcs arcs;
@@ -264,90 +262,75 @@ void main() {
     });
   });
 
-  group('no ball jumps', () {
-    // By the rules a ball flies up to 0.9 m in a step, in the fastest world. In
-    // the picture it may be 0.3 m more: that is what a fall to the ground adds,
-    // 18 m/s. And no more than 0.25 m may come or go from one step to the next,
-    // half of its usual step, but where the ball hits something and is thrown
-    // another way.
-    const mostExtra = 0.3;
-    const mostBend = 0.25;
-
-    test('in real rooms of all worlds, with many balls', () {
-      var (steps, offPath, mostFar, mostTurn) = (0, 0, 0.0, 0.0);
-      for (var seed = 1; seed <= 12; seed++) {
-        arcs.clear();
-        final sim = gameRuns(
-          gameBalance(startBalls: 100000),
-          builder: builder,
-          firstSeed: seed,
-          firstWorld: 2 * seed - 1,
-        ).start();
-        final run = sim as GameSim;
-        final random = SeededRandom(seed, stream: 99);
-        final last = <int, List<_Moment>>{};
-        for (var step = 1; step <= 20 * stepsPerSecond; step++) {
-          if (random.nextInt(9) == 0) {
-            double side() => 1.1 * (2 * random.nextDouble() - 1);
-            final wide = random.nextInt(4) == 0 ? 0.6 : 0.15;
-            run.throwBall(Aim(x: wide * side(), depth: 1, z: wide * side()));
+  for (final kind in PowerUpKind.values) {
+    test('with ${kind.name} every ball hits on its path', () {
+      final sim = simWith(
+        powerUps: [PowerUpPlacement(kind: kind, x: 0, depth: 8, z: 0)],
+        panes: const [
+          PanePlacement(type: PaneType.thick, depth: 34),
+          PanePlacement(type: PaneType.flat, depth: 42),
+          PanePlacement(type: PaneType.thick, depth: 50),
+          PanePlacement(type: PaneType.flat, depth: 58),
+        ],
+      );
+      var (used, hits, explosions, highest) = (false, 0, 0, 0.0);
+      var older = <int, _Moment>{};
+      var before = <int, _Moment>{};
+      for (var step = 1; step < 700; step++) {
+        // The first one collects it.
+        if (step == 1) sim.throwBall(Aim(x: 0, depth: 1, z: 0));
+        if (used && step % 12 == 0) sim.throwBall(aims[step % aims.length]);
+        if (sim.state.heldPowerUp != null) {
+          sim.usePowerUp();
+          used = true;
+        }
+        final events = sim.step();
+        arcs.afterStep(sim.state, events, land);
+        final now = {
+          for (var i = 0; i < maxLiveBalls; i++)
+            if (sim.state.balls[i].active)
+              sim.state.balls[i].id: momentOf(sim.state, i, events),
+        };
+        for (final MapEntry(key: id, value: last) in before.entries) {
+          highest = math.max(highest, last.rules.z - last.drawn.z);
+          final ball = now[id];
+          if (ball == null) {
+            for (final event in events.whereType<BallExploded>()) {
+              final place = (x: event.x, depth: event.depth, z: event.z);
+              if (_between(place, last.rules) > 1) continue;
+              explosions++;
+              expect(_between(last.rules, last.drawn), lessThan(1e-6));
+            }
+            continue;
           }
-          final events = run.step();
-          arcs.afterStep(run.state, events, land);
-          for (var i = 0; i < maxLiveBalls; i++) {
-            final ball = run.state.balls[i];
-            if (!ball.active) continue;
-            final seen = last[ball.id] ??= [];
-            final now = momentOf(run.state, i, events);
-            if (seen.length == 5) seen.removeAt(0);
-            seen.add(now);
-            // It is not drawn before its second step.
-            if (seen.length < 5 || now.fade == 0) continue;
-            steps++;
-            if (_between(now.rules, now.drawn) > 0.01) offPath++;
-            final [_, _, a, b, c] = seen;
-            final moved = _between(b.drawn, c.drawn);
-            final extra =
-                moved -
-                balance.physics.ballSpeedRelativeToCamera / stepsPerSecond -
-                run.state.fallSpeed / stepsPerSecond -
-                0.1;
-            mostFar = math.max(mostFar, extra);
-            if (extra >= mostExtra) fail('$extra, seed $seed, step $step');
-            // How much the way bends, without what the rules do themselves.
-            double bend(_Place a, _Place b, _Place c) => _between((
-              x: b.x + b.x - a.x,
-              depth: b.depth + b.depth - a.depth,
-              z: b.z + b.z - a.z,
-            ), c);
-            final turn = bend(a.drawn, b.drawn, c.drawn);
-            // From here on it flies another way, so its arc ends here.
-            var isHit = now.isHit;
-            for (var i = 2; i < seen.length; i++) {
-              isHit |=
-                  bend(seen[i - 2].rules, seen[i - 1].rules, seen[i].rules) >
-                  0.01;
-            }
-            // It stops in the snow.
-            if (isHit ||
-                turn > mostBend && heightOver(c.drawn) < radius + 0.02) {
-              continue;
-            }
-            mostTurn = math.max(mostTurn, turn);
-            if (turn >= mostBend) {
-              fail('$turn, $seed, $step: ${seen.join('\n')}');
-            }
+          final first = older[id];
+          if (first == null) continue;
+          // It is slower than in the step before, and not because of the wall.
+          final slower =
+              (last.rules.depth - first.rules.depth) -
+              (ball.rules.depth - last.rules.depth);
+          final beside = math.sqrt(
+            math.pow(ball.rules.x, 2) + math.pow(ball.rules.z, 2),
+          );
+          if (slower < 0.05 || beside > 2.7) continue;
+          hits++;
+          for (final moment in [last, ball]) {
+            expect(
+              _between(moment.rules, moment.drawn),
+              lessThan(1e-6),
+              reason: 'ball $id in step $step',
+            );
           }
         }
+        older = before;
+        before = now;
       }
-      debugPrint(
-        '$steps steps of balls, $offPath beside their path, at most '
-        '${mostFar.toStringAsFixed(3)} m too far in one and '
-        '${mostTurn.toStringAsFixed(3)} m of bend',
-      );
-      expect(offPath, greaterThan(steps ~/ 3));
+      expect(used, isTrue);
+      expect(highest, greaterThan(0.2));
+      expect(hits + explosions, greaterThan(5));
+      if (kind == PowerUpKind.burst) expect(explosions, greaterThan(0));
     });
-  });
+  }
 
   group('a miss', () {
     final misses = [

@@ -214,7 +214,6 @@ class BallForecast {
 
   /// The number of the first thing that a ball touches on a straight way in
   /// one step, the one that is [ahead] steps from now. -1 if there is none.
-  /// Leaves out the thing with the number [except].
   int meets(
     GameState state,
     int ahead, {
@@ -224,7 +223,6 @@ class BallForecast {
     required double toX,
     required double toDepth,
     required double toZ,
-    int except = -1,
   }) {
     _least = 2;
     _met = -1;
@@ -237,14 +235,14 @@ class BallForecast {
     for (var i = 0; i < panes.length; i++) {
       final pane = panes[i];
       if (pane.depth > to + 1) break;
-      if (pane.depth < from - 1 || pane.id == except) continue;
+      if (pane.depth < from - 1) continue;
       _meetPane(state, ahead, pane, x, depth, z, dx, dDepth, dz);
     }
     final gems = state.gems;
     for (var i = 0; i < gems.length; i++) {
       final gem = gems[i];
       if (gem.depth > to + 1) break;
-      if (gem.isBroken || gem.depth < from - 1 || gem.id == except) continue;
+      if (gem.isBroken || gem.depth < from - 1) continue;
       var (gemX, gemZ, moveX, moveZ) = (gem.x, gem.z, 0.0, 0.0);
       if (gem.isCircling) {
         final part =
@@ -280,7 +278,9 @@ class BallForecast {
     final items = state.powerUps;
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
-      if (item.isCollected || item.id == except) continue;
+      if (item.isCollected || item.depth < from - 1 || item.depth > to + 1) {
+        continue;
+      }
       _offer(
         _shareToBall(
           x - item.x,
@@ -298,8 +298,9 @@ class BallForecast {
     final doors = state.doors;
     for (var i = 0; i < doors.length; i++) {
       final door = doors[i];
-      if (door.id == except) continue;
-      if (!door.isButtonBroken) {
+      if (!door.isButtonBroken &&
+          door.buttonDepth > from - 1 &&
+          door.buttonDepth < to + 1) {
         _offer(
           _shareToBall(
             x - door.buttonX,
@@ -318,7 +319,7 @@ class BallForecast {
     }
     final rods = state.rods;
     for (var i = 0; i < rods.length; i++) {
-      if (rods[i].isBroken || rods[i].id == except) continue;
+      if (rods[i].isBroken) continue;
       _meetRods(ahead, rods[i], x, depth, z, dx, dDepth, dz);
     }
     return _met;
@@ -465,11 +466,13 @@ class BallForecast {
     double dDepth,
     double dz,
   ) {
-    final reach = _balance.doorThickness / 2 + _physics.ballRadius;
+    final half = _balance.doorThickness / 2;
+    final radius = _physics.ballRadius;
     final away = depth - door.depth;
-    if (away.abs() < reach ? away * dDepth >= 0 : away * dDepth >= 0) return;
-    final share = math.max(0, (away.abs() - reach) / dDepth.abs()).toDouble();
-    if (share > 1) return;
+    if (math.min(away, away + dDepth) > half + radius ||
+        math.max(away, away + dDepth) < -half - radius) {
+      return;
+    }
     var slide = door.slide;
     if (door.isButtonBroken) {
       slide +=
@@ -478,14 +481,34 @@ class BallForecast {
           stepsIn(_balance.levels.doorOpenSeconds);
     }
     if (slide >= _physics.shaftRadius) return;
-    final (atX, atZ) = (x + dx * share, z + dz * share);
-    final most = _physics.shaftRadius + _physics.ballRadius;
-    if (atX * atX + atZ * atZ > most * most) return;
-    if (atX.abs() + _physics.ballRadius > slide) {
-      _offer(share, door.id, door.depth);
-    } else {
-      _passed = true;
+    // Only the part of the step in which it is near enough.
+    var (enter, leave) = (0.0, 1.0);
+    if (dDepth != 0) {
+      final one = (-half - radius - away) / dDepth;
+      final other = (half + radius - away) / dDepth;
+      enter = math.max(0, math.min(one, other));
+      leave = math.min(1, math.max(one, other));
     }
+    final near = radius + _slack;
+    for (var i = 0; i < _tests; i++) {
+      final share = enter + (leave - enter) * i / (_tests - 1);
+      final up = away + dDepth * share;
+      final beside = up - up.clamp(-half, half);
+      for (var side = -1; side <= 1; side += 2) {
+        // Each half begins at its straight edge and never ends.
+        final over = math.min<double>(0, side * (x + dx * share) - slide);
+        final isNear = over * over + beside * beside <= near * near;
+        // Not away from a half that it has just hit. One that is drawn beside
+        // its path can also be in it already.
+        final closing =
+            over * side * dx + beside * dDepth < 0 || over == 0 && beside == 0;
+        if (isNear && closing) {
+          _offer(share, door.id, door.depth);
+          return;
+        }
+      }
+    }
+    _passed = true;
   }
 
   void _meetRods(
