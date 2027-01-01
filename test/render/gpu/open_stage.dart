@@ -57,7 +57,7 @@ class OpenStage {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.runAsync(() async {
-      models = await WellModels.load(renderer);
+      models = await WellModels.load(renderer, withBreaks: kits.hasTurned);
       scene = WellScene(renderer, models, balance, kits: kits)
         ..draw(FakeState(), 0);
     });

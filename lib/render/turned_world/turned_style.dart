@@ -18,6 +18,8 @@ class TurnedStyle {
     this.metresAbove = 12,
     this.hazeEnd = 240,
     this.calm = 0.6,
+    this.ballGravity = 18,
+    this.mostRise = 0.2,
   }) : assert(
          slopeDegrees >= 0 && slopeDegrees <= mostSlope,
          'the flight goes forward and not down',
@@ -83,6 +85,15 @@ class TurnedStyle {
   /// How much more haze the middle of the picture gets, from 0 to 1.
   final double calm;
 
+  /// How fast balls fall to the ground in the picture, in metres a second each
+  /// second. Not by the rules, so this is no balance value: see "Balls" in
+  /// `docs/architecture.md`. Real gravity is 9.8.
+  final double ballGravity;
+
+  /// How far over its target a ball is thrown at most, in metres for each metre
+  /// ahead. So it stays near the place that was tapped.
+  final double mostRise;
+
   TurnedStyle atSlope(double degrees) => TurnedStyle(
     slopeDegrees: degrees,
     skyTop: skyTop,
@@ -94,5 +105,7 @@ class TurnedStyle {
     metresAbove: metresAbove,
     hazeEnd: hazeEnd,
     calm: calm,
+    ballGravity: ballGravity,
+    mostRise: mostRise,
   );
 }

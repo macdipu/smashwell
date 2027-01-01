@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:smashwell/render/scene_renderer.dart';
 import 'package:smashwell/render/turned_world/turned_kit.dart';
 import 'package:smashwell/render/turned_world/turned_style.dart';
+import 'package:smashwell/render/well/picture_gravity.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// A piece on the ground. Worked out only when its number is new.
@@ -231,6 +232,13 @@ class TurnedPlace {
     final side = turned ? -1 : 1;
     return kit.grounds[variant].heightAt(side * x, side * z) ?? 0;
   }
+
+  /// Where the ground is in the scene, towards the bottom of the picture.
+  double groundZ(double x, double depth) =>
+      style.metresAbove - groundHeight(x, depth);
+
+  /// The way to the ground, 1 m long.
+  late final PictureGravity down = PictureGravity.inLand(1, style.slope);
 
   void _drawPieces(int kind, double camera) {
     final piece = kit.plan.pieces[kind];

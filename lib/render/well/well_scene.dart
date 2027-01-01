@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/well/ball_arcs.dart';
 import 'package:smashwell/render/well/flashes.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
@@ -68,6 +69,10 @@ class WellScene {
       shaftRadius: _balance.physics.shaftRadius,
     );
     _flashes = Flashes(_renderer, _models.flashes, reach: _balance.burstRadius);
+    final breaks = _models.breaks;
+    if (breaks != null && surroundings.canTurn) {
+      _arcs = BallArcs(_balance, breaks, viewEnd: fogEnd);
+    }
   }
 
   /// Rule R1 needs a clear view of 30 m, so fog starts after that.
@@ -105,6 +110,9 @@ class WellScene {
   late final LeavingRims _rims;
   late final Glints _glints;
   late final Flashes _flashes;
+
+  /// Null if no world is turned. Balls are then drawn on their path.
+  BallArcs? _arcs;
 
   /// Steps since [restart]. The run's own count stops when the run ends, but
   /// shards still fall then.
@@ -171,6 +179,7 @@ class WellScene {
     _flashes.clear();
     _remains.clear();
     _obstacles.clear();
+    _arcs?.clear();
     surroundings.restart();
     _tooMany.clear();
   }
@@ -191,6 +200,7 @@ class WellScene {
       _ballIds[i] = id;
       if (_newBalls[i]) _freeBalls[i] = _threwForFree(events);
     }
+    _arcs?.afterStep(state, events, surroundings.land);
     _shareShards(events);
     var linked = 0;
     // Things that broke by the last explosion. Null before the first.
@@ -466,17 +476,22 @@ class WellScene {
       // A new ball has no earlier position. Its place may still hold that of
       // the ball before it, which would draw a streak across the screen.
       final part = _newBalls[i] ? 1.0 : mix;
-      final depth = _mix(ball.previousDepth, ball.depth, part);
-      slot.visible = ball.active && depth - camera > _nearestBall;
+      var x = _mix(ball.previousX, ball.x, part);
+      var depth = _mix(ball.previousDepth, ball.depth, part);
+      var z = _mix(ball.previousZ, ball.z, part);
+      var fade = 1.0;
+      if (_arcs case final arcs? when ball.active) {
+        x += arcs.x(i, part);
+        depth += arcs.depth(i, part);
+        z += arcs.z(i, part);
+        fade = arcs.fade(i, part);
+      }
+      slot.visible = ball.active && fade > 0 && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
         ..show(_models.ball, _freeBalls[i] ? look.freeBall : look.ball)
-        ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
-        ..moveTo(
-          x: _mix(ball.previousX, ball.x, part),
-          depth: depth,
-          z: _mix(ball.previousZ, ball.z, part),
-        );
+        ..fade = fade * math.min(1, (depth - camera - _nearestBall) / _ballFade)
+        ..moveTo(x: x, depth: depth, z: z);
     }
   }
 

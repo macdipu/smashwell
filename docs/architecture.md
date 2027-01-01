@@ -260,7 +260,7 @@ The code is in `lib/render/turned_world/`:
 ### What is turned
 
 - **Only the land.** `ScenePart.slope` leans a part, so that y of its file is up in the land and -z is ahead. `SceneSpace.leanOf` and `fromLand` are the one place that knows how. Camera, glass, gems, balls and `slopeAt` do not know of it. A test plays 240 runs twice with the same taps and compares every aim, event, ball and tilt of the camera.
-- **What falls apart** falls by `PictureGravity`: at a slope `s`, `cos s` of gravity goes to the bottom of the picture and `sin s` along the flight. That holds for glass, pieces of gems, rods and doors. Balls keep the path of the rules.
+- **What falls apart** falls by `PictureGravity`: at a slope `s`, `cos s` of gravity goes to the bottom of the picture and `sin s` along the flight. That holds for glass, pieces of gems, rods and doors. Balls fall too, but only in the picture: see "Balls" below.
 
 ### Where things stand
 
@@ -272,6 +272,25 @@ The code is in `lib/render/turned_world/`:
 - **Holders:** one for each pane, door and set of rods. Of linked panes only the first has one, and the others get none when it is gone. One pane after the other has the next of three kinds: a gate, a mast on the left and a mast on the right. Each run begins with the first, so the same run has the same ones. A ninth one of a kind is not drawn, and the app reports it once a run. Doors and rods always have the gate and do not count. They come into view over 14 m, just before the pane.
 - **Haze:** all of it at 240 m, and 60% more in the middle of the picture, behind far panes. Glass, gems and balls keep their own fog from 34 to 64 m, in the same colour.
 - **Finish `scenery`:** the four slots and the baked shadow of `land`, lit by a sun and by a light in the shade. Green of `COLOR_0` is not used.
+
+### Balls
+
+By the rules a ball flies straight to where the player tapped. Over turned land it is drawn beside that path, so that it falls to the ground. `BallArcs` in `lib/render/well/` works out the offset. It reads the game state and changes nothing, so aim, hits and rooms are those of the rules.
+
+`BallForecast` looks ahead along the real path once a throw, and again after each hit and when something breaks that changes the way of a ball. It knows panes with their holes and their turning, gems, power-ups, doors, rods, wind and the wall of the shaft. What it finds decides how the ball is drawn:
+
+| The ball | In the picture |
+| --- | --- |
+| will hit something | rises and comes down in an arc. In the whole step of the hit it is exactly on its real path |
+| will first bounce off the wall of the shaft, which nobody can see over land | flies in one arc to what it hits after that, if such an arc bends down. If not, it is seen to bounce in mid-air |
+| hits nothing in view | falls until it touches the ground, and is gone. If it flies through a hole first, it falls after that |
+
+- **Numbers:** `ballGravity` 18 m/s² and `mostRise` 0.2 in `TurnedStyle`. A far target would need a high throw, so the arc is flatter there: a ball is thrown at most 0.2 m higher for each metre ahead. These are values of the picture, not of the balance.
+- **Near glass:** an arc gets lower, down to none, if the drawn ball would touch something that the real one does not. Balls of one throw all rise by the same.
+- **A wrong forecast** is made up for over at most 24 steps and by no more than 0.25 m a step, half of what the ball flies. So no ball jumps.
+- **Frames:** the offset is worked out once a step and mixed between steps like the ball itself. Memory is used only when a way is chosen, not in every frame.
+- **Borders:** a new arc needs land around the camera. One that began over land ends as it began.
+- Worlds that are not turned draw balls on their real path, as before. Without `TURNED=true` there is no `BallArcs`.
 
 ### The border to another world
 

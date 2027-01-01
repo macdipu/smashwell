@@ -125,6 +125,9 @@ class KitLibrary {
   /// Whether no world is open, now or later.
   bool get isEmpty => _source.worlds.isEmpty && _source.turned.isEmpty;
 
+  /// Whether any world is turned land, now or later.
+  bool get hasTurned => _source.turned.isNotEmpty;
+
   /// Whether [world] is an open place, turned or seen from above. If not, it is
   /// drawn as a walled well. An endless one is open only if every kit is made
   /// that it takes things from.

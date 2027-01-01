@@ -209,10 +209,25 @@ void main() {
           }
         }
         expect(count, inInclusiveRange(100, 1500), reason: 'one ball');
+        final ball = Offset(x / count, y / count);
+        final reason = 'tapped $tap, the ball is at $ball';
+        if (slope == null) {
+          expect((ball - tap).distance, lessThan(8), reason: reason);
+          continue;
+        }
+        // Over land it is on its way in an arc, straight over the place that
+        // was tapped. That it comes down there is tested in
+        // ball_arcs_test.dart.
+        final most =
+            BorrowedKits.allTurned(slope: slope).turned[1]!.mostRise /
+            math.tan(75 * math.pi / 360) *
+            size.height /
+            2;
+        expect((ball.dx - tap.dx).abs(), lessThan(8), reason: reason);
         expect(
-          (Offset(x / count, y / count) - tap).distance,
-          lessThan(8),
-          reason: 'tapped $tap, the ball is at ${x / count}, ${y / count}',
+          tap.dy - ball.dy,
+          inInclusiveRange(-8, most + 8),
+          reason: reason,
         );
       }
     });
