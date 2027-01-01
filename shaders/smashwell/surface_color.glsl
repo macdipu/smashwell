@@ -18,14 +18,21 @@ uniform SurfaceLook {
   // Gem: xyz of its heart, then 1 / radius squared.
   // Glass: 1 if it is frosted, otherwise 0.
   // Halos: xyz of the middle, then 1 / radius. Land: rgb of the second colour,
-  // and the haze over the far ground, or -1.
+  // and the haze over the far ground, or -1. Sky: rgb at 15 degrees.
+  // Rimmed glass: rgb of the dark line, 1 if frosted. Steel and pearl: rgb of
+  // the dark tone.
   vec4 detail;
-  vec4 land_third;     // Land: rgb of the third colour
+  // Land: rgb of the third colour. Sky: rgb just over the horizon. Rimmed
+  // glass: how wide the dark and the bright line are, xz of the middle of the
+  // pane. Its radius is in edge_color.a.
+  vec4 land_third;
   vec4 land_received;  // Land: rgb of the light near parts that glow
   // Only for scenery and sky, the turned world of docs/architecture.md:
   vec4 sun;       // xyz direction towards the sun, metres to the full haze
   vec4 sunlight;  // rgb, how much haze the middle of the picture gets
-  vec4 shade;     // rgb of the light in the shade
+  // rgb of the light in the shade. The last value is the veil, for walls, land
+  // and halos too: 1 hides all surroundings in haze.
+  vec4 shade;
   vec4 up;        // xyz up in the land, least haze over a backdrop or -1
 } look;
 
@@ -41,7 +48,10 @@ uniform SurfaceLook {
 #define HALO 7.0
 #define SCENERY 8.0
 #define SKY 9.0
-#define RIM 10.0
+#define RIMMED_GLASS 10.0
+#define STEEL 11.0
+#define PEARL 12.0
+#define RIM 13.0
 
 // Whether this draw is of one kind of surface. It is the same for every pixel
 // of a draw call, so a phone runs only the branch it needs.
@@ -70,7 +80,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     float open = detail.w;
     float wrap = 0.5 + 0.5 * dot(normal, look.light.xyz);
     float near = 1.0 - min(distance_m / look.light.w, 1.0);
-    near *= near;
+    near *= near * (1.0 - look.shade.w);
     float sheen = max(dot(normal, normalize(view_dir + look.light.xyz)), 0.0);
     sheen *= sheen;
     sheen *= sheen;
@@ -109,16 +119,20 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     }
     // More in the middle, so that it is calm behind far panes and gems.
     float beside = length(position.xz) / distance_m;
-    haze = 1.0 - (1.0 - haze)
+    haze = 1.0 - (1.0 - haze) * (1.0 - look.shade.w)
       * (1.0 - look.sunlight.w * exp(-beside * beside * 30.0));
     return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
   }
 
-  // From the haze at the horizon to the colour high up.
+  // From the haze at the horizon through two colours to the one high up.
   if (isSurface(SKY)) {
-    float height = max(-dot(view_dir, look.up.xyz), 0.0);
-    return vec4(mix(look.color.rgb, look.fog_color.rgb, exp(-4.0 * height)),
-      1.0);
+    float height = -dot(view_dir, look.up.xyz);
+    vec3 rgb = mix(look.land_third.rgb, look.detail.rgb,
+      smoothstep(0.02, 0.26, height));
+    rgb = mix(rgb, look.color.rgb, smoothstep(0.16, 0.72, height));
+    rgb = mix(look.fog_color.rgb, rgb,
+      smoothstep(-0.02, 0.1, height) * (1.0 - look.shade.w));
+    return vec4(rgb, 1.0);
   }
 
   // The ground and things of an open world. Blue says which of four colours a
@@ -149,6 +163,7 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
       haze = 1.0 - (1.0 - look.detail.w * mix(1.0, 0.5, glows))
         * (1.0 - 0.6 * middle);
     }
+    haze = 1.0 - (1.0 - haze) * (1.0 - look.shade.w);
     return vec4(mix(rgb, look.fog_color.rgb, haze) * fade, fade);
   }
 
@@ -160,8 +175,61 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     float strength = out_there < ring ? out_there / max(ring, 0.0001)
       : (1.0 - out_there) / (1.0 - ring);
     strength = max(strength, 0.0);
-    strength *= strength;
+    strength *= strength * (1.0 - look.shade.w);
     return vec4(look.color.rgb * (strength * look.color.a), 0.0);
+  }
+
+  // The game's glass by day, as in preview_valley.py. Around it go two lines: a
+  // dark one outside and a bright one inside it. One of them stands out from
+  // whatever is behind.
+  if (isSurface(RIMMED_GLASS)) {
+    vec2 out_there = position.xz - look.land_third.zw;
+    float r = length(out_there);
+    float slant = 1.0 - abs(dot(normal, view_dir));
+    float far = clamp(distance_m * 0.1 - 0.4, 0.0, 1.0);
+    float outer = min(r * r / 8.4, 1.0);
+    float frosted = look.detail.w;
+    vec3 rgb = mix(look.color.rgb, vec3(0.851, 0.945, 0.984),
+      smoothstep(0.5, 3.0, 1.4 - 0.5 * out_there.x - 0.8 * out_there.y));
+    float alpha = look.color.a * mix(0.95, 0.35 + 0.65 * outer * outer, far);
+    // Thick glass at the edge has more of its own colour.
+    float deep = smoothstep(2.25, 2.87, r);
+    rgb = mix(rgb, vec3(0.243, 0.576, 0.710), 0.75 * deep);
+    alpha += 0.24 * deep;
+    // Two soft stripes, like the light of a window.
+    float along = 0.8 * out_there.x + 0.6 * out_there.y;
+    float stripe = 0.26 * (1.0 - smoothstep(0.23, 0.42, abs(along + 0.95)))
+      + 0.2 * (1.0 - smoothstep(0.055, 0.1, abs(along + 0.12)));
+    stripe *= (1.0 - smoothstep(2.2, 2.75, r)) * (1.0 - 0.75 * far);
+    rgb = mix(rgb, vec3(1.0), 1.8 * stripe);
+    alpha += stripe;
+    // Frosted glass hides what is behind it from every distance.
+    rgb = mix(rgb, look.color.rgb, frosted);
+    alpha = min(mix(alpha, mix(look.color.a, 1.0, 0.5), frosted), 1.0);
+    float shine = slant * (0.25 + 0.6 * slant);
+    rgb = mix(rgb, vec3(1.0), shine);
+    alpha = mix(alpha, 1.0, shine);
+    // The sides of holes and cracks.
+    rgb = mix(rgb, look.edge_color.rgb, detail.y);
+    alpha = mix(alpha, 0.95, detail.y);
+    // The lines get wider far away, so that each keeps about two pixels, and
+    // they end softly over less than one, or they would be too faint far away.
+    float wider = 1.0 + 0.55 * smoothstep(14.0, 40.0, distance_m);
+    float soft = max(0.006, 0.0003 * distance_m);
+    float dark = look.edge_color.a - look.land_third.x * wider;
+    float bright = dark - look.land_third.y * wider;
+    float line = smoothstep(bright - soft, bright + soft, r);
+    rgb = mix(rgb, look.edge_color.rgb, line);
+    alpha = mix(alpha, 0.98, line);
+    rgb = mix(rgb, look.detail.rgb, smoothstep(dark - soft, dark + soft, r));
+    // Panes that are not yet to be hit stay in the haze, or their rims would
+    // line up into a tube. The last metres bring them in from nothing.
+    float thick = smoothstep(look.camera.w, look.light.w - 2.0, distance_m);
+    rgb = mix(rgb, look.fog_color.rgb, 0.65 * thick);
+    alpha *= (1.0 - 0.72 * thick * (1.0 - frosted))
+      * (1.0 - smoothstep(look.light.w - 10.0, look.light.w, distance_m));
+    alpha *= fade;
+    return vec4(rgb * alpha, alpha);
   }
 
   float fog = clamp(
@@ -234,6 +302,25 @@ vec4 surfaceColor(vec3 position, vec3 raw_normal, vec4 detail, vec2 paint) {
     float rim = 1.0 - facing;
     rgb = mix(walls, sky, smoothstep(-0.2, 0.15, up))
       + look.color.rgb * (0.35 * rim * rim) + lamp;
+  } else if (isSurface(STEEL)) {
+    // Polished: the bright sky above, a sharp line, and dark land below, which
+    // also goes around the edge. The same whatever is behind it.
+    float up = dot(normal, look.up.xyz)
+      + 0.25 * dot(2.0 * facing * normal - view_dir, look.up.xyz);
+    vec3 sky = mix(look.color.rgb,
+      mix(look.color.rgb, vec3(0.561, 0.706, 0.855), 0.55),
+      smoothstep(0.05, 0.9, up));
+    vec3 land = mix(look.detail.rgb,
+      mix(look.detail.rgb, vec3(0.431, 0.561, 0.710), 0.55),
+      smoothstep(0.0, 0.85, -up));
+    rgb = mix(land, sky, smoothstep(-0.05, 0.03, up));
+    rgb = mix(rgb, vec3(1.0),
+      smoothstep(0.95, 0.985, dot(normal, vec3(-0.42, 0.55, -0.72))));
+    rgb = mix(look.detail.rgb, rgb, smoothstep(0.26, 0.42, facing));
+  } else if (isSurface(PEARL)) {
+    // The ring covers half of the disc.
+    rgb = mix(look.detail.rgb, look.color.rgb,
+      smoothstep(0.667, 0.747, facing));
   } else if (isSurface(GEM)) {
     // Every facet bends the line of sight its own way, so each shows the light
     // at the heart in another place, and none hides the facets.

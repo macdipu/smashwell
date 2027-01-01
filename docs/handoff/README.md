@@ -2,7 +2,7 @@
 
 ## Start with this
 
-1. **T063 Snow village in the game** (renderer). Build the kit from `w01_place.json` and its GLBs, with the kit's own light and the haze, sky and day look of `daylight` in `style.json`. The row in `TASKS.md` lists what else T061 left for it. The models are in `assets/models/`, and `pictures/snow_village_models.jpg` shows them at 12 moments in Blender. The kit has no room left: 1,076 bytes and 121 triangles. Ground slot 3 is the green of the young firs. The ball has only 0.318 against 0.3, so watch it.
+1. **T063 Snow village in the game** is in `main`, but not ticked. It shows with `TURNED=true` (`pictures/village_in_engine.png`, `village_to_world_2.png`). Open: panes behind other whole panes can be too faint, question Q10 in `docs/decisions.md`. Everything else passed `qa-reviewer`.
 2. **T065 Test build**, then **stop at gate R1**: the owner tries the valley on the phone and the fps is measured there.
 3. After the gate, in the owner's order: T068 glass break and ball, T069 gems and combo, T064b in-game screen, T064c menus, T066 quality setting, then the 12 effects one by one. **Stop after each** with a test build, the fps on the phone and how to check it.
 
@@ -13,7 +13,7 @@
 
 - **T060:** light, weather and colours of all 24 places. **T061:** the world flies forward. **T064a:** pictures of the new screens, approved by the owner. **T067:** the rules tests pass on this Mac again.
 - The owner also approved the new world names, the font Nunito, the word "Combo" on the screen, and glow and sound instead of slow motion. All are in `docs/decisions.md`. None is in the app yet.
-- **The normal game still shows the fall down the well.** To see the forward flight over stand-in land: `flutter run --enable-flutter-gpu --dart-define=TURNED=true --dart-define=SLOPE=5`.
+- **The normal game still shows the fall down the well.** For the snow village: `flutter run --enable-flutter-gpu --dart-define=TURNED=true`, with `SLOPE` 5 by default.
 - Full check of `main` at `c42c3e4`: 1,295 core, 929 app and 187 GPU tests passed. Nothing of this has run on a phone.
 
 ## Pictures to aim for

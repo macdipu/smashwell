@@ -44,6 +44,7 @@ void main() {
       kits,
       fogStart: 34,
       fogEnd: 64,
+      tooMany: (what, most) => fail('more than $most $what'),
     )..seed = seed;
   }
 

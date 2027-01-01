@@ -17,11 +17,17 @@ Agents use the default until the owner answers.
 | Q7 | Is there a target release date? | None |
 | Q8 | Has the name Smashwell been cleared? | No. Do not publish |
 | Q9 | Should the minimum be Android 10 (API 29)? Release builds cannot run flame_3d below it | Answered 2026-12-23: yes |
+| Q10 | In world 1 by day, panes seen through other whole panes can be too faint (rule: 0.25 up to 34 m). Change the look of the glass, or ask the rule only of the nearest panes? | The approved look stays, the rule stays, T063 is not ticked |
+| Q11 | The fullest room uses 192 of 200 draw calls, and weather and effects need 16. Join the dark rims of the gems into fewer calls before T070? | Yes, before the first effect |
 
 ## Log
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2027-01-01 | Worlds become turned land one by one, listed in `TurnedStyle.made`. The normal game does not show them yet, only `TURNED=true` does | No doc says that the normal game switches with T063 |
+| 2027-01-01 | A veil of haze closes over the last 3 s of a turned world and opens over the first 3 s of the next | The two lands have different "up" directions and cannot be in one picture |
+| 2027-01-01 | w01 keeps 12 m and 240 m. 7 m works too, but was not measured. At 520 m new pieces would appear in front of the haze, so the kit is refused | Tried in the engine in T063 |
+| 2027-01-01 | T063 is in `main` unfinished, as the switch is off. T065 makes its test build before T063 is ticked | The owner has to see the glass on a phone to decide |
 | 2026-12-31 | Rooms of Endless play the loop of the world that gives their ground, and room 1 plays `music_w00` (T029j). A world without a loop has `music_w00` too. This answers the open question of 2026-12-26 about loops. Open, owner: judge it by ear | The place and its music belong together, and a long run has more than one loop |
 | 2026-12-31 | On a slow phone some rooms of Endless keep the loop before, and loads run one at a time | A load may take longer than a room of 30 s. Never more than two loops are in memory, and a load that is always given up would never finish |
 | 2026-12-31 | The land of w01 lies 12 m below the flight and its haze is full at 240 m, as in the code, `docs/architecture.md` and `docs/assets.md`. The 7 m and 520 m for w01 in `docs/style.md` are not used yet. T063 looks at both again when it takes over the look from `style.json` | The docs disagree. Placement, tests and the budget of T061 were made with 12 m and 240 m |

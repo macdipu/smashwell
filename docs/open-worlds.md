@@ -4,7 +4,7 @@ The owner's plan of 2026-12-31. It replaces "Light in the dark" as the look of t
 
 **Goal:** the player flies forward through open places with sky, a horizon and weather. Forward, not down: the owner said so on 2026-12-31. No world looks like a pipe, and no two look alike.
 
-**Status:** the turned world is built with plain stand-in land, behind a switch (T061, see "The turned world" in `docs/architecture.md`). The game still shows the old look by default, and no final art or effect is built. The look of each world, with its light, weather numbers, colours and contrast limits, is settled in `docs/style.md` (T060).
+**Status:** world 1, the snow village, is built with its models, a plain sky and haze (T063). It is behind a switch, see "The turned world" in `docs/architecture.md`. The game still shows the old look by default, and no effect is built. The look of each world, with its light, weather numbers, colours and contrast limits, is settled in `docs/style.md` (T060).
 
 ## What must not change
 

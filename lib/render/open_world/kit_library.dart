@@ -5,11 +5,17 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/kit.dart';
 import 'package:smashwell/render/scene_renderer.dart';
+import 'package:smashwell/render/turned_world/turned_kit.dart';
+import 'package:smashwell/render/turned_world/turned_style.dart';
 
 /// Where the files of kits come from.
 abstract interface class KitSource {
-  /// The worlds that have a kit there, from 1.
+  /// The worlds that have a kit there, from 1, and are seen from above.
   Set<int> get worlds;
+
+  /// The worlds that have turned land there, and how they look. Such a world is
+  /// drawn with that, also if it is one of [worlds].
+  Map<int, TurnedStyle> get turned;
 
   /// The bytes of a file such as `w02_mark_01.glb`.
   Future<Uint8List> read(String file);
@@ -17,10 +23,12 @@ abstract interface class KitSource {
 
 /// The kits in the app.
 class AssetKits implements KitSource {
-  AssetKits(this.worlds, {this._given});
+  AssetKits(this.worlds, {this.turned = const {}, this._given});
 
   @override
   final Set<int> worlds;
+  @override
+  final Map<int, TurnedStyle> turned;
   final AssetBundle? _given;
 
   @override
@@ -36,9 +44,17 @@ class FolderKits implements KitSource {
   final String folder;
 
   @override
-  late final Set<int> worlds = {
+  late final Set<int> worlds = _having('kit');
+
+  /// Only those that this build turns.
+  @override
+  late final Map<int, TurnedStyle> turned = {
+    for (final world in _having('place')) world: ?TurnedStyle.ofBuild[world],
+  };
+
+  Set<int> _having(String list) => {
     for (final file in Directory(folder).listSync())
-      if (RegExp(r'[/\\]w(\d\d)_kit\.json$').firstMatch(file.path)
+      if (RegExp('[/\\\\]w(\\d\\d)_$list\\.json\$').firstMatch(file.path)
           case final match?)
         int.parse(match[1]!),
   };
@@ -66,7 +82,9 @@ class KitLibrary {
   /// The one of the app. Every view of the well uses it, so that the next run
   /// does not read the same files again.
   static final KitLibrary shared = KitLibrary(
-    _folder == '' ? AssetKits(made) : FolderKits(_folder),
+    _folder == ''
+        ? AssetKits(made, turned: TurnedStyle.ofBuild)
+        : FolderKits(_folder),
   );
 
   /// A load that takes longer than this counts as failed.
@@ -77,11 +95,11 @@ class KitLibrary {
   static const againLimit = Duration(milliseconds: 700);
 
   final KitSource _source;
-  final Map<int, OpenKit> _kits = {};
+  final Map<int, WorldKit> _kits = {};
   final Map<int, Future<void>> _loading = {};
 
   /// The models of a kit that is read but not on the GPU yet.
-  final Map<int, (OpenKit, int)> _uploading = {};
+  final Map<int, (WorldKit, int)> _uploading = {};
 
   /// The worlds that are drawn as walled wells until the next run, because
   /// their kit failed or came too late.
@@ -105,18 +123,35 @@ class KitLibrary {
   final Set<int> _wanted = {};
 
   /// Whether no world is open, now or later.
-  bool get isEmpty => _source.worlds.isEmpty;
+  bool get isEmpty => _source.worlds.isEmpty && _source.turned.isEmpty;
 
-  /// Whether [world] is an open place. If not, it is drawn as a walled well. An
-  /// endless one is open only if every kit is made that it takes things from.
+  /// Whether [world] is an open place, turned or seen from above. If not, it is
+  /// drawn as a walled well. An endless one is open only if every kit is made
+  /// that it takes things from.
   bool has(int world) =>
       (world < 0
           ? _source.worlds.containsAll(EndlessWorld.byId(world).kits.all)
-          : _source.worlds.contains(world)) &&
+          : _source.worlds.contains(world) ||
+                _source.turned.containsKey(world)) &&
       !_failed.contains(world);
 
-  /// The kit of [world], or null while it is not ready or if it is walled.
-  OpenKit? operator [](int world) => has(world) ? _kits[world] : null;
+  /// How [world] looks if it is turned land, whether its kit is here or not.
+  /// Null for all others.
+  TurnedStyle? turnedStyle(int world) =>
+      has(world) ? _source.turned[world] : null;
+
+  /// The kit of [world], or null while it is not ready, if it is walled or if
+  /// it is turned land.
+  OpenKit? operator [](int world) => switch (_kits[world]) {
+    final OpenKit kit when has(world) => kit,
+    _ => null,
+  };
+
+  /// The same for turned land.
+  TurnedKit? turned(int world) => switch (_kits[world]) {
+    final TurnedKit kit when has(world) => kit,
+    _ => null,
+  };
 
   /// Whether [world] can be drawn now: it is walled, or its kit is here.
   bool isReady(int world) => !has(world) || _kits.containsKey(world);
@@ -184,10 +219,7 @@ class KitLibrary {
     final (kit, next) = _uploading[world]!;
     try {
       final model = kit.all[next];
-      renderer.upload(
-        model,
-        copies: identical(model, kit.frame) ? OpenKit.framesTogether : 1,
-      );
+      renderer.upload(model, copies: kit.copiesOf(model));
     } on Object catch (error, stack) {
       _uploading.remove(world);
       _fail(world, error, stack);
@@ -254,7 +286,19 @@ class KitLibrary {
     );
   }
 
-  Future<OpenKit> _read(SceneRenderer renderer, int world) async {
+  Future<WorldKit> _read(SceneRenderer renderer, int world) async {
+    if (_source.turned[world] case final style?) {
+      String file(String rest) => KitPlan.fileName(world, rest);
+      final plan = TurnedPlan.parse(
+        String.fromCharCodes(await _source.read(file('place.json'))),
+      );
+      final models = await renderer.readLand(
+        await Future.wait([
+          for (final name in plan.models) _source.read(file('$name.glb')),
+        ]),
+      );
+      return TurnedKit(world, style, plan, models);
+    }
     Future<KitPlan> planOf(int kit) async => KitPlan.parse(
       String.fromCharCodes(
         await _source.read(KitPlan.fileName(kit, 'kit.json')),

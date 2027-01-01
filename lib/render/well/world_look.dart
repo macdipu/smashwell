@@ -4,7 +4,6 @@ import 'dart:ui' show Color;
 import 'package:smashwell/render/open_world/endless_world.dart';
 import 'package:smashwell/render/open_world/open_colours.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 /// Colours that are the same in every world. Copied from
@@ -67,16 +66,118 @@ abstract final class ItemLooks {
     SceneLook(color: Color(0xFF8C7BFF)),
   ];
 
-  static SceneLook glass(PaneType type) => switch (type) {
+  static SceneLook glass(PaneType type) => _glassOf(
+    type,
+    flat: flatGlass,
+    thick: thickGlass,
+    frosted: frostedGlass,
+    heart: heartGlass,
+  );
+
+  static SceneLook _glassOf(
+    PaneType type, {
+    required SceneLook flat,
+    required SceneLook thick,
+    required SceneLook frosted,
+    required SceneLook heart,
+  }) => switch (type) {
     PaneType.flat ||
     PaneType.gap ||
     PaneType.rotating ||
     PaneType.iris ||
-    PaneType.linked => flatGlass,
-    PaneType.thick => thickGlass,
-    PaneType.frosted => frostedGlass,
-    PaneType.heart => heartGlass,
+    PaneType.linked => flat,
+    PaneType.thick => thick,
+    PaneType.frosted => frosted,
+    PaneType.heart => heart,
   };
+}
+
+/// The things of play in the turned worlds: `daylight.play` in
+/// `tools/assets/style.json`. White edges cannot be seen on snow and dark ones
+/// not before firs, so all of them show both.
+abstract final class DayLooks {
+  static const _rim = RimLines(radius: 3, darkWidth: 0.07, brightWidth: 0.06);
+  static const _darkLine = Color(0xFF021824);
+
+  static const _glass = Color(0x388CCBE6);
+  static const _thick = Color(0x665FA9CC);
+  static const _frosted = Color(0xE6D3E4EC);
+
+  static const flatGlass = SceneLook(
+    color: _glass,
+    finish: SceneFinish.rimmedGlass,
+    shadeColor: _darkLine,
+    rim: _rim,
+  );
+  static const thickGlass = SceneLook(
+    color: _thick,
+    finish: SceneFinish.rimmedGlass,
+    shadeColor: _darkLine,
+    rim: _rim,
+  );
+  static const frostedGlass = SceneLook(
+    color: _frosted,
+    finish: SceneFinish.rimmedGlass,
+    shadeColor: _darkLine,
+    rim: _rim,
+    isFrosted: true,
+  );
+
+  /// The style file has no colour of its own for it by day.
+  static final SceneLook heartGlass = SceneLook(
+    color: ItemLooks.heartGlass.color,
+    finish: SceneFinish.rimmedGlass,
+    shadeColor: _darkLine,
+    rim: _rim,
+  );
+
+  static SceneLook glass(PaneType type) => ItemLooks._glassOf(
+    type,
+    flat: flatGlass,
+    thick: thickGlass,
+    frosted: frostedGlass,
+    heart: heartGlass,
+  );
+
+  /// Loose shards keep their bright edges.
+  static const _flatShard = SceneLook(color: _glass, edgeStrength: 1);
+  static const _thickShard = SceneLook(color: _thick, edgeStrength: 1);
+  static const _frostedShard = SceneLook(
+    color: _frosted,
+    edgeStrength: 1,
+    isFrosted: true,
+  );
+
+  static SceneLook shard(PaneType type) => ItemLooks._glassOf(
+    type,
+    flat: _flatShard,
+    thick: _thickShard,
+    frosted: _frostedShard,
+    heart: ItemLooks.heartGlass,
+  );
+
+  static const ball = SceneLook(
+    color: Color(0xFFF4F8FC),
+    finish: SceneFinish.steel,
+    shadeColor: Color(0xFF1B2733),
+  );
+  static const freeBall = SceneLook(
+    color: Color(0xFFF2ECFF),
+    finish: SceneFinish.pearl,
+    shadeColor: Color(0xFF35208A),
+  );
+
+  /// See [ItemLooks.leavingRim].
+  static const leavingRim = SceneLook(
+    color: Color(0xFFFFFFFF),
+    edgeColor: rimColor,
+    rimWidth: rimWidth,
+    rimOnly: true,
+  );
+
+  /// Of all gems and power-ups.
+  static const rimColor = Color(0xFF06101A);
+  static const rimWidth = 0.04;
 }
 
 /// The colours of one world.
@@ -87,7 +188,8 @@ class WorldLook {
     required Color mirror,
     required this.gemNeedingRim,
     required this.powerUps,
-  }) : ball = SceneLook(
+  }) : isDay = false,
+       ball = SceneLook(
          color: ItemLooks.ball.color,
          finish: SceneFinish.metal,
          mirrorColor: mirror,
@@ -143,15 +245,29 @@ class WorldLook {
         powerUps: ItemLooks.powerUps,
       );
 
-  /// The look of what is in the play zone of the turned world.
-  WorldLook.turned(TurnedStyle style)
-    : this._(
-        wall: SceneLook(color: style.haze),
-        mirror: style.mirror,
-        fog: style.haze,
-        gemNeedingRim: null,
-        powerUps: ItemLooks.powerUps,
-      );
+  /// The look of what is in the play zone of a turned world with this haze.
+  WorldLook.turned(this.fog)
+    : isDay = true,
+      wall = SceneLook(color: fog),
+      gemNeedingRim = null,
+      ball = DayLooks.ball,
+      gems = [
+        for (final color in ItemLooks.gemColors)
+          SceneLook(
+            color: color,
+            finish: SceneFinish.gem,
+            edgeColor: DayLooks.rimColor,
+            rimWidth: DayLooks.rimWidth,
+          ),
+      ],
+      powerUps = [
+        for (final look in ItemLooks.powerUps)
+          SceneLook(
+            color: look.color,
+            edgeColor: DayLooks.rimColor,
+            rimWidth: DayLooks.rimWidth,
+          ),
+      ];
 
   /// A [world] from 1 as an open place, for one that has its kit, or an endless
   /// one by its [EndlessWorld.id].
@@ -172,11 +288,31 @@ class WorldLook {
   /// Chosen by eye. The specs give no width.
   static const _rimWidth = 0.06;
 
+  /// Whether glass, gems and balls look as in [DayLooks].
+  final bool isDay;
+
+  /// A pane in its place, whole or not. An iris has no round edge for a line.
+  SceneLook glass(PaneType type) => isDay && type != PaneType.iris
+      ? DayLooks.glass(type)
+      : ItemLooks.glass(type);
+
+  /// A shard that came loose.
+  SceneLook shard(PaneType type) =>
+      isDay ? DayLooks.shard(type) : ItemLooks.glass(type);
+
+  SceneLook get freeBall => isDay ? DayLooks.freeBall : ItemLooks.freeBall;
+
+  /// What is left for a moment of the rim of a gem that broke, or null if it
+  /// had none.
+  SceneLook? leavingRim(GemKind kind) => gems[kind.index].rimWidth == 0
+      ? null
+      : (isDay ? DayLooks.leavingRim : ItemLooks.leavingRim);
+
   /// Only drawn in a walled well.
   final SceneLook wall;
 
   /// [ItemLooks.ball], mirroring this world's walls, or the pale haze of an
-  /// open world.
+  /// open world. In a turned world [DayLooks.ball].
   final SceneLook ball;
 
   /// In a walled well the world's dark colour, but darker still. The middle of
@@ -184,7 +320,8 @@ class WorldLook {
   /// In an open world its haze.
   final Color fog;
 
-  /// The gem whose colour is too close to what is behind it.
+  /// The gem whose colour is too close to what is behind it. In a turned world
+  /// all of them have a rim.
   final GemKind? gemNeedingRim;
 
   /// By the index of the [GemKind].

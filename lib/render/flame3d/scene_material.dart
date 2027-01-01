@@ -61,6 +61,8 @@ class SceneMaterial extends Material {
   /// Of the turned world: see the same names in surface_color.glsl.
   final Vector4 sun = Vector4.zero();
   final Vector4 sunlight = Vector4.zero();
+
+  /// The last value of [shade] is the veil over all surroundings.
   final Vector4 shade = Vector4.zero();
   final Vector4 up = Vector4.zero();
 

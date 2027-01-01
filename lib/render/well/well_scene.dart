@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/open_world/surroundings.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/flashes.dart';
 import 'package:smashwell/render/well/flying_shards.dart';
 import 'package:smashwell/render/well/glass_place.dart';
@@ -13,7 +12,6 @@ import 'package:smashwell/render/well/iris_panes.dart';
 import 'package:smashwell/render/well/leaving_rims.dart';
 import 'package:smashwell/render/well/obstacles.dart';
 import 'package:smashwell/render/well/pane_remains.dart';
-import 'package:smashwell/render/well/picture_gravity.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/world_look.dart';
 import 'package:smashwell_core/smashwell_core.dart';
@@ -24,14 +22,7 @@ import 'package:smashwell_core/smashwell_core.dart';
 /// the state does not hold: flying shards of glass and gems, glints, flashes,
 /// the shake of a crash and which balls were free.
 class WellScene {
-  /// With [turned], all worlds are open land that the flight goes forward over.
-  WellScene(
-    this._renderer,
-    this._models,
-    this._balance, {
-    KitLibrary? kits,
-    TurnedStyle? turned,
-  }) {
+  WellScene(this._renderer, this._models, this._balance, {KitLibrary? kits}) {
     _renderer.clear();
     const hidden = ItemLooks.ball;
     List<SceneSlot> slots(int count) =>
@@ -43,12 +34,10 @@ class WellScene {
       kits ?? KitLibrary.shared,
       fogStart: fogStart,
       fogEnd: fogEnd,
-      turned: turned,
+      tooMany: _reportTooMany,
     );
     // Of all that falls apart, and of nothing that the rules know.
-    final gravity = turned == null
-        ? PictureGravity.down(_balance.physics.ballGravity)
-        : PictureGravity.inLand(_balance.physics.ballGravity, turned.slope);
+    final gravity = surroundings.gravity;
     _panes = slots(48);
     _irises = IrisPanes(
       _renderer,
@@ -190,6 +179,8 @@ class WellScene {
   /// state after the next one.
   void afterStep(GameState state, List<GameEvent> events) {
     _steps++;
+    _shards.gravity = surroundings.gravity;
+    _obstacles.gravity = surroundings.gravity;
     final endedBefore = _ended;
     _ended = state.phase == RunPhase.ended;
     _still = endedBefore && _ended;
@@ -279,8 +270,8 @@ class WellScene {
   void _releaseGem(GemBroken event) {
     final now = _steps / stepsPerSecond;
     final turn = _gemTurn(event.gemId, now);
-    if (event.kind == surroundings.gemNeedingRim) {
-      _rims.release(event, _models.gem(event.kind), turn: turn, now: now);
+    if (surroundings.leavingRim(event) case final rim?) {
+      _rims.release(event, _models.gem(event.kind), rim, turn: turn, now: now);
     }
     for (var piece = 0; piece < WellModels.gemPieces; piece++) {
       if (!_flies(piece)) continue;
@@ -308,7 +299,7 @@ class WellScene {
           pane: pane,
           shard: released[s],
           model: model,
-          look: ItemLooks.glass(pane.type),
+          look: surroundings.shardOf(pane),
           hitX: event.x,
           hitZ: event.z,
           crash: event.cause == BreakCause.crash,
@@ -391,15 +382,16 @@ class WellScene {
         PaneType.thick => _balance.thickPaneHits,
         PaneType.heart => _balance.heartPaneHits,
       };
+      final look = surroundings.lookAt(pane.depth).glass(pane.type);
       if (!pane.isWhole || pane.hitsLeft < hits) {
         // Cracked glass is all of its shards in place, so the cracks are the
         // white edges between them.
-        _remains.show(pane);
+        _remains.show(pane, look);
       } else if (pane.type == PaneType.iris) {
         _irises.show(pane, mix);
       } else if (used < _panes.length) {
         _panes[used++]
-          ..show(_models.pane(pane.type), ItemLooks.glass(pane.type))
+          ..show(_models.pane(pane.type), look)
           ..visible = true
           ..moveTo(x: pane.x, depth: glassOriginDepth(pane), z: pane.z)
           ..turnTo(x: 0, y: -_mix(pane.previousAngle, pane.angle, mix), z: 0);
@@ -423,7 +415,10 @@ class WellScene {
         break;
       }
       _gems[used++]
-        ..show(_models.gem(gem.kind), surroundings.look.gems[gem.kind.index])
+        ..show(
+          _models.gem(gem.kind),
+          surroundings.lookAt(gem.depth).gems[gem.kind.index],
+        )
         ..visible = true
         ..moveTo(
           x: _mix(gem.previousX, gem.x, mix),
@@ -452,7 +447,7 @@ class WellScene {
       _powerUps[used++]
         ..show(
           _models.powerUp(item.kind),
-          surroundings.look.powerUps[item.kind.index],
+          surroundings.lookAt(item.depth).powerUps[item.kind.index],
         )
         ..visible = true
         ..moveTo(x: item.x, depth: item.depth, z: item.z)
@@ -463,6 +458,8 @@ class WellScene {
   }
 
   void _drawBalls(GameState state, double camera, double mix) {
+    // As what comes into view now, so that it does not change on its way.
+    final look = surroundings.lookAt(camera + fogEnd);
     for (var i = 0; i < maxLiveBalls; i++) {
       final ball = state.balls[i];
       final slot = _balls[i];
@@ -473,10 +470,7 @@ class WellScene {
       slot.visible = ball.active && depth - camera > _nearestBall;
       if (!slot.visible) continue;
       slot
-        ..show(
-          _models.ball,
-          _freeBalls[i] ? ItemLooks.freeBall : surroundings.look.ball,
-        )
+        ..show(_models.ball, _freeBalls[i] ? look.freeBall : look.ball)
         ..fade = math.min(1, (depth - camera - _nearestBall) / _ballFade)
         ..moveTo(
           x: _mix(ball.previousX, ball.x, part),

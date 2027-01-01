@@ -32,71 +32,49 @@ class _Site {
 class TurnedPlace {
   TurnedPlace(
     this._renderer,
-    this.kit,
-    this.style, {
-    required double fogStart,
+    this.kit, {
     required this.fogEnd,
-  }) : assert(
-         kit.pieces.every((piece) => piece.reach >= style.hazeEnd),
-         'new pieces would appear in front of the haze',
-       ) {
+    required this.tooMany,
+  }) {
     SceneSlot slot(SceneModel model, SceneLook look, {required double slope}) =>
-        _renderer.addSlots(1, model, look).single
-          ..slope = slope
-          ..visible = true;
+        _renderer.addSlots(1, model, look).single..slope = slope;
+    List<SceneGroup> groups(
+      List<SceneModel> models,
+      SceneLook Function(int kind) lookOf, {
+      required double slope,
+    }) => [
+      for (final (kind, model) in models.indexed)
+        _renderer.addGroup(model, lookOf(kind), copies: kit.copiesOf(model))
+          ..parts.forEach((part) => part.slope = slope),
+    ];
+    final plan = kit.plan;
     // The horizon of the sky is worked out for each pixel, so its face can stay
     // square to the view.
-    _sky = slot(_renderer.sky(), style.skyLook, slope: 0);
+    _sky = slot(_renderer.sky(), kit.skyLook, slope: 0);
     _backdrops = [
-      for (final far in kit.backdrops)
+      for (final (i, far) in plan.backdrops.indexed)
         slot(
-          far.model,
-          style.lookOf(far.name, leastHaze: far.leastHaze),
+          kit.backdrops[i],
+          kit.lookOf(far.model, leastHaze: far.leastHaze),
           slope: style.slope,
         ),
     ];
-    final ground = style.lookOf('ground');
-    _grounds = _renderer.addSlots(groundsInView, kit.grounds.first, ground);
-    for (final part in _grounds) {
-      part
-        ..slope = 0
-        ..visible = true;
-    }
-    _groundLook = ground;
-    _pieces = [
-      for (final kind in kit.pieces)
-        _renderer.addGroup(
-          kind.model,
-          style.lookOf(kind.name),
-          copies: kind.copies,
-        ),
+    _groundLook = kit.lookOf('ground');
+    _grounds = [
+      for (var i = 0; i < groundsInView; i++)
+        slot(kit.grounds.first, _groundLook, slope: 0),
     ];
-    for (final group in _pieces) {
-      for (final part in group.parts) {
-        part.slope = style.slope;
-      }
-    }
+    _pieces = groups(
+      kit.pieces,
+      (kind) => kit.lookOf(plan.pieces[kind].model),
+      slope: style.slope,
+    );
     _sites = [
-      for (final kind in kit.pieces) List.generate(kind.copies, (_) => _Site()),
+      for (final kind in plan.pieces)
+        List.generate(kind.copies, (_) => _Site()),
     ];
-    _gates = [
-      for (final gate in kit.gates)
-        _renderer.addGroup(
-          gate,
-          style.lookOf('gate'),
-          copies: TurnedKit.gatesTogether,
-        ),
-    ];
-    for (final group in _gates) {
-      for (final part in group.parts) {
-        part
-          ..slope = 0
-          ..visible = false;
-      }
-    }
-    _renderer
-      ..setFog(color: style.haze, start: fogStart, end: fogEnd)
-      ..setDaylight(style.daylight);
+    _gates = groups(kit.gates, (_) => kit.lookOf('hold'), slope: 0);
+    hide();
   }
 
   /// Nothing but what holds a pane is nearer to the middle of the flight. The
@@ -123,7 +101,10 @@ class TurnedPlace {
 
   final SceneRenderer _renderer;
   final TurnedKit kit;
-  final TurnedStyle style;
+  TurnedStyle get style => kit.style;
+
+  /// Called with what there is too much of, and how much can be drawn.
+  final void Function(String what, int most) tooMany;
 
   /// Panes, gems and balls are all haze from here on, so nearer than this they
   /// come into view.
@@ -150,14 +131,52 @@ class TurnedPlace {
     _nextGate = 0;
   }
 
+  Iterable<ScenePart> get _parts => [
+    _sky,
+    ..._backdrops,
+    ..._grounds,
+    for (final group in _pieces) ...group.parts,
+    for (final group in _gates) ...group.parts,
+  ];
+
+  bool _isHidden = false;
+
+  /// Draws nothing until the next [draw]. Costs nothing if it is hidden.
+  void hide() {
+    if (_isHidden) return;
+    _isHidden = true;
+    for (final part in _parts) {
+      part.visible = false;
+    }
+  }
+
+  /// Takes everything out of the scene.
+  void remove() => _renderer.remove(_parts);
+
+  void _show() {
+    if (!_isHidden) return;
+    _isHidden = false;
+    _sky.visible = true;
+    for (final part in [..._backdrops, ..._grounds]) {
+      part.visible = true;
+    }
+    for (final (kind, group) in _pieces.indexed) {
+      for (final (i, part) in group.parts.indexed) {
+        final site = _sites[kind][i];
+        part.visible = site.number >= 0 && site.isFree;
+      }
+    }
+  }
+
   /// Places everything for a camera at depth [camera].
   void draw(GameState state, double camera) {
+    _show();
     _sky.moveTo(x: 0, depth: camera, z: 0);
     final sway = math.sin(camera * 2 * math.pi / _swayMetres);
     for (var i = 0; i < _backdrops.length; i++) {
       _backdrops[i]
         ..moveTo(x: 0, depth: camera, z: 0)
-        ..turnTo(x: 0, y: kit.backdrops[i].sway * sway, z: 0);
+        ..turnTo(x: 0, y: kit.plan.backdrops[i].sway * sway, z: 0);
     }
     _drawGround(camera);
     for (var kind = 0; kind < _pieces.length; kind++) {
@@ -214,7 +233,7 @@ class TurnedPlace {
   }
 
   void _drawPieces(int kind, double camera) {
-    final piece = kit.pieces[kind];
+    final piece = kit.plan.pieces[kind];
     final parts = _pieces[kind].parts;
     final first = math.max(0, ((camera - behind) / piece.metresApart).floor());
     for (var number = first; number < first + piece.copies; number++) {
@@ -233,9 +252,9 @@ class TurnedPlace {
   void _choose(_Site site, int kind, int number) {
     _place(site, kind, number);
     for (var other = 0; other < kind && site.isFree; other++) {
-      final room = kit.pieces[other].room;
+      final room = kit.plan.pieces[other].room;
       if (room == 0) continue;
-      final near = site.depth ~/ kit.pieces[other].metresApart;
+      final near = site.depth ~/ kit.plan.pieces[other].metresApart;
       for (var i = math.max(0, near - 2); i <= near + 2; i++) {
         _place(_other, other, i);
         final (x, along) = (_other.x - site.x, _other.depth - site.depth);
@@ -248,7 +267,7 @@ class TurnedPlace {
 
   /// Where a piece would stand if it were the only one.
   void _place(_Site site, int kind, int number) {
-    final piece = kit.pieces[kind];
+    final piece = kit.plan.pieces[kind];
     final random = SeededRandom(number, stream: _pieceStream + kind);
     final size =
         piece.smallest + (piece.largest - piece.smallest) * random.nextDouble();
@@ -258,7 +277,7 @@ class TurnedPlace {
     var away = piece.from + (piece.to - piece.from) * random.nextDouble();
     final turn = random.nextDouble();
     var foot = groundHeight(side * away, depth) - piece.sink;
-    final (:height, :radius) = piece.model.reach;
+    final (:height, :radius) = kit.pieces[kind].reach;
     // It leans towards the camera or away from it by the slope.
     final top =
         foot +
@@ -349,7 +368,10 @@ class TurnedPlace {
     final fade = math.min<double>(1, (fogEnd - down) / _gateFade);
     if ((fade < 1) != coming) return;
     final used = _gatesUsed[kind];
-    if (used == TurnedKit.gatesTogether) return;
+    if (used == TurnedKit.gatesTogether) {
+      tooMany('holders of one kind', used);
+      return;
+    }
     _gatesUsed[kind]++;
     _gates[kind].parts[used]
       ..visible = true

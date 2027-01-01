@@ -5,21 +5,28 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
 import '../../app/runs/game_levels.dart';
+import '../open_world/kits.dart';
 import '../well/fake_sim.dart';
 import '../well/watched_renderer.dart';
 
-/// The scene of the game in the turned world, on the screen of a phone.
+/// The scene of the game in the turned world, on the screen of a phone. All
+/// worlds have the land of world 1, if there is no other source.
 class TurnedStage {
-  TurnedStage(this.tester, {this.slope = 5, this.size = const Size(360, 780)});
+  TurnedStage(
+    this.tester, {
+    double slope = 5,
+    this.size = const Size(360, 780),
+    KitSource? source,
+  }) : kits = KitLibrary(source ?? BorrowedKits.allTurned(slope: slope));
 
   final WidgetTester tester;
-  final double slope;
+  final KitLibrary kits;
   final Size size;
   final GlobalKey _key = GlobalKey();
   final WatchedRenderer renderer = WatchedRenderer();
@@ -42,12 +49,10 @@ class TurnedStage {
     await tester.runAsync(() async {
       await renderer.initialize();
       models = await WellModels.load(renderer);
-      scene = WellScene(
-        renderer,
-        models,
-        balance,
-        turned: TurnedStyle.standIn(slopeDegrees: slope),
-      )..draw(FakeState(), 0);
+      scene = WellScene(renderer, models, balance, kits: kits);
+      final state = FakeState();
+      await scene.prepare(state, limit: KitLibrary.loadLimit);
+      scene.draw(state, 0);
     });
     await tester.pumpWidget(
       RepaintBoundary(key: _key, child: renderer.buildView()),

@@ -177,6 +177,7 @@ class SceneBatch extends Object3D {
   final Vector4 _fade = Vector4.zero();
   final Matrix4 _outline = Matrix4.zero();
   final Vector3 _heart = Vector3.zero();
+  final Vector3 _middle = Vector3.zero();
   static final Matrix4 _hidden = Matrix4.zero();
 
   // Kept, because building the names in every frame makes a lot of garbage.
@@ -267,6 +268,9 @@ class SceneBatch extends Object3D {
   static bool _nearSideOnly(SceneLook look) =>
       look.nearSideOnly ||
       look.finish == SceneFinish.glass ||
+      look.finish == SceneFinish.rimmedGlass ||
+      look.finish == SceneFinish.steel ||
+      look.finish == SceneFinish.pearl ||
       look.finish == SceneFinish.gem ||
       look.finish == SceneFinish.metal ||
       look.finish == SceneFinish.halo ||
@@ -278,6 +282,8 @@ class SceneBatch extends Object3D {
   final Vector3 landUp = Vector3.zero();
   final Vector4 sun = Vector4.zero();
   final Vector4 sunlight = Vector4.zero();
+
+  /// Its last value is the veil over all surroundings.
   final Vector4 shade = Vector4.zero();
 
   void _prepare(SceneMaterial material, RenderContext3D context) {
@@ -401,11 +407,39 @@ class SceneBatch extends Object3D {
           ..edgeColor.setColor(land.glow, 0)
           ..landThird.setColor(land.third, 0)
           ..up.w = land.hazeShare ?? -1;
-      case SceneFinish.matte || SceneFinish.spark || SceneFinish.sky:
+      case SceneFinish.sky:
+        final land = unit.look.land!;
+        material
+          ..detail.setColor(land.second, 0)
+          ..landThird.setColor(land.third, 0);
+      case SceneFinish.rimmedGlass:
+        final rim = unit.look.rim!;
+        _firstDrawn(unit, seeThrough: seeThrough).writeMiddle(_middle);
+        material
+          ..edgeColor.w = rim.radius
+          ..detail.setColor(unit.look.shadeColor, unit.look.isFrosted ? 1 : 0)
+          ..landThird.setValues(
+            rim.darkWidth,
+            rim.brightWidth,
+            _middle.x,
+            _middle.z,
+          );
+      case SceneFinish.steel || SceneFinish.pearl:
+        material.detail.setColor(unit.look.shadeColor, 0);
+      case SceneFinish.matte || SceneFinish.spark:
     }
     _send(context, material, unit.surface);
     if (cull == CullMode.backFace) stats.parts += unit.partCount;
   }
+
+  /// All shards of a pane in their place have the same middle of the file.
+  static PlacedPart _firstDrawn(DrawUnit unit, {required bool seeThrough}) =>
+      switch (unit) {
+        SingleUnit(:final part) => part,
+        MergedUnit(:final parts) => parts.firstWhere(
+          (part) => unit.draws(part, seeThrough: seeThrough),
+        ),
+      };
 
   /// Draws the inside of a slightly larger copy of a solid shape, in plain
   /// edge colour. The shape itself hides all of it but a rim.

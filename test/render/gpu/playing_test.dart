@@ -17,13 +17,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smashwell/app/screens/room_runs.dart';
 import 'package:smashwell/render/flame3d/flame3d_scene_renderer.dart';
 import 'package:smashwell/render/flame3d/scene_part.dart';
+import 'package:smashwell/render/open_world/kit_library.dart';
 import 'package:smashwell/render/scene_renderer.dart';
-import 'package:smashwell/render/turned_world/turned_style.dart';
 import 'package:smashwell/render/well/well_models.dart';
 import 'package:smashwell/render/well/well_scene.dart';
 import 'package:smashwell/render/well/well_view.dart';
 import 'package:smashwell_core/smashwell_core.dart';
 
+import '../open_world/kits.dart';
 import 'harness.dart';
 
 /// Cannot be drawn.
@@ -64,7 +65,7 @@ void main() {
     WidgetTester tester, {
     SceneRenderer? renderer,
     VoidCallback? onFailed,
-    TurnedStyle? turned,
+    KitLibrary? kits,
   }) async {
     final sim = runs.start(3);
     await tester.pumpWidget(
@@ -75,16 +76,31 @@ void main() {
           sim: sim,
           seed: 3,
           renderer: renderer,
-          turned: turned,
+          kits: kits,
           onEvents: (_, _) {},
           onFailed: onFailed,
         ),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    await tester.pump();
+    Future<void> wait(int milliseconds) async {
+      await tester.runAsync(
+        () => Future<void>.delayed(Duration(milliseconds: milliseconds)),
+      );
+      // Takes no time of the run.
+      await tester.pump();
+    }
+
+    await wait(300);
+    if (kits == null) return;
+    // On a busy PC a kit takes longer. Until then only haze is shown.
+    final watch = Stopwatch()..start();
+    bool isHere() => kits.turned(sim.state.world) != null;
+    while (!isHere() && watch.elapsed < KitLibrary.loadLimit) {
+      await wait(20);
+    }
+    expect(isHere(), isTrue);
+    // Lets the view hear of it.
+    await wait(20);
   }
 
   Future<void> frames(WidgetTester tester, int count) async {
@@ -157,9 +173,9 @@ void main() {
       Future<ByteData> after(Offset? tap) async {
         await show(
           tester,
-          turned: slope == null
+          kits: slope == null
               ? null
-              : TurnedStyle.standIn(slopeDegrees: slope),
+              : KitLibrary(BorrowedKits.allTurned(slope: slope)),
         );
         await frames(tester, 5);
         if (tap != null) await tester.tapAt(tap);
@@ -262,8 +278,9 @@ void main() {
         await renderer.loadModel('assets/models/$name.glb') as LoadedModel,
     ];
     // Every finish as a solid, and see-through from both sides, but glass,
-    // metal, gems, sparks, halos, scenery and sky only from the near one.
-    var draws = SceneFinish.values.length * 3 - 7;
+    // metal, gems, sparks, halos, scenery, sky and the three finishes of things
+    // by day only from the near one.
+    var draws = SceneFinish.values.length * 3 - 10;
     for (final model in models) {
       model.warm = false;
       // Each shape with its rim, and all together as glass.
