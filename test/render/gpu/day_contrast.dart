@@ -276,10 +276,13 @@ class DayContrast {
         }
       }
     }
+    final world = state().world;
     for (final isFree in [false, true]) {
       // Near the axis, where real paths are, and all over the picture, where
-      // arcs lead: over the sky, and down to the snow.
-      for (final isHigh in [false, if (behind == 0) true]) {
+      // arcs lead: over the sky, and down to the snow. Only over turned land,
+      // because no arc begins anywhere else.
+      final hasArcs = behind == 0 && stage.source.turned.containsKey(world);
+      for (final isHigh in [false, if (hasArcs) true]) {
         final reach = isHigh ? away * _halfView : 1.4;
         final thrown = _withBalls(
           state(),
